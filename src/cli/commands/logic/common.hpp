@@ -115,10 +115,15 @@ std::size_t reap_stale_pokes(const wengine::logic::Netlist &nl);
 wengine::core::Status apply_async_and_report(wengine::logic::Netlist &nl, std::ostream &out);
 
 // Truth streaming over the bit-parallel word evaluator (bit-exact vs solve).
-core::Status write_truth_csv(wengine::logic::Netlist &nl, std::uint64_t rows,
+// workers selects the slice engine (018): 1 runs the serial batch/tail
+// loops; N > 1 evaluates kShardSlices waves through the sharded helper
+// with private caller-owned scratch per worker slot and emits through
+// the same row code — streamed bytes identical, only the wall time
+// changes. Defaults preserve today's invocations byte-for-byte.
+wengine::core::Status write_truth_csv(wengine::logic::Netlist &nl, std::uint64_t rows,
                               const std::vector<wengine::logic::PinRef> &in_pins,
                               const std::vector<wengine::logic::PinRef> &out_pins, std::ostream &os,
-                              const std::uint64_t *settle_ps = nullptr);
+                              const std::uint64_t *settle_ps = nullptr, std::uint32_t workers = 1);
 
 // Pretty terminal table over the same bit-parallel evaluator (same rows,
 // same row convention as write_truth_csv; bit-exact vs solve). Column
@@ -132,7 +137,7 @@ core::Status write_truth_csv(wengine::logic::Netlist &nl, std::uint64_t rows,
 core::Status write_truth_pretty(wengine::logic::Netlist &nl, std::uint64_t rows, std::uint64_t total_rows,
                                  const std::vector<wengine::logic::PinRef> &in_pins,
                                  const std::vector<wengine::logic::PinRef> &out_pins, std::ostream &os,
-                                 const std::uint64_t *settle_ps = nullptr);
+                                 const std::uint64_t *settle_ps = nullptr, std::uint32_t workers = 1);
 
 // Canonical YAML workspace (byte-identical save/load round-trip). The
 // saver captures live pool Q as the file's per-element inits (006: save

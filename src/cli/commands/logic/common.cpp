@@ -327,7 +327,82 @@ core::Status apply_async_and_report(Netlist &nl, std::ostream &out) {
   return core::Status::success();
 }
 
-core::Status write_truth_csv(Netlist &nl, std::uint64_t rows, const std::vector<PinRef> &in_pins, const std::vector<PinRef> &out_pins, std::ostream &os, const std::uint64_t *settle_ps) {
+namespace {
+// (018) One evaluated 64-row slice in CSV row order: the single
+// emission spelling shared by the serial tail loop and the sharded
+// path, so streamed bytes cannot diverge between worker counts.
+core::Status emit_csv_slice_rows(std::ostream &os, std::uint64_t slice, const std::uint64_t *slice_words,
+                                 const std::vector<PinRef> &in_pins, std::size_t nout, std::uint64_t rows,
+                                 const std::uint64_t *settle_ps, bool want_settle) {
+  for (std::uint64_t b = 0; b < 64; ++b) {
+    const std::uint64_t row = slice * 64ULL + b;
+    if (row >= rows) {
+      break;
+    }
+    bool col_first = true;
+    for (std::size_t j = 0; j < in_pins.size(); ++j) {
+      if (!col_first) {
+        os << ',';
+      }
+      col_first = false;
+      os << ((((row >> j) & 1ULL) != 0ULL) ? '1' : '0');
+    }
+    for (std::size_t o = 0; o < nout; ++o) {
+      if (!col_first) {
+        os << ',';
+      }
+      col_first = false;
+      os << ((((slice_words[o] >> b) & 1ULL) != 0ULL) ? '1' : '0');
+    }
+    if (want_settle) {
+      os << ',' << settle_ps[row];
+    }
+    os << '\n';
+    if (!os) {
+      return core::Status::failure(core::StatusCode::kInternal);
+    }
+  }
+  return core::Status::success();
+}
+
+// (018) Sharded CSV streaming: the slice range tiles into kShardSlices
+// waves (tail wave possibly short); each wave evaluates through
+// eval_slices_parallel with private caller-owned scratch per worker
+// slot, then emits ascending through the shared row code above. The
+// streamed bytes match the serial loops row for row.
+core::Status write_truth_csv_sharded(Netlist &nl, std::uint64_t rows, const std::vector<PinRef> &in_pins,
+                                     const std::vector<PinRef> &out_pins, std::ostream &os,
+                                     const std::uint64_t *settle_ps, bool want_settle, std::uint32_t workers) {
+  const std::size_t nout = out_pins.size();
+  const std::uint64_t nwords = (rows + 63ULL) / 64ULL;
+  constexpr std::uint64_t kWave = wengine::logic::kShardSlices;
+  std::vector<std::uint64_t> wave_out(static_cast<std::size_t>(kWave) * (nout == 0 ? 1 : nout), 0);
+  std::vector<std::uint64_t> scratch(wengine::logic::slice_scratch_words(slot_count(nl), workers), 0);
+  for (std::uint64_t base = 0; base < nwords;) {
+    std::uint64_t wave_n = nwords - base;
+    if (wave_n > kWave) {
+      wave_n = kWave;
+    }
+    const std::size_t wave_words = static_cast<std::size_t>(wave_n) * nout;
+    const core::Status st = wengine::logic::eval_slices_parallel(nl, base, wave_n, std::span<std::uint64_t>(wave_out.data(), wave_words),
+        std::span<std::uint64_t>(scratch.data(), scratch.size()), workers);
+    if (!st.ok()) {
+      return st;
+    }
+    for (std::uint64_t i = 0; i < wave_n; ++i) {
+      const std::uint64_t *slice_words = wave_out.data() + static_cast<std::size_t>(i) * nout;
+      const core::Status est = emit_csv_slice_rows(os, base + i, slice_words, in_pins, nout, rows, settle_ps, want_settle);
+      if (!est.ok()) {
+        return est;
+      }
+    }
+    base += wave_n;
+  }
+  return core::Status::success();
+}
+} // namespace
+
+core::Status write_truth_csv(Netlist &nl, std::uint64_t rows, const std::vector<PinRef> &in_pins, const std::vector<PinRef> &out_pins, std::ostream &os, const std::uint64_t *settle_ps, std::uint32_t workers) {
   // (011) Word-loop entry guard (see eval_block_word): four-value nets
   // refuse loudly once, never per word.
   if (wengine::logic::shared_word_blocked(nl)) {
@@ -366,6 +441,9 @@ core::Status write_truth_csv(Netlist &nl, std::uint64_t rows, const std::vector<
     return core::Status::failure(core::StatusCode::kInternal);
   }
   const std::size_t nout = out_pins.size();
+  if (workers > 1) {
+    return write_truth_csv_sharded(nl, rows, in_pins, out_pins, os, settle_ps, want_settle, workers);
+  }
   // (017) Slice-blocked word eval: full batches share one traversal,
   // the tail stays on the single-slice path. Output bytes unchanged.
   constexpr std::size_t kBW = wengine::logic::kWordBatchWidth;
@@ -418,40 +496,93 @@ core::Status write_truth_csv(Netlist &nl, std::uint64_t rows, const std::vector<
     if (!st.ok()) {
       return st;
     }
-    for (std::uint64_t b = 0; b < 64; ++b) {
-      const std::uint64_t row = w * 64ULL + b;
-      if (row >= rows) {
-        break;
-      }
-      bool col_first = true;
-      for (std::size_t j = 0; j < in_pins.size(); ++j) {
-        if (!col_first) {
-          os << ',';
-        }
-        col_first = false;
-        os << ((((row >> j) & 1ULL) != 0ULL) ? '1' : '0');
-      }
-      for (std::size_t o = 0; o < nout; ++o) {
-        if (!col_first) {
-          os << ',';
-        }
-        col_first = false;
-        os << ((((words[o] >> b) & 1ULL) != 0ULL) ? '1' : '0');
-      }
-      if (want_settle) {
-        os << ',' << settle_ps[row];
-      }
-      os << '\n';
-      if (!os) {
-        return core::Status::failure(core::StatusCode::kInternal);
-      }
+    const core::Status est =
+        emit_csv_slice_rows(os, w, words.data(), in_pins, nout, rows, settle_ps, want_settle);
+    if (!est.ok()) {
+      return est;
     }
   }
   return core::Status::success();
 }
 
-core::Status write_truth_pretty(Netlist &nl, std::uint64_t rows, std::uint64_t total_rows, const std::vector<PinRef> &in_pins, const std::vector<PinRef> &out_pins,
-                                std::ostream &os, const std::uint64_t *settle_ps) {
+namespace {
+// (018) One evaluated 64-row slice in pretty row order: the single
+// emission spelling shared by the serial tail loop and the sharded
+// path, so terminal bytes cannot diverge between worker counts.
+core::Status emit_pretty_slice_rows(std::ostream &os, std::uint64_t slice, const std::uint64_t *slice_words,
+                                    const std::vector<std::size_t> &widths, std::size_t nin, std::size_t ncols,
+                                    std::uint64_t rows, const std::uint64_t *settle_ps, bool want_settle, std::size_t settle_width) {
+  for (std::uint64_t b = 0; b < 64; ++b) {
+    const std::uint64_t row = slice * 64ULL + b;
+    if (row >= rows) {
+      break;
+    }
+    for (std::size_t c = 0; c < ncols; ++c) {
+      if (c != 0) {
+        os << " | ";
+      }
+      const char bit = (c < nin) ? ((((row >> c) & 1ULL) != 0ULL) ? '1' : '0') : ((((slice_words[c - nin] >> b) & 1ULL) != 0ULL) ? '1' : '0');
+      const std::size_t width = widths[c];
+      const std::size_t left = (width - 1) / 2;
+      const std::size_t right = width - 1 - left;
+      os << std::string(left, ' ') << bit << std::string(right, ' ');
+    }
+    if (want_settle) {
+      std::uint64_t v = settle_ps[row];
+      std::size_t digits = 1;
+      for (std::uint64_t t = v; t >= 10; t /= 10) {
+        ++digits;
+      }
+      os << " | " << std::string(settle_width - digits, ' ') << v;
+    }
+    os << '\n';
+    if (!os) {
+      return core::Status::failure(core::StatusCode::kInternal);
+    }
+  }
+  return core::Status::success();
+}
+
+// (018) Sharded pretty streaming: same wave structure as the CSV
+// path, emitting through the shared pretty row code above.
+core::Status write_truth_pretty_sharded(Netlist &nl, std::uint64_t rows, const std::vector<PinRef> &in_pins,
+                                        const std::vector<PinRef> &out_pins, std::ostream &os,
+                                        const std::uint64_t *settle_ps, bool want_settle,
+                                        const std::vector<std::size_t> &widths, std::size_t settle_width,
+                                        std::uint32_t workers) {
+  const std::size_t nin = in_pins.size();
+  const std::size_t nout = out_pins.size();
+  const std::size_t ncols = nin + nout;
+  const std::uint64_t nwords = (rows + 63ULL) / 64ULL;
+  constexpr std::uint64_t kWave = wengine::logic::kShardSlices;
+  std::vector<std::uint64_t> wave_out(static_cast<std::size_t>(kWave) * (nout == 0 ? 1 : nout), 0);
+  std::vector<std::uint64_t> scratch(wengine::logic::slice_scratch_words(slot_count(nl), workers), 0);
+  for (std::uint64_t base = 0; base < nwords;) {
+    std::uint64_t wave_n = nwords - base;
+    if (wave_n > kWave) {
+      wave_n = kWave;
+    }
+    const std::size_t wave_words = static_cast<std::size_t>(wave_n) * nout;
+    const core::Status st = wengine::logic::eval_slices_parallel(
+        nl, base, wave_n, std::span<std::uint64_t>(wave_out.data(), wave_words),
+        std::span<std::uint64_t>(scratch.data(), scratch.size()), workers);
+    if (!st.ok()) {
+      return st;
+    }
+    for (std::uint64_t i = 0; i < wave_n; ++i) {
+      const std::uint64_t *slice_words = wave_out.data() + static_cast<std::size_t>(i) * nout;
+      const core::Status est = emit_pretty_slice_rows(os, base + i, slice_words, widths, nin, ncols, rows, settle_ps, want_settle, settle_width);
+      if (!est.ok()) {
+        return est;
+      }
+    }
+    base += wave_n;
+  }
+  return core::Status::success();
+}
+} // namespace
+
+core::Status write_truth_pretty(Netlist &nl, std::uint64_t rows, std::uint64_t total_rows, const std::vector<PinRef> &in_pins, const std::vector<PinRef> &out_pins, std::ostream &os, const std::uint64_t *settle_ps, std::uint32_t workers) {
   // (011) Word-loop entry guard (see eval_block_word): four-value nets
   // refuse loudly once, never per word.
   if (wengine::logic::shared_word_blocked(nl)) {
@@ -524,86 +655,70 @@ core::Status write_truth_pretty(Netlist &nl, std::uint64_t rows, std::uint64_t t
   if (!os) {
     return core::Status::failure(core::StatusCode::kInternal);
   }
-  // (017) Slice-blocked word eval: full batches share one traversal,
-  // the tail stays on the single-slice path. Output bytes unchanged.
-  constexpr std::size_t kBW = wengine::logic::kWordBatchWidth;
-  const std::uint64_t nwords = (rows + 63ULL) / 64ULL;
-  const std::uint64_t nbatches = nwords / static_cast<std::uint64_t>(kBW);
-  std::vector<std::uint64_t> scratch(slot_count(nl) * kBW, 0);
-  std::vector<std::uint64_t> words(nout == 0 ? kBW : nout * kBW, 0);
-  const std::span<std::uint64_t> scratch_span{scratch.data(), scratch.size()};
-  for (std::uint64_t b = 0; b < nbatches; ++b) {
-    const std::uint64_t base = b * static_cast<std::uint64_t>(kBW);
-    std::span<std::uint64_t> out_span = nout == 0 ? std::span<std::uint64_t>{} : std::span<std::uint64_t>{words.data(), nout * kBW};
-    const core::Status st = wengine::logic::eval_block_words(nl, base, scratch_span, out_span);
-    if (!st.ok()) {
-      return st;
+  if (workers > 1) {
+    // Sharded path emits through the shared row code above, then
+    // falls through to the shared truncation footer below — the
+    // streamed bytes match the serial path exactly.
+    const core::Status sharded = write_truth_pretty_sharded(nl, rows, in_pins, out_pins, os, settle_ps, want_settle, widths, settle_width, workers);
+    if (!sharded.ok()) {
+      return sharded;
     }
-    for (std::size_t w = 0; w < kBW; ++w) {
-      for (std::uint64_t bl = 0; bl < 64; ++bl) {
-        const std::uint64_t row = (base + static_cast<std::uint64_t>(w)) * 64ULL + bl;
-        if (row >= rows) {
-          break;
-        }
-        for (std::size_t c = 0; c < ncols; ++c) {
-          if (c != 0) {
-            os << " | ";
+  } else {
+    // (017) Slice-blocked word eval: full batches share one traversal,
+    // the tail stays on the single-slice path. Output bytes unchanged.
+    constexpr std::size_t kBW = wengine::logic::kWordBatchWidth;
+    const std::uint64_t nwords = (rows + 63ULL) / 64ULL;
+    const std::uint64_t nbatches = nwords / static_cast<std::uint64_t>(kBW);
+    std::vector<std::uint64_t> scratch(slot_count(nl) * kBW, 0);
+    std::vector<std::uint64_t> words(nout == 0 ? kBW : nout * kBW, 0);
+    const std::span<std::uint64_t> scratch_span{scratch.data(), scratch.size()};
+    for (std::uint64_t b = 0; b < nbatches; ++b) {
+      const std::uint64_t base = b * static_cast<std::uint64_t>(kBW);
+      std::span<std::uint64_t> out_span = nout == 0 ? std::span<std::uint64_t>{} : std::span<std::uint64_t>{words.data(), nout * kBW};
+      const core::Status st = wengine::logic::eval_block_words(nl, base, scratch_span, out_span);
+      if (!st.ok()) {
+        return st;
+      }
+      for (std::size_t w = 0; w < kBW; ++w) {
+        for (std::uint64_t bl = 0; bl < 64; ++bl) {
+          const std::uint64_t row = (base + static_cast<std::uint64_t>(w)) * 64ULL + bl;
+          if (row >= rows) {
+            break;
           }
-          const char bit = (c < nin) ? ((((row >> c) & 1ULL) != 0ULL) ? '1' : '0')
-                                     : ((((words[(c - nin) * kBW + w] >> bl) & 1ULL) != 0ULL) ? '1' : '0');
-          const std::size_t width = widths[c];
-          const std::size_t left = (width - 1) / 2;
-          const std::size_t right = width - 1 - left;
-          os << std::string(left, ' ') << bit << std::string(right, ' ');
-        }
-        if (want_settle) {
-          std::uint64_t v = settle_ps[row];
-          std::size_t digits = 1;
-          for (std::uint64_t t = v; t >= 10; t /= 10) {
-            ++digits;
+          for (std::size_t c = 0; c < ncols; ++c) {
+            if (c != 0) {
+              os << " | ";
+            }
+            const char bit = (c < nin) ? ((((row >> c) & 1ULL) != 0ULL) ? '1' : '0') : ((((words[(c - nin) * kBW + w] >> bl) & 1ULL) != 0ULL) ? '1' : '0');
+            const std::size_t width = widths[c];
+            const std::size_t left = (width - 1) / 2;
+            const std::size_t right = width - 1 - left;
+            os << std::string(left, ' ') << bit << std::string(right, ' ');
           }
-          os << " | " << std::string(settle_width - digits, ' ') << v;
-        }
-        os << '\n';
-        if (!os) {
-          return core::Status::failure(core::StatusCode::kInternal);
+          if (want_settle) {
+            std::uint64_t v = settle_ps[row];
+            std::size_t digits = 1;
+            for (std::uint64_t t = v; t >= 10; t /= 10) {
+              ++digits;
+            }
+            os << " | " << std::string(settle_width - digits, ' ') << v;
+          }
+          os << '\n';
+          if (!os) {
+            return core::Status::failure(core::StatusCode::kInternal);
+          }
         }
       }
     }
-  }
-  for (std::uint64_t w = nbatches * static_cast<std::uint64_t>(kBW); w < nwords; ++w) {
-    std::span<std::uint64_t> out_span = nout == 0 ? std::span<std::uint64_t>{} : std::span<std::uint64_t>{words.data(), nout};
-    const core::Status st = wengine::logic::eval_block_word(nl, w, scratch_span, out_span);
-    if (!st.ok()) {
-      return st;
-    }
-    for (std::uint64_t b = 0; b < 64; ++b) {
-      const std::uint64_t row = w * 64ULL + b;
-      if (row >= rows) {
-        break;
+    for (std::uint64_t w = nbatches * static_cast<std::uint64_t>(kBW); w < nwords; ++w) {
+      std::span<std::uint64_t> out_span = nout == 0 ? std::span<std::uint64_t>{} : std::span<std::uint64_t>{words.data(), nout};
+      const core::Status st = wengine::logic::eval_block_word(nl, w, scratch_span, out_span);
+      if (!st.ok()) {
+        return st;
       }
-      for (std::size_t c = 0; c < ncols; ++c) {
-        if (c != 0) {
-          os << " | ";
-        }
-        const char bit = (c < nin) ? ((((row >> c) & 1ULL) != 0ULL) ? '1' : '0')
-                                   : ((((words[c - nin] >> b) & 1ULL) != 0ULL) ? '1' : '0');
-        const std::size_t width = widths[c];
-        const std::size_t left = (width - 1) / 2;
-        const std::size_t right = width - 1 - left;
-        os << std::string(left, ' ') << bit << std::string(right, ' ');
-      }
-      if (want_settle) {
-        std::uint64_t v = settle_ps[row];
-        std::size_t digits = 1;
-        for (std::uint64_t t = v; t >= 10; t /= 10) {
-          ++digits;
-        }
-        os << " | " << std::string(settle_width - digits, ' ') << v;
-      }
-      os << '\n';
-      if (!os) {
-        return core::Status::failure(core::StatusCode::kInternal);
+      const core::Status est = emit_pretty_slice_rows(os, w, words.data(), widths, nin, ncols, rows, settle_ps, want_settle, settle_width);
+      if (!est.ok()) {
+        return est;
       }
     }
   }

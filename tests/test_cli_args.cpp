@@ -1052,6 +1052,17 @@ void test_logic_verbs() {
   }
   assert(run("logic truth extra").first == 2);
   assert(run("logic truth --limit 0").first == 2);
+  // 018: --workers is opt-in sharded streaming; bad values are usage
+  // errors, enabled runs are byte-identical to the default stream.
+  assert(run("logic truth --workers 0").first == 2);
+  assert(run("logic truth --workers abc").first == 2);
+  {
+    auto [rc_default, s_default] = run("logic truth");
+    assert(rc_default == 0);
+    auto [rc_w, s_w] = run("logic truth --workers 8");
+    assert(rc_w == 0);
+    assert(s_w == s_default);
+  }
   {
     const std::string csv = "/tmp/opencode/logic_truth_test.csv";
     std::remove(csv.c_str());
@@ -1062,6 +1073,19 @@ void test_logic_verbs() {
     assert(content.find("AND1.1,AND1.2,NOT1.Y\n") == 0);
     assert(content.find("\n1,1,0\n") != std::string::npos);
     std::remove(csv.c_str());
+  }
+  {
+    // 018: --workers CSV bytes match the default stream exactly.
+    const std::string csv = "/tmp/opencode/logic_truth_workers.csv";
+    const std::string csv_ref = "/tmp/opencode/logic_truth_workers_ref.csv";
+    std::remove(csv.c_str());
+    std::remove(csv_ref.c_str());
+    assert(run(std::string("logic truth --csv ") + csv_ref).first == 0);
+    auto [rc, s] = run(std::string("logic truth --csv ") + csv + " --workers 8");
+    assert(rc == 0);
+    assert(read_file(csv) == read_file(csv_ref));
+    std::remove(csv.c_str());
+    std::remove(csv_ref.c_str());
   }
   {
     assert(run("logic reset").first == 0);
@@ -1721,6 +1745,9 @@ void test_logic_verbs() {
   assert(run("logic export --schema /tmp/opencode/a.yaml").first == 2);
   assert(run("logic export --truth /tmp/opencode/a.csv --schema /tmp/opencode/a.yaml --bmp /tmp/opencode/a.txt")
              .first == 2); // --bmp needs .bmp
+  // 018: bad worker counts are usage errors (checked before any export work).
+  assert(run("logic export --truth /tmp/opencode/a.csv --schema /tmp/opencode/a.yaml --workers 0").first == 2);
+  assert(run("logic export --truth /tmp/opencode/a.csv --schema /tmp/opencode/a.yaml --workers abc").first == 2);
 
   // help/back leftovers + stray discipline.
   {
@@ -1825,6 +1852,11 @@ void test_logic_completion() {
   assert(has(complete_line("logic solve --", 14, all), "--with-delays"));
   assert(has(complete_line("logic step --", 13, all), "--with-delays"));
   assert(has(complete_line("logic truth --", 14, all), "--with-delays"));
+
+  // 018: opt-in worker flag completes on the truth/export verbs.
+  assert(has(complete_line("logic truth --", 14, all), "--workers"));
+  assert(has(complete_line("logic export --", 15, all), "--workers"));
+  assert(complete_line("logic truth --workers ", 22, all).empty());
 
   // 011: shared-net vocabulary — verb + option completion, then the
   // opt-in gate through the session verbs (same refusals as the engine

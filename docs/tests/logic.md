@@ -159,6 +159,51 @@ ctest --test-dir build -R logic_word_batch
 (+ the Delta 017 before/after record); scale instantiation lives in
 `test_logic_scale`.
 
+## test_logic_parallel
+
+**What it checks**: parallel-vs-serial agreement under worker counts
+1/2/3/4/8 (018): scalar `solve_parallel` vs `solve` (sampled vectors,
+full enumeration on small nets, repeat determinism, contention-diag
+parity) and `eval_block_word(s)_parallel` vs the frozen entries (every
+slice/word `==`, batch-lane agreement, tail-batch refusal) — across
+all 8 combinational kinds, fan-in 1..8, tied inputs, ignored dangling
+inputs, partial-word counts, sequential fallthrough, deep chains,
+wide team-forcing levels, and degenerate nets; plus sharded
+enumeration (`eval_slices_parallel` vs the serial stream on exact
+waves, tail waves, straddling ranges, partial-word and unbounded
+spot slices — every row `==` in order, repeats `==`) and
+refusal-verdict parity (`workers == 0`, absurd counts idle, shared
+≥2 attachments, live `kTbuf`, out-of-range/overflowing ranges,
+undersized scratch/output, degenerate nets — parallel and serial
+refuse with the identical code). Level-range cuts and the
+Kahn-order monotonicity assumption are pinned standalone.
+
+**Purpose**: the thread team shares one level across workers with a
+join per level (and shards share slices wave by wave) — this binary
+is the behavior pin proving the sharing changes nothing but wall
+time.
+
+**Guards against**: level-slicing errors (dropped/duplicated gates),
+cross-level races, per-gate spelling drift between serial and team
+walks, emission-order divergence in sharded streaming, masking and
+range-rule divergence, guard/arity regressions, and silent semantic
+change smuggled inside a performance feature.
+
+**How to run**:
+
+```sh
+ctest --test-dir build -R logic_parallel
+./build/test_logic_parallel
+```
+
+**Prerequisites**: standard build only (system threads library; no
+third-party dependency).
+
+**Boundaries**: frozen serial behavior lives in `test_logic`;
+batch-vs-single parity lives in `test_logic_word_batch`; measured
+per-gate curves live in `bench_logic` (+ the Delta 018 before/after
+record); scale instantiation lives in `test_logic_scale`.
+
 ## test_logic_input_resolution
 
 **What it checks**: InputResolution seam properties — one span assembly

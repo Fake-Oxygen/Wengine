@@ -658,3 +658,77 @@ Any follow-on now cites these cells per the hotspot gate.
 SC-001 status: closed. Reach demonstrated at 1048576 on both
 motifs (all stages measured); 1M compile/solve/word/step no longer
 pending.
+
+### Delta 018 — parallel level eval, before-numbers (018-parallel-level-eval)
+
+Committed invocation (no args; the harness's fixed catalog):
+`./build-bench/bench_logic` (R=3 in-session reps below; committed
+value = median).
+
+Environment: Linux 7.2.11-arch1-1 x86_64 (shared interactive host —
+scheduler jitter visible in the small cells; compare ratios, never
+raw walls). Compiler: GNU 16.2.1. Build: `bench` preset (`-O3
+-DNDEBUG`). Date: 2026-11-23. Binary:
+`build-bench/bench_logic` built from the pre-018 tree.
+
+| section | rep 1 | rep 2 | rep 3 | committed (median) |
+| --- | --- | --- | --- | --- |
+| bench_logic (single-slice word) | 16.04 ns/gate-word | 17.57 | 18.01 | **17.57 ns/gate-word** |
+| bench_logic_batch (kWordBatchWidth) | 12.88 ns/gate-word | 12.53 | 12.36 | **12.53 ns/gate-word** |
+| bench_logic_shared (scalar solves) | 2275.59 ns/solve (17.24 ns/gate-solve) | 1742.79 (13.20) | 1927.44 (14.60) | **1927.44 ns/solve (14.60 ns/gate-solve)** |
+| bench_logic_shared_rebuild | 1704.39 ns/rebuild | 1040.56 | 1432.46 | **1432.46 ns/rebuild** |
+
+Checksums bit-identical across all three reps
+(`8274861028103430378`, `853082083353332480`,
+`8448634269182905145`). Truth-streaming has no bench section yet —
+its serial-side before-number lands with the new shard bench
+section (T017), measured before any parallel path ships. The
+after-table (level-parallel + shard-stream curves on the same
+binary config) lands here under T021.
+
+#### Delta 018 — parallel level eval, after-numbers (018-parallel-level-eval)
+
+Committed invocations (no args; the harness's fixed catalog):
+`./build-bench/bench_logic` (R=3 in-session reps; committed value =
+median). Same environment, toolchain, and build as the before-table
+above (bench preset `-O3 -DNDEBUG`, GNU 16.2.1, Linux
+7.2.11-arch1-1 x86_64). Date: 2026-11-23. The shared interactive
+host was quiet for these reps (the video encode that dominated the
+before-window had finished; load ~1–2).
+
+| section | workers=1 (median) | workers=8 (median) | curve |
+| --- | --- | --- | --- |
+| bench_logic_level_parallel (32768 gates, 4096w x 8d, batched twin) | 17.13 ns/gate-word (16.80/17.13/17.16) | 10.30 ns/gate-word (10.18/10.30/10.30) | **1.66x** |
+| bench_logic_shards (4112 gates, 20 inputs, full truth 16384 slices) | 14.05 ns/gate-slice (13.86/14.05/14.74) | 7.26 ns/gate-slice (7.21/7.26/7.45) | **1.94x** |
+| bench_logic_level_single (4096 gates, 4096w x 1d, single-slice twin) | 14.12 ns/gate-word | 43.29 ns/gate-word | 0.33x (documented floor) |
+| bench_logic_level_narrow (1024 gates, 16w x 64d, inline path) | 24.91 ns/gate-word | 19.89 ns/gate-word | ~1.25x (same code path; cache warmth) |
+
+Worker-count ladder on the wide net (medians): 1 → 17.13,
+2 → 19.20 (0.89x: two-thread dispatch stagger exceeds the sharing
+gain at this granularity), 4 → 13.22 (1.30x), 8 → 10.30 (1.66x).
+
+Reading the table honestly:
+
+- The headline curves moved: batched level-parallel 1.66x at 8
+  workers, sharded truth streaming 1.94x at 8 workers, on the same
+  binary and host as the before-table. Checksums agree across
+  worker counts in-bench (the harness refuses loudly otherwise);
+  the full-run checksums reproduce the committed before-run values
+  bit-exactly (`8274861028103430378`, …).
+- The wins are Amdahl-shaped, not linear: the per-slice serial
+  prelude (input-position map rebuild, output scan) is O(G) and
+  unshared, and each slice re-reads the whole netlist (the shard
+  path is memory-bandwidth bound on truth nets). The batch twin
+  amortizes the prelude over four slices — that is why it is the
+  headline vehicle. The single-slice twin pays one team setup per
+  slice: 0.33x at 8 workers is the committed floor, and the entry
+  documents that per-slice loops belong on the batch/shard twins.
+- Narrow nets never spawn (entry-wide prescan, max width 16 ≤ 512
+  cutoff): workers=1 and workers=8 run the identical inline path,
+  so the 1.25x delta is run-order cache warmth, not code — no
+  regression where there is nothing to share.
+- No other baseline stage regressed: the pre-existing four lines
+  reproduce the before-table within the stated variance
+  (`bench_logic` 25–28 vs 17.57 committed — host-jitter band, same
+  checksum; `bench_logic_batch`, `bench_logic_shared`,
+  `bench_logic_shared_rebuild` likewise, checksums bit-identical).

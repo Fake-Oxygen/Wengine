@@ -252,6 +252,454 @@ int main(int argc, char **argv) {
               << " ns/gate-word (checksum=" << bchecksum << ")\n";
   }
 
+  // (018) Level-parallel word eval: the same wide-level construction
+  // shared across workers. The batched twin amortizes the per-slice
+  // serial prelude (input-position map, output scan) over four
+  // slices, so the team walk dominates and the win shows; the
+  // single-slice section below documents the Amdahl floor of the
+  // same sharing. Serial side (workers=1) runs the frozen body
+  // through the twin; team sides share each level with a rendezvous
+  // per level. Checksums must agree (parity in-bench), else the run
+  // fails loudly. Committed invocation pins workers=8 (argv[4]
+  // overrides); the before/after record lives in
+  // docs/benchmarks/logic-scale.md (Delta 018).
+  {
+    constexpr std::size_t kPW = 4096;
+    constexpr std::size_t kPD = 8;
+    constexpr std::uint64_t kPBatches = 500;
+    constexpr std::size_t kPBW = wengine::logic::kWordBatchWidth;
+    std::uint32_t workers_hi = 8;
+    if (argc > 4) {
+      workers_hi = static_cast<std::uint32_t>(std::strtoull(argv[4], nullptr, 10));
+      if (workers_hi == 0) {
+        workers_hi = 8;
+      }
+    }
+    const std::uint32_t sweep[] = {1, 2, 4, workers_hi};
+    Netlist pnl;
+    std::vector<Slot> player_base;
+    player_base.reserve(kPD);
+    bool psetup_ok = true;
+    for (std::size_t d = 0; d < kPD && psetup_ok; ++d) {
+      player_base.push_back(pnl.live_count);
+      for (std::size_t c = 0; c < kPW; ++c) {
+        const GateKind kind = static_cast<GateKind>(xorshift(rng) % 8);
+        std::uint8_t fanin = 1;
+        if (kind != GateKind::kNot && kind != GateKind::kBuf) {
+          fanin = static_cast<std::uint8_t>(2 + (xorshift(rng) % 7));
+        }
+        auto added = add_gate(pnl, kind, fanin);
+        if (!added.ok()) {
+          psetup_ok = false;
+          break;
+        }
+        const Slot cur = added.value;
+        if (d == 0) {
+          continue;
+        }
+        const Slot prev = player_base[d - 1];
+        const std::size_t off = static_cast<std::size_t>(xorshift(rng)) % kPW;
+        for (std::uint8_t i = 0; i < fanin; ++i) {
+          const Slot drv = prev + static_cast<Slot>((c + static_cast<std::size_t>(i) + off) % kPW);
+          if (!wire(pnl, drv, cur, i).ok()) {
+            psetup_ok = false;
+            break;
+          }
+        }
+      }
+    }
+    const std::size_t pgates = static_cast<std::size_t>(pnl.live_count);
+    const std::size_t p_out = block_output_count(pnl);
+    if (!psetup_ok || !wengine::logic::topo::compile(pnl, wengine::logic::EdgeFilter::kAll).ok() ||
+        wengine::logic::shared_word_blocked(pnl)) {
+      std::cout << "bench_logic_level_parallel: setup failed\n";
+      return 1;
+    }
+    // Unbounded slice space (layer-0 fan-in sum is far past 31 block
+    // inputs), so every timed batch is accepted — no wrap needed.
+    std::vector<std::uint64_t> pscratch(slot_count(pnl) * kPBW, 0);
+    std::vector<std::uint64_t> pout(p_out == 0 ? kPBW : p_out * kPBW, 0);
+    std::span<std::uint64_t> pscratch_span(pscratch.data(), pscratch.size());
+    std::span<std::uint64_t> pout_span(pout.data(), p_out * kPBW);
+    if (!eval_block_words_parallel(pnl, 0, pscratch_span, pout_span, 1).ok()) {
+      std::cout << "bench_logic_level_parallel: setup failed (eval)\n";
+      return 1;
+    }
+    std::uint64_t ref_raw = 0;
+    bool have_ref = false;
+    for (std::size_t k = 0; k < 4; ++k) {
+      const std::uint32_t w = sweep[k];
+      bool dup = false;
+      for (std::size_t j = 0; j < k; ++j) {
+        if (sweep[j] == w) {
+          dup = true;
+          break;
+        }
+      }
+      if (dup) {
+        continue; // dedupe when the override collides with the ladder
+      }
+      auto t0 = std::chrono::high_resolution_clock::now();
+      for (std::uint64_t b = 0; b < kPBatches; ++b) {
+        const auto ste = eval_block_words_parallel(pnl, b * static_cast<std::uint64_t>(kPBW), pscratch_span,
+                                                   pout_span, w);
+        if (!ste.ok()) {
+          std::cout << "bench_logic_level_parallel: run failed\n";
+          return 1;
+        }
+      }
+      auto t1 = std::chrono::high_resolution_clock::now();
+      std::uint64_t csum = 0;
+      for (std::size_t i = 0; i < p_out * kPBW; ++i) {
+        csum ^= pout[i] + static_cast<std::uint64_t>(w);
+        csum += pout[i] * 0x9E3779B97F4A7C15ULL;
+      }
+      csum ^= static_cast<std::uint64_t>(pgates) * 0xBF58476D1CE4E5B9ULL;
+      // Parity in-bench: every worker count ends on the same final
+      // batch, so the unmixed folds must agree (the +w fold above
+      // only separates the printed lines).
+      std::uint64_t raw = 0;
+      for (std::size_t i = 0; i < p_out * kPBW; ++i) {
+        raw ^= pout[i];
+        raw += pout[i] * 0x9E3779B97F4A7C15ULL;
+      }
+      if (!have_ref) {
+        ref_raw = raw;
+        have_ref = true;
+      } else if (raw != ref_raw) {
+        std::cout << "bench_logic_level_parallel: parity failed at workers=" << w << "\n";
+        return 1;
+      }
+      do_not_optimize(csum);
+      const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+      const double gate_words =
+          static_cast<double>(pgates) * static_cast<double>(kPBatches * static_cast<std::uint64_t>(kPBW));
+      std::cout << "bench_logic_level_parallel: " << pgates << " gates (" << kPW << "w x " << kPD
+                << "d) x " << (kPBatches * static_cast<std::uint64_t>(kPBW)) << " words, workers=" << w << ", "
+                << static_cast<double>(ns) / gate_words << " ns/gate-word (checksum=" << csum << ")\n";
+    }
+  }
+
+  // (018) Single-slice floor: the same wide net through the
+  // single-slice twin. The per-slice serial prelude (position map,
+  // output scan) is O(G) and unshared, so Amdahl caps this spelling
+  // near ~1.5x — the committed floor note, not the headline.
+  {
+    constexpr std::uint64_t kSSlices = 500;
+    std::uint32_t sworkers_hi = 8;
+    if (argc > 4) {
+      sworkers_hi = static_cast<std::uint32_t>(std::strtoull(argv[4], nullptr, 10));
+      if (sworkers_hi == 0) {
+        sworkers_hi = 8;
+      }
+    }
+    Netlist snl;
+    for (std::size_t c = 0; c < 4096; ++c) {
+      if (!add_gate(snl, GateKind::kAnd, 2).ok()) {
+        std::cout << "bench_logic_level_single: setup failed\n";
+        return 1;
+      }
+    }
+    const std::size_t sgates = static_cast<std::size_t>(snl.live_count);
+    const std::size_t s_out = block_output_count(snl);
+    if (!wengine::logic::topo::compile(snl, wengine::logic::EdgeFilter::kAll).ok()) {
+      std::cout << "bench_logic_level_single: setup failed (compile)\n";
+      return 1;
+    }
+    std::vector<std::uint64_t> sscratch(slot_count(snl), 0);
+    std::vector<std::uint64_t> sout(s_out == 0 ? 1 : s_out, 0);
+    std::span<std::uint64_t> sout_span(sout.data(), s_out);
+    if (!eval_block_word_parallel(snl, 0, std::span<std::uint64_t>(sscratch.data(), sscratch.size()),
+                                  sout_span, 1)
+             .ok()) {
+      std::cout << "bench_logic_level_single: setup failed (eval)\n";
+      return 1;
+    }
+    const std::uint32_t ssweep[] = {1, sworkers_hi};
+    bool sran_one = false;
+    for (std::uint32_t w : ssweep) {
+      if (w == 1) {
+        if (sran_one) {
+          continue; // dedupe when the override is 1
+        }
+        sran_one = true;
+      }
+      auto t0 = std::chrono::high_resolution_clock::now();
+      for (std::uint64_t s = 0; s < kSSlices; ++s) {
+        const auto ste = eval_block_word_parallel(snl, s,
+                                                 std::span<std::uint64_t>(sscratch.data(), sscratch.size()),
+                                                 sout_span, w);
+        if (!ste.ok()) {
+          std::cout << "bench_logic_level_single: run failed\n";
+          return 1;
+        }
+      }
+      auto t1 = std::chrono::high_resolution_clock::now();
+      std::uint64_t csum = 0;
+      for (std::size_t i = 0; i < s_out; ++i) {
+        csum ^= sout[i] + static_cast<std::uint64_t>(w);
+        csum += sout[i] * 0x9E3779B97F4A7C15ULL;
+      }
+      csum ^= static_cast<std::uint64_t>(sgates) * 0xBF58476D1CE4E5B9ULL;
+      do_not_optimize(csum);
+      const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+      const double gate_words = static_cast<double>(sgates) * static_cast<double>(kSSlices);
+      std::cout << "bench_logic_level_single: " << sgates << " gates (4096w x 1d) x " << kSSlices
+                << " words, workers=" << w << ", " << static_cast<double>(ns) / gate_words
+                << " ns/gate-word (checksum=" << csum << ")\n";
+    }
+  }
+
+  // (018) Narrow-level control: 16-wide x 64-deep layered net (every
+  // level below the inline cutoff) at 1 and N workers. Expect the
+  // ratio to sit at ~1x: no wakeup, no regression where there is
+  // nothing to share.
+  {
+    constexpr std::size_t kNW = 16;
+    constexpr std::size_t kND = 64;
+    constexpr std::uint64_t kNSlices = 20000;
+    std::uint32_t nworkers_hi = 8;
+    if (argc > 4) {
+      nworkers_hi = static_cast<std::uint32_t>(std::strtoull(argv[4], nullptr, 10));
+      if (nworkers_hi == 0) {
+        nworkers_hi = 8;
+      }
+    }
+    Netlist nnl;
+    std::vector<Slot> nlayer_base;
+    nlayer_base.reserve(kND);
+    bool nsetup_ok = true;
+    for (std::size_t d = 0; d < kND && nsetup_ok; ++d) {
+      nlayer_base.push_back(nnl.live_count);
+      for (std::size_t c = 0; c < kNW; ++c) {
+        const GateKind kind = static_cast<GateKind>(xorshift(rng) % 8);
+        std::uint8_t fanin = 1;
+        if (kind != GateKind::kNot && kind != GateKind::kBuf) {
+          fanin = static_cast<std::uint8_t>(2 + (xorshift(rng) % 7));
+        }
+        auto added = add_gate(nnl, kind, fanin);
+        if (!added.ok()) {
+          nsetup_ok = false;
+          break;
+        }
+        const Slot cur = added.value;
+        if (d == 0) {
+          continue;
+        }
+        const Slot prev = nlayer_base[d - 1];
+        const std::size_t off = static_cast<std::size_t>(xorshift(rng)) % kNW;
+        for (std::uint8_t i = 0; i < fanin; ++i) {
+          const Slot drv = prev + static_cast<Slot>((c + static_cast<std::size_t>(i) + off) % kNW);
+          if (!wire(nnl, drv, cur, i).ok()) {
+            nsetup_ok = false;
+            break;
+          }
+        }
+      }
+    }
+    const std::size_t ngates = static_cast<std::size_t>(nnl.live_count);
+    const std::size_t n_out = block_output_count(nnl);
+    if (!nsetup_ok || !wengine::logic::topo::compile(nnl, wengine::logic::EdgeFilter::kAll).ok() ||
+        wengine::logic::shared_word_blocked(nnl)) {
+      std::cout << "bench_logic_level_narrow: setup failed\n";
+      return 1;
+    }
+    if (block_input_count(nnl) < 31) {
+      // The opaque draw must leave an unbounded slice space (the timed
+      // loop has no wrap); a small draw fails loudly, never silently.
+      std::cout << "bench_logic_level_narrow: setup failed (small draw)\n";
+      return 1;
+    }
+    std::vector<std::uint64_t> nscratch(slot_count(nnl), 0);
+    std::vector<std::uint64_t> nout(n_out == 0 ? 1 : n_out, 0);
+    std::span<std::uint64_t> nout_span(nout.data(), n_out);
+    if (!eval_block_word_parallel(nnl, 0, std::span<std::uint64_t>(nscratch.data(), nscratch.size()),
+                                  nout_span, 1)
+             .ok()) {
+      std::cout << "bench_logic_level_narrow: setup failed (eval)\n";
+      return 1;
+    }
+    const std::uint32_t nsweep[] = {1, nworkers_hi};
+    std::uint64_t nref_raw = 0;
+    bool nhave_ref = false;
+    bool nran_one = false;
+    for (std::uint32_t w : nsweep) {
+      if (w == 1) {
+        if (nran_one) {
+          continue; // dedupe when the override is 1
+        }
+        nran_one = true;
+      }
+      auto t0 = std::chrono::high_resolution_clock::now();
+      for (std::uint64_t s = 0; s < kNSlices; ++s) {
+        const auto ste = eval_block_word_parallel(nnl, s,
+                                                 std::span<std::uint64_t>(nscratch.data(), nscratch.size()),
+                                                 nout_span, w);
+        if (!ste.ok()) {
+          std::cout << "bench_logic_level_narrow: run failed\n";
+          return 1;
+        }
+      }
+      auto t1 = std::chrono::high_resolution_clock::now();
+      std::uint64_t csum = 0;
+      std::uint64_t nraw = 0;
+      for (std::size_t i = 0; i < n_out; ++i) {
+        csum ^= nout[i] + static_cast<std::uint64_t>(w);
+        csum += nout[i] * 0x9E3779B97F4A7C15ULL;
+        nraw ^= nout[i];
+        nraw += nout[i] * 0x9E3779B97F4A7C15ULL;
+      }
+      if (!nhave_ref) {
+        nref_raw = nraw;
+        nhave_ref = true;
+      } else if (nraw != nref_raw) {
+        std::cout << "bench_logic_level_narrow: parity failed at workers=" << w << "\n";
+        return 1;
+      }
+      csum ^= static_cast<std::uint64_t>(ngates) * 0xBF58476D1CE4E5B9ULL;
+      do_not_optimize(csum);
+      const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+      const double gate_words = static_cast<double>(ngates) * static_cast<double>(kNSlices);
+      std::cout << "bench_logic_level_narrow: " << ngates << " gates (" << kNW << "w x " << kND
+                << "d) x " << kNSlices << " words, workers=" << w << ", "
+                << static_cast<double>(ns) / gate_words << " ns/gate-word (checksum=" << csum << ")\n";
+    }
+  }
+
+  // (018) Sharded truth streaming: a 20-input net enumerated end to
+  // end (16384 slices) through eval_slices_parallel waves of
+  // kShardSlices, one team per wave with private caller-owned
+  // scratch per slot. Serial side (workers=1) loops the frozen entry
+  // per slice — the before curve on the same binary. Checksums must
+  // agree across worker counts (parity in-bench), else the run fails
+  // loudly. Committed invocation pins workers=8 (argv[4] overrides).
+  {
+    std::uint32_t sworkers_hi = 8;
+    if (argc > 4) {
+      sworkers_hi = static_cast<std::uint32_t>(std::strtoull(argv[4], nullptr, 10));
+      if (sworkers_hi == 0) {
+        sworkers_hi = 8;
+      }
+    }
+    Netlist tnl;
+    constexpr std::size_t kTInputs = 20;
+    constexpr std::size_t kTLevel1 = 2048;
+    std::vector<Slot> drivers;
+    drivers.reserve(kTInputs);
+    bool tsetup_ok = true;
+    for (std::size_t c = 0; c < kTInputs && tsetup_ok; ++c) {
+      auto added = add_gate(tnl, GateKind::kBuf, 1);
+      if (!added.ok()) {
+        tsetup_ok = false;
+      } else {
+        drivers.push_back(added.value);
+      }
+    }
+    std::vector<Slot> level;
+    level.reserve(kTLevel1);
+    for (std::size_t c = 0; c < kTLevel1 && tsetup_ok; ++c) {
+      auto added = add_gate(tnl, GateKind::kAnd, 2);
+      if (!added.ok()) {
+        tsetup_ok = false;
+        break;
+      }
+      const Slot cur = added.value;
+      const std::size_t off = static_cast<std::size_t>(xorshift(rng)) % kTInputs;
+      if (!wire(tnl, drivers[(c + off) % kTInputs], cur, 0).ok() ||
+          !wire(tnl, drivers[(c + 1 + off) % kTInputs], cur, 1).ok()) {
+        tsetup_ok = false;
+        break;
+      }
+      level.push_back(cur);
+    }
+    // Converge to four live outputs (halving tree, opaque pairing).
+    while (level.size() > 4 && tsetup_ok) {
+      std::vector<Slot> next;
+      next.reserve(level.size() / 2);
+      for (std::size_t c = 0; c + 1 < level.size() && tsetup_ok; c += 2) {
+        auto added = add_gate(tnl, GateKind::kAnd, 2);
+        if (!added.ok()) {
+          tsetup_ok = false;
+          break;
+        }
+        const Slot cur = added.value;
+        const std::size_t j = c + static_cast<std::size_t>(xorshift(rng)) % 2;
+        if (!wire(tnl, level[j % level.size()], cur, 0).ok() ||
+            !wire(tnl, level[(c + 1) % level.size()], cur, 1).ok()) {
+          tsetup_ok = false;
+          break;
+        }
+        next.push_back(cur);
+      }
+      level = next;
+    }
+    const std::size_t tgates = static_cast<std::size_t>(tnl.live_count);
+    const std::size_t t_in = block_input_count(tnl);
+    const std::size_t t_out = block_output_count(tnl);
+    if (!tsetup_ok || t_in != kTInputs || t_out == 0 ||
+        !wengine::logic::topo::compile(tnl, wengine::logic::EdgeFilter::kAll).ok() ||
+        wengine::logic::shared_word_blocked(tnl) || wengine::logic::has_buffer_gates(tnl)) {
+      std::cout << "bench_logic_shards: setup failed\n";
+      return 1;
+    }
+    const std::uint64_t tslices = static_cast<std::uint64_t>(bit_words_for_inputs(t_in));
+    if (tslices == 0) {
+      std::cout << "bench_logic_shards: setup failed (unbounded)\n";
+      return 1;
+    }
+    constexpr std::uint64_t kTWave = wengine::logic::kShardSlices;
+    std::vector<std::uint64_t> tout(static_cast<std::size_t>(kTWave) * t_out, 0);
+    std::vector<std::uint64_t> tscratch(wengine::logic::slice_scratch_words(slot_count(tnl), sworkers_hi), 0);
+    const std::uint32_t tsweep[] = {1, sworkers_hi};
+    std::uint64_t tref = 0;
+    bool thave_ref = false;
+    bool tran_one = false;
+    for (std::uint32_t w : tsweep) {
+      if (w == 1) {
+        if (tran_one) {
+          continue; // dedupe when the override is 1
+        }
+        tran_one = true;
+      }
+      std::uint64_t csum = 0;
+      auto t0 = std::chrono::high_resolution_clock::now();
+      for (std::uint64_t base = 0; base < tslices;) {
+        std::uint64_t wave_n = tslices - base;
+        if (wave_n > kTWave) {
+          wave_n = kTWave;
+        }
+        const std::size_t wave_words = static_cast<std::size_t>(wave_n) * t_out;
+        const auto ste = eval_slices_parallel(tnl, base, wave_n,
+                                              std::span<std::uint64_t>(tout.data(), wave_words),
+                                              std::span<std::uint64_t>(tscratch.data(), tscratch.size()), w);
+        if (!ste.ok()) {
+          std::cout << "bench_logic_shards: run failed\n";
+          return 1;
+        }
+        for (std::size_t i = 0; i < wave_words; ++i) {
+          csum ^= tout[i] + base;
+          csum += tout[i] * 0x9E3779B97F4A7C15ULL;
+        }
+        base += wave_n;
+      }
+      auto t1 = std::chrono::high_resolution_clock::now();
+      csum ^= static_cast<std::uint64_t>(tgates) * 0xBF58476D1CE4E5B9ULL;
+      do_not_optimize(csum);
+      if (!thave_ref) {
+        tref = csum;
+        thave_ref = true;
+      } else if (csum != tref) {
+        std::cout << "bench_logic_shards: parity failed at workers=" << w << "\n";
+        return 1;
+      }
+      const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+      const double gate_slices = static_cast<double>(tgates) * static_cast<double>(tslices);
+      std::cout << "bench_logic_shards: " << tgates << " gates (" << t_in << " inputs, full truth "
+                << tslices << " slices) workers=" << w << ", " << static_cast<double>(ns) / gate_slices
+                << " ns/gate-slice (checksum=" << csum << ")\n";
+    }
+  }
+
   // Scalar shared-path bench (VAL2 measurement baseline): marked nets with
   // mixed attachments + pulls, opaque xorshift inputs like the word bench.
   // Motifs (all consensus/deterministic so every solve succeeds):

@@ -19,6 +19,10 @@
  * and depth share the single primary-then-extras walk, and dangling
  * drivers report through core::Result instead of the old 0xFF magic.
  *
+ * Level ranges (018): the LevelRange seam cuts the compiled order at
+ * level changes for shared-memory team dispatch — one range per level,
+ * pure over (topo_order, topo_level), unit-tested on its own.
+ *
  * Edge-filter rule: kAll counts every driver edge (combinational cycle
  * check); kCombOnly excludes edges into sequential-gate inputs (flop Q
  * outputs break loops, so feedback through flops validates while pure
@@ -416,6 +420,82 @@ inline bool kahn_core(const Netlist &nl, EdgeFilter filter, Slot *order_out, Slo
 }
 
 /**
+ * @brief One topological level as a half-open cut of the compiled order.
+ *
+ * A level range covers the contiguous run of compiled slots emitted at
+ * one level: [begin, end) indexes into topo_order, cut at topo_level
+ * changes. Same-level gates share no combinational data edge (level =
+ * 1 + max driver level), so a range may be evaluated in any order —
+ * including concurrently — once all prior ranges joined.
+ */
+struct LevelRange {
+  /** @brief First compiled-order index of the level (inclusive). */
+  std::size_t begin = 0;
+  /** @brief One past the last compiled-order index of the level. */
+  std::size_t end = 0;
+};
+
+namespace detail {
+
+/**
+ * @brief Stream the compiled order as per-level [begin,end) cuts.
+ *
+ * One linear scan cutting at topo_level changes: each invocation
+ * covers one maximal run of equal levels, in compiled-order sequence
+ * (ascending level order when levels are non-decreasing along the
+ * order, which the Kahn core guarantees). Empty order yields no
+ * calls; every compiled slot is covered exactly once.
+ *
+ * @param[in] order Compiled slot order (topo_order contents).
+ * @param[in] n Number of compiled slots.
+ * @param[in] levels Per-slot levels (topo_level contents, indexed by slot).
+ * @param[in] fn Invoked once per level as fn(begin, end).
+ */
+template <typename Fn> inline void for_each_level_range(const Slot *order, std::size_t n, const Slot *levels, Fn &&fn) {
+  std::size_t begin = 0;
+  while (begin < n) {
+    const Slot lv = levels[order[begin]];
+    std::size_t end = begin + 1;
+    while (end < n && levels[order[end]] == lv) {
+      ++end;
+    }
+    fn(begin, end);
+    begin = end;
+  }
+}
+
+} // namespace detail
+
+/**
+ * @brief Cut the compiled order into per-level [begin,end) ranges.
+ *
+ * Pure over the compiled order: one linear scan cutting at topo_level
+ * changes (the detail streaming cutter above). Ranges are contiguous,
+ * non-overlapping, in compiled-order sequence, and tile the whole
+ * order. An empty order yields zero ranges.
+ *
+ * @param[in] order Compiled slot order (topo_order contents).
+ * @param[in] n Number of compiled slots.
+ * @param[in] levels Per-slot levels (topo_level contents, indexed by slot).
+ * @param[out] out Caller storage for one entry per level (may be
+ *             nullptr when cap is 0 to query the count).
+ * @param[in] cap Entries available in out.
+ * @return The range count (the needed count when storage is short,
+ *         following the standing scratch-size reporting style).
+ */
+[[nodiscard]] inline std::size_t level_ranges(const Slot *order, std::size_t n, const Slot *levels, LevelRange *out, std::size_t cap) noexcept {
+  std::size_t count = 0;
+  detail::for_each_level_range(order, n, levels, [&](std::size_t begin, std::size_t end) noexcept {
+    if (count < cap && out != nullptr) {
+      out[count].begin = begin;
+      out[count].end = end;
+    }
+    ++count;
+  });
+  return count;
+}
+
+/**
  * @brief Pure verdict over the same Kahn core (const overload).
  *
  * For read-only nets: builds heap scratch instead of touching the pool
@@ -460,8 +540,7 @@ inline bool kahn_core(const Netlist &nl, EdgeFilter filter, Slot *order_out, Slo
  * @param[in] stack Caller-owned scratch (kCap slots: DFS stack).
  * @return True when from can reach to (including from == to).
  */
-[[nodiscard]] inline bool reaches(const Netlist &nl, Slot from, Slot to, EdgeFilter filter,
-                                  std::span<std::uint8_t> seen, std::span<Slot> stack) noexcept {
+[[nodiscard]] inline bool reaches(const Netlist &nl, Slot from, Slot to, EdgeFilter filter, std::span<std::uint8_t> seen, std::span<Slot> stack) noexcept {
   if (from == to) {
     return true;
   }
@@ -545,8 +624,7 @@ inline bool kahn_core(const Netlist &nl, EdgeFilter filter, Slot *order_out, Slo
 [[nodiscard]] inline bool comb_order(Netlist &nl, Slot *order_out, std::size_t &n_out) {
   const std::size_t n = slot_count(nl);
   ensure_workspace(nl, n);
-  return detail::kahn_core(nl, EdgeFilter::kCombOnly, order_out, nullptr, n_out,
-                           std::span<std::uint8_t>(nl.ws_indeg.data(), n),
+  return detail::kahn_core(nl, EdgeFilter::kCombOnly, order_out, nullptr, n_out, std::span<std::uint8_t>(nl.ws_indeg.data(), n),
                            std::span<Slot>(nl.ws_queue.data(), n), true);
 }
 

@@ -849,22 +849,25 @@ struct LogicTruthSpec {
    * @brief Usage text printed by `help truth` and usage errors.
    */
   static constexpr std::string_view kUsage =
-      "truth [--csv <path>] [--limit N] [--with-delays]\n"
+      "truth [--csv <path>] [--limit N] [--with-delays] [--workers N]\n"
       "  truth\n"
       "  truth --limit 8\n"
       "  truth --csv out.csv\n"
       "  truth --with-delays\n"
+      "  truth --csv out.csv --workers 8\n"
       "Rows in interface order, input pins then output pins. The terminal\n"
       "prints a pretty aligned table; --csv writes raw 0/1 CSV to a file.\n"
       "Default cap: block inputs <= 16 (65536 rows); larger needs explicit\n"
       "--limit/--csv, and >= 31 inputs always needs --limit. --with-delays\n"
       "appends each row's settle time (the assignment's critical path in\n"
-      "whole picoseconds); values are identical to the zero-delay table.";
+      "whole picoseconds); values are identical to the zero-delay table.\n"
+      "--workers N evaluates slices with a shared-memory thread team and\n"
+      "streams the identical rows (default 1: single-threaded).";
 
   /**
    * @brief Execute the `truth` verb.
    * @param[in] args Cursor over the argument tokens after the verb
-   *                 (`--csv <path>`, `--limit N`).
+   *                 (`--csv <path>`, `--limit N`, `--workers N`).
    * @param[out] out Table text (terminal form) plus counts.
    * @return 0 (kExitOk) on success; 1 (kExitRuntime) on a runtime/check
    *         failure; 2 (kExitUsage) on a usage error.
@@ -1067,16 +1070,19 @@ struct LogicExportSpec {
    * @brief Usage text printed by `help export` and usage errors.
    */
   static constexpr std::string_view kUsage =
-      "export --truth <t.csv> --schema <s.yaml> [--bmp <b.bmp>]\n"
+      "export --truth <t.csv> --schema <s.yaml> [--bmp <b.bmp>] [--workers N]\n"
       "  export --truth t.csv --schema s.yaml\n"
       "One command, three artifacts: truth table CSV + workspace schema YAML\n"
       "+ optional BMP schematic (SDL_SaveBMP, no display needed).\n"
-      "Loud per-artifact counts; the schema re-imports via `load`.";
+      "Loud per-artifact counts; the schema re-imports via `load`.\n"
+      "--workers N evaluates truth slices with a shared-memory thread team\n"
+      "and writes identical CSV bytes (default 1: single-threaded).";
 
   /**
    * @brief Execute the `export` verb.
    * @param[in] args Cursor over the argument tokens after the verb
-   *                 (`--truth`, `--schema`, optional `--bmp`).
+   *                 (`--truth`, `--schema`, optional `--bmp`,
+   *                 `--workers`).
    * @param[out] out Per-artifact result counts.
    * @return 0 (kExitOk) on success; 1 (kExitRuntime) on a per-artifact
    *         failure; 2 (kExitUsage) on a usage error.

@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
+#include <limits>
 #include <optional>
 #include <ostream>
 #include <span>
@@ -32,6 +33,7 @@ int LogicExportSpec::run(ArgCursor &args, std::ostream &out) {
   std::optional<std::string_view> truth_path = args.take_option({"--truth"});
   std::optional<std::string_view> schema_path = args.take_option({"--schema"});
   std::optional<std::string_view> bmp_path = args.take_option({"--bmp"});
+  std::optional<std::string_view> workers_text = args.take_option({"--workers"});
   if (args.has_remaining()) {
     return cli::unexpected_error(out, *args.first_remaining(), kUsage);
   }
@@ -43,6 +45,16 @@ int LogicExportSpec::run(ArgCursor &args, std::ostream &out) {
   }
   if (bmp_path && !support::has_bmp_suffix(*bmp_path)) {
     return cli::usage_error(out, "export --bmp needs a .bmp path", kUsage);
+  }
+  // (018) Opt-in sharded truth streaming; the CSV bytes match the
+  // default single-threaded stream row for row.
+  std::uint32_t workers = 1;
+  if (workers_text) {
+    const auto p = cli::parse_i64(*workers_text);
+    if (!p.ok() || p.value < 1 || p.value > static_cast<std::int64_t>(std::numeric_limits<std::uint32_t>::max())) {
+      return cli::usage_error(out, "export --workers takes an integer >= 1", kUsage);
+    }
+    workers = static_cast<std::uint32_t>(p.value);
   }
   Netlist &nl = workspace();
   std::vector<PinRef> in_pins;
@@ -58,7 +70,7 @@ int LogicExportSpec::run(ArgCursor &args, std::ostream &out) {
     if (!f) {
       return cli::runtime_error(out, std::string("cannot open file '") + std::string(*truth_path) + "'");
     }
-    const core::Status st = support::write_truth_csv(nl, rows, in_pins, out_pins, f);
+    const core::Status st = support::write_truth_csv(nl, rows, in_pins, out_pins, f, nullptr, workers);
     f.close();
     if (!st.ok() || !f) {
       return cli::runtime_error(out, std::string("cannot write file '") + std::string(*truth_path) + "'");
@@ -98,17 +110,17 @@ int LogicExportSpec::run(ArgCursor &args, std::ostream &out) {
 
 void LogicExportSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
   if (support::starts_with(partial, "--truth=") || support::starts_with(partial, "--schema=") ||
-      support::starts_with(partial, "--bmp=")) {
-    return; // file paths: nothing to complete
+      support::starts_with(partial, "--bmp=") || support::starts_with(partial, "--workers=")) {
+    return; // file paths / number: nothing to complete
   }
   if (!partial.empty() && partial.front() == '-') {
-    constexpr std::string_view kOpts[] = {"--truth", "--schema", "--bmp", "--help", "-h"};
+    constexpr std::string_view kOpts[] = {"--truth", "--schema", "--bmp", "--workers", "--help", "-h"};
     support::push_matches(partial, kOpts, out);
     return;
   }
   if (!prior_args.empty()) {
     const std::string_view last = prior_args.back();
-    if (last == "--truth" || last == "--schema" || last == "--bmp") {
+    if (last == "--truth" || last == "--schema" || last == "--bmp" || last == "--workers") {
       return;
     }
   }

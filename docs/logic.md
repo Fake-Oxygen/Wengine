@@ -302,7 +302,7 @@ Levels, explicit and composable (`optimize [--to nand] [--level O1]`):
 
 ## 7. Truth table
 
-- `truth [--csv path] [--limit N]`: streams rows in input-slot order.
+- `truth [--csv path] [--limit N] [--workers N]`: streams rows in input-slot order.
   The terminal prints a pretty aligned table (`A | B | Y` header,
   `-+-` separator, centered bits, truncation footer naming shown/total
   counts); `--csv` writes raw `0/1` CSV (header `in...,out...`) to a
@@ -312,7 +312,9 @@ Levels, explicit and composable (`optimize [--to nand] [--level O1]`):
   Bit-exact vs `solve` (same word evaluator, same row convention).
   `--with-delays` appends a `settle` column (pretty) / trailing
   `settle_ps` column (`--csv`): each row's drain time in whole
-  picoseconds, values otherwise identical.
+  picoseconds, values otherwise identical. `--workers N` evaluates
+  slices with a shared-memory thread team and streams identical rows
+  (default 1: single-threaded).
 - `solve [--in <bits>] [--from <pin>=<0|1> ...]`: single-assignment eval;
   unset block inputs default `0` loudly (the command echoes the assumed
   vector). Exit 0 with `Y=...` lines.
@@ -350,7 +352,7 @@ Levels, explicit and composable (`optimize [--to nand] [--level O1]`):
   collapse into one trunk; branches of one driver still meet exactly at
   its output anchor. Fanout junction dots are per output (Q and NQ separately); dangling sequential pins
   show their anchor/mark with no wire.
-- `export --truth t.csv --schema s.yaml [--bmp s.bmp]`: one command,
+- `export --truth t.csv --schema s.yaml [--bmp s.bmp] [--workers N]`: one command,
   three artifacts, loud per-artifact counts. `import`/workspace restore
   is `load <file.yaml>` (round-trip byte-identity pinned by test).
 
@@ -432,9 +434,9 @@ ignore <PIN> / use <PIN>    pull <TO.i> <up|down>      unpull <TO.i>
 set-delay <GATE> <VALUE>  unset-delay <GATE>
 tie <A.i> <B.j>             untie <PIN.i>              reset [--force]
 solve [--in bits] [--from pin=0|1 ...] [--with-delays]
-truth [--csv p] [--limit N] [--with-delays]   optimize [--to nand|nor] [--level O0|O1|O2]
+truth [--csv p] [--limit N] [--with-delays] [--workers N]   optimize [--to nand|nor] [--level O0|O1|O2]
 draw [--out f.bmp]          save <f.yaml> / load <f.yaml>
-export --truth t --schema s [--bmp b]   help [verb]   back
+export --truth t --schema s [--bmp b] [--workers N]   help [verb]   back
 step [DOMAIN] [N] [--cycles N] [--with-delays]   poke <PIN>=<0|1|release> [--from ...] [--clear]
 peek [GATE]
 ```

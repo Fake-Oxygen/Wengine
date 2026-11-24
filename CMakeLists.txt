@@ -384,6 +384,10 @@ if(BUILD_CLI)
         $<INSTALL_INTERFACE:include>
     )
     target_link_libraries(wengine_cli PUBLIC wengine_core wengine_link_shm wengine_link_net wengine_signal_lua wengine_ros2 wengine_logic_yaml)
+    # 018 parallel level eval: the logic truth loops drive slice shards
+    # through the eval.hpp team (system threads only).
+    find_package(Threads REQUIRED)
+    target_link_libraries(wengine_cli PUBLIC Threads::Threads)
 
     target_compile_options(wengine_cli PRIVATE
         $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
@@ -702,6 +706,15 @@ if(BUILD_TESTS)
     add_executable(test_logic_word_batch tests/test_logic_word_batch.cpp)
     target_link_libraries(test_logic_word_batch PRIVATE wengine_core)
     add_test(NAME logic_word_batch COMMAND test_logic_word_batch)
+
+    # 018 parallel level eval: parallel-vs-serial parity corpus
+    # (level ranges, scalar/word/batch twins, sharded enumeration,
+    # refusal parity), links wengine_core plus the system threads
+    # library (no third-party dependency).
+    find_package(Threads REQUIRED)
+    add_executable(test_logic_parallel tests/test_logic_parallel.cpp)
+    target_link_libraries(test_logic_parallel PRIVATE wengine_core Threads::Threads)
+    add_test(NAME logic_parallel COMMAND test_logic_parallel)
 
     # LOGIC-V2-SEQ1 sequential kind vocabulary (DFF/DLATCH): parsing +
     # fan-in + names only, links wengine_core alone like test_logic.
@@ -1137,7 +1150,7 @@ if(BUILD_BENCHMARKS)
     target_link_libraries(bench_tcp_worker PRIVATE wengine_core wengine_link_net)
 
     add_executable(bench_logic benchmarks/bench_logic.cpp)
-    target_link_libraries(bench_logic PRIVATE wengine_core)
+    target_link_libraries(bench_logic PRIVATE wengine_core Threads::Threads)
 
     # Scale-profiling sweep to >=1M gates (015): growth/wire/compile/solve/
     # word/shared/step/optimize/dedup/remove/reset attribution. Links
