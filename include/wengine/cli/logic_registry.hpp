@@ -849,12 +849,13 @@ struct LogicTruthSpec {
    * @brief Usage text printed by `help truth` and usage errors.
    */
   static constexpr std::string_view kUsage =
-      "truth [--csv <path>] [--limit N] [--with-delays] [--workers N]\n"
+      "truth [--csv <path>] [--limit N] [--with-delays] [--workers N] [--device]\n"
       "  truth\n"
       "  truth --limit 8\n"
       "  truth --csv out.csv\n"
       "  truth --with-delays\n"
       "  truth --csv out.csv --workers 8\n"
+      "  truth --csv out.csv --device\n"
       "Rows in interface order, input pins then output pins. The terminal\n"
       "prints a pretty aligned table; --csv writes raw 0/1 CSV to a file.\n"
       "Default cap: block inputs <= 16 (65536 rows); larger needs explicit\n"
@@ -862,7 +863,10 @@ struct LogicTruthSpec {
       "appends each row's settle time (the assignment's critical path in\n"
       "whole picoseconds); values are identical to the zero-delay table.\n"
       "--workers N evaluates slices with a shared-memory thread team and\n"
-      "streams the identical rows (default 1: single-threaded).";
+      "streams the identical rows (default 1: single-threaded). --device\n"
+      "evaluates slice waves on an available bulk device (identical rows,\n"
+      "CPU fallback below the cutoff or without a device) and does not\n"
+      "combine with --workers.";
 
   /**
    * @brief Execute the `truth` verb.

@@ -9,6 +9,7 @@
 
 #include "wengine/cli/args.hpp"
 #include "wengine/core/status.hpp"
+#include "wengine/logic/gpu_eval.hpp"
 #include "wengine/logic/netlist.hpp"
 #include "wengine/logic/seq_state.hpp"
 #include "wengine/logic/timing.hpp"
@@ -119,11 +120,16 @@ wengine::core::Status apply_async_and_report(wengine::logic::Netlist &nl, std::o
 // loops; N > 1 evaluates kShardSlices waves through the sharded helper
 // with private caller-owned scratch per worker slot and emits through
 // the same row code — streamed bytes identical, only the wall time
-// changes. Defaults preserve today's invocations byte-for-byte.
+// changes. policy selects the bulk engine (019): kCpu keeps the frozen
+// serial loops; kDevice streams kShardSlices waves through
+// eval_block_bulk (device when worthwhile, CPU-identical fallback
+// otherwise) and emits through the same row code. Defaults preserve
+// today's invocations byte-for-byte.
 wengine::core::Status write_truth_csv(wengine::logic::Netlist &nl, std::uint64_t rows,
                               const std::vector<wengine::logic::PinRef> &in_pins,
                               const std::vector<wengine::logic::PinRef> &out_pins, std::ostream &os,
-                              const std::uint64_t *settle_ps = nullptr, std::uint32_t workers = 1);
+                              const std::uint64_t *settle_ps = nullptr, std::uint32_t workers = 1,
+                              wengine::logic::DevicePolicy policy = wengine::logic::DevicePolicy::kCpu);
 
 // Pretty terminal table over the same bit-parallel evaluator (same rows,
 // same row convention as write_truth_csv; bit-exact vs solve). Column
@@ -137,7 +143,8 @@ wengine::core::Status write_truth_csv(wengine::logic::Netlist &nl, std::uint64_t
 core::Status write_truth_pretty(wengine::logic::Netlist &nl, std::uint64_t rows, std::uint64_t total_rows,
                                  const std::vector<wengine::logic::PinRef> &in_pins,
                                  const std::vector<wengine::logic::PinRef> &out_pins, std::ostream &os,
-                                 const std::uint64_t *settle_ps = nullptr, std::uint32_t workers = 1);
+                                 const std::uint64_t *settle_ps = nullptr, std::uint32_t workers = 1,
+                                 wengine::logic::DevicePolicy policy = wengine::logic::DevicePolicy::kCpu);
 
 // Canonical YAML workspace (byte-identical save/load round-trip). The
 // saver captures live pool Q as the file's per-element inits (006: save

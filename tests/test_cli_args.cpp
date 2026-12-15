@@ -1088,6 +1088,26 @@ void test_logic_verbs() {
     std::remove(csv_ref.c_str());
   }
   {
+    // 019: --device is opt-in bulk eval; small streams answer CPU with
+    // byte-identical tables, and --device/--workers do not combine.
+    auto [rc_default, s_default] = run("logic truth");
+    assert(rc_default == 0);
+    auto [rc_d, s_d] = run("logic truth --device");
+    assert(rc_d == 0);
+    assert(s_d == s_default);
+    assert(run("logic truth --device --workers 8").first == 2);
+    const std::string csv = "/tmp/opencode/logic_truth_device.csv";
+    const std::string csv_ref = "/tmp/opencode/logic_truth_device_ref.csv";
+    std::remove(csv.c_str());
+    std::remove(csv_ref.c_str());
+    assert(run(std::string("logic truth --csv ") + csv_ref).first == 0);
+    auto [rc_csv, s_csv] = run(std::string("logic truth --csv ") + csv + " --device");
+    assert(rc_csv == 0);
+    assert(read_file(csv) == read_file(csv_ref));
+    std::remove(csv.c_str());
+    std::remove(csv_ref.c_str());
+  }
+  {
     assert(run("logic reset").first == 0);
     for (int i = 0; i < 9; ++i) {
       assert(run("logic add AND").first == 0);

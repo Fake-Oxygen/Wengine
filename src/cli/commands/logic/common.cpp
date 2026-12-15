@@ -400,9 +400,49 @@ core::Status write_truth_csv_sharded(Netlist &nl, std::uint64_t rows, const std:
   }
   return core::Status::success();
 }
+
+// (019) Device bulk CSV streaming: slice waves through
+// eval_block_bulk (device when worthwhile, CPU-identical fallback
+// otherwise), emitting through the shared row code. The streamed bytes
+// match the serial loops row for row; the answering path stays silent
+// (tables are identical either way — wall time is the observable).
+core::Status write_truth_csv_device(Netlist &nl, std::uint64_t rows, const std::vector<PinRef> &in_pins,
+                                     const std::vector<PinRef> &out_pins, std::ostream &os,
+                                     const std::uint64_t *settle_ps, bool want_settle) {
+  const std::size_t nout = out_pins.size();
+  const std::uint64_t nwords = (rows + 63ULL) / 64ULL;
+  // Waves span the cutoff: a wave below kGpuBulkCutoffWords would
+  // answer CPU (identical words, no device win), so size waves to
+  // reach the device regime; kShardSlices stays the floor.
+  constexpr std::uint64_t kWave = (wengine::logic::kGpuBulkCutoffWords > wengine::logic::kShardSlices)
+                                      ? wengine::logic::kGpuBulkCutoffWords
+                                      : wengine::logic::kShardSlices;
+  std::vector<std::uint64_t> wave_out(static_cast<std::size_t>(kWave) * (nout == 0 ? 1 : nout), 0);
+  for (std::uint64_t base = 0; base < nwords;) {
+    std::uint64_t wave_n = nwords - base;
+    if (wave_n > kWave) {
+      wave_n = kWave;
+    }
+    const std::size_t wave_words = static_cast<std::size_t>(wave_n) * nout;
+    const core::Status st = wengine::logic::eval_block_bulk(nl, base, wave_n, std::span<std::uint64_t>(wave_out.data(), wave_words),
+        wengine::logic::DevicePolicy::kDevice, nullptr);
+    if (!st.ok()) {
+      return st;
+    }
+    for (std::uint64_t i = 0; i < wave_n; ++i) {
+      const std::uint64_t *slice_words = wave_out.data() + static_cast<std::size_t>(i) * nout;
+      const core::Status est = emit_csv_slice_rows(os, base + i, slice_words, in_pins, nout, rows, settle_ps, want_settle);
+      if (!est.ok()) {
+        return est;
+      }
+    }
+    base += wave_n;
+  }
+  return core::Status::success();
+}
 } // namespace
 
-core::Status write_truth_csv(Netlist &nl, std::uint64_t rows, const std::vector<PinRef> &in_pins, const std::vector<PinRef> &out_pins, std::ostream &os, const std::uint64_t *settle_ps, std::uint32_t workers) {
+core::Status write_truth_csv(Netlist &nl, std::uint64_t rows, const std::vector<PinRef> &in_pins, const std::vector<PinRef> &out_pins, std::ostream &os, const std::uint64_t *settle_ps, std::uint32_t workers, wengine::logic::DevicePolicy policy) {
   // (011) Word-loop entry guard (see eval_block_word): four-value nets
   // refuse loudly once, never per word.
   if (wengine::logic::shared_word_blocked(nl)) {
@@ -439,6 +479,11 @@ core::Status write_truth_csv(Netlist &nl, std::uint64_t rows, const std::vector<
   os << '\n';
   if (!os) {
     return core::Status::failure(core::StatusCode::kInternal);
+  }
+  // (019) Opt-in device bulk path: same header, same rows, same
+  // bytes — only the evaluator (and wall time) may differ.
+  if (policy == wengine::logic::DevicePolicy::kDevice) {
+    return write_truth_csv_device(nl, rows, in_pins, out_pins, os, settle_ps, want_settle);
   }
   const std::size_t nout = out_pins.size();
   if (workers > 1) {
@@ -580,9 +625,47 @@ core::Status write_truth_pretty_sharded(Netlist &nl, std::uint64_t rows, const s
   }
   return core::Status::success();
 }
+
+// (019) Device bulk pretty streaming: same wave structure as the CSV
+// device path, emitting through the shared pretty row code.
+core::Status write_truth_pretty_device(Netlist &nl, std::uint64_t rows, const std::vector<PinRef> &in_pins,
+                                        const std::vector<PinRef> &out_pins, std::ostream &os,
+                                        const std::uint64_t *settle_ps, bool want_settle,
+                                        const std::vector<std::size_t> &widths, std::size_t settle_width) {
+  const std::size_t nout = out_pins.size();
+  const std::uint64_t nwords = (rows + 63ULL) / 64ULL;
+  // Waves span the cutoff (see the CSV device path): size waves to
+  // reach the device regime; kShardSlices stays the floor.
+  constexpr std::uint64_t kWave = (wengine::logic::kGpuBulkCutoffWords > wengine::logic::kShardSlices)
+                                      ? wengine::logic::kGpuBulkCutoffWords
+                                      : wengine::logic::kShardSlices;
+  std::vector<std::uint64_t> wave_out(static_cast<std::size_t>(kWave) * (nout == 0 ? 1 : nout), 0);
+  for (std::uint64_t base = 0; base < nwords;) {
+    std::uint64_t wave_n = nwords - base;
+    if (wave_n > kWave) {
+      wave_n = kWave;
+    }
+    const std::size_t wave_words = static_cast<std::size_t>(wave_n) * nout;
+    const core::Status st = wengine::logic::eval_block_bulk(nl, base, wave_n, std::span<std::uint64_t>(wave_out.data(), wave_words),
+        wengine::logic::DevicePolicy::kDevice, nullptr);
+    if (!st.ok()) {
+      return st;
+    }
+    for (std::uint64_t i = 0; i < wave_n; ++i) {
+      const std::uint64_t *slice_words = wave_out.data() + static_cast<std::size_t>(i) * nout;
+      const core::Status est = emit_pretty_slice_rows(os, base + i, slice_words, widths, in_pins.size(), in_pins.size() + nout, rows, settle_ps,
+          want_settle, settle_width);
+      if (!est.ok()) {
+        return est;
+      }
+    }
+    base += wave_n;
+  }
+  return core::Status::success();
+}
 } // namespace
 
-core::Status write_truth_pretty(Netlist &nl, std::uint64_t rows, std::uint64_t total_rows, const std::vector<PinRef> &in_pins, const std::vector<PinRef> &out_pins, std::ostream &os, const std::uint64_t *settle_ps, std::uint32_t workers) {
+core::Status write_truth_pretty(Netlist &nl, std::uint64_t rows, std::uint64_t total_rows, const std::vector<PinRef> &in_pins, const std::vector<PinRef> &out_pins, std::ostream &os, const std::uint64_t *settle_ps, std::uint32_t workers, wengine::logic::DevicePolicy policy) {
   // (011) Word-loop entry guard (see eval_block_word): four-value nets
   // refuse loudly once, never per word.
   if (wengine::logic::shared_word_blocked(nl)) {
@@ -655,7 +738,14 @@ core::Status write_truth_pretty(Netlist &nl, std::uint64_t rows, std::uint64_t t
   if (!os) {
     return core::Status::failure(core::StatusCode::kInternal);
   }
-  if (workers > 1) {
+  if (policy == wengine::logic::DevicePolicy::kDevice) {
+    // (019) Opt-in device bulk path: same header, same rows, same
+    // bytes — only the evaluator (and wall time) may differ.
+    const core::Status dev = write_truth_pretty_device(nl, rows, in_pins, out_pins, os, settle_ps, want_settle, widths, settle_width);
+    if (!dev.ok()) {
+      return dev;
+    }
+  } else if (workers > 1) {
     // Sharded path emits through the shared row code above, then
     // falls through to the shared truncation footer below — the
     // streamed bytes match the serial path exactly.

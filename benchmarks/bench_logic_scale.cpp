@@ -53,6 +53,8 @@
 
 #include "wengine/logic/adjacency.hpp"
 #include "wengine/logic/eval.hpp"
+#include "wengine/logic/gpu_backend.hpp"
+#include "wengine/logic/gpu_eval.hpp"
 #include "wengine/logic/netlist.hpp"
 #include "wengine/logic/optimize.hpp"
 #include "wengine/logic/optimize_o2_dedup.hpp"
@@ -786,6 +788,223 @@ bool run_sizes(std::uint64_t motif, const std::vector<std::size_t> &sizes, std::
   return true;
 }
 
+// Wide layered net for the bulk-word stage: width layer-0 gates with
+// dangling inputs (so the block-input count stays >= 31 and slice
+// windows stream procedurally), deeper layers wired forward-only
+// (previous layer round-robin + opaque offset — a DAG by
+// construction). All 8 combinational kinds via xorshift; no shared
+// marks, no buffers, no sequential gates (the word path's 0/1
+// property holds by construction).
+bool build_bulk_wide(Netlist &nl, std::size_t n, std::size_t width, std::string &why) {
+  using namespace wengine::logic;
+  if (n == 0 || n > kMaxGates || width == 0) {
+    why = "size out of range";
+    return false;
+  }
+  std::uint32_t rng = 0xB01D019u ^ static_cast<std::uint32_t>(n);
+  const std::size_t depth = (n + width - 1) / width;
+  std::vector<Slot> prev;
+  std::vector<Slot> cur;
+  prev.reserve(width);
+  cur.reserve(width);
+  std::size_t made = 0;
+  for (std::size_t d = 0; d < depth && made < n; ++d) {
+    cur.clear();
+    for (std::size_t c = 0; c < width && made < n; ++c, ++made) {
+      const GateKind kind = static_cast<GateKind>(xorshift(rng) % 8);
+      std::uint8_t fanin = 1;
+      if (kind != GateKind::kNot && kind != GateKind::kBuf) {
+        fanin = static_cast<std::uint8_t>(2 + (xorshift(rng) % 7));
+      }
+      auto added = add_gate(nl, kind, fanin);
+      if (!added.ok()) {
+        why = "add_gate refused";
+        return false;
+      }
+      const Slot slot = added.value;
+      cur.push_back(slot);
+      if (d == 0) {
+        continue; // layer 0 inputs dangle: block inputs
+      }
+      const std::size_t off = static_cast<std::size_t>(xorshift(rng)) % prev.size();
+      for (std::uint8_t i = 0; i < fanin; ++i) {
+        const Slot drv = prev[(c + static_cast<std::size_t>(i) + off) % prev.size()];
+        if (!wire(nl, drv, slot, i).ok()) {
+          why = "wire refused";
+          return false;
+        }
+      }
+    }
+    prev = cur;
+  }
+  return true;
+}
+
+// Bulk-word stage at the ladder max (019): slice-count sweep
+// below/at/above the cutoff through one eval_block_bulk call per
+// sweep point, under both policies. Launches plus the output
+// transfer stay inside the timed region; the topology image builds
+// once in warmup. Full parity (CPU vs device request) folds the
+// whole window in-bench; a 64-slice CPU spot check pins the frozen
+// single-slice spelling at scale (the full corpus lives in
+// test_logic_gpu). Device-less hosts record CPU rows only (a device
+// request answers CPU-identical there). Stage rows read
+// "bulk-word-cpu"/"bulk-word-device" in the standing grammar.
+bool run_bulk_point(std::size_t n, std::uint64_t budget_s, std::uint64_t reps) {
+  using namespace wengine::logic;
+  if (n < 8 || n > kMaxGates) {
+    std::cout << "bench_logic_scale bulk-word: " << n << " gates SKIPPED (size out of range)\n";
+    return true;
+  }
+  const std::uint64_t reps_eff = (n > 16384 && reps > 2) ? 2 : reps;
+  Netlist nl;
+  std::string why;
+  if (!build_bulk_wide(nl, n, 1024, why)) {
+    std::cout << "bench_logic_scale: setup failed (bulk-wide " << why << " at " << n << " gates)\n";
+    return false;
+  }
+  ensure_workspace(nl, slot_count(nl));
+  if (shared_word_blocked(nl) || has_buffer_gates(nl)) {
+    std::cout << "bench_logic_scale: setup failed (bulk-wide net needs the scalar path)\n";
+    return false;
+  }
+  if (!topo::compile(nl, EdgeFilter::kAll).ok()) {
+    std::cout << "bench_logic_scale: setup failed (bulk-wide rebuild refused at " << n << " gates)\n";
+    return false;
+  }
+  const std::size_t n_in = block_input_count(nl);
+  const std::size_t n_out = block_output_count(nl);
+  if (n_in < 31) {
+    std::cout << "bench_logic_scale: setup failed (bulk-wide net too narrow at " << n << " gates)\n";
+    return false;
+  }
+  if (n_out == 0) {
+    std::cout << "bench_logic_scale: setup failed (no block outputs at " << n << " gates)\n";
+    return false;
+  }
+  const std::uint64_t kCut = kGpuBulkCutoffWords;
+  const std::uint64_t kSweep[] = {kCut / 4, kCut, kCut * 4};
+  const bool dev_present = gpu_backend::available();
+  // Warmup (excluded): builds the device image and warms the runtime.
+  {
+    std::vector<std::uint64_t> wout(static_cast<std::size_t>(kCut) * n_out, 0);
+    if (!eval_block_bulk(nl, 0, kCut, std::span<std::uint64_t>(wout.data(), static_cast<std::size_t>(kCut) * n_out),
+                         DevicePolicy::kDevice, nullptr)
+             .ok()) {
+      std::cout << "bench_logic_scale: setup failed (bulk-word warmup refused at " << n << " gates)\n";
+      return false;
+    }
+  }
+  // Linear slice scaling: one bulk call costs ~gates x slices, so a
+  // point is declined when the previous point's per-call time scaled
+  // to this count exceeds the budget (loud UNMEASURED-AT-SIZE, never
+  // extrapolated).
+  double prev_per_call_s = -1.0;
+  std::uint64_t prev_count = 0;
+  for (std::uint64_t count : kSweep) {
+    if (prev_per_call_s > 0.0 && prev_count > 0) {
+      const double predicted_s =
+          (prev_per_call_s / 1e9) * (static_cast<double>(count) / static_cast<double>(prev_count));
+      if (predicted_s > static_cast<double>(budget_s)) {
+        print_unmeasured("bulk-word-cpu", n, budget_s);
+        if (dev_present) {
+          print_unmeasured("bulk-word-device", n, budget_s);
+        }
+        prev_per_call_s = -1.0;
+        prev_count = 0;
+        continue;
+      }
+    }
+    const DevicePolicy polys[] = {DevicePolicy::kCpu, DevicePolicy::kDevice};
+    const char *stages[] = {"bulk-word-cpu", "bulk-word-device"};
+    Checksum pcs[2];
+    bool ran_device = false;
+    for (std::size_t pi = 0; pi < 2; ++pi) {
+      if (pi == 1 && !dev_present) {
+        continue; // device-less hosts record CPU rows only
+      }
+      std::vector<std::uint64_t> dout(static_cast<std::size_t>(count) * n_out, 0);
+      std::span<std::uint64_t> dspan(dout.data(), static_cast<std::size_t>(count) * n_out);
+      std::vector<double> tns;
+      DeviceAnswer answered = DeviceAnswer::kCpu;
+      for (std::uint64_t r = 0; r < reps_eff; ++r) {
+        const double t = time_s([&] {
+          if (!eval_block_bulk(nl, 0, count, dspan, polys[pi], &answered).ok()) {
+            why = "bulk-word refused";
+          }
+        });
+        if (!why.empty()) {
+          std::cout << "bench_logic_scale: setup failed (" << why << " at " << n << " gates)\n";
+          return false;
+        }
+        tns.push_back(t * 1e9);
+        for (std::size_t k = 0; k < static_cast<std::size_t>(count) * n_out; ++k) {
+          pcs[pi].mix(dout[k] + k / (n_out == 0 ? 1 : n_out));
+        }
+        do_not_optimize(dout.data());
+      }
+      std::vector<double> sorted = tns;
+      const double med = median_of(sorted) / (static_cast<double>(n) * static_cast<double>(count));
+      const double mn = sorted.front() / (static_cast<double>(n) * static_cast<double>(count));
+      double total = 0.0;
+      for (double v : tns) {
+        total += v;
+      }
+      if (total / 1e9 <= static_cast<double>(budget_s)) {
+        print_measured(stages[pi], n, static_cast<std::size_t>(count) * static_cast<std::size_t>(reps_eff), med, mn,
+                       pool_bytes(nl), pcs[pi], "gate-word");
+      } else {
+        print_unmeasured(stages[pi], n, budget_s);
+      }
+      if (pi == 0) {
+        prev_per_call_s = total / static_cast<double>(reps_eff);
+        prev_count = count;
+      } else {
+        ran_device = true;
+      }
+      if (pi == 1 && dev_present && count >= kCut && answered != DeviceAnswer::kDevice) {
+        std::cout << "bench_logic_scale: setup failed (bulk-word answered cpu above the cutoff at " << n
+                  << " gates)\n";
+        return false;
+      }
+    }
+    if (ran_device && pcs[0].fnv != pcs[1].fnv) {
+      std::cout << "bench_logic_scale: setup failed (bulk-word parity at " << n << " gates)\n";
+      return false;
+    }
+    // 64-slice CPU spot check against the frozen single-slice spelling.
+    {
+      const std::uint64_t spot = (count < 64) ? count : 64;
+      std::vector<std::uint64_t> sw(slot_count(nl), 0);
+      std::vector<std::uint64_t> single(n_out, 0);
+      std::vector<std::uint64_t> bulk(static_cast<std::size_t>(spot) * n_out, 0);
+      if (!eval_block_bulk(nl, 0, spot,
+                           std::span<std::uint64_t>(bulk.data(), static_cast<std::size_t>(spot) * n_out),
+                           DevicePolicy::kDevice, nullptr)
+               .ok()) {
+        std::cout << "bench_logic_scale: setup failed (bulk-word spot refused at " << n << " gates)\n";
+        return false;
+      }
+      for (std::uint64_t i = 0; i < spot; ++i) {
+        if (!eval_block_word(nl, i, std::span<std::uint64_t>(sw.data(), sw.size()),
+                             std::span<std::uint64_t>(single.data(), n_out))
+                 .ok()) {
+          std::cout << "bench_logic_scale: setup failed (bulk-word spot slice refused at " << n << " gates)\n";
+          return false;
+        }
+        for (std::size_t o = 0; o < n_out; ++o) {
+          if (bulk[static_cast<std::size_t>(i) * n_out + o] != single[o]) {
+            std::cout << "bench_logic_scale: setup failed (bulk-word spot parity at " << n << " gates)\n";
+            return false;
+          }
+        }
+      }
+    }
+    (void)ran_device;
+  }
+  return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -839,6 +1058,12 @@ int main(int argc, char **argv) {
     sizes.push_back(static_cast<std::size_t>(geom + 0.5));
   }
   if (!run_sizes(motif, sizes, words, budget_s, reps)) {
+    return 1;
+  }
+  // 019 bulk-word stage at the ladder max (1M gates on the committed
+  // invocation): one wide net, slice-count sweep through the bulk
+  // entry. Always runs (device-less hosts record CPU rows only).
+  if (!run_bulk_point(sizes.back(), budget_s, reps)) {
     return 1;
   }
   return 0;

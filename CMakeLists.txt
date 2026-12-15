@@ -317,6 +317,38 @@ target_compile_options(wengine_logic_yaml PRIVATE
         -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
 )
 
+# Opt-in bulk truth eval (019): one TU owns the only device include in
+# the engine. ROCm/HIP present => the HIP TU compiles under hipcc
+# (pinned gfx1030) and links the ROCm runtime; absent => the stub TU
+# compiles anywhere with zero new dependencies, so device-less builds
+# configure and test identically. wengine_logic stays INTERFACE.
+find_package(hip QUIET)
+if(hip_FOUND)
+    enable_language(HIP)
+    add_library(wengine_logic_gpu STATIC
+        src/logic/gpu_hip.cpp
+    )
+    # .cpp would default to CXX: force HIP so hipcc compiles the
+    # kernels (pinned gfx1030 offload).
+    set_source_files_properties(src/logic/gpu_hip.cpp PROPERTIES LANGUAGE HIP)
+    set_target_properties(wengine_logic_gpu PROPERTIES HIP_ARCHITECTURES gfx1030)
+    target_link_libraries(wengine_logic_gpu PUBLIC wengine_core hip::host)
+else()
+    add_library(wengine_logic_gpu STATIC
+        src/logic/gpu_stub.cpp
+    )
+    target_link_libraries(wengine_logic_gpu PUBLIC wengine_core)
+endif()
+target_include_directories(wengine_logic_gpu PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>
+)
+target_compile_options(wengine_logic_gpu PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
+    $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
+        -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
+)
+
 add_library(wengine_logic INTERFACE)
 target_include_directories(wengine_logic INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -383,7 +415,7 @@ if(BUILD_CLI)
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
     )
-    target_link_libraries(wengine_cli PUBLIC wengine_core wengine_link_shm wengine_link_net wengine_signal_lua wengine_ros2 wengine_logic_yaml)
+    target_link_libraries(wengine_cli PUBLIC wengine_core wengine_link_shm wengine_link_net wengine_signal_lua wengine_ros2 wengine_logic_yaml wengine_logic_gpu)
     # 018 parallel level eval: the logic truth loops drive slice shards
     # through the eval.hpp team (system threads only).
     find_package(Threads REQUIRED)
@@ -715,6 +747,13 @@ if(BUILD_TESTS)
     add_executable(test_logic_parallel tests/test_logic_parallel.cpp)
     target_link_libraries(test_logic_parallel PRIVATE wengine_core Threads::Threads)
     add_test(NAME logic_parallel COMMAND test_logic_parallel)
+
+    # 019 opt-in bulk truth eval (GPU offload + CPU fallback): portable
+    # vocabulary + backend seam; the HIP TU (or the stub on
+    # device-less builds) rides wengine_logic_gpu.
+    add_executable(test_logic_gpu tests/test_logic_gpu.cpp)
+    target_link_libraries(test_logic_gpu PRIVATE wengine_core wengine_logic_gpu)
+    add_test(NAME logic_gpu COMMAND test_logic_gpu)
 
     # LOGIC-V2-SEQ1 sequential kind vocabulary (DFF/DLATCH): parsing +
     # fan-in + names only, links wengine_core alone like test_logic.
@@ -1150,13 +1189,15 @@ if(BUILD_BENCHMARKS)
     target_link_libraries(bench_tcp_worker PRIVATE wengine_core wengine_link_net)
 
     add_executable(bench_logic benchmarks/bench_logic.cpp)
-    target_link_libraries(bench_logic PRIVATE wengine_core Threads::Threads)
+    target_link_libraries(bench_logic PRIVATE wengine_core wengine_logic_gpu Threads::Threads)
 
     # Scale-profiling sweep to >=1M gates (015): growth/wire/compile/solve/
     # word/shared/step/optimize/dedup/remove/reset attribution. Links
-    # wengine_core only, never the assertion policy.
+    # wengine_core plus wengine_logic_gpu for the 019 bulk-word stage
+    # (stub on device-less builds: CPU rows only), never the
+    # assertion policy.
     add_executable(bench_logic_scale benchmarks/bench_logic_scale.cpp)
-    target_link_libraries(bench_logic_scale PRIVATE wengine_core)
+    target_link_libraries(bench_logic_scale PRIVATE wengine_core wengine_logic_gpu)
 
     # Workspace save/load scaling (LOGIC-V2-SCALE4 follow-up): canonical
     # YAML save_text/load_text wall times over a size ladder to 1M.

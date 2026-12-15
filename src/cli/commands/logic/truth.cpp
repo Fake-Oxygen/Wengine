@@ -30,6 +30,7 @@ int LogicTruthSpec::run(ArgCursor &args, std::ostream &out) {
   std::optional<std::string_view> limit_text = args.take_option({"--limit"});
   std::optional<std::string_view> workers_text = args.take_option({"--workers"});
   const bool with_delays = args.take_flag({support::kWithDelaysFlag});
+  const bool want_device = args.take_flag({"--device"});
   if (args.has_remaining()) {
     return cli::unexpected_error(out, *args.first_remaining(), kUsage);
   }
@@ -72,6 +73,13 @@ int LogicTruthSpec::run(ArgCursor &args, std::ostream &out) {
     }
     workers = static_cast<std::uint32_t>(p.value);
   }
+  // (019) Opt-in device bulk eval: one bulk engine per invocation —
+  // the thread team and the device path do not combine.
+  if (want_device && workers > 1) {
+    return cli::usage_error(out, "truth --device and --workers do not combine", kUsage);
+  }
+  const wengine::logic::DevicePolicy policy =
+      want_device ? wengine::logic::DevicePolicy::kDevice : wengine::logic::DevicePolicy::kCpu;
   const bool huge = (nin >= 63);
   std::uint64_t total = 0;
   if (!huge) {
@@ -135,7 +143,7 @@ int LogicTruthSpec::run(ArgCursor &args, std::ostream &out) {
     if (!f) {
       return cli::runtime_error(out, std::string("cannot open CSV file '") + std::string(*csv_path) + "'");
     }
-    const core::Status st = support::write_truth_csv(nl, rows, in_pins, out_pins, f, settle_ptr, workers);
+    const core::Status st = support::write_truth_csv(nl, rows, in_pins, out_pins, f, settle_ptr, workers, policy);
     f.close();
     if (!st.ok() || !f) {
       return cli::runtime_error(out, std::string("cannot write CSV file '") + std::string(*csv_path) + "'");
@@ -143,7 +151,7 @@ int LogicTruthSpec::run(ArgCursor &args, std::ostream &out) {
     out << "wrote " << rows << " rows to '" << *csv_path << "' (" << nin << " inputs, " << out_pins.size() << " outputs)\n";
     return core::kExitOk;
   }
-  const core::Status st = support::write_truth_pretty(nl, rows, huge ? rows : total, in_pins, out_pins, out, settle_ptr, workers);
+  const core::Status st = support::write_truth_pretty(nl, rows, huge ? rows : total, in_pins, out_pins, out, settle_ptr, workers, policy);
   if (!st.ok()) {
     return cli::runtime_error(out, "truth failed");
   }
@@ -151,11 +159,12 @@ int LogicTruthSpec::run(ArgCursor &args, std::ostream &out) {
 }
 
 void LogicTruthSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
-  if (support::starts_with(partial, "--csv=") || support::starts_with(partial, "--limit=") || support::starts_with(partial, "--workers=")) {
+  if (support::starts_with(partial, "--csv=") || support::starts_with(partial, "--limit=") || support::starts_with(partial, "--workers=") ||
+      support::starts_with(partial, "--device=")) {
     return; // file path / number: nothing to complete
   }
   if (!partial.empty() && partial.front() == '-') {
-    constexpr std::string_view kOpts[] = {"--csv", "--limit", "--workers", "--with-delays", "--help", "-h"};
+    constexpr std::string_view kOpts[] = {"--csv", "--limit", "--workers", "--device", "--with-delays", "--help", "-h"};
     support::push_matches(partial, kOpts, out);
     return;
   }

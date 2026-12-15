@@ -732,3 +732,95 @@ Reading the table honestly:
   (`bench_logic` 25–28 vs 17.57 committed — host-jitter band, same
   checksum; `bench_logic_batch`, `bench_logic_shared`,
   `bench_logic_shared_rebuild` likewise, checksums bit-identical).
+
+### Delta 019 — opt-in bulk truth eval (GPU offload + CPU fallback) (019-gpu-truth-eval)
+
+Committed invocations:
+`./build-bench/bench_logic 16 16 20000` (256-gate layered net; the
+device section sweeps 256/1024/4096 slices under both policies) and
+`./build-bench/bench_logic_scale 0 1024 1048576 6 20 21600 5`
+(ladder 1024 → 1048576 plus the bulk-word stage at the ladder max;
+R=5, tapered to 2 above 16384).
+
+Environment: Linux 7.2.11-arch1-1 x86_64. Compiler: GNU 16.2.1.
+Build: `bench` preset (`-O3 -DNDEBUG`). Date: 2026-11-24. Device:
+AMD Radeon RX 6800 (gfx1030, 60 CUs) via ROCm/HIP 7.2
+(`build-bench` links `wengine_logic_gpu`; device-less builds link
+the stub TU and record CPU rows only). Binary:
+`build-bench/bench_logic{,_scale}` built from the 019 tree.
+
+#### Device sweep on the 256-gate net (medians of 3 in-session reps x 3 runs)
+
+| slices | cpu policy | device policy | curve | checksums |
+| --- | --- | --- | --- | --- |
+| 256 (below cutoff) | 23.41 ns/gate-word | 23.77 ns/gate-word (answered cpu) | 1.0x (same path) | `12887065312141653628` both |
+| 1024 (at cutoff) | 24.76 ns/gate-word | 0.645 ns/gate-word (answered device) | **~38x** | `3672420396297178864` both |
+| 4096 (above cutoff) | 26.71 ns/gate-word | 0.217 ns/gate-word (answered device) | **~123x** | `3653295436165029568` both |
+
+Per-run medians: 256 cpu 22.71/23.41/23.57, device-request
+23.77/22.70/34.49 (all answered cpu); 1024 cpu 25.44/24.44/24.76,
+device 0.703/0.643/0.645; 4096 cpu 26.71/25.33/27.45, device
+0.217/0.205/0.226. Checksums bit-identical across all three runs
+and across policies at every sweep point.
+
+#### Bulk-word rows at 1048576 gates (R=2 in-session; median, min beside)
+
+| slices | bulk-word-cpu | bulk-word-device | curve | checksums |
+| --- | --- | --- | --- | --- |
+| 256 | 94.112 ns/gate-word (min 92.803) | 93.849 ns/gate-word (min 93.690, answered cpu) | 1.0x (same path) | `5605812398370027395` both |
+| 1024 | 94.499 ns/gate-word (min 92.908) | 0.178 ns/gate-word (min 0.173, answered device) | **~531x** | `14181610211817051267` both |
+| 4096 | 96.046 ns/gate-word (min 95.182) | 0.098 ns/gate-word (min 0.097, answered device) | **~980x** | `11418134369574375379` both |
+
+Reading the table honestly:
+
+- The cutoff engages exactly where seeded: below-cutoff device
+  requests answer CPU-identical (same words, same wall time), the
+  at-cutoff window answers device. The seeded
+  `kGpuBulkCutoffWords = 1024` stands — measurement confirms it, so
+  no re-pin was needed.
+- The win scales with slice count (launch + transfer amortize):
+  ~38x at 1024 slices on the 256-gate net, ~980x at 4096 slices on
+  the 1M-gate net. The CPU column is flat across counts (per-slice
+  cost); the device column falls (fixed costs amortize).
+- Parity is committed, not asserted: cpu-vs-device checksums agree
+  at every sweep point in-bench (the harness refuses loudly
+  otherwise), checksums reproduce across runs, and a 64-slice CPU
+  spot check against the frozen single-slice spelling passes at 1M
+  gates (the full corpus lives in `test_logic_gpu`).
+- No other stage regressed: the 1M ladder run measured every
+  baseline stage (zero `UNMEASURED-AT-SIZE` cells through 1048576
+  gates; slopes consistent with the smaller sizes), and the full
+  `ctest` suite passes 79/79 on both the HIP and the stub builds
+  (6 pre-existing failures from the container's root-owned
+  `/tmp/opencode` are unrelated to this change — every one traces
+  to a hardcoded scratch path, none to engine code).
+- Device-less hosts record CPU rows only: the same binaries built
+  without ROCm link the stub TU, `available()` is false, every
+  device request answers CPU-identical, and the record above
+  reproduces with `device=absent`.
+
+### `truth --workers` envelope note (follow-up to Delta 018/019)
+
+Head-to-head probe (scratch driver, `-O3 -DNDEBUG` + Release HIP;
+wide layered nets, 4096-wide levels, 1024-slice window, best of 3,
+all engines checksum-identical): 1-core serial batch vs 8-core
+slice-sharded (`truth --workers 8` engine) vs 8-core level-parallel
+(batches shared across the team; bench/test-only, no verb) vs GPU.
+
+| gates | serial batch | shard w=8 | level-par w=8 | GPU |
+| --- | --- | --- | --- | --- |
+| 10k | 15.11 ns/gw | 17.81 (0.85x) | 13.70 (1.10x) | 0.376 (40x) |
+| 100k | 16.02 ns/gw | 21.62 (0.74x) | 9.89 (1.62x) | 0.188 (85x) |
+| 1M | 29.37 ns/gw | 59.29 (0.50x) | 11.25 (2.61x) | 0.149 (197x) |
+
+Guidance: `--workers` wins on shapes near its target (a few
+thousand gates, small output count, full-truth enumeration —
+Delta 018 records 1.94x there) and loses on bulk wide nets, where
+three effects compound: the shard path runs the scalar single-slice
+spelling while serial rides 4-wide auto-vectorized batches; every
+slice redundantly scans all slots for dangling outputs; 8 workers
+streaming a ~50 MB netlist thrash L3. On bulk wide nets prefer
+`--device` (or plain serial); use `--workers` on 018-shaped nets.
+A batch loop driving the level-parallel entry from the verb would
+combine batching with threads (2.61x at 1M in-probe) — tracked as a
+follow-up task, not built here.

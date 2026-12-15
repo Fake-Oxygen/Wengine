@@ -204,6 +204,54 @@ batch-vs-single parity lives in `test_logic_word_batch`; measured
 per-gate curves live in `bench_logic` (+ the Delta 018 before/after
 record); scale instantiation lives in `test_logic_scale`.
 
+## test_logic_gpu
+
+**What it checks**: device-vs-CPU bit-identity for the opt-in bulk
+entry (019): `eval_block_bulk` under `kCpu`/`kDevice` vs the frozen
+per-slice `eval_block_word` reference (every word `==`) plus direct
+`gpu_backend::run_bulk` seam parity — across single-gate truths,
+constant-output nets, tail/partial words, sequential fallthrough
+(DFF zero/NQ convention), a kitchen-sink image net (wired + tied
+member + ignored + pulled-up terminated inputs), a 16-input full
+truth (at-cutoff device window), a 32-input streaming window, empty
+and degenerate nets, non-zero-base windows, repeat determinism,
+cutoff-boundary windows (below/at/above — below answers CPU even
+under `kDevice`), and refusal/fallback rows (shared ≥2 attachments,
+live `kTbuf`, combinational cycle, out-of-range lanes, undersized
+spans — every policy refuses with the identical code, `answered`
+stays `kCpu`). On device-less builds the same binary pins the
+fallback (every device request answers CPU-identical).
+
+**Purpose**: the HIP backend shares one kernel across bulk slices
+with a cached topology image — this binary is the behavior pin
+proving the sharing changes nothing but wall time, and that the
+default path stays frozen.
+
+**Guards against**: column-function drift between host and device
+spellings, selector-encoding errors (wired/block/const classes),
+level-launch omissions, partial-mask divergence, stale-image reuse
+after tie/pull/ignore/shared mutations, cutoff misrouting, and
+silent semantic change smuggled inside a performance feature.
+
+**How to run**:
+
+```sh
+ctest --test-dir build -R logic_gpu
+./build/test_logic_gpu
+```
+
+**Prerequisites**: standard build only. With ROCm/HIP present the
+build links the HIP TU (pinned gfx1030) and the device rows run on
+the GPU; without ROCm the build links the stub TU and every device
+request answers CPU-identical.
+
+**Boundaries**: frozen serial behavior lives in `test_logic`;
+batch-vs-single parity lives in `test_logic_word_batch`; measured
+per-gate-word curves live in `bench_logic`/`bench_logic_scale`
+(+ the Delta 019 before/after record); CLI representation
+(`--device` byte-identity, combination refusal) lives in
+`test_cli_args`.
+
 ## test_logic_input_resolution
 
 **What it checks**: InputResolution seam properties — one span assembly

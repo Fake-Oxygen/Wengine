@@ -1,4 +1,6 @@
 #include "wengine/logic/eval.hpp"
+#include "wengine/logic/gpu_backend.hpp"
+#include "wengine/logic/gpu_eval.hpp"
 #include "wengine/logic/netlist.hpp"
 #include "wengine/logic/topo.hpp"
 #include "wengine/logic/types.hpp"
@@ -250,6 +252,91 @@ int main(int argc, char **argv) {
     std::cout << "bench_logic_batch: " << gates << " gates (" << width << "w x " << depth << "d) x "
               << words << " words, " << static_cast<double>(bns) / gate_words
               << " ns/gate-word (checksum=" << bchecksum << ")\n";
+  }
+
+  // (019) Device bulk word eval: the same net, slice-count sweep
+  // below/at/above the bulk cutoff under both policies (a device
+  // request answers CPU-identically when no backend is linked).
+  // One eval_block_bulk call per sweep point: launches plus the
+  // output transfer stay inside the timed region; the topology image
+  // builds once in warmup. Checksums fold slice-ascending like the
+  // serial section and must agree across policies (parity
+  // in-bench), else the run fails loudly. Committed invocation pins
+  // width x depth; the before/after record lives in
+  // docs/benchmarks/logic-scale.md (Delta 019).
+  {
+    const std::uint64_t kCut = wengine::logic::kGpuBulkCutoffWords;
+    const std::uint64_t kSweep[] = {kCut / 4, kCut, kCut * 4};
+    const std::size_t n_in = block_input_count(nl);
+    const std::size_t need = (n_in < 31) ? bit_words_for_inputs(n_in) : 0;
+    const bool dev_present = wengine::logic::gpu_backend::available();
+    // Warmup (excluded): builds the device image and warms the
+    // runtime so every sweep point measures the steady path.
+    {
+      const std::uint64_t wcount = (need == 0 || kCut * 4 <= static_cast<std::uint64_t>(need)) ? kCut * 4 : 1;
+      std::vector<std::uint64_t> wout(static_cast<std::size_t>(wcount) * (n_out == 0 ? 1 : n_out), 0);
+      if (!eval_block_bulk(nl, 0, wcount,
+                           std::span<std::uint64_t>(wout.data(), static_cast<std::size_t>(wcount) * n_out),
+                           wengine::logic::DevicePolicy::kDevice, nullptr)
+               .ok()) {
+        std::cout << "bench_logic_device: run failed (warmup)\n";
+        return 1;
+      }
+    }
+    for (std::uint64_t count : kSweep) {
+      if (need != 0 && count > static_cast<std::uint64_t>(need)) {
+        std::cout << "bench_logic_device: " << gates << " gates x " << count
+                  << " words SKIPPED (truth holds " << need << " slices)\n";
+        continue;
+      }
+      const wengine::logic::DevicePolicy polys[] = {wengine::logic::DevicePolicy::kCpu,
+                                                    wengine::logic::DevicePolicy::kDevice};
+      std::uint64_t dchecks[2] = {0, 0};
+      for (std::size_t pi = 0; pi < 2; ++pi) {
+        std::vector<std::uint64_t> dout(static_cast<std::size_t>(count) * (n_out == 0 ? 1 : n_out), 0);
+        std::span<std::uint64_t> dspan(dout.data(), static_cast<std::size_t>(count) * n_out);
+        long long rep_ns[3] = {0, 0, 0};
+        wengine::logic::DeviceAnswer answered = wengine::logic::DeviceAnswer::kCpu;
+        for (int r = 0; r < 3; ++r) {
+          auto d0 = std::chrono::high_resolution_clock::now();
+          const auto dst = eval_block_bulk(nl, 0, count, dspan, polys[pi], &answered);
+          auto d1 = std::chrono::high_resolution_clock::now();
+          if (!dst.ok()) {
+            std::cout << "bench_logic_device: run failed\n";
+            return 1;
+          }
+          rep_ns[r] = std::chrono::duration_cast<std::chrono::nanoseconds>(d1 - d0).count();
+        }
+        std::uint64_t dchecksum = 0;
+        for (std::uint64_t i = 0; i < count; ++i) {
+          for (std::size_t o = 0; o < n_out; ++o) {
+            const std::uint64_t wv = dout[static_cast<std::size_t>(i) * n_out + o];
+            dchecksum ^= wv + i;
+            dchecksum += wv * 0x9E3779B97F4A7C15ULL;
+          }
+        }
+        dchecksum ^= static_cast<std::uint64_t>(gates) * 0xBF58476D1CE4E5B9ULL;
+        do_not_optimize(dchecksum);
+        dchecks[pi] = dchecksum;
+        long long best = rep_ns[0];
+        for (int r = 1; r < 3; ++r) {
+          if (rep_ns[r] < best) {
+            best = rep_ns[r];
+          }
+        }
+        const double dgate_words = static_cast<double>(gates) * static_cast<double>(count);
+        std::cout << "bench_logic_device: " << gates << " gates x " << count << " words, "
+                  << static_cast<double>(best) / dgate_words << " ns/gate-word (reps " << rep_ns[0] << "/"
+                  << rep_ns[1] << "/" << rep_ns[2] << "ns, policy="
+                  << (pi == 0 ? "cpu" : "device") << ", answered="
+                  << (answered == wengine::logic::DeviceAnswer::kDevice ? "device" : "cpu") << ", device="
+                  << (dev_present ? "present" : "absent") << ", checksum=" << dchecksum << ")\n";
+      }
+      if (dchecks[0] != dchecks[1]) {
+        std::cout << "bench_logic_device: parity failed at " << count << " words\n";
+        return 1;
+      }
+    }
   }
 
   // (018) Level-parallel word eval: the same wide-level construction
