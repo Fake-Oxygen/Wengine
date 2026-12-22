@@ -1,0 +1,686 @@
+#include "wengine/logic/verilog.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace wengine::logic::verilog {
+
+namespace {
+
+// --- identifier vocabulary ---------------------------------------------------
+
+[[nodiscard]] bool is_ident_start(char c) noexcept {
+  return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || c == '$';
+}
+
+[[nodiscard]] bool is_ident_char(char c) noexcept {
+  return is_ident_start(c) || (c >= '0' && c <= '9');
+}
+
+[[nodiscard]] bool is_plain_ident(std::string_view name) noexcept {
+  if (name.empty() || !is_ident_start(name.front())) {
+    return false;
+  }
+  for (const char c : name) {
+    if (!is_ident_char(c)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+[[nodiscard]] bool is_verilog_keyword(std::string_view name) noexcept {
+  constexpr std::string_view kKeywords[] = {
+      "module", "endmodule", "input", "output", "inout", "wire", "assign", "supply0", "supply1",
+      "and", "or", "nand", "nor", "xor", "xnor", "not", "buf", "bufif0", "bufif1", "reg", "logic",
+      "tri", "wand", "wor", "signed", "unsigned", "always", "initial", "posedge", "negedge", "if",
+      "else", "case", "endcase", "begin", "end", "parameter", "localparam", "function", "generate",
+      "pullup", "pulldown", "timescale",
+  };
+  for (const std::string_view kw : kKeywords) {
+    if (name == kw) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Plain identifiers pass through; anything else (keywords, spaces, a
+// leading digit) takes the Verilog escaped form `\name ` (the trailing
+// space terminates the escaped identifier).
+[[nodiscard]] std::string escape_id(std::string_view name) {
+  if (is_plain_ident(name) && !is_verilog_keyword(name)) {
+    return std::string(name);
+  }
+  std::string out = "\\";
+  out += name;
+  out += ' ';
+  return out;
+}
+
+[[nodiscard]] std::string lower_ascii(std::string_view text) {
+  std::string out(text);
+  for (char &c : out) {
+    if (c >= 'A' && c <= 'Z') {
+      c = static_cast<char>(c - 'A' + 'a');
+    }
+  }
+  return out;
+}
+
+// --- per-gate emission facts -------------------------------------------------
+
+[[nodiscard]] std::string display_name(const Netlist &nl, Slot slot) {
+  std::string s(gate_kind_name(nl.slots[slot].kind));
+  s += std::to_string(nl.slots[slot].counter);
+  return s;
+}
+
+[[nodiscard]] std::string stem_of(const Netlist &nl, Slot slot) {
+  return lower_ascii(display_name(nl, slot));
+}
+
+[[nodiscard]] std::string output_net_of(const Netlist &nl, Slot slot) {
+  return stem_of(nl, slot) + (is_sequential_kind(nl.slots[slot].kind) ? "_q" : "_y");
+}
+
+[[nodiscard]] std::string nq_net_of(const Netlist &nl, Slot slot) {
+  return stem_of(nl, slot) + "_nq";
+}
+
+// Input-pin stem: sequential pins keep their table names (`dff1_clk`,
+// `jk1_j`); combinational pins are numbered (`and1_in1`).
+[[nodiscard]] std::string input_stem_of(const Netlist &nl, Slot slot, std::uint8_t input) {
+  const Gate &g = nl.slots[slot];
+  std::string base = stem_of(nl, slot) + "_";
+  if (is_sequential_kind(g.kind)) {
+    for (const KindInfo &e : kKinds) {
+      if (e.kind != g.kind) {
+        continue;
+      }
+      for (std::uint8_t p = 0; p < e.pin_count; ++p) {
+        if (e.pins[p].input == input && g.input_count >= e.pins[p].min_inputs) {
+          return base + lower_ascii(e.pins[p].name);
+        }
+      }
+      break;
+    }
+  }
+  return base + "in" + std::to_string(static_cast<unsigned>(input) + 1u);
+}
+
+struct Term {
+  std::string text{}; // raw net name, or the constant literal when is_const
+  bool is_const = false;
+};
+
+struct AttachBuf {
+  std::string instance{};
+  std::string shared{};
+  Term drv{};
+};
+
+struct MonWire {
+  std::string name{};
+  Term expr{};
+};
+
+[[nodiscard]] bool comb_keyword(GateKind kind, std::string_view &kw) noexcept {
+  switch (kind) {
+  case GateKind::kAnd:
+    kw = "and";
+    return true;
+  case GateKind::kOr:
+    kw = "or";
+    return true;
+  case GateKind::kNand:
+    kw = "nand";
+    return true;
+  case GateKind::kNor:
+    kw = "nor";
+    return true;
+  case GateKind::kXor:
+    kw = "xor";
+    return true;
+  case GateKind::kXnor:
+    kw = "xnor";
+    return true;
+  case GateKind::kNot:
+    kw = "not";
+    return true;
+  case GateKind::kBuf:
+    kw = "buf";
+    return true;
+  case GateKind::kTbuf:
+    kw = "bufif1"; // enable-gated buffer: simulatable, outside the IO1 subset
+    return true;
+  default:
+    return false;
+  }
+}
+
+class Exporter {
+public:
+  Exporter(const Netlist &nl, const SeqState &st, std::string_view module_name, std::string &out, std::string &err)
+      : nl_(nl), st_(st), module_name_(module_name), out_(out), err_(err) {}
+
+  [[nodiscard]] bool run() {
+    if (module_name_.empty()) {
+      return fail("module name is empty");
+    }
+    if (module_name_.find_first_of("\n\r") != std::string_view::npos) {
+      return fail("module name contains a newline");
+    }
+    if (!plan()) {
+      return false;
+    }
+    std::string text;
+    emit(text);
+    out_ = std::move(text);
+    return true;
+  }
+
+private:
+  const Netlist &nl_;
+  const SeqState &st_;
+  std::string_view module_name_;
+  std::string &out_;
+  std::string &err_;
+
+  std::vector<Term> terms_{};              // slot * kMaxInputs + input
+  std::vector<std::string> shared_net_{};  // flat -> raw shared-wire name ("" = none)
+  std::vector<AttachBuf> attach_bufs_{};
+  std::vector<MonWire> mon_wires_{};
+  std::vector<std::string> mon_names_{}; // flat -> materialized sensitivity wire ("" = none)
+  std::vector<char> nq_needed_{};         // per slot
+  std::vector<char> out_is_port_{};       // per slot (Q/Y port)
+  std::vector<char> nq_is_port_{};        // per slot
+  std::vector<std::string> in_ports_{};   // raw names, block order
+  struct OutPort {
+    std::string name{};
+    bool is_reg = false;
+  };
+  std::vector<OutPort> out_ports_{};
+
+  [[nodiscard]] bool fail(const std::string &msg) {
+    if (err_.empty()) {
+      err_ = "export-verilog: " + msg;
+    }
+    return false;
+  }
+
+  [[nodiscard]] const Term &term(Slot slot, std::uint8_t input) const {
+    return terms_[tie_flat(slot, input)];
+  }
+
+  [[nodiscard]] std::string term_text(const Term &t) const {
+    return t.is_const ? t.text : escape_id(t.text);
+  }
+
+  // Driver terminal for one attachment (NQ reads take the inverter net).
+  [[nodiscard]] bool driver_term(Slot drv, std::uint8_t inv, Slot sink, std::uint8_t input, Term &out_term) {
+    if (drv >= slot_count(nl_) || !nl_.slots[drv].live) {
+      return fail(display_name(nl_, sink) + " input " + std::to_string(static_cast<unsigned>(input) + 1u) +
+                  " is driven by a dead slot");
+    }
+    if (inv != 0) {
+      if (!is_sequential_kind(nl_.slots[drv].kind)) {
+        return fail(display_name(nl_, sink) + " input " + std::to_string(static_cast<unsigned>(input) + 1u) +
+                    " reads an inverted (NQ) value from combinational gate " + display_name(nl_, drv));
+      }
+      out_term = Term{.text = nq_net_of(nl_, drv), .is_const = false};
+      return true;
+    }
+    out_term = Term{.text = output_net_of(nl_, drv), .is_const = false};
+    return true;
+  }
+
+  [[nodiscard]] bool plan() {
+    const std::size_t nslots = slot_count(nl_);
+    terms_.assign(nslots * kMaxInputs, Term{});
+    shared_net_.assign(nslots * kMaxInputs, std::string{});
+    mon_names_.assign(nslots * kMaxInputs, std::string{});
+    nq_needed_.assign(nslots, 0);
+    out_is_port_.assign(nslots, 0);
+    nq_is_port_.assign(nslots, 0);
+
+    // Kind validation + output classification (slot order).
+    for (Slot s = 0; s < nslots; ++s) {
+      const Gate &g = nl_.slots[s];
+      if (!g.live) {
+        continue;
+      }
+      std::string_view kw{};
+      if (!is_sequential_kind(g.kind) && !comb_keyword(g.kind, kw)) {
+        return fail("slot " + std::to_string(s) + " has unknown gate kind " +
+                    std::to_string(static_cast<unsigned>(static_cast<std::uint8_t>(g.kind))));
+      }
+      if (is_sequential_kind(g.kind)) {
+        // Power-on Q must be a level when the pool holds state for it.
+        if (s < st_.q.size() && s < st_.valid.size() && st_.valid[s] != 0 && st_.q[s] != LogicValue::kLow &&
+            st_.q[s] != LogicValue::kHigh) {
+          return fail(display_name(nl_, s) + " power-on Q in SeqState is not a level (stale pool?)");
+        }
+      }
+      out_is_port_[s] = (g.output_fanout == 0 && !g.ignore_output) ? 1 : 0;
+      if (is_sequential_kind(g.kind) && g.nq_fanout == 0 && !g.ignore_nq_output) {
+        nq_is_port_[s] = 1;
+        nq_needed_[s] = 1;
+      }
+    }
+
+    // NQ readers (primary + shared-extra polarity) need inverter nets.
+    for (Slot s = 0; s < nslots; ++s) {
+      if (!nl_.slots[s].live) {
+        continue;
+      }
+      const Gate &g = nl_.slots[s];
+      for (std::uint8_t i = 0; i < g.input_count; ++i) {
+        const std::size_t flat = tie_flat(s, i);
+        if (g.drivers[i] != kNoDriver && flat < nl_.driver_inv.size() && nl_.driver_inv[flat] != 0) {
+          if (g.drivers[i] >= nslots) {
+            return fail(display_name(nl_, s) + " input " + std::to_string(static_cast<unsigned>(i) + 1u) +
+                        " is driven by an out-of-range slot");
+          }
+          nq_needed_[g.drivers[i]] = 1;
+        }
+        // Extra attachments on this input driven by NQ sources.
+        bool bad_extra = false;
+        for_each_extra(nl_, flat, [&](std::uint8_t, Slot edrv, std::uint8_t einv) {
+          if (einv != 0 && edrv < nslots) {
+            nq_needed_[edrv] = 1;
+          }
+          if (edrv >= nslots || !nl_.slots[edrv].live) {
+            bad_extra = true;
+          }
+        });
+        if (bad_extra) {
+          return fail(display_name(nl_, s) + " input " + std::to_string(static_cast<unsigned>(i) + 1u) +
+                      " has a shared attachment from a dead slot");
+        }
+      }
+    }
+
+    // Block input ports: dangling, non-ignored, unpulled, unshared
+    // tie-class leaders, in slot order (the engine derived order).
+    for (Slot s = 0; s < nslots; ++s) {
+      const Gate &g = nl_.slots[s];
+      if (!g.live) {
+        continue;
+      }
+      for (std::uint8_t i = 0; i < g.input_count; ++i) {
+        if (g.drivers[i] != kNoDriver || (g.ignored_mask & static_cast<std::uint8_t>(1u << i)) != 0 ||
+            shared_attachment_count(nl_, s, i) != 0 || is_shared_input(nl_, s, i)) {
+          continue;
+        }
+        const std::size_t flat = tie_flat(s, i);
+        if (is_pulled_flat(nl_, flat)) {
+          continue; // terminated: constant idle, never a port
+        }
+        if (tie_leader_flat(nl_, flat) != flat) {
+          continue; // tied member rides its leader's port
+        }
+        in_ports_.push_back(input_stem_of(nl_, s, i));
+      }
+    }
+
+    // Block output ports in slot order (Q/Y then NQ per gate).
+    for (Slot s = 0; s < nslots; ++s) {
+      const Gate &g = nl_.slots[s];
+      if (!g.live) {
+        continue;
+      }
+      if (out_is_port_[s] != 0) {
+        out_ports_.push_back(OutPort{.name = output_net_of(nl_, s), .is_reg = is_sequential_kind(g.kind)});
+      }
+      if (nq_is_port_[s] != 0) {
+        out_ports_.push_back(OutPort{.name = nq_net_of(nl_, s), .is_reg = false});
+      }
+    }
+
+    // Terminals for every configured input, in slot/input order.
+    for (Slot s = 0; s < nslots; ++s) {
+      const Gate &g = nl_.slots[s];
+      if (!g.live) {
+        continue;
+      }
+      for (std::uint8_t i = 0; i < g.input_count; ++i) {
+        if (!plan_term(s, i)) {
+          return false;
+        }
+      }
+    }
+
+    // Sensitivity pins (clock / async controls) must be plain nets in
+    // an edge list; constants and escaped names get a monitor wire.
+    for (Slot s = 0; s < nslots; ++s) {
+      const Gate &g = nl_.slots[s];
+      if (!g.live || !is_sequential_kind(g.kind)) {
+        continue;
+      }
+      // Edge-sensitivity pins only: DFF CLK (+RST/SET at 5 inputs), JK
+      // CLK (input 2), T CLK (input 1); level latches have none.
+      std::uint8_t sens_inputs[3] = {1, 2, 3};
+      std::size_t n_sens = 0;
+      if (g.kind == GateKind::kDff) {
+        n_sens = (g.input_count == 5) ? 3 : 1;
+      } else if (g.kind == GateKind::kJk) {
+        sens_inputs[0] = 2;
+        n_sens = 1;
+      } else if (g.kind == GateKind::kT) {
+        n_sens = 1;
+      }
+      for (std::size_t k = 0; k < n_sens; ++k) {
+        const std::uint8_t input = sens_inputs[k];
+        const Term &t = term(s, input);
+        if (!t.is_const && is_plain_ident(t.text) && !is_verilog_keyword(t.text)) {
+          continue; // already a plain net
+        }
+        MonWire mon{};
+        mon.name = input_stem_of(nl_, s, input) + "_mon";
+        mon.expr = t;
+        mon_names_[tie_flat(s, input)] = mon.name;
+        mon_wires_.push_back(std::move(mon));
+      }
+    }
+    return true;
+  }
+
+  [[nodiscard]] bool plan_term(Slot s, std::uint8_t i) {
+    const Gate &g = nl_.slots[s];
+    const std::size_t flat = tie_flat(s, i);
+    const std::uint8_t attach = shared_attachment_count(nl_, s, i);
+    if (attach >= 2 || (is_shared_input(nl_, s, i) && attach == 0)) {
+      // Multi-driver (or floating) shared net: one wire, one buf per
+      // attachment (primary first, extras in compact index order).
+      std::string shared = input_stem_of(nl_, s, i) + "_shared";
+      shared_net_[flat] = shared;
+      std::uint8_t idx = 0;
+      const Slot prim = g.drivers[i];
+      if (attach >= 2 && prim == kNoDriver) {
+        return fail(display_name(nl_, s) + " input " + std::to_string(static_cast<unsigned>(i) + 1u) +
+                    " has shared extras behind a missing primary driver");
+      }
+      if (prim != kNoDriver) {
+        Term drv{};
+        if (!driver_term(prim, nl_.driver_inv[flat], s, i, drv)) {
+          return false;
+        }
+        attach_bufs_.push_back(AttachBuf{.instance = input_stem_of(nl_, s, i) + "_b" + std::to_string(idx++),
+                                          .shared = shared,
+                                          .drv = std::move(drv)});
+      }
+      bool ok = true;
+      for_each_extra(nl_, flat, [&](std::uint8_t, Slot edrv, std::uint8_t einv) {
+        if (!ok) {
+          return;
+        }
+        Term drv{};
+        if (!driver_term(edrv, einv, s, i, drv)) {
+          ok = false;
+          return;
+        }
+        attach_bufs_.push_back(AttachBuf{.instance = input_stem_of(nl_, s, i) + "_b" + std::to_string(idx++),
+                                          .shared = shared,
+                                          .drv = std::move(drv)});
+      });
+      if (!ok) {
+        return false;
+      }
+      terms_[flat] = Term{.text = shared, .is_const = false};
+      return true;
+    }
+    if (g.drivers[i] != kNoDriver) {
+      Term drv{};
+      if (!driver_term(g.drivers[i], nl_.driver_inv[flat], s, i, drv)) {
+        return false;
+      }
+      terms_[flat] = std::move(drv);
+      return true;
+    }
+    // Dangling: ignored ties off, pulled terminates, otherwise the
+    // tie-class leader's port (singletons lead themselves).
+    if ((g.ignored_mask & static_cast<std::uint8_t>(1u << i)) != 0) {
+      terms_[flat] = Term{.text = "1'b0", .is_const = true};
+      return true;
+    }
+    if (is_pulled_flat(nl_, flat)) {
+      terms_[flat] = Term{.text = (pull_level_flat(nl_, flat) == 1) ? "1'b1" : "1'b0", .is_const = true};
+      return true;
+    }
+    const std::size_t leader = tie_leader_flat(nl_, flat);
+    const Slot ls = static_cast<Slot>(leader / kMaxInputs);
+    const auto li = static_cast<std::uint8_t>(leader % kMaxInputs);
+    if (ls >= slot_count(nl_) || !nl_.slots[ls].live || li >= nl_.slots[ls].input_count) {
+      return fail(display_name(nl_, s) + " input " + std::to_string(static_cast<unsigned>(i) + 1u) +
+                  " has a corrupt tie leader");
+    }
+    terms_[flat] = Term{.text = input_stem_of(nl_, ls, li), .is_const = false};
+    return true;
+  }
+
+  [[nodiscard]] std::string sens_text(Slot s, std::uint8_t input) const {
+    const std::string &mon = mon_names_[tie_flat(s, input)];
+    if (!mon.empty()) {
+      return escape_id(mon);
+    }
+    return term_text(term(s, input));
+  }
+
+  [[nodiscard]] std::string init_bit(Slot s) const {
+    if (s < st_.q.size() && s < st_.valid.size() && st_.valid[s] != 0 && st_.q[s] == LogicValue::kHigh) {
+      return "1";
+    }
+    return "0";
+  }
+
+  void emit(std::string &text) {
+    text += "`timescale 1ps/1ps\n";
+    text += "// Generated by WEngine logic export-verilog (LOGIC-V2-IO2): ";
+    text += std::to_string(nl_.live_count);
+    text += " gates, slot order.\n";
+    text += "// Combinational primitives round-trip through logic import-verilog;\n";
+    text += "// sequential/shared/TBUF forms target external simulators.\n";
+
+    // Module header: inputs then outputs, ANSI style.
+    text += "module ";
+    text += escape_id(module_name_);
+    const std::size_t nports = in_ports_.size() + out_ports_.size();
+    if (nports == 0) {
+      text += ";\n";
+    } else {
+      text += " (";
+      bool first = true;
+      auto emit_port = [&](const std::string &decl) {
+        if (!first) {
+          text += ", ";
+        }
+        first = false;
+        text += decl;
+      };
+      for (const std::string &p : in_ports_) {
+        emit_port("input wire " + escape_id(p));
+      }
+      for (const OutPort &p : out_ports_) {
+        emit_port(std::string(p.is_reg ? "output reg " : "output wire ") + escape_id(p.name));
+      }
+      text += ");\n";
+    }
+
+    // Body declarations: internal outputs, NQ nets, shared wires
+    // (with their pulls), sensitivity monitor wires — slot order.
+    for (Slot s = 0; s < slot_count(nl_); ++s) {
+      const Gate &g = nl_.slots[s];
+      if (!g.live) {
+        continue;
+      }
+      if (out_is_port_[s] == 0) {
+        text += is_sequential_kind(g.kind) ? "  reg " : "  wire ";
+        text += escape_id(output_net_of(nl_, s));
+        text += ";\n";
+      }
+      if (nq_needed_[s] != 0 && nq_is_port_[s] == 0) {
+        text += "  wire ";
+        text += escape_id(nq_net_of(nl_, s));
+        text += ";\n";
+      }
+    }
+    for (Slot s = 0; s < slot_count(nl_); ++s) {
+      const Gate &g = nl_.slots[s];
+      if (!g.live) {
+        continue;
+      }
+      for (std::uint8_t i = 0; i < g.input_count; ++i) {
+        const std::size_t flat = tie_flat(s, i);
+        if (shared_net_[flat].empty()) {
+          continue;
+        }
+        text += "  wire ";
+        text += escape_id(shared_net_[flat]);
+        text += ";\n";
+        if (is_pulled_flat(nl_, flat)) {
+          text += (pull_level_flat(nl_, flat) == 1) ? "  pullup " : "  pulldown ";
+          text += escape_id(shared_net_[flat] + "_pull");
+          text += " (";
+          text += escape_id(shared_net_[flat]);
+          text += ");\n";
+        }
+      }
+    }
+    for (const MonWire &mon : mon_wires_) {
+      text += "  wire ";
+      text += escape_id(mon.name);
+      text += ";\n";
+    }
+
+    // Combinational primitives in slot order.
+    for (Slot s = 0; s < slot_count(nl_); ++s) {
+      const Gate &g = nl_.slots[s];
+      if (!g.live || is_sequential_kind(g.kind)) {
+        continue;
+      }
+      std::string_view kw{};
+      (void)comb_keyword(g.kind, kw);
+      text += "  ";
+      text += kw;
+      if (g.propagation_delay_ps != 0) {
+        text += " #(";
+        text += std::to_string(g.propagation_delay_ps);
+        text += ")";
+      }
+      text += ' ';
+      text += escape_id(stem_of(nl_, s));
+      text += " (";
+      text += escape_id(output_net_of(nl_, s));
+      for (std::uint8_t i = 0; i < g.input_count; ++i) {
+        text += ", ";
+        text += term_text(term(s, i));
+      }
+      text += ");\n";
+    }
+
+    // Shared-net attachment buffers (multi-driver wires).
+    for (const AttachBuf &b : attach_bufs_) {
+      text += "  buf ";
+      text += escape_id(b.instance);
+      text += " (";
+      text += escape_id(b.shared);
+      text += ", ";
+      text += term_text(b.drv);
+      text += ");\n";
+    }
+
+    // NQ inverters.
+    for (Slot s = 0; s < slot_count(nl_); ++s) {
+      if (!nl_.slots[s].live || nq_needed_[s] == 0) {
+        continue;
+      }
+      text += "  not ";
+      text += escape_id(stem_of(nl_, s) + "_nqdrv");
+      text += " (";
+      text += escape_id(nq_net_of(nl_, s));
+      text += ", ";
+      text += escape_id(output_net_of(nl_, s));
+      text += ");\n";
+    }
+
+    // Sensitivity monitor assignments.
+    for (const MonWire &mon : mon_wires_) {
+      text += "  assign ";
+      text += escape_id(mon.name);
+      text += " = ";
+      text += term_text(mon.expr);
+      text += ";\n";
+    }
+
+    // Sequential always blocks with power-on inits, in slot order.
+    for (Slot s = 0; s < slot_count(nl_); ++s) {
+      const Gate &g = nl_.slots[s];
+      if (!g.live || !is_sequential_kind(g.kind)) {
+        continue;
+      }
+      const std::string q = escape_id(output_net_of(nl_, s));
+      const std::string bit = init_bit(s);
+      text += "  // ";
+      text += display_name(nl_, s);
+      text += " init 1'b";
+      text += bit;
+      text += "\n";
+      const std::string d = term_text(term(s, 0));
+      if (g.kind == GateKind::kDff) {
+        const std::string clk = sens_text(s, 1);
+        if (g.input_count == 5) {
+          text += "  always @(posedge " + clk + " or posedge " + sens_text(s, 2) + " or posedge " + sens_text(s, 3) +
+                  ") begin\n";
+          text += "    if (" + term_text(term(s, 2)) + ") " + q + " <= 1'b0;\n";
+          text += "    else if (" + term_text(term(s, 3)) + ") " + q + " <= 1'b1;\n";
+          text += "    else if (" + term_text(term(s, 4)) + ") " + q + " <= " + d + ";\n";
+          text += "  end\n";
+        } else {
+          text += "  always @(posedge " + clk + ") begin\n";
+          text += "    " + q + " <= " + d + ";\n";
+          text += "  end\n";
+        }
+      } else if (g.kind == GateKind::kJk) {
+        text += "  always @(posedge " + sens_text(s, 2) + ") begin\n";
+        text += "    case ({" + term_text(term(s, 0)) + ", " + term_text(term(s, 1)) + "})\n";
+        text += "      2'b00: " + q + " <= " + q + ";\n";
+        text += "      2'b01: " + q + " <= 1'b0;\n";
+        text += "      2'b10: " + q + " <= 1'b1;\n";
+        text += "      2'b11: " + q + " <= ~" + q + ";\n";
+        text += "    endcase\n";
+        text += "  end\n";
+      } else if (g.kind == GateKind::kT) {
+        text += "  always @(posedge " + sens_text(s, 1) + ") begin\n";
+        text += "    if (" + d + ") " + q + " <= ~" + q + ";\n";
+        text += "  end\n";
+      } else if (g.kind == GateKind::kDlatch) {
+        text += "  always @* begin\n";
+        text += "    if (" + term_text(term(s, 1)) + ") " + q + " = " + d + ";\n";
+        text += "  end\n";
+      } else { // kSrlatch: S=R=1 holds here (the engine refuses it loudly)
+        text += "  always @* begin\n";
+        text += "    if (" + d + " && !" + term_text(term(s, 1)) + ") " + q + " = 1'b1;\n";
+        text += "    else if (" + term_text(term(s, 1)) + " && !" + d + ") " + q + " = 1'b0;\n";
+        text += "  end\n";
+      }
+      text += "  initial begin " + q + " = 1'b" + bit + "; end\n";
+    }
+
+    text += "endmodule\n";
+  }
+};
+
+} // namespace
+
+[[nodiscard]] bool export_verilog(const Netlist &nl, const SeqState &st, std::string_view module_name, std::string &out,
+                                  std::string &err) {
+  err.clear();
+  Exporter exporter{nl, st, module_name, out, err};
+  return exporter.run();
+}
+
+} // namespace wengine::logic::verilog

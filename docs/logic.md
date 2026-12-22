@@ -11,7 +11,8 @@ Status: draft scaffold (2026-10-23). No behavior wired yet; see Plane epic
   draw it (interactive ImGui canvas with zoom/pan, `--out bmp` file
   export),
   save/restore the workspace as versioned YAML, import the documented
-  Verilog subset (LOGIC-V2-IO1, §12), and step sequential
+  Verilog subset (LOGIC-V2-IO1, §12), export simulatable Verilog
+  (LOGIC-V2-IO2, §12), and step sequential
   logic: `add DFF`/`DLATCH` with named pins, `poke` stimulus,
   `step` clock advances, `peek` flop readback (all headless).
 - Generic reusable sub-shell framework (`cli/subshell.hpp`): `logic` is
@@ -28,8 +29,9 @@ include/wengine/logic/optimize.hpp De Morgan / NAND-only / fold / DCE (pure, ret
 include/wengine/logic/truth.hpp    bounded truth-table streaming (never unbounded print)
 src/logic/yaml_store.cpp           versioned workspace save/load (the ONE TU allowed
                                    to know yaml-cpp exists; engine headers stay yaml-free)
-include/wengine/logic/verilog.hpp  Verilog-subset importer seam (parse_verilog, line diagnostics)
+include/wengine/logic/verilog.hpp  Verilog-subset importer+exporter seam (parse_verilog / export_verilog)
 src/logic/verilog.cpp              the importer TU (own STATIC target, no third-party dep)
+src/logic/verilog_export.cpp       the exporter TU (same STATIC target)
 include/wengine/cli/subshell.hpp   generic module sub-shell (prompt, dispatch, scoped completion)
 src/cli/commands/logic.cpp         LogicSpec + module registry wiring (thin adapter, owns iostream)
 ```
@@ -438,7 +440,7 @@ set-delay <GATE> <VALUE>  unset-delay <GATE>
 tie <A.i> <B.j>             untie <PIN.i>              reset [--force]
 solve [--in bits] [--from pin=0|1 ...] [--with-delays]
 truth [--csv p] [--limit N] [--with-delays] [--workers N]   optimize [--to nand|nor] [--level O0|O1|O2]
-draw [--out f.bmp]          save <f.yaml> / load <f.yaml> / import-verilog <f.v>
+draw [--out f.bmp]          save <f.yaml> / load <f.yaml> / import-verilog <f.v> / export-verilog <f.v>
 export --truth t --schema s [--bmp b] [--workers N]   help [verb]   back
 step [DOMAIN] [N] [--cycles N] [--with-delays]   poke <PIN>=<0|1|release> [--from ...] [--clear]
 peek [GATE]
@@ -636,6 +638,30 @@ below).
   (`half_adder`, `mux_assign`, `full_adder`), pinned by
   `test_logic_verilog`. VHDL import stays a named follow-on on the
   same builder seam.
+- **Verilog export (shipped, LOGIC-V2-IO2).** `logic export-verilog
+  <f.v>` writes one simulatable Verilog module from the workspace
+  through the pure exporter `verilog::export_verilog(Netlist,
+  SeqState, module_name) -> bool + diagnostic` (same TU target as the
+  importer): slot-order emission, display-name-stable instance/net
+  stems (`AND1` -> instance `and1`, nets `and1_y`/`and1_in1`,
+  sequential pins keep table names), escaped identifiers for anything
+  not plain, block inputs/outputs as ANSI ports in derived order
+  (pulled/ignored dangling inputs read their engine idle constants).
+  Combinational single-driver nets round-trip through the IO1
+  importer functionally identical in derived interface order (pinned
+  on the three shipped examples plus a hand-built tied/ignored/
+  pulled/counter-gap workspace by `test_logic_verilog_export`);
+  sequential gates emit behavioral `always` blocks (engine
+  excitation/priority tables; live `SeqState` Q as power-on `initial`
+  values), `TBUF` emits `bufif1`, shared attachments emit one
+  multi-driver wire with a `buf` per attachment, pulls on shared
+  wires emit `pullup`/`pulldown`, and nonzero delays emit
+  `#(<ps>)` under a `` `timescale 1ps/1ps `` header — those forms
+  target external simulators/synthesis and are refused loudly on
+  re-import, never silently reinterpreted. Documented engine-edge
+  divergences: async RST/SET use Verilog async edges, an illegal SR
+  `S=R=1` holds Q in Verilog (the engine refuses it at evaluation),
+  and pulls on wired inputs (inert in the engine) are not emitted.
 - **PNG / JPG codecs.** Draw already splits pure layout math (header,
   tested) from raster output. File export goes through one
   `write_image(layout, path, format)` seam whose v1 backends are BMP

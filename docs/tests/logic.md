@@ -394,6 +394,48 @@ ctest --test-dir build -R logic_verilog
 definition (the importer builds combinational nets only); delays are
 refused, never annotated.
 
+## test_logic_verilog_export
+
+**What it checks**: the Verilog exporter (`logic/verilog.hpp`,
+`src/logic/verilog_export.cpp`) end to end: `import(export(x))`
+functional equivalence over every input row on the three shipped
+examples plus a hand-built tied/ignored/pulled/counter-gap workspace;
+stable display-name stems (instance `and3`, ports `xor1_in1`/`xor1_y`)
+and byte determinism; sequential forms as external-simulator text
+(edge `always` blocks for bare/full-control DFF + JK/T excitation,
+`@*` latches, live `SeqState` Q in `initial`, NQ inverter nets);
+`bufif1` for TBUF, multi-driver shared wires with per-attachment
+`buf`s, `#(ps)` delays, escaped module names, the empty workspace;
+and loud refusals (empty module name, non-level pooled Q — output
+untouched). The `export-verilog` verb is pinned through `Shell`
+(export the half adder, re-import, same solve row; usage/runtime
+codes).
+
+**Purpose**: the exported combinational subset proves the IO1
+importer faithful (round-trip), and the sequential/shared forms hand
+real nets to external simulators/synthesis without pretending the
+subset importer can read them back.
+
+**Guards against**: silent feature drops (delays/pulls/shared nets
+vanishing), name drift across export, interface-order permutations on
+round-trip, and sequential state powering on as X downstream.
+
+**How to run**:
+
+```sh
+ctest --test-dir build -R logic_verilog_export
+./build/test_logic_verilog_export
+```
+
+**Prerequisites**: standard build only; example fixtures resolve via the
+`WENGINE_LOGIC_EXAMPLE_DIR` compile definition (absolute source dir).
+
+**Boundaries**: no external Verilog simulator is invoked (none is a
+build dependency); sequential/shared/TBUF/delay forms are pinned as
+text and refused by the IO1 subset on re-import by design. Pulls on
+wired inputs (inert in the engine) are not emitted; SR `S=R=1` holds
+in Verilog where the engine refuses it loudly.
+
 ## test_logic_yaml
 
 **What it checks**: the versioned YAML workspace store: canonical v1

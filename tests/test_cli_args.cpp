@@ -686,7 +686,7 @@ void test_history() {
 void test_logic_session() {
   // Module registry shape (LOGIC-8: full v1 verb set, 17 specs;
   // LOGIC-14: + tie/untie, 19 specs; 012: + pull/unpull, 25 specs).
-  static_assert(logic::LogicRegistry::all().size() == 28);
+  static_assert(logic::LogicRegistry::all().size() == 29);
   static_assert(logic::LogicRegistry::find("help") != nullptr);
   static_assert(logic::LogicRegistry::find("back") != nullptr);
   static_assert(logic::LogicRegistry::find("add") != nullptr);
@@ -715,6 +715,7 @@ void test_logic_session() {
   static_assert(logic::LogicRegistry::find("poke") != nullptr);
   static_assert(logic::LogicRegistry::find("peek") != nullptr);
   static_assert(logic::LogicRegistry::find("import-verilog") != nullptr);
+  static_assert(logic::LogicRegistry::find("export-verilog") != nullptr);
   static_assert(logic::LogicRegistry::find("nope") == nullptr);
 
   Shell sh;
@@ -816,14 +817,14 @@ void test_logic_session() {
            has(verbs, "truth") && has(verbs, "optimize") && has(verbs, "draw") &&
            has(verbs, "save") && has(verbs, "load") && has(verbs, "export") && has(verbs, "step") && has(verbs, "poke") &&
            has(verbs, "peek") && has(verbs, "pull") && has(verbs, "unpull") && has(verbs, "set-delay") &&
-           has(verbs, "unset-delay") && has(verbs, "import-verilog"));
-    assert(verbs.size() == 28);
+           has(verbs, "unset-delay") && has(verbs, "import-verilog") && has(verbs, "export-verilog"));
+    assert(verbs.size() == 29);
     assert(!has(verbs, "ohm") && !has(verbs, "--help")); // flags need a '-' prefix
     const std::vector<std::string> want_dash_help{"--help"};
     assert(complete_line("logic --h", 9, all) == want_dash_help);
     const std::vector<std::string> want_help{"help"};
     assert(complete_line("logic h", 7, all) == want_help);
-    assert(complete_line("logic help ", 11, all).size() == 28); // every verb
+    assert(complete_line("logic help ", 11, all).size() == 29); // every verb
     // Session help lists module verbs only (never top-level commands).
     {
       std::ostringstream help_out;

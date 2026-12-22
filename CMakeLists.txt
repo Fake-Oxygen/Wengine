@@ -317,11 +317,14 @@ target_compile_options(wengine_logic_yaml PRIVATE
         -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
 )
 
-# Verilog subset importer (LOGIC-V2-IO1): the pure Netlist builder TU
-# (src/logic/verilog.cpp) behind logic/verilog.hpp, same STATIC seam
-# shape as the YAML store but with zero third-party dependencies.
+# Verilog subset importer (LOGIC-V2-IO1) + exporter (LOGIC-V2-IO2):
+# the pure Netlist builder TU (src/logic/verilog.cpp) and the pure
+# Netlist+SeqState -> text exporter TU (src/logic/verilog_export.cpp)
+# behind logic/verilog.hpp, same STATIC seam shape as the YAML store
+# but with zero third-party dependencies.
 add_library(wengine_logic_verilog STATIC
     src/logic/verilog.cpp
+    src/logic/verilog_export.cpp
 )
 target_include_directories(wengine_logic_verilog PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -404,6 +407,7 @@ if(BUILD_CLI)
         src/cli/commands/logic/export.cpp
         src/cli/commands/logic/ignore.cpp
         src/cli/commands/logic/import_verilog.cpp
+        src/cli/commands/logic/export_verilog.cpp
         src/cli/commands/logic/list.cpp
         src/cli/commands/logic/load.cpp
         src/cli/commands/logic/optimize.cpp
@@ -861,6 +865,16 @@ if(BUILD_TESTS)
     target_compile_definitions(test_logic_verilog PRIVATE
         "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
     add_test(NAME logic_verilog COMMAND test_logic_verilog)
+
+    # LOGIC-V2-IO2 Verilog exporter: pure Netlist+SeqState -> text
+    # goldens (round-trip import(export(x)) on the shipped examples,
+    # sequential/TBUF/shared/delay external forms) plus the
+    # `export-verilog` verb through Shell.
+    add_executable(test_logic_verilog_export tests/test_logic_verilog_export.cpp)
+    target_link_libraries(test_logic_verilog_export PRIVATE wengine_cli wengine_logic_verilog)
+    target_compile_definitions(test_logic_verilog_export PRIVATE
+        "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
+    add_test(NAME logic_verilog_export COMMAND test_logic_verilog_export)
 
     # 011-multi-driver-nets: engine seam (mark lifecycle, span resolution,
     # contention counting) through CLI verbs to YAML round-trip. Links

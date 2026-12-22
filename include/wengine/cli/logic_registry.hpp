@@ -5,7 +5,7 @@
  * Module registry for the `logic` sub-shell: one CommandSpec per
  * session verb (help/back/add/list/wire/unwire/remove/ignore/use/tie/
  * untie/reset/solve/truth/optimize/draw/save/load/export/step/poke/
- * peek/import-verilog) plus the session identity constants. Verbs dispatch
+ * peek/import-verilog/export-verilog) plus the session identity constants. Verbs dispatch
  * identically one-shot (`logic <verb> ...`) and in-session (`<verb>`
  * at the `[logic]> ` prompt); session control (back/exit/quit) is
  * interpreted by Shell, never by verbs - except `back`, which is a
@@ -1301,6 +1301,51 @@ struct LogicImportVerilogSpec {
   static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
 };
 
+/**
+ * @brief `export-verilog` verb: export the workspace as Verilog (LOGIC-V2-IO2).
+ */
+struct LogicExportVerilogSpec {
+  /**
+   * @brief Verb name (`export-verilog`), valid in-session and one-shot.
+   */
+  static constexpr std::string_view kName = "export-verilog";
+  /**
+   * @brief One-line description for session help listings.
+   */
+  static constexpr std::string_view kDescription = "Export the workspace as Verilog";
+  /**
+   * @brief Usage text printed by `help export-verilog` and usage errors.
+   */
+  static constexpr std::string_view kUsage =
+      "export-verilog <file.v>\n"
+      "  export-verilog adder.v\n"
+      "Writes one simulatable Verilog module (slot order; gate names\n"
+      "stable as instance/net stems, e.g. AND1 -> and1_y) from the\n"
+      "workspace, with flop power-on Q from live state. Combinational\n"
+      "single-driver nets round-trip through `import-verilog`;\n"
+      "sequential always blocks, bufif1 (TBUF), shared multi-driver\n"
+      "wires, pulls and #-delays target external simulators and are\n"
+      "refused loudly on re-import (see docs/logic.md section 12).\n"
+      "Read-only: the workspace is never mutated.";
+
+  /**
+   * @brief Execute the `export-verilog` verb.
+   * @param[in] args Cursor over the argument tokens after the verb
+   *                 (`<file.v>` positional).
+   * @param[out] out Result, usage, and error text.
+   * @return 0 (kExitOk) on success; 1 (kExitRuntime) on exporter or
+   *         I/O failure; 2 (kExitUsage) on a usage error.
+   */
+  static int run(ArgCursor &args, std::ostream &out);
+  /**
+   * @brief Tab-complete `export-verilog` arguments (nothing path-specific).
+   * @param[in] prior_args Tokens after the verb, before the partial.
+   * @param[in] partial Partial token under the cursor.
+   * @param[out] out Candidates (no trailing spaces).
+   */
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+};
+
 // Append new verb specs here; names stay unique via the compile-time validation.
 /**
  * @brief The compile-time verb registry of the logic session (size is
@@ -1315,6 +1360,6 @@ using LogicRegistry = Registry<LogicHelpSpec, LogicBackSpec, LogicAddSpec, Logic
                                LogicSetDelaySpec, LogicUnsetDelaySpec, LogicRemoveSpec, LogicIgnoreSpec, LogicUseSpec, LogicTieSpec, LogicUntieSpec,
                                LogicResetSpec, LogicSolveSpec, LogicTruthSpec, LogicOptimizeSpec,
                                LogicDrawSpec, LogicSaveSpec, LogicLoadSpec,
-                               LogicExportSpec, LogicStepSpec, LogicPokeSpec, LogicPeekSpec, LogicImportVerilogSpec>;
+                               LogicExportSpec, LogicStepSpec, LogicPokeSpec, LogicPeekSpec, LogicImportVerilogSpec, LogicExportVerilogSpec>;
 
 } // namespace wengine::cli::logic
