@@ -1174,6 +1174,168 @@ void test_logic_verbs() {
     assert(run("logic reset").first == 0);
   }
   {
+    // WENGI-50: blocks wider than 64 inputs. Input ordinals >= 64 must
+    // read Low in every truth renderer (default, direct full-batch
+    // loops, shared slice emitters, and --batch-workers); a >=64 shift
+    // of the 64-bit row was UB and aliased low row bits onto the wide
+    // inputs (33 ANDs = 66 inputs printed AND33.1/2 = 1,1 on row 3
+    // while AND33.Y stayed 0). Expected bits are derived independently
+    // below (bit j of the row index for j < 64, else 0; AND.Y is the
+    // AND of its two expected inputs) — comparing the default and
+    // --batch-workers streams against each other would not catch this,
+    // since both were wrong identically.
+    assert(run("logic reset").first == 0);
+    for (int i = 0; i < 33; ++i) {
+      assert(run("logic add AND").first == 0);
+    }
+    auto split_csv = [](const std::string &line) {
+      std::vector<std::string> fields;
+      std::size_t begin = 0;
+      while (true) {
+        const std::size_t comma = line.find(',', begin);
+        if (comma == std::string::npos) {
+          fields.push_back(line.substr(begin));
+          break;
+        }
+        fields.push_back(line.substr(begin, comma - begin));
+        begin = comma + 1;
+      }
+      return fields;
+    };
+    auto split_pretty = [](const std::string &line) {
+      std::vector<std::string> fields;
+      std::size_t begin = 0;
+      const std::string_view view(line);
+      while (true) {
+        const std::size_t bar = line.find('|', begin);
+        std::string_view cell = (bar == std::string::npos) ? view.substr(begin) : view.substr(begin, bar - begin);
+        while (!cell.empty() && cell.front() == ' ') {
+          cell.remove_prefix(1);
+        }
+        while (!cell.empty() && cell.back() == ' ') {
+          cell.remove_suffix(1);
+        }
+        fields.emplace_back(cell);
+        if (bar == std::string::npos) {
+          break;
+        }
+        begin = bar + 1;
+      }
+      return fields;
+    };
+    auto expected_input = [](std::uint64_t row_index, std::size_t ordinal) {
+      return (ordinal < 64 && (((row_index >> ordinal) & 1ULL) != 0ULL)) ? '1' : '0';
+    };
+    auto check_rows = [&](const std::vector<std::string> &header, const std::vector<std::vector<std::string>> &data) {
+      auto column = [&header](const std::string &name) {
+        for (std::size_t i = 0; i < header.size(); ++i) {
+          if (header[i] == name) {
+            return i;
+          }
+        }
+        return header.size();
+      };
+      std::vector<std::size_t> in_first(34, 0);
+      std::vector<std::size_t> in_second(34, 0);
+      std::vector<std::size_t> out_y(34, 0);
+      for (int k = 1; k <= 33; ++k) {
+        in_first[static_cast<std::size_t>(k)] = column("AND" + std::to_string(k) + ".1");
+        in_second[static_cast<std::size_t>(k)] = column("AND" + std::to_string(k) + ".2");
+        out_y[static_cast<std::size_t>(k)] = column("AND" + std::to_string(k) + ".Y");
+        assert(in_first[static_cast<std::size_t>(k)] < header.size());
+        assert(in_second[static_cast<std::size_t>(k)] < header.size());
+        assert(out_y[static_cast<std::size_t>(k)] < header.size());
+      }
+      for (std::size_t r = 0; r < data.size(); ++r) {
+        assert(data[r].size() == header.size());
+        for (int k = 1; k <= 33; ++k) {
+          const std::size_t g = static_cast<std::size_t>(k);
+          const std::size_t ord_first = static_cast<std::size_t>((k - 1) * 2);
+          const char exp_first = expected_input(static_cast<std::uint64_t>(r), ord_first);
+          const char exp_second = expected_input(static_cast<std::uint64_t>(r), ord_first + 1);
+          assert(data[r][in_first[g]].size() == 1 && data[r][in_first[g]][0] == exp_first);
+          assert(data[r][in_second[g]].size() == 1 && data[r][in_second[g]][0] == exp_second);
+          const char exp_y = (exp_first == '1' && exp_second == '1') ? '1' : '0';
+          assert(data[r][out_y[g]].size() == 1 && data[r][out_y[g]][0] == exp_y);
+        }
+      }
+      // Explicit WENGI-50 row-3 repro values, on top of the full sweep.
+      assert(data.size() > 3);
+      assert(data[3][in_first[1]] == "1" && data[3][in_second[1]] == "1" && data[3][out_y[1]] == "1");
+      assert(data[3][in_first[33]] == "0" && data[3][in_second[33]] == "0" && data[3][out_y[33]] == "0");
+    };
+    auto check_csv = [&](const std::string &content, std::uint64_t rows) {
+      std::vector<std::vector<std::string>> all;
+      std::istringstream iss(content);
+      std::string line;
+      while (std::getline(iss, line)) {
+        if (!line.empty()) {
+          all.push_back(split_csv(line));
+        }
+      }
+      assert(all.size() == static_cast<std::size_t>(rows) + 1);
+      const std::vector<std::string> header = all.front();
+      const std::vector<std::vector<std::string>> data(all.begin() + 1, all.end());
+      check_rows(header, data);
+    };
+    auto check_pretty = [&](const std::string &text, std::uint64_t rows) {
+      std::vector<std::string> lines;
+      std::istringstream iss(text);
+      std::string line;
+      while (std::getline(iss, line)) {
+        lines.push_back(line);
+      }
+      std::size_t header_at = lines.size();
+      for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (lines[i].find("AND1.1") != std::string::npos && lines[i].find("AND33.Y") != std::string::npos) {
+          header_at = i;
+          break;
+        }
+      }
+      assert(header_at < lines.size());
+      assert(header_at + 2 + static_cast<std::size_t>(rows) <= lines.size());
+      const std::vector<std::string> header = split_pretty(lines[header_at]);
+      std::vector<std::vector<std::string>> data;
+      for (std::uint64_t r = 0; r < rows; ++r) {
+        data.push_back(split_pretty(lines[header_at + 2 + static_cast<std::size_t>(r)]));
+      }
+      check_rows(header, data);
+    };
+    {
+      const std::string csv = "/tmp/opencode/logic_truth_wide64.csv";
+      const std::string csv_batch = "/tmp/opencode/logic_truth_wide64_batch.csv";
+      std::remove(csv.c_str());
+      std::remove(csv_batch.c_str());
+      assert(run("logic truth --limit 4 --csv " + csv).first == 0);
+      check_csv(read_file(csv), 4);
+      assert(run("logic truth --limit 4 --csv " + csv_batch + " --batch-workers 8").first == 0);
+      check_csv(read_file(csv_batch), 4);
+      // Limit 300 > 256: one full 4-slice batch (direct row loops in
+      // the default path) plus a tail slice through the shared emitters.
+      assert(run("logic truth --limit 300 --csv " + csv).first == 0);
+      check_csv(read_file(csv), 300);
+      assert(run("logic truth --limit 300 --csv " + csv_batch + " --batch-workers 8").first == 0);
+      check_csv(read_file(csv_batch), 300);
+      std::remove(csv.c_str());
+      std::remove(csv_batch.c_str());
+    }
+    {
+      auto [rc4, s4] = run("logic truth --limit 4");
+      assert(rc4 == 0);
+      check_pretty(s4, 4);
+      auto [rc4b, s4b] = run("logic truth --limit 4 --batch-workers 8");
+      assert(rc4b == 0);
+      check_pretty(s4b, 4);
+      auto [rc300, s300] = run("logic truth --limit 300");
+      assert(rc300 == 0);
+      check_pretty(s300, 300);
+      auto [rc300b, s300b] = run("logic truth --limit 300 --batch-workers 8");
+      assert(rc300b == 0);
+      check_pretty(s300b, 300);
+    }
+    assert(run("logic reset").first == 0);
+  }
+  {
     assert(run("logic reset").first == 0);
     for (int i = 0; i < 9; ++i) {
       assert(run("logic add AND").first == 0);

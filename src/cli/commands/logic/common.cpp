@@ -328,6 +328,14 @@ core::Status apply_async_and_report(Netlist &nl, std::ostream &out) {
 }
 
 namespace {
+// Truth-row input bit for block-input ordinal `ordinal` (WENGI-50):
+// ordinals >= 64 read Low, matching truth.cpp's timing loop and
+// input_column_word's guard — shifting a 64-bit row by 64+ is UB
+// (and wraps on x86, aliasing low bits onto wide-block inputs).
+[[nodiscard]] constexpr char row_input_bit(std::uint64_t row, std::size_t ordinal) noexcept {
+  return (ordinal < 64 && ((row >> ordinal) & 1ULL) != 0ULL) ? '1' : '0';
+}
+
 // (018) One evaluated 64-row slice in CSV row order: the single
 // emission spelling shared by the serial tail loop and the sharded
 // path, so streamed bytes cannot diverge between worker counts.
@@ -345,7 +353,7 @@ core::Status emit_csv_slice_rows(std::ostream &os, std::uint64_t slice, const st
         os << ',';
       }
       col_first = false;
-      os << ((((row >> j) & 1ULL) != 0ULL) ? '1' : '0');
+      os << row_input_bit(row, j);
     }
     for (std::size_t o = 0; o < nout; ++o) {
       if (!col_first) {
@@ -571,7 +579,7 @@ core::Status write_truth_csv(Netlist &nl, std::uint64_t rows, const std::vector<
             os << ',';
           }
           col_first = false;
-          os << ((((row >> j) & 1ULL) != 0ULL) ? '1' : '0');
+          os << row_input_bit(row, j);
         }
         for (std::size_t o = 0; o < nout; ++o) {
           if (!col_first) {
@@ -621,7 +629,7 @@ core::Status emit_pretty_slice_rows(std::ostream &os, std::uint64_t slice, const
       if (c != 0) {
         os << " | ";
       }
-      const char bit = (c < nin) ? ((((row >> c) & 1ULL) != 0ULL) ? '1' : '0') : ((((slice_words[c - nin] >> b) & 1ULL) != 0ULL) ? '1' : '0');
+      const char bit = (c < nin) ? row_input_bit(row, c) : ((((slice_words[c - nin] >> b) & 1ULL) != 0ULL) ? '1' : '0');
       const std::size_t width = widths[c];
       const std::size_t left = (width - 1) / 2;
       const std::size_t right = width - 1 - left;
@@ -890,7 +898,7 @@ core::Status write_truth_pretty(Netlist &nl, std::uint64_t rows, std::uint64_t t
             if (c != 0) {
               os << " | ";
             }
-            const char bit = (c < nin) ? ((((row >> c) & 1ULL) != 0ULL) ? '1' : '0') : ((((words[(c - nin) * kBW + w] >> bl) & 1ULL) != 0ULL) ? '1' : '0');
+            const char bit = (c < nin) ? row_input_bit(row, c) : ((((words[(c - nin) * kBW + w] >> bl) & 1ULL) != 0ULL) ? '1' : '0');
             const std::size_t width = widths[c];
             const std::size_t left = (width - 1) / 2;
             const std::size_t right = width - 1 - left;
