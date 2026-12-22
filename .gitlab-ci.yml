@@ -1,0 +1,42 @@
+# WEngine CI skeleton (WENGI-33). Globals here; per-stage jobs in .gitlab/ci/*.yml.
+image: 192.168.10.154:5050/resources/workshop-images/cpp:stable
+
+variables:
+  GIT_SUBMODULE_STRATEGY: recursive
+  # Project-relative so GitLab cache persists ccache (WENGI-34 adds the launcher flag).
+  CCACHE_DIR: "$CI_PROJECT_DIR/.ccache"
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_COMMIT_TAG
+
+stages: [lint, build, test, analysis, docs, package]
+
+default:
+  cache:
+    # .apt-cache/ is reserved for jobs that apt-install extras (deps are baked into the image).
+    key:
+      files: [CMakeLists.txt]
+      prefix: "cpp-gcc13"
+    paths: [.ccache/, .apt-cache/]
+    policy: pull-push
+
+# Extend instead of repeating rules; a job's own rules: override these.
+.rules:standard:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_COMMIT_TAG
+
+.rules:main-tag-schedule:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_COMMIT_TAG
+
+include:
+  - local: .gitlab/ci/build.yml

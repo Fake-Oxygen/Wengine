@@ -101,6 +101,33 @@ plus recorded in `build-bench/CMakeCache.txt`
 (`CMAKE_CXX_FLAGS_RELEASE`) and `compile_commands.json` — never
 reconstruct them with a manual `-UNDEBUG`.
 
+### CI
+
+GitLab CI skeleton (`.gitlab-ci.yml` holds the image pin, variables,
+workflow rules and default cache; jobs live in per-stage files under
+`.gitlab/ci/`, starting with `build.yml`): stages
+`lint → build → test → analysis → docs → package`, workflow/job rules for
+merge requests, default-branch pushes, schedules and tags, recursive
+submodule fetch, and a ccache/apt `cache:` (keyed on `CMakeLists.txt`).
+One placeholder job (`build:placeholder`) proves the DAG end-to-end; the
+preset build matrix, ctest execution, sanitizers, lint/analysis, docs and
+packaging land in per-stage job files in the follow-up CI tasks (WENGI-34+).
+
+Toolchain image: the universal C++ image from the central
+`workshop-images` repo (`cpp` layer: digest-pinned `gcc:13` + clang-19 +
+cmake/ninja/ccache + SDL2/Vulkan/ncurses dev + python3 — no project
+Dockerfile). The pin lives in `.gitlab-ci.yml`; once the first
+`cpp` release is published there, pin it by digest
+(`:stable@sha256:<digest>`, copied from its `release` job log) and bump
+the cache prefix in `.gitlab-ci.yml` whenever the toolchain changes. Locally
+the same image runs the full flow:
+
+```sh
+docker build -f cpp/Dockerfile -t cpp:local ../workshop-images
+docker run --rm -v "$PWD:/work" -w /work cpp:local \
+  bash -c 'cmake --preset dev && cmake --build --preset dev && ctest --preset dev'
+```
+
 ## Run (CLI)
 
 ```sh

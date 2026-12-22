@@ -13,6 +13,8 @@ out/
 *.a
 *.exe
 *.dll
+.ccache/
+.apt-cache/
 .idea/
 *.log
 .env*

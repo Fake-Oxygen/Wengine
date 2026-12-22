@@ -1,0 +1,26 @@
+# Build jobs (WENGI-33 skeleton: one placeholder proving the DAG;
+# WENGI-34 replaces it with the dev/test-opt/bench preset matrix).
+
+# Placeholder: proves the pipeline skeleton end-to-end — the pinned cpp
+# image runs, stages execute in DAG order (needs: [] puts this first),
+# recursive submodules are fetched, and the ccache/apt cache paths exist.
+# It deliberately builds nothing: real preset builds land in WENGI-34.
+build:placeholder:
+  extends: .rules:standard
+  stage: build
+  needs: []
+  timeout: 10m
+  script:
+    - cat /opt/versions.txt
+    - g++ --version
+    - clang++ --version
+    - cmake --version
+    - ninja --version
+    - ccache --version
+    - ccache --show-stats || true
+    - git submodule status --recursive
+    - test -f external/glm/glm/glm.hpp
+    - test -f external/imgui/imgui.h
+    - test -f external/lua/lua.h
+    - test -f external/yaml-cpp/include/yaml-cpp/yaml.h
+    - echo "build:placeholder OK — skeleton green (WENGI-34 adds the preset matrix)"
