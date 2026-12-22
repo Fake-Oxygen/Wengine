@@ -77,9 +77,7 @@ struct Particles {
    * @param[in] index slot to test.
    * @return true when the index is in range and the slot is present.
    */
-  [[nodiscard]] bool has(std::uint32_t index) const noexcept {
-    return index < present.size() && present[index] != 0;
-  }
+  [[nodiscard]] bool has(std::uint32_t index) const noexcept { return index < present.size() && present[index] != 0; }
 
   /**
    * @brief Grow arrays so `index` is addressable. New slots are absent

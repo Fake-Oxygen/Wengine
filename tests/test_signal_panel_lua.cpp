@@ -22,9 +22,7 @@ using namespace wengine;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 core::RunConfig lua_batch_cfg(const std::string &script) {
   gui::SignalModel m;
@@ -52,10 +50,8 @@ void test_lua_batch_parity() {
 
   gui::SimController sim;
   sim.set_script_error(&lua->last_error());
-  assert(sim
-             .set_config(cfg,
-                         std::span<core::ISolver *>(extra.data(), extra.size()),
-                         /*has_lua_runtime=*/true)
+  assert(sim.set_config(cfg, std::span<core::ISolver *>(extra.data(), extra.size()),
+                        /*has_lua_runtime=*/true)
              .ok());
   assert(sim.has_lua_runtime());
   assert(sim.extras().size() == 1 && sim.extras()[0] == lua.get());
@@ -65,9 +61,8 @@ void test_lua_batch_parity() {
   assert(near(sim.snapshot().sig_value[0], 1.0, 1e-9));
 
   world::State ref;
-  assert(solvers::run_headless(
-             cfg, std::span<emit::ISink *>{}, ref,
-             std::span<core::ISolver *>(extra.data(), extra.size()))
+  assert(solvers::run_headless(cfg, std::span<emit::ISink *>{}, ref,
+                               std::span<core::ISolver *>(extra.data(), extra.size()))
              .ok());
   assert(sim.state() == ref);
   assert(sim.snapshot() == world::take_snapshot(ref));
@@ -82,15 +77,12 @@ void test_lua_batch_parity() {
   // a batch tweak preserves the runtime and stays bit-identical.
   core::RunConfig tweaked = cfg;
   tweaked.steps = 3;
-  assert(sim
-             .set_config(tweaked, sim.extras(), sim.has_lua_runtime())
-             .ok());
+  assert(sim.set_config(tweaked, sim.extras(), sim.has_lua_runtime()).ok());
   assert(sim.has_lua_runtime() && sim.extras().size() == 1);
   assert(sim.run_exact(tweaked.steps).ok());
   world::State ref_short;
-  assert(solvers::run_headless(
-             tweaked, std::span<emit::ISink *>{}, ref_short,
-             std::span<core::ISolver *>(extra.data(), extra.size()))
+  assert(solvers::run_headless(tweaked, std::span<emit::ISink *>{}, ref_short,
+                               std::span<core::ISolver *>(extra.data(), extra.size()))
              .ok());
   assert(sim.state() == ref_short);
 }
@@ -102,10 +94,8 @@ void test_lua_failure_surfaces_text() {
 
   gui::SimController sim;
   sim.set_script_error(&lua->last_error());
-  assert(sim
-             .set_config(cfg,
-                         std::span<core::ISolver *>(extra.data(), extra.size()),
-                         /*has_lua_runtime=*/true)
+  assert(sim.set_config(cfg, std::span<core::ISolver *>(extra.data(), extra.size()),
+                        /*has_lua_runtime=*/true)
              .ok());
   assert(!sim.run_exact(1).ok());
   assert(!sim.error().empty());
@@ -126,25 +116,16 @@ void test_lua_rejection_matrix() {
   std::array<core::ISolver *, 1> null_extra{nullptr};
 
   // Lua extra without the flag rejects.
-  assert(!sim
-              .set_config(cfg,
-                          std::span<core::ISolver *>(lua_extra.data(),
-                                                     lua_extra.size()),
-                          /*has_lua_runtime=*/false)
+  assert(!sim.set_config(cfg, std::span<core::ISolver *>(lua_extra.data(), lua_extra.size()),
+                         /*has_lua_runtime=*/false)
               .ok());
   // Dummy/non-Lua extra with the flag rejects.
-  assert(!sim
-              .set_config(cfg,
-                          std::span<core::ISolver *>(dummy_extra.data(),
-                                                     dummy_extra.size()),
-                          /*has_lua_runtime=*/true)
+  assert(!sim.set_config(cfg, std::span<core::ISolver *>(dummy_extra.data(), dummy_extra.size()),
+                         /*has_lua_runtime=*/true)
               .ok());
   // Null entries reject.
-  assert(!sim
-              .set_config(cfg,
-                          std::span<core::ISolver *>(null_extra.data(),
-                                                     null_extra.size()),
-                          /*has_lua_runtime=*/true)
+  assert(!sim.set_config(cfg, std::span<core::ISolver *>(null_extra.data(), null_extra.size()),
+                         /*has_lua_runtime=*/true)
               .ok());
   assert(!sim.error().empty());
   assert(sim.state().step_index == 0); // every rejection keeps the live run
@@ -159,10 +140,8 @@ void test_reset_reattaches_sinks_with_runtime() {
   std::array<core::ISolver *, 1> extra{lua.get()};
 
   gui::SimController sim;
-  assert(sim
-             .set_config(cfg,
-                         std::span<core::ISolver *>(extra.data(), extra.size()),
-                         /*has_lua_runtime=*/true)
+  assert(sim.set_config(cfg, std::span<core::ISolver *>(extra.data(), extra.size()),
+                        /*has_lua_runtime=*/true)
              .ok());
   gui::FrameHistory history;
   gui::FrameRecorder recorder(history);
@@ -180,8 +159,7 @@ void test_reset_reattaches_sinks_with_runtime() {
   // ...and the frames are live Lua evaluations, not stale copies
   // (step 2 at dt=0.1 stamps value(0.2) = 2t = 0.4).
   assert(near(history.frames().back().channels[1].value, 0.4, 1e-9));
-  assert(history.frames().back() ==
-         link::frame_from_signal_snapshot(sim.snapshot()));
+  assert(history.frames().back() == link::frame_from_signal_snapshot(sim.snapshot()));
 }
 
 } // namespace

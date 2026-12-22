@@ -21,9 +21,7 @@ using wengine::cli::tokenize_into;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 void test_reference_anchors() {
   // Hand-derived operating point: VIN=5V, VOUT=3.3V, IOUT=0.5A, Iq=50uA.
@@ -59,8 +57,7 @@ void test_helpers() {
   // No-load edge: PIN == POUT == 0 defines eff as 1.0; N/A is a display concern.
   assert(LdoSolver::efficiency(3.3, 5.0, 0.0, 0.0) == 1.0);
   // Input power zero with nonzero output is unphysical: +inf, never NaN.
-  assert(LdoSolver::efficiency(3.3, 0.0, 0.5, 0.0) ==
-         std::numeric_limits<double>::infinity());
+  assert(LdoSolver::efficiency(3.3, 0.0, 0.5, 0.0) == std::numeric_limits<double>::infinity());
   // Dropout boundary is inclusive: headroom == Vdo still regulates.
   {
     const auto r = LdoSolver::solve(3.6, 3.3, 0.1, 0.0, 0.3);
@@ -137,15 +134,13 @@ void test_cli() {
   }
   {
     // Thermal violation reports FAIL with rc 1 (no Iq: TJ = 25 + 85 = 110C).
-    auto [rc, s] =
-        run_ldo("--vin 5V --vout 3.3V --iout 500mA --ta 25 --rth 100 --tjmax 105");
+    auto [rc, s] = run_ldo("--vin 5V --vout 3.3V --iout 500mA --ta 25 --rth 100 --tjmax 105");
     assert(rc == 1 && s.find("TJ = 110") != std::string::npos);
     assert(s.find("summary: FAIL") != std::string::npos);
   }
   {
     // Same point under a looser limit passes.
-    auto [rc, s] =
-        run_ldo("--vin 5V --vout 3.3V --iout 500mA --ta 25 --rth 100 --tjmax 125");
+    auto [rc, s] = run_ldo("--vin 5V --vout 3.3V --iout 500mA --ta 25 --rth 100 --tjmax 125");
     assert(rc == 0 && s.find("summary: PASS") != std::string::npos);
   }
   {
@@ -194,9 +189,8 @@ void test_completion() {
   };
   {
     const auto c = complete("--");
-    assert(has(c, "--vin") && has(c, "--vout") && has(c, "--iout") && has(c, "--iq") &&
-           has(c, "--vdo") && has(c, "--ta") && has(c, "--rth") && has(c, "--tjmax") &&
-           has(c, "--help"));
+    assert(has(c, "--vin") && has(c, "--vout") && has(c, "--iout") && has(c, "--iq") && has(c, "--vdo") &&
+           has(c, "--ta") && has(c, "--rth") && has(c, "--tjmax") && has(c, "--help"));
   }
   {
     const auto c = complete("--v");

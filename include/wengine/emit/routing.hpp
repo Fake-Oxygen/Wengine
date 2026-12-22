@@ -55,46 +55,42 @@ namespace wengine::emit {
  */
 class SignalSubsetSink : public ISink {
 public:
-/**
- * @brief Attach to an inner sink.
- * @param[in,out] inner downstream sink receiving the filtered copies (must outlive this wrapper;
- * this wrapper never owns it).
- */
+  /**
+   * @brief Attach to an inner sink.
+   * @param[in,out] inner downstream sink receiving the filtered copies (must outlive this wrapper;
+   * this wrapper never owns it).
+   */
   explicit SignalSubsetSink(ISink &inner) : inner_(inner) {}
 
   // Replace the subscription (source serials, unique; empty = muted).
   // Takes effect on the next snapshot — reconfigurable mid-run without
   // a rebuild.
-/**
- * @brief Replace the subscription (source serials, unique; empty = muted).
- * @param[in] serials new allowlist; takes effect on the next snapshot, no rebuild.
- * @note Mid-run reconfigurable; muted snapshots count as deliberate drops.
- */
-  void set_subscription(std::vector<std::uint64_t> serials) {
-    serials_ = std::move(serials);
-  }
+  /**
+   * @brief Replace the subscription (source serials, unique; empty = muted).
+   * @param[in] serials new allowlist; takes effect on the next snapshot, no rebuild.
+   * @note Mid-run reconfigurable; muted snapshots count as deliberate drops.
+   */
+  void set_subscription(std::vector<std::uint64_t> serials) { serials_ = std::move(serials); }
 
-/**
- * @brief Current allowlist.
- * @return The subscribed source serials.
- */
-  [[nodiscard]] const std::vector<std::uint64_t> &subscription() const noexcept {
-    return serials_;
-  }
-/** @brief Forwarded snapshots, ever. @return Count of snapshots passed to the inner sink. */
+  /**
+   * @brief Current allowlist.
+   * @return The subscribed source serials.
+   */
+  [[nodiscard]] const std::vector<std::uint64_t> &subscription() const noexcept { return serials_; }
+  /** @brief Forwarded snapshots, ever. @return Count of snapshots passed to the inner sink. */
   [[nodiscard]] std::uint64_t matched() const noexcept { return matched_; }
-/** @brief Undelivered rows, ever. @return Unknown or despawned serials plus muted-snapshot drops. */
+  /** @brief Undelivered rows, ever. @return Unknown or despawned serials plus muted-snapshot drops. */
   [[nodiscard]] std::uint64_t dropped() const noexcept { return dropped_; }
-/** @brief Signal rows actually delivered, ever. @return Count of delivered signal rows. */
+  /** @brief Signal rows actually delivered, ever. @return Count of delivered signal rows. */
   [[nodiscard]] std::uint64_t forwarded_rows() const noexcept { return forwarded_rows_; }
 
-/**
- * @brief Filter one snapshot by serial and forward the copy.
- * @param[in] s emitted snapshot (the inner sink gets the same
- * valid-during-the-call reference the Runner hands out; it must copy before returning).
- * @note Reused scratch buffer: steady same-shape traffic performs no
- * per-snapshot allocation after warmup.
- */
+  /**
+   * @brief Filter one snapshot by serial and forward the copy.
+   * @param[in] s emitted snapshot (the inner sink gets the same
+   * valid-during-the-call reference the Runner hands out; it must copy before returning).
+   * @note Reused scratch buffer: steady same-shape traffic performs no
+   * per-snapshot allocation after warmup.
+   */
   void on_snapshot(const world::Snapshot &s) override {
     if (serials_.empty()) {
       ++dropped_; // muted sink: every snapshot is a deliberate drop
@@ -128,32 +124,32 @@ private:
  */
 class StrideSink : public ISink {
 public:
-/**
- * @brief Attach to an inner sink with a decimation stride.
- * @param[in,out] inner downstream sink (must outlive this wrapper; never owned).
- * @param[in] stride forward every stride-th step; 1 = every frame, 0 = muted.
- */
+  /**
+   * @brief Attach to an inner sink with a decimation stride.
+   * @param[in,out] inner downstream sink (must outlive this wrapper; never owned).
+   * @param[in] stride forward every stride-th step; 1 = every frame, 0 = muted.
+   */
   explicit StrideSink(ISink &inner, std::uint64_t stride = 1) : inner_(inner), stride_(stride) {}
 
   // New stride takes effect on the next snapshot. 1 = every frame,
   // 0 = muted (never forwards, counts everything as dropped).
-/**
- * @brief Replace the stride.
- * @param[in] stride new stride; takes effect on the next snapshot.
- */
+  /**
+   * @brief Replace the stride.
+   * @param[in] stride new stride; takes effect on the next snapshot.
+   */
   void set_stride(std::uint64_t stride) noexcept { stride_ = stride; }
 
-/** @brief Current stride. @return The active decimation stride (0 = muted). */
+  /** @brief Current stride. @return The active decimation stride (0 = muted). */
   [[nodiscard]] std::uint64_t stride() const noexcept { return stride_; }
-/** @brief Forwarded snapshots, ever. @return Count of snapshots passed to the inner sink. */
+  /** @brief Forwarded snapshots, ever. @return Count of snapshots passed to the inner sink. */
   [[nodiscard]] std::uint64_t matched() const noexcept { return matched_; }
-/** @brief Decimated-away snapshots, ever. @return Count of snapshots not forwarded. */
+  /** @brief Decimated-away snapshots, ever. @return Count of snapshots not forwarded. */
   [[nodiscard]] std::uint64_t dropped() const noexcept { return dropped_; }
 
-/**
- * @brief Forward one snapshot when its step aligns with the stride.
- * @param[in] s emitted snapshot.
- */
+  /**
+   * @brief Forward one snapshot when its step aligns with the stride.
+   * @param[in] s emitted snapshot.
+   */
   void on_snapshot(const world::Snapshot &s) override {
     if (stride_ == 0 || (s.step_index % stride_ != 0)) {
       ++dropped_;

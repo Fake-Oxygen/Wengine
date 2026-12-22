@@ -43,9 +43,7 @@ Slot add_ok(Netlist &nl, GateKind kind, std::uint8_t inputs) {
   return r.value;
 }
 
-void wire_ok(Netlist &nl, Slot from, Slot to, std::uint8_t input) {
-  assert(logic::wire(nl, from, to, input).ok());
-}
+void wire_ok(Netlist &nl, Slot from, Slot to, std::uint8_t input) { assert(logic::wire(nl, from, to, input).ok()); }
 
 // Layered combinational growth: stage 0 holds dangling-input NANDs
 // (block inputs); each later stage wires one input per gate from the
@@ -198,9 +196,7 @@ bool adj_matches_tables(const Netlist &nl) {
 
 void test_adjacency_content_invariant() {
   Netlist nl;
-  auto check = [&] {
-    assert(adj_matches_tables(nl));
-  };
+  auto check = [&] { assert(adj_matches_tables(nl)); };
   check(); // fresh pool: no edges, no chains
   const Slot a = add_ok(nl, GateKind::kNand, 2);
   const Slot b = add_ok(nl, GateKind::kNand, 2);
@@ -489,12 +485,12 @@ void test_tie_op_parity() {
     assert(ref_nl == live_nl);
     assert(tie_chains_match_tables(live_nl));
   };
-  step(pins[0], pins[2]); // class {0,2}
-  step(pins[4], pins[6]); // class {4,6}
-  step(pins[2], pins[4]); // merge -> {0,2,4,6}, leader 0
+  step(pins[0], pins[2]);  // class {0,2}
+  step(pins[4], pins[6]);  // class {4,6}
+  step(pins[2], pins[4]);  // merge -> {0,2,4,6}, leader 0
   step(pins[8], pins[10]); // class {8,10}
-  step(pins[0], pins[2]); // idempotent re-tie
-  step(pins[8], pins[8]); // self-tie refused
+  step(pins[0], pins[2]);  // idempotent re-tie
+  step(pins[8], pins[8]);  // self-tie refused
   // Member enumeration agrees after every step is covered by the
   // per-step state equality above (tie_rep is the compared truth).
 }
@@ -613,8 +609,8 @@ std::vector<logic::LogicValue> solve_all_rows(Netlist nl) {
     for (std::size_t j = 0; j < n_in; ++j) {
       in_vals[j] = (((r >> j) & 1ULL) != 0ULL) ? LogicValue::kHigh : LogicValue::kLow;
     }
-    assert(solve(nl, std::span<const LogicValue>(in_vals.data(), n_in),
-                 std::span<LogicValue>(out_vals.data(), n_out), nullptr)
+    assert(solve(nl, std::span<const LogicValue>(in_vals.data(), n_in), std::span<LogicValue>(out_vals.data(), n_out),
+                 nullptr)
                .ok());
     truth.insert(truth.end(), out_vals.begin(), out_vals.end());
   }
@@ -701,12 +697,13 @@ void test_dedup_sweep_state() {
   bool changed = true;
   bool changed2 = true;
   while ((changed || changed2) && sweeps < 10) {
-    changed = logic::scan_ref::ref_dedup_universal_pass_impl(
-        ref_nl, GateKind::kNand, logic::detail::MergeTied::kStrict, feeds.get(),
-        std::span<std::size_t>(surv.data(), surv.size()));
+    changed =
+        logic::scan_ref::ref_dedup_universal_pass_impl(ref_nl, GateKind::kNand, logic::detail::MergeTied::kStrict,
+                                                       feeds.get(), std::span<std::size_t>(surv.data(), surv.size()));
     changed2 = logic::detail::dedup_universal_pass_impl(
         live_nl, GateKind::kNand, logic::detail::MergeTied::kStrict, feeds2.get(),
-        std::span<std::size_t>(surv2.data(), surv2.size()), std::span<std::uint64_t>(buck2.data(), buck2.size()), std::span<Slot>(bh2.data(), bh2.size()), std::span<Slot>(bn2.data(), bn2.size()));
+        std::span<std::size_t>(surv2.data(), surv2.size()), std::span<std::uint64_t>(buck2.data(), buck2.size()),
+        std::span<Slot>(bh2.data(), bh2.size()), std::span<Slot>(bn2.data(), bn2.size()));
     assert(changed == changed2); // identical merge decisions per sweep
     assert(ref_nl == live_nl);   // identical netlist per sweep
     ++sweeps;
@@ -790,8 +787,7 @@ void test_loud_refusals() {
 // Full Kahn drain driven by a caller-supplied drain function, recording
 // the push sequence. Seed/indeg setup mirrors kahn_core exactly; only
 // the per-pop successor discovery varies (reference scan vs chains).
-template <typename DrainFn>
-std::vector<Slot> drain_sequence(const Netlist &nl, logic::EdgeFilter f, DrainFn drain) {
+template <typename DrainFn> std::vector<Slot> drain_sequence(const Netlist &nl, logic::EdgeFilter f, DrainFn drain) {
   const std::size_t n = logic::slot_count(nl);
   std::vector<std::uint8_t> indeg(n, 0);
   std::vector<Slot> queue(n, logic::kNoDriver);
@@ -833,11 +829,11 @@ void test_drain_step_parity() {
   for (const Netlist &nl : nets) {
     for (const auto f : {logic::EdgeFilter::kAll, logic::EdgeFilter::kCombOnly}) {
       auto ref_drain = [](const Netlist &nn, logic::EdgeFilter ff, Slot cur, std::uint8_t *indeg, Slot *queue,
-                           std::size_t &tail) {
+                          std::size_t &tail) {
         logic::scan_ref::ref_drain_successors(nn, ff, cur, indeg, queue, tail);
       };
       auto live_drain = [](const Netlist &nn, logic::EdgeFilter ff, Slot cur, std::uint8_t *indeg, Slot *queue,
-                            std::size_t &tail) {
+                           std::size_t &tail) {
         logic::topo::detail::drain_successors(nn, ff, cur, indeg, queue, tail);
       };
       assert(drain_sequence(nl, f, ref_drain) == drain_sequence(nl, f, live_drain));
@@ -937,13 +933,9 @@ void check_queries_agree(const Netlist &nl) {
   // Kahn drain parity, both filters.
   for (const auto f : {logic::EdgeFilter::kAll, logic::EdgeFilter::kCombOnly}) {
     auto ref_drain = [](const Netlist &nn, logic::EdgeFilter ff, Slot cur, std::uint8_t *indeg, Slot *queue,
-                        std::size_t &tail) {
-      logic::scan_ref::ref_drain_successors(nn, ff, cur, indeg, queue, tail);
-    };
+                        std::size_t &tail) { logic::scan_ref::ref_drain_successors(nn, ff, cur, indeg, queue, tail); };
     auto live_drain = [](const Netlist &nn, logic::EdgeFilter ff, Slot cur, std::uint8_t *indeg, Slot *queue,
-                         std::size_t &tail) {
-      logic::topo::detail::drain_successors(nn, ff, cur, indeg, queue, tail);
-    };
+                         std::size_t &tail) { logic::topo::detail::drain_successors(nn, ff, cur, indeg, queue, tail); };
     assert(drain_sequence(nl, f, ref_drain) == drain_sequence(nl, f, live_drain));
   }
   // Reachability parity (small nets: all pairs).

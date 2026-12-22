@@ -81,7 +81,7 @@ struct AppliedCommand {
 
 /** @brief Per-drain verdict counts (mutating vs read-only vs rejected). */
 struct DrainStats {
-  std::uint64_t applied = 0; /**< @brief Mutating verbs, logged for replay. */
+  std::uint64_t applied = 0;  /**< @brief Mutating verbs, logged for replay. */
   std::uint64_t readonly = 0; /**< @brief HELLO/PING/LIST successes (answered, unlogged). */
   std::uint64_t rejected = 0; /**< @brief Malformed or refused lines (ERR, unlogged). */
 };
@@ -98,8 +98,7 @@ namespace control_detail {
  * @return The slot's SignalParams, including expression program and sum
  *         op_count, so validate_params sees the live shape.
  */
-[[nodiscard]] inline signal::SignalParams params_of(const world::Signals &pool,
-                                                    std::uint32_t slot) noexcept {
+[[nodiscard]] inline signal::SignalParams params_of(const world::Signals &pool, std::uint32_t slot) noexcept {
   signal::SignalParams p;
   p.kind = static_cast<signal::SignalKind>(pool.kind[slot]);
   p.quantity = static_cast<signal::QuantityId>(pool.quantity[slot]);
@@ -113,10 +112,9 @@ namespace control_detail {
   if (p.kind == signal::SignalKind::kExpression) {
     p.expr.size = pool.expr_len[slot];
     for (std::size_t k = 0; k < signal::kMaxExprNodes; ++k) {
-      p.expr.nodes[k].op = static_cast<signal::ExprOp>(
-          pool.expr_op[static_cast<std::size_t>(slot) * signal::kMaxExprNodes + k]);
-      p.expr.nodes[k].value =
-          pool.expr_arg[static_cast<std::size_t>(slot) * signal::kMaxExprNodes + k];
+      p.expr.nodes[k].op =
+          static_cast<signal::ExprOp>(pool.expr_op[static_cast<std::size_t>(slot) * signal::kMaxExprNodes + k]);
+      p.expr.nodes[k].value = pool.expr_arg[static_cast<std::size_t>(slot) * signal::kMaxExprNodes + k];
     }
   }
   return p;
@@ -153,20 +151,15 @@ namespace control_detail {
  *       kNotImplemented (bulk payloads ride batch paths; mux needs its
  *       combinator) — loud, never silent.
  */
-inline void apply_command(world::State &s, const signal::control::Command &cmd,
-                          const std::string &line, std::uint64_t step, std::uint32_t channel,
-                          std::uint64_t run_id, double t_now,
-                          std::vector<AppliedCommand> &log,
-                          std::vector<std::string> &outbox) {
+inline void apply_command(world::State &s, const signal::control::Command &cmd, const std::string &line,
+                          std::uint64_t step, std::uint32_t channel, std::uint64_t run_id, double t_now,
+                          std::vector<AppliedCommand> &log, std::vector<std::string> &outbox) {
   namespace sc = signal::control;
-  const auto err = [&](core::Status st, std::string_view what) {
-    sc::err_status(st, what, outbox);
-  };
+  const auto err = [&](core::Status st, std::string_view what) { sc::err_status(st, what, outbox); };
   switch (cmd.verb) {
   case sc::Verb::kHello: {
     if (cmd.hello_version != sc::kProtoVersion) {
-      err({core::StatusCode::kInvalidArgument},
-          "version (want 1, got " + std::to_string(cmd.hello_version) + ")");
+      err({core::StatusCode::kInvalidArgument}, "version (want 1, got " + std::to_string(cmd.hello_version) + ")");
       return;
     }
     sc::ok_hello(run_id, outbox);
@@ -187,13 +180,11 @@ inline void apply_command(world::State &s, const signal::control::Command &cmd,
         continue;
       }
       const std::size_t kind_idx = s.signals.kind[i];
-      const std::string_view kind_name =
-          (kind_idx < signal::kKindNames.size()) ? signal::kKindNames[kind_idx] : "?";
+      const std::string_view kind_name = (kind_idx < signal::kKindNames.size()) ? signal::kKindNames[kind_idx] : "?";
       const auto qty = static_cast<signal::QuantityId>(s.signals.quantity[i]);
-      outbox.push_back(sc::format_src_row(
-          s.signals.serial[i], kind_name, signal::quantity_suffix(qty), s.signals.freq[i],
-          s.signals.amp[i], s.signals.offset[i], s.signals.phase[i], s.signals.duty[i],
-          s.signals.seed[i], s.signals.running[i] != 0));
+      outbox.push_back(sc::format_src_row(s.signals.serial[i], kind_name, signal::quantity_suffix(qty),
+                                          s.signals.freq[i], s.signals.amp[i], s.signals.offset[i], s.signals.phase[i],
+                                          s.signals.duty[i], s.signals.seed[i], s.signals.running[i] != 0));
     }
     return;
   }
@@ -204,16 +195,14 @@ inline void apply_command(world::State &s, const signal::control::Command &cmd,
   }
   case sc::Verb::kAdd: {
     if (cmd.kind == signal::SignalKind::kTable || cmd.kind == signal::SignalKind::kLua) {
-      err({core::StatusCode::kNotImplemented},
-          "table/lua need bulk payloads (use batch runs)");
+      err({core::StatusCode::kNotImplemented}, "table/lua need bulk payloads (use batch runs)");
       return;
     }
     signal::SignalParams p = cmd.params;
     if (cmd.kind == signal::SignalKind::kExpression) {
       const auto prog = signal::parse_expression(cmd.expr);
       if (!prog.ok()) {
-        err({core::StatusCode::kInvalidArgument},
-            "bad EXPR (" + std::string(prog.error) + ")");
+        err({core::StatusCode::kInvalidArgument}, "bad EXPR (" + std::string(prog.error) + ")");
         return;
       }
       p.expr = prog.value;
@@ -309,8 +298,7 @@ inline void apply_command(world::State &s, const signal::control::Command &cmd,
         for (std::uint8_t k = 0; k < s.signals.op_count[*slot]; ++k) {
           const std::uint64_t want = s.signals.ops[*slot * signal::SignalParams::kMaxOps + k];
           const auto oslot = world::find_serial(s.signals, want);
-          if (!oslot.has_value() ||
-              s.signals.kind[*oslot] == static_cast<std::uint8_t>(signal::SignalKind::kSum)) {
+          if (!oslot.has_value() || s.signals.kind[*oslot] == static_cast<std::uint8_t>(signal::SignalKind::kSum)) {
             err({core::StatusCode::kInvalidArgument}, "sum operands must be live non-sum");
             return;
           }
@@ -457,9 +445,7 @@ public:
   }
 
   /** @brief Number of registered channels. @return The dense channel count. */
-  [[nodiscard]] std::uint32_t channel_count() const noexcept {
-    return static_cast<std::uint32_t>(channels_.size());
-  }
+  [[nodiscard]] std::uint32_t channel_count() const noexcept { return static_cast<std::uint32_t>(channels_.size()); }
 
   /** @brief Run identifier bound at construction. @return The run id. */
   [[nodiscard]] std::uint64_t run_id() const noexcept { return run_id_; }
@@ -507,8 +493,7 @@ public:
         ch.queue.pop_front();
         const auto parsed = signal::control::parse_line(line);
         if (!parsed.ok()) {
-          signal::control::err_status({core::StatusCode::kInvalidArgument}, parsed.error,
-                                      ch.outbox);
+          signal::control::err_status({core::StatusCode::kInvalidArgument}, parsed.error, ch.outbox);
           ++stats.rejected;
           ++rejected_;
           continue;
@@ -519,8 +504,7 @@ public:
         if (log_.size() > log_before) {
           ++stats.applied;
           ++applied_;
-        } else if (ch.outbox.size() > out_before && !ch.outbox[out_before].empty() &&
-                   ch.outbox[out_before][0] == 'O') {
+        } else if (ch.outbox.size() > out_before && !ch.outbox[out_before].empty() && ch.outbox[out_before][0] == 'O') {
           // Read-only success: the first response line is the OK verdict
           // (LIST appends SRC detail lines after it — hence first, not last).
           ++stats.readonly;

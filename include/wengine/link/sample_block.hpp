@@ -98,13 +98,15 @@ inline constexpr std::size_t kSampleOverhead = 16;
 // Declared record budget: channels far above the LinkFrame cap (64), so
 // batches above 63 sources round-trip; samples bound block memory even
 // before the byte limit seals; bytes keep every block datagram-sized.
-/** @brief Declared record budget: channels far above the 64-channel LinkFrame cap, so batches above 63 sources round-trip. */
+/** @brief Declared record budget: channels far above the 64-channel LinkFrame cap, so batches above 63 sources
+ * round-trip. */
 inline constexpr std::size_t kBlockChannelsMax = 1024;
 /** @brief Declared record budget: samples bound block memory even before the byte limit seals. */
 inline constexpr std::size_t kBlockSamplesMax = 1024;
 // Largest encodable block: fits a maximum-size UDP payload, so one codec
 // serves datagram and stream transports alike (same budget as frames).
-/** @brief Largest encodable block: fits a maximum-size UDP payload, so one codec serves datagram and stream transports alike. */
+/** @brief Largest encodable block: fits a maximum-size UDP payload, so one codec serves datagram and stream transports
+ * alike. */
 inline constexpr std::size_t kBlockMaxBytes = compact::kMaxRecordBytes;
 
 // Owned block storage: schema (serials + quantity codes in snapshot slot
@@ -115,23 +117,24 @@ inline constexpr std::size_t kBlockMaxBytes = compact::kMaxRecordBytes;
  * @note Consumers receive blocks by value / const-ref — never views into builder or Snapshot lifetime.
  */
 struct SampleBlock {
-/** @brief Stable source serials in snapshot slot order (schema; opaque ids). */
+  /** @brief Stable source serials in snapshot slot order (schema; opaque ids). */
   std::vector<std::uint64_t> serials;
-/** @brief Quantity codes per channel (signal::QuantityId codes; future quantities refuse loudly, never silently re-tagged). */
+  /** @brief Quantity codes per channel (signal::QuantityId codes; future quantities refuse loudly, never silently
+   * re-tagged). */
   std::vector<std::uint8_t> quantities;
-/** @brief Step index per sample (actual stepped instants, never a dt multiple). */
+  /** @brief Step index per sample (actual stepped instants, never a dt multiple). */
   std::vector<std::uint64_t> steps;
-/** @brief Accumulated sim_time per sample in seconds (SI; bit-exact carrier). */
+  /** @brief Accumulated sim_time per sample in seconds (SI; bit-exact carrier). */
   std::vector<double> times;
-/** @brief Row-major sample values: values[s * channels + c] (SI, bit-exact). */
+  /** @brief Row-major sample values: values[s * channels + c] (SI, bit-exact). */
   std::vector<double> values; // row-major: values[s * channels + c]
 
-/** @brief Schema width. @return Channel count. */
+  /** @brief Schema width. @return Channel count. */
   [[nodiscard]] std::size_t channel_count() const noexcept { return serials.size(); }
-/** @brief Sealed sample depth. @return Sample count. */
+  /** @brief Sealed sample depth. @return Sample count. */
   [[nodiscard]] std::size_t sample_count() const noexcept { return steps.size(); }
 
-/** @brief Exact field-wise equality. @return True when schema and samples compare equal. */
+  /** @brief Exact field-wise equality. @return True when schema and samples compare equal. */
   bool operator==(const SampleBlock &) const noexcept = default;
 };
 
@@ -163,8 +166,7 @@ struct SampleBlock {
     }
   }
   const std::size_t total =
-      kBlockHeaderSize + channels * kChannelEntrySize +
-      samples * (kSampleOverhead + channels * sizeof(double));
+      kBlockHeaderSize + channels * kChannelEntrySize + samples * (kSampleOverhead + channels * sizeof(double));
   return total <= kBlockMaxBytes ? total : 0;
 }
 
@@ -183,16 +185,14 @@ struct SampleBlock {
  * @param[out] out destination buffer of at least encoded_size(in) bytes.
  * @param[in] capacity size of out in bytes.
  * @param[out] out_len encoded byte count on success.
- * @return kOk on success; kInvalidArgument for bad domain shape, null out, schema/sample inconsistency, or unknown quantity codes; kOutOfRange when over-bound or beyond capacity (out and out_len untouched — loud, never silently truncated).
+ * @return kOk on success; kInvalidArgument for bad domain shape, null out, schema/sample inconsistency, or unknown
+ * quantity codes; kOutOfRange when over-bound or beyond capacity (out and out_len untouched — loud, never silently
+ * truncated).
  * @note Doubles cross as exact IEEE-754 bit patterns (NaN payloads preserved).
  */
-[[nodiscard]] inline core::Status encode_block(const SampleBlock &in,
-                                              std::string_view domain,
-                                              std::uint64_t run_id,
-                                              std::uint64_t block_seq,
-                                              unsigned char *out,
-                                              std::size_t capacity,
-                                              std::size_t &out_len) noexcept {
+[[nodiscard]] inline core::Status encode_block(const SampleBlock &in, std::string_view domain, std::uint64_t run_id,
+                                               std::uint64_t block_seq, unsigned char *out, std::size_t capacity,
+                                               std::size_t &out_len) noexcept {
   if (domain.empty() || domain.size() >= kDomainSize || out == nullptr) {
     return {core::StatusCode::kInvalidArgument};
   }
@@ -270,23 +270,24 @@ struct SampleBlock {
 // equal (==), including empty selections (0 channels + N ticks) and
 // non-finite doubles (bit-exact carrier).
 /**
- * @brief Decode v2 kind-2 record bytes into a SampleBlock (cold edge: may allocate, NOT noexcept — never inside the sim loop).
+ * @brief Decode v2 kind-2 record bytes into a SampleBlock (cold edge: may allocate, NOT noexcept — never inside the sim
+ * loop).
  * @param[in] bytes record bytes to decode.
  * @param[in] len available bytes.
  * @param[in] want_domain exact-match domain gate (empty matches any domain).
  * @param[out] out decoded block (untouched on failure).
  * @param[out] out_run_id publisher-run identity.
  * @param[out] out_seq monotonic block id.
- * @param[out] out_kind record kind observed (frame bytes report but decode nothing here — same loud-kind policy as decode_record).
- * @return kOk on success; kInvalidArgument for any validation failure (magic, schema, kind, zero reserved, domain shape, count bounds, quantity codes, reserved bytes, exact total length).
+ * @param[out] out_kind record kind observed (frame bytes report but decode nothing here — same loud-kind policy as
+ * decode_record).
+ * @return kOk on success; kInvalidArgument for any validation failure (magic, schema, kind, zero reserved, domain
+ * shape, count bounds, quantity codes, reserved bytes, exact total length).
  * @note Round-trip is exactly equal (==), including empty selections (0 channels + N ticks) and non-finite doubles.
  */
 [[nodiscard]] inline core::Status decode_block(const unsigned char *bytes, std::size_t len,
-                                              std::string_view want_domain,
-                                              SampleBlock &out,
-                                              std::uint64_t &out_run_id,
-                                              std::uint64_t &out_seq,
-                                              compact::RecordKind &out_kind) {
+                                               std::string_view want_domain, SampleBlock &out,
+                                               std::uint64_t &out_run_id, std::uint64_t &out_seq,
+                                               compact::RecordKind &out_kind) {
   if (bytes == nullptr || len < kBlockHeaderSize) {
     return {core::StatusCode::kInvalidArgument};
   }
@@ -294,8 +295,7 @@ struct SampleBlock {
       compact::detail::get_u32_le(bytes + 4) != compact::kSchemaVersion) {
     return {core::StatusCode::kInvalidArgument};
   }
-  const compact::RecordKind kind =
-      static_cast<compact::RecordKind>(bytes[8]);
+  const compact::RecordKind kind = static_cast<compact::RecordKind>(bytes[8]);
   out_kind = kind;
   if (bytes[9] != 0 || bytes[10] != 0 || bytes[11] != 0) {
     return {core::StatusCode::kInvalidArgument};
@@ -312,8 +312,7 @@ struct SampleBlock {
   }
   if (!want_domain.empty() &&
       (want_domain.size() != domain_len ||
-       std::string_view(reinterpret_cast<const char *>(bytes + 28), domain_len) !=
-           want_domain)) {
+       std::string_view(reinterpret_cast<const char *>(bytes + 28), domain_len) != want_domain)) {
     return {core::StatusCode::kInvalidArgument};
   }
   if (kind != compact::RecordKind::kSampleBlock) {
@@ -328,8 +327,7 @@ struct SampleBlock {
   const std::size_t n_channels = static_cast<std::size_t>(n_channels_64);
   const std::size_t n_samples = static_cast<std::size_t>(n_samples_64);
   const std::size_t want =
-      kBlockHeaderSize + n_channels * kChannelEntrySize +
-      n_samples * (kSampleOverhead + n_channels * sizeof(double));
+      kBlockHeaderSize + n_channels * kChannelEntrySize + n_samples * (kSampleOverhead + n_channels * sizeof(double));
   if (want > kBlockMaxBytes || want != len) {
     return {core::StatusCode::kInvalidArgument};
   }
@@ -354,8 +352,7 @@ struct SampleBlock {
   tmp.steps.resize(n_samples);
   tmp.times.resize(n_samples);
   tmp.values.resize(n_samples * n_channels);
-  const unsigned char *src =
-      bytes + kBlockHeaderSize + n_channels * kChannelEntrySize;
+  const unsigned char *src = bytes + kBlockHeaderSize + n_channels * kChannelEntrySize;
   for (std::size_t s = 0; s < n_samples; ++s) {
     tmp.steps[s] = compact::detail::get_u64_le(src + 0);
     tmp.times[s] = compact::detail::get_f64_le(src + 8);
@@ -380,9 +377,9 @@ struct SampleBlock {
  * @note Sampling stride lives upstream (StrideSink/emit_every) — the builder retains every pushed tick.
  */
 struct SampleBlockConfig {
-/** @brief Samples per block before sealing (0 or above kBlockSamplesMax sanitizes to kBlockSamplesMax). */
+  /** @brief Samples per block before sealing (0 or above kBlockSamplesMax sanitizes to kBlockSamplesMax). */
   std::size_t max_samples = 64;
-/** @brief Byte budget before sealing (0 or above kBlockMaxBytes sanitizes to kBlockMaxBytes). */
+  /** @brief Byte budget before sealing (0 or above kBlockMaxBytes sanitizes to kBlockMaxBytes). */
   std::size_t max_bytes = kBlockMaxBytes;
 };
 
@@ -408,26 +405,22 @@ struct SampleBlockConfig {
  */
 class SampleBlockBuilder {
 public:
-/**
- * @brief Construct with sanitized config.
- * @param[in] cfg samples-per-block and byte budget.
- */
+  /**
+   * @brief Construct with sanitized config.
+   * @param[in] cfg samples-per-block and byte budget.
+   */
   explicit SampleBlockBuilder(SampleBlockConfig cfg = {}) : cfg_(sanitize(cfg)) {}
 
-/** @brief Ticks held in the active block. @return Pending sample count. */
-  [[nodiscard]] std::size_t pending_samples() const noexcept {
-    return active_.steps.size();
-  }
-/** @brief Latched schema width (0 before the first push). @return Channel count. */
-  [[nodiscard]] std::size_t channel_count() const noexcept {
-    return has_schema_ ? active_.serials.size() : 0;
-  }
-/** @brief Schema-latch flag. @return True once a schema is latched. */
+  /** @brief Ticks held in the active block. @return Pending sample count. */
+  [[nodiscard]] std::size_t pending_samples() const noexcept { return active_.steps.size(); }
+  /** @brief Latched schema width (0 before the first push). @return Channel count. */
+  [[nodiscard]] std::size_t channel_count() const noexcept { return has_schema_ ? active_.serials.size() : 0; }
+  /** @brief Schema-latch flag. @return True once a schema is latched. */
   [[nodiscard]] bool has_schema() const noexcept { return has_schema_; }
-/** @brief Effective configuration. @return Sanitized config. */
+  /** @brief Effective configuration. @return Sanitized config. */
   [[nodiscard]] const SampleBlockConfig &config() const noexcept { return cfg_; }
 
-/** @brief Drop the active block and the latched schema. */
+  /** @brief Drop the active block and the latched schema. */
   void reset() {
     active_ = SampleBlock{};
     has_schema_ = false;
@@ -444,15 +437,18 @@ public:
   // into `out_sealed` (`has_sealed` true) and kOutOfRange is returned with
   // the sample rejected — the builder holds the fresh schema with zero
   // pending. Raise the budget and re-push.
-/**
- * @brief Push one tick; seals the active block on schema change or size limits.
- * @param[in] snap source snapshot (serials/quantities/values read in dense slot order).
- * @param[out] out_sealed sealed block when has_sealed is true (untouched otherwise, except the documented single-sample byte-budget path below).
- * @param[out] has_sealed true when a sealed block was produced (schema change or size seal); the builder already holds the new pending state.
- * @return kOk on success; kOutOfRange when the snapshot exceeds the channel bound or carries an unknown quantity (builder unmutated), or when a single sample cannot fit the byte budget (prior pending sealed into out_sealed with has_sealed true, sample rejected — raise the budget and re-push); kInvalidArgument for unknown quantity codes.
- */
-  [[nodiscard]] core::Status push(const world::Snapshot &snap, SampleBlock &out_sealed,
-                                 bool &has_sealed) {
+  /**
+   * @brief Push one tick; seals the active block on schema change or size limits.
+   * @param[in] snap source snapshot (serials/quantities/values read in dense slot order).
+   * @param[out] out_sealed sealed block when has_sealed is true (untouched otherwise, except the documented
+   * single-sample byte-budget path below).
+   * @param[out] has_sealed true when a sealed block was produced (schema change or size seal); the builder already
+   * holds the new pending state.
+   * @return kOk on success; kOutOfRange when the snapshot exceeds the channel bound or carries an unknown quantity
+   * (builder unmutated), or when a single sample cannot fit the byte budget (prior pending sealed into out_sealed with
+   * has_sealed true, sample rejected — raise the budget and re-push); kInvalidArgument for unknown quantity codes.
+   */
+  [[nodiscard]] core::Status push(const world::Snapshot &snap, SampleBlock &out_sealed, bool &has_sealed) {
     const std::size_t channels = snap.signal_count();
     if (channels > kBlockChannelsMax) {
       return {core::StatusCode::kOutOfRange};
@@ -515,12 +511,12 @@ public:
   // Seal pending ticks into an owned block. Empty pending produces no
   // block (`has_block` false) and keeps the latched schema for the next
   // push; non-empty pending moves out and keeps the schema latched.
-/**
- * @brief Seal pending ticks into an owned block (empty pending produces no block and keeps the latched schema).
- * @param[out] out sealed block when has_block is true.
- * @param[out] has_block true when pending ticks moved out (schema stays latched for subsequent pushes).
- * @return kOk always (flush never fails).
- */
+  /**
+   * @brief Seal pending ticks into an owned block (empty pending produces no block and keeps the latched schema).
+   * @param[out] out sealed block when has_block is true.
+   * @param[out] has_block true when pending ticks moved out (schema stays latched for subsequent pushes).
+   * @return kOk always (flush never fails).
+   */
   [[nodiscard]] core::Status flush(SampleBlock &out, bool &has_block) {
     if (!has_schema_ || active_.steps.empty()) {
       has_block = false;
@@ -561,8 +557,7 @@ private:
       return false;
     }
     for (std::size_t k = 0; k < snap.signal_count(); ++k) {
-      if (active_.serials[k] != snap.sig_serial[k] ||
-          active_.quantities[k] != snap.sig_quantity[k]) {
+      if (active_.serials[k] != snap.sig_serial[k] || active_.quantities[k] != snap.sig_quantity[k]) {
         return false;
       }
     }
@@ -570,8 +565,7 @@ private:
   }
 
   static std::size_t projected_bytes(std::size_t channels, std::size_t samples) noexcept {
-    return kBlockHeaderSize + channels * kChannelEntrySize +
-           samples * (kSampleOverhead + channels * sizeof(double));
+    return kBlockHeaderSize + channels * kChannelEntrySize + samples * (kSampleOverhead + channels * sizeof(double));
   }
 
   core::Status append_row(const world::Snapshot &snap) {

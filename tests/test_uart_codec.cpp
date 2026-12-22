@@ -23,9 +23,7 @@ using namespace wengine;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-12) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-12) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 void test_cobs_vectors() {
   using link::uart::cobs_decode;
@@ -58,8 +56,7 @@ void test_cobs_vectors() {
   {
     const std::string in(254, 'x');
     const std::string e = enc(in);
-    assert(e.size() == 256 && static_cast<unsigned char>(e[0]) == 255 &&
-           static_cast<unsigned char>(e[255]) == 1);
+    assert(e.size() == 256 && static_cast<unsigned char>(e[0]) == 255 && static_cast<unsigned char>(e[255]) == 1);
     const auto d = cobs_decode(e);
     assert(d.ok() && d.value == in);
   }
@@ -67,8 +64,7 @@ void test_cobs_vectors() {
   {
     const std::string in(255, 'y');
     const std::string e = enc(in);
-    assert(e.size() == 257 && static_cast<unsigned char>(e[0]) == 255 &&
-           static_cast<unsigned char>(e[255]) == 2);
+    assert(e.size() == 257 && static_cast<unsigned char>(e[0]) == 255 && static_cast<unsigned char>(e[255]) == 2);
     const auto d = cobs_decode(e);
     assert(d.ok() && d.value == in);
   }
@@ -121,8 +117,7 @@ void test_endpoint_and_mode() {
   using link::uart::UartMode;
   {
     const auto r = parse_uart_endpoint("/dev/ttyUSB0");
-    assert(r.ok() && r.value.device == "/dev/ttyUSB0" &&
-           r.value.baud == link::uart::kDefaultUartBaud);
+    assert(r.ok() && r.value.device == "/dev/ttyUSB0" && r.value.baud == link::uart::kDefaultUartBaud);
   }
   {
     const auto r = parse_uart_endpoint("/dev/ttyUSB0,9600");
@@ -162,12 +157,10 @@ void test_line_goldens_and_c_parser() {
       {999, 1.0, 0, 3.141592653589793, "I"},
   };
   for (const Case &c : cases) {
-    const std::string line =
-        build_stream_line(c.step, c.time, c.id, c.value, c.qty);
+    const std::string line = build_stream_line(c.step, c.time, c.id, c.value, c.qty);
     StreamSample s;
     assert(parse_stream_line(line, s).ok());
-    assert(s.step == c.step && s.sig_id == c.id && s.time == c.time &&
-           s.value == c.value && s.quantity == c.qty);
+    assert(s.step == c.step && s.sig_id == c.id && s.time == c.time && s.value == c.value && s.quantity == c.qty);
     wuart_sample_t cs;
     assert(wuart_parse_sample(line.c_str(), &cs) == 0);
     // Integer fields and quantity are exact; doubles use a justified
@@ -176,9 +169,8 @@ void test_line_goldens_and_c_parser() {
     assert(near(cs.time, c.time) && near(cs.value, c.value));
   }
   // Malformed lines: field counts, numerics, quantity.
-  const char *bad[] = {"", "1,2,3", "1,2,3,4,U,X", "x,0,0,0,U", "1,x,0,0,U",
-                       "1,0,x,0,U", "1,0,0,x,U",  "1,0,0,0,X", "1,0,0,0,",
-                       "1,0,0,inf,U", "1,,0,0,U"};
+  const char *bad[] = {"",          "1,2,3",     "1,2,3,4,U,X", "x,0,0,0,U",   "1,x,0,0,U", "1,0,x,0,U",
+                       "1,0,0,x,U", "1,0,0,0,X", "1,0,0,0,",    "1,0,0,inf,U", "1,,0,0,U"};
   for (const char *b : bad) {
     StreamSample s;
     assert(!parse_stream_line(b, s).ok());
@@ -187,8 +179,7 @@ void test_line_goldens_and_c_parser() {
   }
 }
 
-void feed_all(wuart_demux_t *d, const std::string &bytes,
-              std::vector<std::pair<wuart_event_t, std::string>> &events) {
+void feed_all(wuart_demux_t *d, const std::string &bytes, std::vector<std::pair<wuart_event_t, std::string>> &events) {
   for (unsigned char c : bytes) {
     const wuart_event_t ev = wuart_feed(d, c);
     if (ev != WUART_NEED_MORE) {
@@ -203,9 +194,9 @@ void test_ascii_demux() {
   std::vector<std::pair<wuart_event_t, std::string>> ev;
   feed_all(&d, "1,0.1,0,2,U\n", ev);
   feed_all(&d, "!PING\n", ev);
-  feed_all(&d, "\n", ev);            // blank: ignored silently
-  feed_all(&d, "GARBAGE!\n", ev);    // no prefix, no commas: still a unit
-  feed_all(&d, "!\n", ev);           // bare marker: malformed
+  feed_all(&d, "\n", ev);               // blank: ignored silently
+  feed_all(&d, "GARBAGE!\n", ev);       // no prefix, no commas: still a unit
+  feed_all(&d, "!\n", ev);              // bare marker: malformed
   feed_all(&d, "!SET 0 AMP 2\r\n", ev); // CR stripped
   assert(ev.size() == 5);
   assert(ev[0].first == WUART_STREAM && ev[0].second == "1,0.1,0,2,U");
@@ -233,13 +224,14 @@ void test_cobs_demux_and_resync() {
   feed_all(&d, frame("S1,0.1,0,2,U"), ev);
   feed_all(&d, frame("QPING"), ev);
   feed_all(&d, frame("ROK pong"), ev);
-  feed_all(&d, frame("Xbogus"), ev); // unknown type: malformed
+  feed_all(&d, frame("Xbogus"), ev);        // unknown type: malformed
   feed_all(&d, std::string("\x00", 1), ev); // stray delimiter: ignored
-  feed_all(&d, std::string("zz\xFF"
-                           "z",
-                           4) +
-                   std::string("\x00", 1),
-           ev); // bad COBS then resync...
+  feed_all(&d,
+           std::string("zz\xFF"
+                       "z",
+                       4) +
+               std::string("\x00", 1),
+           ev);                            // bad COBS then resync...
   feed_all(&d, frame("S2,0.2,0,3,U"), ev); // ...next frame decodes cleanly
   assert(ev.size() == 6);
   assert(ev[0].first == WUART_STREAM && ev[0].second == "1,0.1,0,2,U");
@@ -261,8 +253,7 @@ void test_compact_c_decoder_against_encoder() {
   const link::Frame frame = link::frame_from_signal_snapshot(snap);
   std::vector<unsigned char> buf(link::compact::kMaxRecordBytes);
   std::size_t len = 0;
-  assert(link::compact::encode_record(frame, "signal", 99, 12, buf.data(), buf.size(), len)
-             .ok());
+  assert(link::compact::encode_record(frame, "signal", 99, 12, buf.data(), buf.size(), len).ok());
   wcompact_frame_t got;
   assert(wcompact_decode(buf.data(), len, &got) == 0);
   assert(got.run_id == 99 && got.frame_seq == 12 && got.step_index == 7);

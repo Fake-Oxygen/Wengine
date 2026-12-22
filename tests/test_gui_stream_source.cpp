@@ -29,9 +29,7 @@ using namespace wengine;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 std::string seg_name(const char *tag) {
   return "/wengine-test-guisrc-" + std::string(tag) + "-" + std::to_string(::getpid());
@@ -48,8 +46,7 @@ core::RunConfig batch_cfg(std::uint64_t steps) {
   return cfg;
 }
 
-void write_log(const std::string &path,
-               const std::vector<world::Snapshot> &snaps) {
+void write_log(const std::string &path, const std::vector<world::Snapshot> &snaps) {
   std::remove(path.c_str());
   emit::CsvSink csv(path);
   assert(csv.ok());
@@ -111,8 +108,7 @@ void test_shm_wait_and_refuse() {
   ::shm_unlink(name.c_str());
   const int fd = ::shm_open(name.c_str(), O_CREAT | O_EXCL | O_RDWR, 0600);
   assert(fd >= 0);
-  const std::size_t size =
-      sizeof(link::SegmentHeader) + link::kSlotCount * sizeof(link::Slot);
+  const std::size_t size = sizeof(link::SegmentHeader) + link::kSlotCount * sizeof(link::Slot);
   assert(::ftruncate(fd, static_cast<off_t>(size)) == 0);
   void *base = ::mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
   assert(base != MAP_FAILED);
@@ -128,10 +124,8 @@ void test_shm_wait_and_refuse() {
   src.set_segment(name);
   assert(!src.ensure_attached().ok());
   assert(!src.attached());
-  assert(src.error().find("has version " + std::to_string(link::kVersion + 1)) !=
-         std::string::npos);
-  assert(src.error().find("supports version " + std::to_string(link::kVersion)) !=
-         std::string::npos);
+  assert(src.error().find("has version " + std::to_string(link::kVersion + 1)) != std::string::npos);
+  assert(src.error().find("supports version " + std::to_string(link::kVersion)) != std::string::npos);
   ::munmap(base, size);
   ::close(fd);
   ::shm_unlink(name.c_str());

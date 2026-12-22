@@ -68,8 +68,8 @@ int LogicStepSpec::run(ArgCursor &args, std::ostream &out) {
   while (auto p = args.next_positional()) {
     positional.push_back(*p);
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   if (positional.size() > 2) {
     return cli::usage_error(out, "step takes [DOMAIN] [N]", kUsage);
@@ -152,7 +152,8 @@ int LogicStepSpec::run(ArgCursor &args, std::ostream &out) {
         }
         want += d.name;
       }
-      return cli::usage_error(out, std::string("step: unknown clock '") + std::string(domain_text) + "' (want " + want + ")", kUsage);
+      return cli::usage_error(
+          out, std::string("step: unknown clock '") + std::string(domain_text) + "' (want " + want + ")", kUsage);
     }
   } else {
     for (std::size_t i = 0; i < domains.size(); ++i) {
@@ -216,8 +217,9 @@ int LogicStepSpec::run(ArgCursor &args, std::ostream &out) {
       if (!nl.slots[s].live || !wengine::logic::is_sequential_kind(nl.slots[s].kind) || !is_stepped(s)) {
         continue;
       }
-      out << support::pin_text(nl, s, true, 0) << '=' << support::bit_of(st.q[s]) << " NQ="
-          << support::bit_of(st.q[s] == LogicValue::kHigh ? LogicValue::kLow : LogicValue::kHigh) << " (serial " << st.serial[s] << ")\n";
+      out << support::pin_text(nl, s, true, 0) << '=' << support::bit_of(st.q[s])
+          << " NQ=" << support::bit_of(st.q[s] == LogicValue::kHigh ? LogicValue::kLow : LogicValue::kHigh)
+          << " (serial " << st.serial[s] << ")\n";
     }
     // 011: no resolutions ran, but the line stays visible when marked.
     support::report_contention(nl, support::solve_diag(), out);
@@ -247,7 +249,8 @@ int LogicStepSpec::run(ArgCursor &args, std::ostream &out) {
         pre_q[s] = st.q[s];
       }
     }
-    const core::Status step_st = wengine::logic::seq_step_filtered(nl, st, std::span<const LogicValue>(inputs.data(), inputs.size()),
+    const core::Status step_st = wengine::logic::seq_step_filtered(
+        nl, st, std::span<const LogicValue>(inputs.data(), inputs.size()),
         std::span<LogicValue>(outputs.data(), outputs.size()), members, n_members, &support::solve_diag());
     if (!step_st.ok()) {
       support::report_contention(nl, support::solve_diag(), out);
@@ -261,7 +264,9 @@ int LogicStepSpec::run(ArgCursor &args, std::ostream &out) {
           scratch.cur[s] = pre_q[s];
         }
       }
-      if (!wengine::logic::timing_settle_initial(nl, std::span<const LogicValue>(inputs.data(), inputs.size()), scratch, wengine::logic::EdgeFilter::kCombOnly).ok()) {
+      if (!wengine::logic::timing_settle_initial(nl, std::span<const LogicValue>(inputs.data(), inputs.size()), scratch,
+                                                 wengine::logic::EdgeFilter::kCombOnly)
+               .ok()) {
         return cli::runtime_error(out, "step failed");
       }
       std::vector<wengine::logic::TimingSeed> seeds;
@@ -272,10 +277,8 @@ int LogicStepSpec::run(ArgCursor &args, std::ostream &out) {
         if (pre_q[s] == st.q[s]) {
           continue;
         }
-        seeds.push_back(wengine::logic::TimingSeed{.slot = s,
-                                                   .is_flop = true,
-                                                   .fire_ps = wengine::logic::timing_gate_delay(nl, s),
-                                                   .new_value = st.q[s]});
+        seeds.push_back(wengine::logic::TimingSeed{
+            .slot = s, .is_flop = true, .fire_ps = wengine::logic::timing_gate_delay(nl, s), .new_value = st.q[s]});
       }
       wengine::logic::TimingTrace trace;
       if (!wengine::logic::run_timing_window_inner(nl, seeds, trace, scratch, true).ok()) {
@@ -301,20 +304,22 @@ int LogicStepSpec::run(ArgCursor &args, std::ostream &out) {
     if (now == old_q[s]) {
       out << support::pin_text(nl, s, true, 0) << ": " << support::bit_of(now) << " (no change)\n";
     } else {
-      out << support::pin_text(nl, s, true, 0) << ": " << support::bit_of(old_q[s]) << "->" << support::bit_of(now) << " (NQ "
-          << support::bit_of(old_q[s] == LogicValue::kHigh ? LogicValue::kLow : LogicValue::kHigh) << "->"
+      out << support::pin_text(nl, s, true, 0) << ": " << support::bit_of(old_q[s]) << "->" << support::bit_of(now)
+          << " (NQ " << support::bit_of(old_q[s] == LogicValue::kHigh ? LogicValue::kLow : LogicValue::kHigh) << "->"
           << support::bit_of(now == LogicValue::kHigh ? LogicValue::kLow : LogicValue::kHigh) << ")\n";
     }
   }
   for (std::size_t o = 0; o < out_pins.size(); ++o) {
-    out << support::pin_text(nl, out_pins[o].slot, true, 0, out_pins[o].negated) << '=' << support::bit_of(outputs[o]) << '\n';
+    out << support::pin_text(nl, out_pins[o].slot, true, 0, out_pins[o].negated) << '=' << support::bit_of(outputs[o])
+        << '\n';
   }
   // (011) Contention readback, same line as solve.
   support::report_contention(nl, support::solve_diag(), out);
   return core::kExitOk;
 }
 
-void LogicStepSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicStepSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                             std::vector<std::string> &out) {
   constexpr std::string_view kCyclesEq = "--cycles=";
   if (support::starts_with(partial, kCyclesEq)) {
     return; // numeric value: nothing to complete

@@ -59,8 +59,7 @@ namespace detail {
  * @brief Print the chip list (one `name - description` line per chip).
  * @param[out] out Stream receiving the list (or the empty-registry note).
  */
-template <ChipRegistry R>
-void list_chips(std::ostream &out) {
+template <ChipRegistry R> void list_chips(std::ostream &out) {
   if (R::all().empty()) {
     out << "  (none registered yet)\n";
     return;
@@ -93,8 +92,8 @@ void list_chips(std::ostream &out) {
  *       top-level help; chips never become top-level commands.
  */
 template <ChipRegistry R>
-int dispatch(ArgCursor &args, std::ostream &out, std::string_view top_name,
-             std::string_view top_description, std::string_view top_usage) {
+int dispatch(ArgCursor &args, std::ostream &out, std::string_view top_name, std::string_view top_description,
+             std::string_view top_usage) {
   std::optional<std::string_view> chip = args.next_positional();
   if (!chip) {
     if (args.take_flag({"--help", "-h"})) {
@@ -103,8 +102,8 @@ int dispatch(ArgCursor &args, std::ostream &out, std::string_view top_name,
       detail::list_chips<R>(out);
       return core::kExitOk;
     }
-    if (args.has_remaining()) {
-      return cli::unexpected_error(out, *args.first_remaining(), top_usage);
+    if (const auto stray = args.first_remaining()) {
+      return cli::unexpected_error(out, *stray, top_usage);
     }
     return cli::usage_error(out, "missing chip (ic <chip> <op> ...)", top_usage);
   }
@@ -130,8 +129,7 @@ int dispatch(ArgCursor &args, std::ostream &out, std::string_view top_name,
  *             (known chip first); unknown chips complete to nothing.
  */
 template <ChipRegistry R>
-void complete(std::span<const std::string_view> prior_args, std::string_view partial,
-              std::vector<std::string> &out) {
+void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
   if (prior_args.empty()) {
     if (!partial.empty() && partial.front() == '-') {
       constexpr std::string_view kHelp = "--help";

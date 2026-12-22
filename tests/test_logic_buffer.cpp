@@ -102,8 +102,8 @@ void test_tbuf_eval_truth_table() {
 }
 
 // Solve one netlist over one input vector; fails loudly on X/Z.
-bool try_solve(logic::Netlist &nl, std::span<const logic::LogicValue> ins,
-               std::span<logic::LogicValue> outs, logic::SolveDiag *diag = nullptr) {
+bool try_solve(logic::Netlist &nl, std::span<const logic::LogicValue> ins, std::span<logic::LogicValue> outs,
+               logic::SolveDiag *diag = nullptr) {
   return logic::solve(nl, ins, outs, diag).ok();
 }
 
@@ -174,7 +174,10 @@ void test_tbuf_enable_gating() {
       for (std::uint8_t e1 = 0; e1 < 2; ++e1) {
         for (std::uint8_t e2 = 0; e2 < 2; ++e2) {
           const logic::LogicValue lv[4] = {
-              a1 != 0 ? kH : kL, a2 != 0 ? kH : kL, e1 != 0 ? kH : kL, e2 != 0 ? kH : kL,
+              a1 != 0 ? kH : kL,
+              a2 != 0 ? kH : kL,
+              e1 != 0 ? kH : kL,
+              e2 != 0 ? kH : kL,
           };
           const logic::LogicValue r_in[2] = {lv[0], lv[1]};
           std::array<logic::LogicValue, 1> r_out = {kL};
@@ -657,8 +660,7 @@ void test_gated_span_exhaustive() {
           logic::SolveDiag diag{};
           diag.per_net.assign(logic::slot_count(nl) * logic::kMaxInputs, 0);
           const std::size_t flat = logic::tie_flat(sink, 0);
-          const bool gok =
-              logic::resolve_input(nl, sink, 0, gate_out.data(), resolved.data(), got, &diag);
+          const bool gok = logic::resolve_input(nl, sink, 0, gate_out.data(), resolved.data(), got, &diag);
           assert(gok == wok);
           if (wok) {
             assert(got == want);
@@ -760,16 +762,16 @@ void test_optimizer_preserves_gated_bus() {
     assert(logic::pull_level_flat(opt, logic::tie_flat(b.s, 0)) == 1);
     // All 16 input combos agree pre/post (ok-ness and outputs).
     for (int row = 0; row < 16; ++row) {
-      const logic::LogicValue in[4] = {(row & 1) != 0 ? kH : kL, (row & 2) != 0 ? kH : kL,
-                                       (row & 4) != 0 ? kH : kL, (row & 8) != 0 ? kH : kL};
+      const logic::LogicValue in[4] = {(row & 1) != 0 ? kH : kL, (row & 2) != 0 ? kH : kL, (row & 4) != 0 ? kH : kL,
+                                       (row & 8) != 0 ? kH : kL};
       std::array<logic::LogicValue, 1> want = {kL};
       std::array<logic::LogicValue, 1> got = {kL};
-      const bool wok = logic::solve(nl, std::span<const logic::LogicValue>(in, 4),
-                                    std::span<logic::LogicValue>(want.data(), 1))
-                           .ok();
-      const bool gok = logic::solve(opt, std::span<const logic::LogicValue>(in, 4),
-                                    std::span<logic::LogicValue>(got.data(), 1))
-                           .ok();
+      const bool wok =
+          logic::solve(nl, std::span<const logic::LogicValue>(in, 4), std::span<logic::LogicValue>(want.data(), 1))
+              .ok();
+      const bool gok =
+          logic::solve(opt, std::span<const logic::LogicValue>(in, 4), std::span<logic::LogicValue>(got.data(), 1))
+              .ok();
       assert(wok && gok); // this bus never floats: Z is transparent here
       assert(want[0] == got[0]);
       assert(want[0] == (((row & 3) == 3) ? kH : kL)); // out == A1 == in0&in1
@@ -806,8 +808,7 @@ void test_optimizer_skips_pulled_sink() {
       assert(logic::set_pull(nl, r, 1, 1).ok());
       assert(logic::block_input_count(nl) == 0); // pulled input terminates
       std::array<logic::LogicValue, 1> want = {kL};
-      assert(logic::solve(nl, std::span<const logic::LogicValue>(), std::span<logic::LogicValue>(want.data(), 1))
-                 .ok());
+      assert(logic::solve(nl, std::span<const logic::LogicValue>(), std::span<logic::LogicValue>(want.data(), 1)).ok());
       assert(want[0] == kL); // C0 & idle-H
       auto res = logic::optimize(nl, opts);
       assert(res.ok());
@@ -818,8 +819,7 @@ void test_optimizer_skips_pulled_sink() {
       assert(logic::pull_level_flat(opt, logic::tie_flat(r, 1)) == 1);
       assert(logic::block_input_count(opt) == 0);
       std::array<logic::LogicValue, 1> got = {kH};
-      assert(logic::solve(opt, std::span<const logic::LogicValue>(), std::span<logic::LogicValue>(got.data(), 1))
-                 .ok());
+      assert(logic::solve(opt, std::span<const logic::LogicValue>(), std::span<logic::LogicValue>(got.data(), 1)).ok());
       assert(got[0] == want[0]);
       auto r2 = logic::optimize(opt, opts);
       assert(r2.ok());
@@ -840,8 +840,7 @@ void test_optimizer_skips_pulled_sink() {
       assert(logic::wire(nl, v, sink, 0).ok());
       assert(logic::block_input_count(nl) == 0); // pulled input terminates
       std::array<logic::LogicValue, 1> want = {kL};
-      assert(logic::solve(nl, std::span<const logic::LogicValue>(), std::span<logic::LogicValue>(want.data(), 1))
-                 .ok());
+      assert(logic::solve(nl, std::span<const logic::LogicValue>(), std::span<logic::LogicValue>(want.data(), 1)).ok());
       assert(want[0] == kL); // NOT(C1 & idle-H)
       auto res = logic::optimize(nl, opts);
       assert(res.ok());
@@ -852,8 +851,7 @@ void test_optimizer_skips_pulled_sink() {
       assert(logic::pull_level_flat(opt, logic::tie_flat(v, 1)) == 1);
       assert(logic::block_input_count(opt) == 0);
       std::array<logic::LogicValue, 1> got = {kH};
-      assert(logic::solve(opt, std::span<const logic::LogicValue>(), std::span<logic::LogicValue>(got.data(), 1))
-                 .ok());
+      assert(logic::solve(opt, std::span<const logic::LogicValue>(), std::span<logic::LogicValue>(got.data(), 1)).ok());
       assert(got[0] == want[0]);
       auto r2 = logic::optimize(opt, opts);
       assert(r2.ok());
@@ -871,8 +869,7 @@ void test_optimizer_skips_pulled_sink() {
       assert(logic::wire(nl, b, sink, 0).ok());
       assert(logic::block_input_count(nl) == 0); // pulled input terminates
       std::array<logic::LogicValue, 1> want = {kL};
-      assert(logic::solve(nl, std::span<const logic::LogicValue>(), std::span<logic::LogicValue>(want.data(), 1))
-                 .ok());
+      assert(logic::solve(nl, std::span<const logic::LogicValue>(), std::span<logic::LogicValue>(want.data(), 1)).ok());
       assert(want[0] == kL); // NOT(idle-H)
       auto res = logic::optimize(nl, opts);
       assert(res.ok());
@@ -881,8 +878,7 @@ void test_optimizer_skips_pulled_sink() {
       assert(logic::pull_level_flat(opt, logic::tie_flat(b, 0)) == 1);
       assert(logic::block_input_count(opt) == 0);
       std::array<logic::LogicValue, 1> got = {kH};
-      assert(logic::solve(opt, std::span<const logic::LogicValue>(), std::span<logic::LogicValue>(got.data(), 1))
-                 .ok());
+      assert(logic::solve(opt, std::span<const logic::LogicValue>(), std::span<logic::LogicValue>(got.data(), 1)).ok());
       assert(got[0] == want[0]);
       auto r2 = logic::optimize(opt, opts);
       assert(r2.ok());
@@ -932,16 +928,14 @@ void test_yaml_round_trip() {
   // output is constant Low: AND(idle-L, .) with a agreeing/Z-transparent
   // gated span beside it).
   for (int row = 0; row < 8; ++row) {
-    const logic::LogicValue in[3] = {(row & 1) != 0 ? kH : kL, (row & 2) != 0 ? kH : kL,
-                                     (row & 4) != 0 ? kH : kL};
+    const logic::LogicValue in[3] = {(row & 1) != 0 ? kH : kL, (row & 2) != 0 ? kH : kL, (row & 4) != 0 ? kH : kL};
     std::array<logic::LogicValue, 1> want = {kH};
     std::array<logic::LogicValue, 1> got = {kH};
-    const bool wok = logic::solve(nl, std::span<const logic::LogicValue>(in, 3),
-                                  std::span<logic::LogicValue>(want.data(), 1))
-                         .ok();
-    const bool gok = logic::solve(ws.netlist, std::span<const logic::LogicValue>(in, 3),
-                                  std::span<logic::LogicValue>(got.data(), 1))
-                         .ok();
+    const bool wok =
+        logic::solve(nl, std::span<const logic::LogicValue>(in, 3), std::span<logic::LogicValue>(want.data(), 1)).ok();
+    const bool gok =
+        logic::solve(ws.netlist, std::span<const logic::LogicValue>(in, 3), std::span<logic::LogicValue>(got.data(), 1))
+            .ok();
     assert(wok && gok);
     assert(want[0] == kL && got[0] == kL);
   }

@@ -80,8 +80,7 @@ inline int usage_error(std::ostream &out, std::string_view msg, std::string_view
  * @note Stray positionals are never silently ignored; this is the loud
  *       refusal the command contract requires.
  */
-inline int unexpected_error(std::ostream &out, std::string_view tok,
-                            std::string_view usage) {
+inline int unexpected_error(std::ostream &out, std::string_view tok, std::string_view usage) {
   out << "Error: unexpected argument '" << tok << "'\n";
   out << usage << '\n';
   return core::to_exit_code(core::Status{core::StatusCode::kInvalidArgument});

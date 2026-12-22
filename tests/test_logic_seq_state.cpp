@@ -46,9 +46,7 @@ void place_seq(Netlist &nl, logic::Slot slot, GateKind kind, std::uint32_t count
   logic::free_heap_rebuild(nl); // direct revive bypasses add_gate: reindex
 }
 
-void kill_gate(Netlist &nl, logic::Slot slot) {
-  assert(logic::remove_gate(nl, slot).ok());
-}
+void kill_gate(Netlist &nl, logic::Slot slot) { assert(logic::remove_gate(nl, slot).ok()); }
 
 void test_fresh_and_empty_init() {
   SeqState st;
@@ -68,8 +66,8 @@ void test_fresh_and_empty_init() {
 
 void test_attach_and_combinational_ignored() {
   Netlist nl;
-  place_seq(nl, 0, GateKind::kDff, 1);   // DFF1
-  place_seq(nl, 5, GateKind::kDlatch, 1); // DLATCH1
+  place_seq(nl, 0, GateKind::kDff, 1);                 // DFF1
+  place_seq(nl, 5, GateKind::kDlatch, 1);              // DLATCH1
   assert(logic::add_gate(nl, GateKind::kAnd, 2).ok()); // combinational: no state
   SeqState st;
   logic::init_seq_state(st, nl);
@@ -93,12 +91,12 @@ void test_reinit_retains_q_and_serial() {
   place_seq(nl, 0, GateKind::kDff, 1);
   SeqState st;
   logic::init_seq_state(st, nl);
-  st.q[0] = LogicValue::kHigh; // a step latched Q
+  st.q[0] = LogicValue::kHigh;   // a step latched Q
   logic::init_seq_state(st, nl); // stepper re-syncs every step
   assert(st.live_count == 1 && st.next_serial == 1);
-  assert(st.serial[0] == 0); // same flop, same serial
+  assert(st.serial[0] == 0);            // same flop, same serial
   assert(st.q[0] == LogicValue::kHigh); // state persisted, not re-powered
-  logic::init_seq_state(st, nl); // idempotent
+  logic::init_seq_state(st, nl);        // idempotent
   assert(st.live_count == 1 && st.serial[0] == 0 && st.q[0] == LogicValue::kHigh);
 }
 
@@ -113,7 +111,7 @@ void test_detach_retires_serial() {
   assert(st.live_count == 0);
   assert(!logic::seq_has(st, 0));
   assert(!logic::find_seq_serial(st, 0).has_value()); // retired, never stale
-  assert(st.next_serial == 1); // monotonic: never rewound by detach
+  assert(st.next_serial == 1);                        // monotonic: never rewound by detach
 }
 
 void test_recycle_gets_fresh_serial_and_power_on() {
@@ -128,7 +126,7 @@ void test_recycle_gets_fresh_serial_and_power_on() {
   logic::init_seq_state(st, nl);
   assert(st.live_count == 1);
   assert(logic::seq_has(st, 0));
-  assert(st.serial[0] == 1); // fresh serial, old one never reused
+  assert(st.serial[0] == 1);           // fresh serial, old one never reused
   assert(st.q[0] == LogicValue::kLow); // power-on, stale High cleared
   const std::optional<std::uint16_t> s = logic::find_seq_serial(st, 1);
   assert(s.has_value() && s.value() == 0);

@@ -4,9 +4,7 @@
 
 #include "wuart.h"
 
-static int is_digit(char c) {
-  return c >= '0' && c <= '9';
-}
+static int is_digit(char c) { return c >= '0' && c <= '9'; }
 
 /* Strict u64 (no signs, no empty, overflow-checked). */
 static int parse_u64(const char *s, size_t n, uint64_t *out) {

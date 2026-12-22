@@ -39,17 +39,20 @@ struct View2d {
 
   // Frame the given points (plus the origin for context) with a margin.
   // No points: fall back to a unit view around the origin.
-  void fit(const std::vector<double> &xs, const std::vector<double> &ys, double vp_w,
-           double vp_h) noexcept {
+  void fit(const std::vector<double> &xs, const std::vector<double> &ys, double vp_w, double vp_h) noexcept {
     double x0 = 0.0;
     double x1 = 0.0;
     double y0 = 0.0;
     double y1 = 0.0;
     for (std::size_t k = 0; k < xs.size() && k < ys.size(); ++k) {
-      if (xs[k] < x0) x0 = xs[k];
-      if (xs[k] > x1) x1 = xs[k];
-      if (ys[k] < y0) y0 = ys[k];
-      if (ys[k] > y1) y1 = ys[k];
+      if (xs[k] < x0)
+        x0 = xs[k];
+      if (xs[k] > x1)
+        x1 = xs[k];
+      if (ys[k] < y0)
+        y0 = ys[k];
+      if (ys[k] > y1)
+        y1 = ys[k];
     }
     double span = x1 - x0;
     if (y1 - y0 > span) {

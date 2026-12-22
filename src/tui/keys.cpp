@@ -45,7 +45,7 @@ void confirm_search(State &s) {
   }
 }
 
-}  // namespace
+} // namespace
 
 void main_key(State &s, int ch) {
   // Search prompt takes over the main view first (save prompts are global
@@ -60,9 +60,7 @@ void main_key(State &s, int ch) {
       if (!s.search_query.empty()) {
         s.search_query.pop_back();
       }
-    } else if (ch == KEY_DC) {
-      s.search_query.clear();
-    } else if (ch == kCtrlU || ch == kCtrlC) {
+    } else if (ch == KEY_DC || ch == kCtrlU || ch == kCtrlC) {
       s.search_query.clear();
     } else if (ch >= 32 && ch < 127) {
       s.search_query.push_back(static_cast<char>(ch));

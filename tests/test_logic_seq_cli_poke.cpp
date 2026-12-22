@@ -18,9 +18,7 @@ using namespace wengine;
 
 namespace {
 
-bool contains(const std::string &hay, const std::string &needle) {
-  return hay.find(needle) != std::string::npos;
-}
+bool contains(const std::string &hay, const std::string &needle) { return hay.find(needle) != std::string::npos; }
 
 void no_history(cli::Shell &sh) { sh.set_history_file(""); }
 

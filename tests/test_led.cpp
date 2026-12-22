@@ -21,9 +21,7 @@ using wengine::cli::tokenize_into;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 void test_reference_anchors() {
   // Hand-derived operating point: VS=5V, VF=2V (red LED), IF=20mA.
@@ -41,7 +39,7 @@ void test_reference_anchors() {
   assert(near(r.p_total_w, 0.1));
   assert(near(r.eff, 0.4));
   assert(near(r.eff * r.p_total_w, r.p_led_w, 1e-12)); // eff is the Ptot->Pled ratio
-  assert(r.rating_ok && r.pass); // no rating -> no limit
+  assert(r.rating_ok && r.pass);                       // no rating -> no limit
 }
 
 void test_helpers() {
@@ -53,8 +51,7 @@ void test_helpers() {
   assert(LedSolver::led_power_w(3.0, 2.0) == 6.0);
   assert(LedSolver::total_power_w(5.0, 2.0) == 10.0);
   // Zero current: open circuit -> infinite resistance, never NaN.
-  assert(LedSolver::series_resistance_ohm(5.0, 3.0, 0.0) ==
-         std::numeric_limits<double>::infinity());
+  assert(LedSolver::series_resistance_ohm(5.0, 3.0, 0.0) == std::numeric_limits<double>::infinity());
   // E12 pick moves the current: 3.3V/2.1V/20mA -> Rs=60 -> E12 56.
   {
     const auto r = LedSolver::solve(3.3, 2.1, 0.02);
@@ -191,8 +188,8 @@ void test_completion() {
   };
   {
     const auto c = complete("--");
-    assert(has(c, "--vs") && has(c, "--vf") && has(c, "--if") && has(c, "--rs") &&
-           has(c, "--prating") && has(c, "--help"));
+    assert(has(c, "--vs") && has(c, "--vf") && has(c, "--if") && has(c, "--rs") && has(c, "--prating") &&
+           has(c, "--help"));
   }
   {
     const auto c = complete("--v");

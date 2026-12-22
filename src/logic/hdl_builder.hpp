@@ -26,8 +26,20 @@
 
 namespace wengine::logic::hdl {
 
-enum class NetDir : std::uint8_t { kPending, kIn, kOut, kWire, kSupply0, kSupply1 };
-enum class Driver : std::uint8_t { kNone, kPrimary, kGate, kConst };
+enum class NetDir : std::uint8_t {
+  kPending,
+  kIn,
+  kOut,
+  kWire,
+  kSupply0,
+  kSupply1
+};
+enum class Driver : std::uint8_t {
+  kNone,
+  kPrimary,
+  kGate,
+  kConst
+};
 
 struct PinUse {
   Slot slot = 0;
@@ -50,7 +62,11 @@ struct Net {
 // its driver at wiring time). The kind tag keeps the two unambiguous;
 // the inactive field is never read.
 struct Src {
-  enum class Kind : std::uint8_t { kNone, kSlot, kNet };
+  enum class Kind : std::uint8_t {
+    kNone,
+    kSlot,
+    kNet
+  };
   Kind kind = Kind::kNone;
   Slot slot = kNoDriver; // valid iff kind == kSlot
   int net = -1;          // valid iff kind == kNet

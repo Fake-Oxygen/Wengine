@@ -146,7 +146,7 @@ public:
 
   // Table 5 conversion times [us]: 9/10/11/12-bit, then 1/2/4/.../128 avg.
   /** @brief Table 5 conversion times in microseconds: 9/10/11/12-bit rows, then 1..128-sample averaging rows. */
-  static constexpr double kAdcTimeUs[12] = {84.0,   148.0,  276.0,  532.0,  532.0,  1060.0,
+  static constexpr double kAdcTimeUs[12] = {84.0,   148.0,  276.0,  532.0,   532.0,   1060.0,
                                             2130.0, 4260.0, 8510.0, 17020.0, 34050.0, 68100.0};
 
   // ------------------------------------------------------------ Eq.2/Eq.1
@@ -155,9 +155,7 @@ public:
    * @param[in] imax_a maximum expected current, in amperes.
    * @return IMAX / 2^15, in amperes.
    */
-  [[nodiscard]] static constexpr double min_lsb_a(double imax_a) noexcept {
-    return imax_a / kCodeFull;
-  }
+  [[nodiscard]] static constexpr double min_lsb_a(double imax_a) noexcept { return imax_a / kCodeFull; }
 
   // Datasheet trunc() with a 1e-9 relative guard against binary FP dust.
   /**
@@ -205,9 +203,7 @@ public:
    * @param[in] lsb_a chosen Current_LSB, in amperes.
    * @return 20 * Current_LSB, in watts.
    */
-  [[nodiscard]] static constexpr double power_lsb_w(double lsb_a) noexcept {
-    return kPowerRatio * lsb_a;
-  }
+  [[nodiscard]] static constexpr double power_lsb_w(double lsb_a) noexcept { return kPowerRatio * lsb_a; }
 
   // ---------------------------------------------------------- shunt/bus
   /**
@@ -320,18 +316,14 @@ public:
    * @param[in] shifted shifted bus register code.
    * @return shifted << 3 (bits D2:D0 carry CNVR/OVF, not voltage).
    */
-  [[nodiscard]] static constexpr int bus_raw_from_shifted(int shifted) noexcept {
-    return shifted << 3;
-  }
+  [[nodiscard]] static constexpr int bus_raw_from_shifted(int shifted) noexcept { return shifted << 3; }
 
   /**
    * @brief Extract the shifted bus code from a raw register word.
    * @param[in] raw raw bus register read.
    * @return (raw >> 3) masked to 13 bits, the voltage-carrying code.
    */
-  [[nodiscard]] static constexpr int bus_shifted_from_raw(int raw) noexcept {
-    return (raw >> 3) & 0x1FFF;
-  }
+  [[nodiscard]] static constexpr int bus_shifted_from_raw(int raw) noexcept { return (raw >> 3) & 0x1FFF; }
 
   // ----------------------------------------------------------------- Eq.4
   /**
@@ -341,8 +333,7 @@ public:
    * @return ShuntReg * Cal / 4096 as the current register code.
    */
   [[nodiscard]] static constexpr int current_reg(int shunt_reg_value, unsigned cal_value) noexcept {
-    return static_cast<int>(static_cast<long long>(shunt_reg_value) *
-                            static_cast<long long>(cal_value) /
+    return static_cast<int>(static_cast<long long>(shunt_reg_value) * static_cast<long long>(cal_value) /
                             static_cast<long long>(kCurDiv));
   }
 
@@ -364,8 +355,7 @@ public:
    * @return CurrentReg * BusShifted / 5000 as the power register code.
    */
   [[nodiscard]] static constexpr int power_reg(int current_reg_value, int bus_shifted_value) noexcept {
-    return static_cast<int>(static_cast<long long>(current_reg_value) *
-                            static_cast<long long>(bus_shifted_value) /
+    return static_cast<int>(static_cast<long long>(current_reg_value) * static_cast<long long>(bus_shifted_value) /
                             static_cast<long long>(kPowDiv));
   }
 
@@ -384,18 +374,14 @@ public:
    * @param[in] lsb_a Current_LSB, in amperes.
    * @return 32767 * Current_LSB, in amperes.
    */
-  [[nodiscard]] static constexpr double max_current_a(double lsb_a) noexcept {
-    return 32767.0 * lsb_a;
-  }
+  [[nodiscard]] static constexpr double max_current_a(double lsb_a) noexcept { return 32767.0 * lsb_a; }
 
   /**
    * @brief Full-scale power for a Power_LSB.
    * @param[in] power_lsb Power_LSB, in watts.
    * @return 65535 * Power_LSB, in watts.
    */
-  [[nodiscard]] static constexpr double max_power_w(double power_lsb) noexcept {
-    return 65535.0 * power_lsb;
-  }
+  [[nodiscard]] static constexpr double max_power_w(double power_lsb) noexcept { return 65535.0 * power_lsb; }
 
   // ----------------------------------------------------------------- Eq.6
   /**
@@ -407,13 +393,11 @@ public:
    * @return trunc(Cal * I_meas / I_ina) with FS0 forced to 0 (even
    *         value); 0 when either current is non-positive.
    */
-  [[nodiscard]] static constexpr unsigned correct_cal(unsigned cal_value, double i_meas_a,
-                                                      double i_ina_a) noexcept {
+  [[nodiscard]] static constexpr unsigned correct_cal(unsigned cal_value, double i_meas_a, double i_ina_a) noexcept {
     if (!(i_ina_a > 0.0) || !(i_meas_a > 0.0)) {
       return 0;
     }
-    return static_cast<unsigned>(
-        trunc_cal(static_cast<double>(cal_value) * i_meas_a / i_ina_a) & ~1u);
+    return static_cast<unsigned>(trunc_cal(static_cast<double>(cal_value) * i_meas_a / i_ina_a) & ~1u);
   }
 
   // ------------------------------------------------------------ Table 5
@@ -486,10 +470,10 @@ public:
    * @return The composed configuration word (BRNG<<13 | PGA<<11 |
    *         BADC<<7 | SADC<<3 | mode).
    */
-  [[nodiscard]] static constexpr unsigned config_word(int brng, int pga_idx, int badc_code,
-                                                      int sadc_code, int mode) noexcept {
-    return static_cast<unsigned>(((brng & 1) << 13) | ((pga_idx & 3) << 11) |
-                                 ((badc_code & 15) << 7) | ((sadc_code & 15) << 3) | (mode & 7));
+  [[nodiscard]] static constexpr unsigned config_word(int brng, int pga_idx, int badc_code, int sadc_code,
+                                                      int mode) noexcept {
+    return static_cast<unsigned>(((brng & 1) << 13) | ((pga_idx & 3) << 11) | ((badc_code & 15) << 7) |
+                                 ((sadc_code & 15) << 3) | (mode & 7));
   }
 
   // ------------------------------------------------------------- design
@@ -507,8 +491,7 @@ public:
    *         callers surface that at the CLI layer).
    */
   [[nodiscard]] static constexpr Ina219Calibration solve_calibration(double imax_a, double rshunt_ohm,
-                                                                    double vbus_max_v,
-                                                                    double lsb_req_a) noexcept {
+                                                                     double vbus_max_v, double lsb_req_a) noexcept {
     Ina219Calibration r{};
     if (!(imax_a > 0.0) || !(rshunt_ohm > 0.0) || !(vbus_max_v >= 0.0)) {
       return r;
@@ -540,8 +523,7 @@ public:
    * @return Shunt and bus voltages in volts, current in amperes,
    *         power in watts, plus the current/power register codes.
    */
-  [[nodiscard]] static constexpr Ina219Readout solve_readout(int shunt_reg_value, int bus_raw,
-                                                             unsigned cal_value,
+  [[nodiscard]] static constexpr Ina219Readout solve_readout(int shunt_reg_value, int bus_raw, unsigned cal_value,
                                                              double lsb_a) noexcept {
     Ina219Readout r{};
     r.vshunt_v = shunt_v_from_reg(shunt_reg_value);

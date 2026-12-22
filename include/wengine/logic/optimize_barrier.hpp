@@ -310,7 +310,8 @@ inline void compute_feeds_seq(const Netlist &nl, bool *feeds_seq) noexcept {
  * @param[in] inv Q/NQ polarity of the sink pin (non-zero reads negated).
  */
 
-inline void wire_fresh_with_polarity(Netlist &out, Slot fresh, std::uint8_t input, Slot drv, std::uint8_t inv) noexcept {
+inline void wire_fresh_with_polarity(Netlist &out, Slot fresh, std::uint8_t input, Slot drv,
+                                     std::uint8_t inv) noexcept {
   if (fresh >= slot_count(out) || input >= kMaxInputs) {
     return;
   }
@@ -334,7 +335,10 @@ inline void wire_fresh_with_polarity(Netlist &out, Slot fresh, std::uint8_t inpu
  *        (distinct variables); kMergeTied means same-source tied
  *        dangling pins merge by tie leader.
  */
-enum class MergeTied : std::uint8_t { kStrict = 0, kMergeTied = 1 };
+enum class MergeTied : std::uint8_t {
+  kStrict = 0,
+  kMergeTied = 1
+};
 
 /**
  * @brief Dedup identity for one gate input: wired drivers key by driver
@@ -375,9 +379,7 @@ struct DedupKey {
    * @param[in] leader Tie leader flat.
    * @return Key for a tied dangling input.
    */
-  [[nodiscard]] static constexpr DedupKey tied(std::uint32_t leader) noexcept {
-    return DedupKey{0x10000u + leader};
-  }
+  [[nodiscard]] static constexpr DedupKey tied(std::uint32_t leader) noexcept { return DedupKey{0x10000u + leader}; }
   /**
    * @brief Unique key for one (slot, input): never merges (32-bit slot:
    *        widening-safe at every capacity).

@@ -13,21 +13,21 @@
 
 namespace wengine::ros2 {
 
-RosControlService::RosControlService(rclcpp::Node &node, std::string_view ns, solvers::ControlBus &bus, const control::CensusCache *census)
+RosControlService::RosControlService(rclcpp::Node &node, std::string_view ns, solvers::ControlBus &bus,
+                                     const control::CensusCache *census)
     : node_(&node), bus_(&bus), census_(census) {
   channel_ = bus_->add_channel();
-  const std::string_view services[6] = {control::kServiceAdd,  control::kServiceSet,
-                                        control::kServiceStart, control::kServiceStop,
-                                        control::kServiceDrop, control::kServiceList};
+  const std::string_view services[6] = {control::kServiceAdd,  control::kServiceSet,  control::kServiceStart,
+                                        control::kServiceStop, control::kServiceDrop, control::kServiceList};
   for (std::size_t k = 0; k < 6; ++k) {
     try {
       const std::string name = control::service_name(ns, services[k]);
       // Absolute name (leading '/'): the node spins in the root namespace
       // so `ros2 service list` shows these verbatim.
       services_[k] = node_->create_service<Srv>(
-          name.substr(1), [this, svc = services[k]](
-                              const std::shared_ptr<Srv::Request> &req,
-                              const std::shared_ptr<Srv::Response> &resp) { handle(svc, req, resp); });
+          name.substr(1),
+          [this, svc = services[k]](const std::shared_ptr<Srv::Request> &req,
+                                    const std::shared_ptr<Srv::Response> &resp) { handle(svc, req, resp); });
       ++service_count_;
     } catch (...) {
       ok_ = false;
@@ -39,7 +39,8 @@ RosControlService::RosControlService(rclcpp::Node &node, std::string_view ns, so
   }
 }
 
-void RosControlService::handle(std::string_view service, const std::shared_ptr<Srv::Request> &req, const std::shared_ptr<Srv::Response> &resp) noexcept {
+void RosControlService::handle(std::string_view service, const std::shared_ptr<Srv::Request> &req,
+                               const std::shared_ptr<Srv::Response> &resp) noexcept {
   control::ServiceOutcome out{false, "ERR internal service failed", 4};
   try {
     if (!ok_ || census_ == nullptr) {
@@ -60,7 +61,8 @@ void RosControlService::handle(std::string_view service, const std::shared_ptr<S
       std::string line;
       const core::Status st = control::validate_service_line(service, req->line, line);
       if (!st.ok()) {
-        const std::string_view what = (st.code == core::StatusCode::kNotImplemented) ? "table/lua need bulk payloads" : "bad arguments";
+        const std::string_view what =
+            (st.code == core::StatusCode::kNotImplemented) ? "table/lua need bulk payloads" : "bad arguments";
         out = control::outcome_error(st, what);
         ++refused_;
       } else if (!bus_->enqueue(channel_, std::move(line))) {

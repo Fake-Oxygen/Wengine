@@ -18,8 +18,8 @@
 
 namespace wengine::cli::logic {
 
-using wengine::logic::PinRef;
 using wengine::logic::Netlist;
+using wengine::logic::PinRef;
 
 int LogicTruthSpec::run(ArgCursor &args, std::ostream &out) {
   if (args.take_flag({"--help", "-h"})) {
@@ -32,14 +32,15 @@ int LogicTruthSpec::run(ArgCursor &args, std::ostream &out) {
   std::optional<std::string_view> batch_workers_text = args.take_option({"--batch-workers"});
   const bool with_delays = args.take_flag({support::kWithDelaysFlag});
   const bool want_device = args.take_flag({"--device"});
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   Netlist &nl = workspace();
   // (011) Four-value nets need the scalar path: refuse loudly, naming
   // the construct and pointing at solve.
   if (wengine::logic::shared_word_blocked(nl)) {
-    return cli::runtime_error(out, "truth: shared nets with 2+ drivers need scalar solve (word path is 1-bit per lane)");
+    return cli::runtime_error(out,
+                              "truth: shared nets with 2+ drivers need scalar solve (word path is 1-bit per lane)");
   }
   // (012) Buffers drive Z, which has no 1-bit representation: refuse
   // loudly, naming the construct and pointing at scalar solve.
@@ -143,7 +144,9 @@ int LogicTruthSpec::run(ArgCursor &args, std::ostream &out) {
       }
       // Pre-state is the all-zero vector (same row convention as
       // solve); seeds are the row's diffs against it.
-      if (!wengine::logic::timing_settle_initial(nl, std::span<const wengine::logic::LogicValue>(zero.data(), nin), scratch, wengine::logic::EdgeFilter::kAll).ok()) {
+      if (!wengine::logic::timing_settle_initial(nl, std::span<const wengine::logic::LogicValue>(zero.data(), nin),
+                                                 scratch, wengine::logic::EdgeFilter::kAll)
+               .ok()) {
         return cli::runtime_error(out, "truth failed");
       }
       support::build_block_seeds(in_pins, vals, seeds);
@@ -160,33 +163,39 @@ int LogicTruthSpec::run(ArgCursor &args, std::ostream &out) {
     if (!f) {
       return cli::runtime_error(out, std::string("cannot open CSV file '") + std::string(*csv_path) + "'");
     }
-    const core::Status st = support::write_truth_csv(nl, rows, in_pins, out_pins, f, settle_ptr, workers, policy, batch_workers);
+    const core::Status st =
+        support::write_truth_csv(nl, rows, in_pins, out_pins, f, settle_ptr, workers, policy, batch_workers);
     f.close();
     if (!st.ok() || !f) {
       return cli::runtime_error(out, std::string("cannot write CSV file '") + std::string(*csv_path) + "'");
     }
-    out << "wrote " << rows << " rows to '" << *csv_path << "' (" << nin << " inputs, " << out_pins.size() << " outputs)\n";
+    out << "wrote " << rows << " rows to '" << *csv_path << "' (" << nin << " inputs, " << out_pins.size()
+        << " outputs)\n";
     return core::kExitOk;
   }
-  const core::Status st = support::write_truth_pretty(nl, rows, huge ? rows : total, in_pins, out_pins, out, settle_ptr, workers, policy, batch_workers);
+  const core::Status st = support::write_truth_pretty(nl, rows, huge ? rows : total, in_pins, out_pins, out, settle_ptr,
+                                                      workers, policy, batch_workers);
   if (!st.ok()) {
     return cli::runtime_error(out, "truth failed");
   }
   return core::kExitOk;
 }
 
-void LogicTruthSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
-  if (support::starts_with(partial, "--csv=") || support::starts_with(partial, "--limit=") || support::starts_with(partial, "--workers=") ||
-      support::starts_with(partial, "--batch-workers=") || support::starts_with(partial, "--device=")) {
+void LogicTruthSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                              std::vector<std::string> &out) {
+  if (support::starts_with(partial, "--csv=") || support::starts_with(partial, "--limit=") ||
+      support::starts_with(partial, "--workers=") || support::starts_with(partial, "--batch-workers=") ||
+      support::starts_with(partial, "--device=")) {
     return; // file path / number: nothing to complete
   }
   if (!partial.empty() && partial.front() == '-') {
-    constexpr std::string_view kOpts[] = {"--csv", "--limit", "--workers", "--batch-workers", "--device", "--with-delays", "--help", "-h"};
+    constexpr std::string_view kOpts[] = {"--csv",    "--limit",       "--workers", "--batch-workers",
+                                          "--device", "--with-delays", "--help",    "-h"};
     support::push_matches(partial, kOpts, out);
     return;
   }
-  if (!prior_args.empty() &&
-      (prior_args.back() == "--csv" || prior_args.back() == "--limit" || prior_args.back() == "--workers" || prior_args.back() == "--batch-workers")) {
+  if (!prior_args.empty() && (prior_args.back() == "--csv" || prior_args.back() == "--limit" ||
+                              prior_args.back() == "--workers" || prior_args.back() == "--batch-workers")) {
     return;
   }
 }

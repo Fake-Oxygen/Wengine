@@ -18,7 +18,12 @@ namespace {
 // ---------------------------------------------------------------------------
 
 struct Token {
-  enum class Kind : std::uint8_t { kIdent, kNumber, kPunct, kEnd };
+  enum class Kind : std::uint8_t {
+    kIdent,
+    kNumber,
+    kPunct,
+    kEnd
+  };
   Kind kind = Kind::kEnd;
   std::string text{};
   int line = 1;
@@ -29,21 +34,19 @@ struct Token {
   return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || c == '$';
 }
 
-[[nodiscard]] bool is_ident_char(char c) noexcept {
-  return is_ident_start(c) || (c >= '0' && c <= '9');
-}
+[[nodiscard]] bool is_ident_char(char c) noexcept { return is_ident_start(c) || (c >= '0' && c <= '9'); }
 
 [[nodiscard]] bool is_digit(char c) noexcept { return c >= '0' && c <= '9'; }
 
 [[nodiscard]] bool is_keyword(std::string_view text) noexcept {
   constexpr std::string_view kKeywords[] = {
-      "module", "endmodule", "input", "output", "inout", "wire", "assign", "supply0", "supply1",
-      "and",    "or",        "nand",   "nor",    "xor",     "xnor",   "not",    "buf",
-      "reg",    "logic",     "tri",    "wand",   "wor",     "signed", "unsigned", "always",
-      "initial", "parameter", "localparam", "function", "endfunction", "generate", "endgenerate",
-      "genvar", "defparam", "primitive", "endprimitive", "begin",      "end",      "if",
-      "else",   "case",      "endcase", "for",    "while",   "return",   "task",     "endtask",
-      "trireg", "uwire",
+      "module",       "endmodule",   "input",    "output",      "inout",   "wire",      "assign",
+      "supply0",      "supply1",     "and",      "or",          "nand",    "nor",       "xor",
+      "xnor",         "not",         "buf",      "reg",         "logic",   "tri",       "wand",
+      "wor",          "signed",      "unsigned", "always",      "initial", "parameter", "localparam",
+      "function",     "endfunction", "generate", "endgenerate", "genvar",  "defparam",  "primitive",
+      "endprimitive", "begin",       "end",      "if",          "else",    "case",      "endcase",
+      "for",          "while",       "return",   "task",        "endtask", "trireg",    "uwire",
   };
   for (const std::string_view kw : kKeywords) {
     if (text == kw) {
@@ -86,8 +89,8 @@ struct Token {
         }
         continue;
       }
-      err = "line " + std::to_string(directive_line) + ": unsupported compiler directive '`" +
-            std::string(name) + "' (preprocessing/macro expansion is outside the subset)";
+      err = "line " + std::to_string(directive_line) + ": unsupported compiler directive '`" + std::string(name) +
+            "' (preprocessing/macro expansion is outside the subset)";
       return false;
     }
     if (c == '/' && i + 1 < n && text[i + 1] == '/') {

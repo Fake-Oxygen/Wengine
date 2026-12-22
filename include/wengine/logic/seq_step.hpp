@@ -138,9 +138,8 @@ namespace detail {
  * @return kOk on success; kInvalidArgument on combinational cycles,
  *         dangling drivers, X/Z inputs, or undersized scratch.
  */
-[[nodiscard]] inline core::Status eval_comb_phase1(Netlist &nl, const SeqState &st,
-                                                   const LogicValue *resolved, LogicValue *gate_out,
-                                                   Slot *comb_order, std::size_t &n_comb,
+[[nodiscard]] inline core::Status eval_comb_phase1(Netlist &nl, const SeqState &st, const LogicValue *resolved,
+                                                   LogicValue *gate_out, Slot *comb_order, std::size_t &n_comb,
                                                    SolveDiag *diag) {
   if (!topo::comb_order(nl, comb_order, n_comb)) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
@@ -186,9 +185,9 @@ namespace detail {
  * @param[in] diag Optional contention channel (nullptr = no counting).
  * @return True on success; false on X/Z values.
  */
-[[nodiscard]] inline bool resolve_control(const Netlist &nl, Slot slot, std::uint8_t input,
-                                          const LogicValue *gate_out, const LogicValue *resolved,
-                                          LogicValue &out, SolveDiag *diag = nullptr) noexcept {
+[[nodiscard]] inline bool resolve_control(const Netlist &nl, Slot slot, std::uint8_t input, const LogicValue *gate_out,
+                                          const LogicValue *resolved, LogicValue &out,
+                                          SolveDiag *diag = nullptr) noexcept {
   const Gate &g = nl.slots[slot];
   if (input >= g.input_count) {
     out = (g.kind == GateKind::kDff && input == 4) ? LogicValue::kHigh : LogicValue::kLow;
@@ -237,9 +236,8 @@ namespace detail {
  * @return kOk on success; kInvalidArgument on X/Z latch inputs or an
  *         illegal S=R=1 net (state untouched) or undersized scratch.
  */
-[[nodiscard]] inline core::Status apply_level_resolve(const Netlist &nl, SeqState &st,
-                                                      const LogicValue *resolved, LogicValue *gate_out,
-                                                      std::span<LogicValue> next_q,
+[[nodiscard]] inline core::Status apply_level_resolve(const Netlist &nl, SeqState &st, const LogicValue *resolved,
+                                                      LogicValue *gate_out, std::span<LogicValue> next_q,
                                                       SolveDiag *diag = nullptr) noexcept {
   if (next_q.size() < slot_count(nl)) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
@@ -260,8 +258,7 @@ namespace detail {
     if (!resolve_input(nl, s, 1, gate_out, resolved, b, diag)) {
       return core::Status::failure(core::StatusCode::kInvalidArgument);
     }
-    if ((a != LogicValue::kLow && a != LogicValue::kHigh) ||
-        (b != LogicValue::kLow && b != LogicValue::kHigh)) {
+    if ((a != LogicValue::kLow && a != LogicValue::kHigh) || (b != LogicValue::kLow && b != LogicValue::kHigh)) {
       return core::Status::failure(core::StatusCode::kInvalidArgument);
     }
     if (g.kind == GateKind::kDlatch) {
@@ -320,11 +317,9 @@ namespace detail {
  *         inputs or state, S=R=1 nets (state untouched), or undersized
  *         scratch.
  */
-[[nodiscard]] inline core::Status seq_step_filtered(Netlist &nl, SeqState &st,
-                                                     std::span<const LogicValue> block_inputs,
-                                                     std::span<LogicValue> block_outputs,
-                                                     const Slot *members, std::size_t n_members,
-                                                     SolveDiag *diag, const SeqScratch &ss) {
+[[nodiscard]] inline core::Status seq_step_filtered(Netlist &nl, SeqState &st, std::span<const LogicValue> block_inputs,
+                                                    std::span<LogicValue> block_outputs, const Slot *members,
+                                                    std::size_t n_members, SolveDiag *diag, const SeqScratch &ss) {
   if (!ss.validate(slot_count(nl)).ok()) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
@@ -352,7 +347,8 @@ namespace detail {
   }
 
   std::size_t n_comb = 0;
-  if (!detail::eval_comb_phase1(nl, st, ss.resolved.data(), ss.gate_out.data(), ss.comb_order.data(), n_comb, diag).ok()) {
+  if (!detail::eval_comb_phase1(nl, st, ss.resolved.data(), ss.gate_out.data(), ss.comb_order.data(), n_comb, diag)
+           .ok()) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
 
@@ -393,8 +389,7 @@ namespace detail {
     if (!resolve_input(nl, s, 1, ss.gate_out.data(), ss.resolved.data(), clk, diag)) {
       return core::Status::failure(core::StatusCode::kInvalidArgument);
     }
-    if ((d != LogicValue::kLow && d != LogicValue::kHigh) ||
-        (clk != LogicValue::kLow && clk != LogicValue::kHigh)) {
+    if ((d != LogicValue::kLow && d != LogicValue::kHigh) || (clk != LogicValue::kLow && clk != LogicValue::kHigh)) {
       return core::Status::failure(core::StatusCode::kInvalidArgument);
     }
     if (g.kind == GateKind::kT) {
@@ -466,7 +461,8 @@ namespace detail {
   // Commit: parallel Q update in slot order (members only for subsets;
   // level kinds already committed by the level settle and stay exempt).
   for (Slot s = 0; s < slot_count(nl); ++s) {
-    if (nl.slots[s].live && is_sequential_kind(nl.slots[s].kind) && !detail::is_level_kind(nl.slots[s].kind) && detail::is_step_member(members, n_members, s)) {
+    if (nl.slots[s].live && is_sequential_kind(nl.slots[s].kind) && !detail::is_level_kind(nl.slots[s].kind) &&
+        detail::is_step_member(members, n_members, s)) {
       st.q[s] = ss.next_q[s];
       ss.gate_out[s] = ss.next_q[s]; // seed phase 2 with NEW Qs
     }
@@ -530,8 +526,8 @@ namespace detail {
  *         inputs or state, or S=R=1 nets (state untouched).
  */
 [[nodiscard]] inline core::Status seq_step_filtered(Netlist &nl, SeqState &st, std::span<const LogicValue> block_inputs,
-                                                     std::span<LogicValue> block_outputs, const Slot *members,
-                                                     std::size_t n_members, SolveDiag *diag = nullptr) {
+                                                    std::span<LogicValue> block_outputs, const Slot *members,
+                                                    std::size_t n_members, SolveDiag *diag = nullptr) {
   const std::size_t n = slot_count(nl);
   ensure_workspace(nl, n);
   if (diag != nullptr && diag->per_net.size() < n * kMaxInputs) {
@@ -539,7 +535,8 @@ namespace detail {
   }
   const SeqScratch ss{std::span<LogicValue>(nl.ws_resolved.data(), n * kMaxInputs),
                       std::span<Slot>(nl.ws_comb_order.data(), n),
-                      std::span<LogicValue>(nl.ws_gate_out.data(), n), std::span<LogicValue>(nl.ws_next_q.data(), n),
+                      std::span<LogicValue>(nl.ws_gate_out.data(), n),
+                      std::span<LogicValue>(nl.ws_next_q.data(), n),
                       std::span<LogicValue>(nl.ws_forced_q.data(), n),
                       std::span<std::uint8_t>(nl.ws_force.data(), n)};
   return seq_step_filtered(nl, st, block_inputs, block_outputs, members, n_members, diag, ss);
@@ -559,10 +556,8 @@ namespace detail {
  * @return kOk on success; kInvalidArgument on any seq_step_filtered
  *         failure (state untouched).
  */
-[[nodiscard]] inline core::Status seq_step(Netlist &nl, SeqState &st,
-                                           std::span<const LogicValue> block_inputs,
-                                           std::span<LogicValue> block_outputs, SolveDiag *diag,
-                                           const SeqScratch &ss) {
+[[nodiscard]] inline core::Status seq_step(Netlist &nl, SeqState &st, std::span<const LogicValue> block_inputs,
+                                           std::span<LogicValue> block_outputs, SolveDiag *diag, const SeqScratch &ss) {
   return seq_step_filtered(nl, st, block_inputs, block_outputs, nullptr, 0, diag, ss);
 }
 
@@ -581,7 +576,8 @@ namespace detail {
  * @return kOk on success; kInvalidArgument on any seq_step_filtered
  *         failure (state untouched).
  */
-[[nodiscard]] inline core::Status seq_step(Netlist &nl, SeqState &st, std::span<const LogicValue> block_inputs, std::span<LogicValue> block_outputs, SolveDiag *diag = nullptr) {
+[[nodiscard]] inline core::Status seq_step(Netlist &nl, SeqState &st, std::span<const LogicValue> block_inputs,
+                                           std::span<LogicValue> block_outputs, SolveDiag *diag = nullptr) {
   const std::size_t n = slot_count(nl);
   ensure_workspace(nl, n);
   if (diag != nullptr && diag->per_net.size() < n * kMaxInputs) {
@@ -589,7 +585,8 @@ namespace detail {
   }
   const SeqScratch ss{std::span<LogicValue>(nl.ws_resolved.data(), n * kMaxInputs),
                       std::span<Slot>(nl.ws_comb_order.data(), n),
-                      std::span<LogicValue>(nl.ws_gate_out.data(), n), std::span<LogicValue>(nl.ws_next_q.data(), n),
+                      std::span<LogicValue>(nl.ws_gate_out.data(), n),
+                      std::span<LogicValue>(nl.ws_next_q.data(), n),
                       std::span<LogicValue>(nl.ws_forced_q.data(), n),
                       std::span<std::uint8_t>(nl.ws_force.data(), n)};
   return seq_step(nl, st, block_inputs, block_outputs, diag, ss);
@@ -615,8 +612,8 @@ namespace detail {
  *         topology errors, size mismatches, X/Z controls (state
  *         untouched), or undersized scratch.
  */
-[[nodiscard]] inline core::Status apply_async_controls(Netlist &nl, SeqState &st, std::span<const LogicValue> block_inputs,
-                                                        const SeqScratch &ss) {
+[[nodiscard]] inline core::Status apply_async_controls(Netlist &nl, SeqState &st,
+                                                       std::span<const LogicValue> block_inputs, const SeqScratch &ss) {
   if (!ss.validate(slot_count(nl)).ok()) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
@@ -643,7 +640,8 @@ namespace detail {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
   std::size_t n_comb = 0;
-  if (!detail::eval_comb_phase1(nl, st, ss.resolved.data(), ss.gate_out.data(), ss.comb_order.data(), n_comb, nullptr).ok()) {
+  if (!detail::eval_comb_phase1(nl, st, ss.resolved.data(), ss.gate_out.data(), ss.comb_order.data(), n_comb, nullptr)
+           .ok()) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
   for (std::size_t s = 0; s < slot_count(nl); ++s) {
@@ -657,7 +655,8 @@ namespace detail {
     }
     LogicValue rst = LogicValue::kLow;
     LogicValue set = LogicValue::kLow;
-    if (!detail::resolve_control(nl, s, 2, ss.gate_out.data(), ss.resolved.data(), rst) || !detail::resolve_control(nl, s, 3, ss.gate_out.data(), ss.resolved.data(), set)) {
+    if (!detail::resolve_control(nl, s, 2, ss.gate_out.data(), ss.resolved.data(), rst) ||
+        !detail::resolve_control(nl, s, 3, ss.gate_out.data(), ss.resolved.data(), set)) {
       return core::Status::failure(core::StatusCode::kInvalidArgument);
     }
     if (rst == LogicValue::kHigh) {
@@ -690,12 +689,14 @@ namespace detail {
  *         topology errors, size mismatches, or X/Z controls (state
  *         untouched).
  */
-[[nodiscard]] inline core::Status apply_async_controls(Netlist &nl, SeqState &st, std::span<const LogicValue> block_inputs) {
+[[nodiscard]] inline core::Status apply_async_controls(Netlist &nl, SeqState &st,
+                                                       std::span<const LogicValue> block_inputs) {
   const std::size_t n = slot_count(nl);
   ensure_workspace(nl, n);
   const SeqScratch ss{std::span<LogicValue>(nl.ws_resolved.data(), n * kMaxInputs),
                       std::span<Slot>(nl.ws_comb_order.data(), n),
-                      std::span<LogicValue>(nl.ws_gate_out.data(), n), std::span<LogicValue>(nl.ws_next_q.data(), n),
+                      std::span<LogicValue>(nl.ws_gate_out.data(), n),
+                      std::span<LogicValue>(nl.ws_next_q.data(), n),
                       std::span<LogicValue>(nl.ws_forced_q.data(), n),
                       std::span<std::uint8_t>(nl.ws_force.data(), n)};
   return apply_async_controls(nl, st, block_inputs, ss);
@@ -724,8 +725,7 @@ namespace detail {
  *         (state untouched), or undersized scratch.
  */
 [[nodiscard]] inline core::Status apply_level_latches(Netlist &nl, SeqState &st,
-                                                       std::span<const LogicValue> block_inputs,
-                                                       const SeqScratch &ss) {
+                                                      std::span<const LogicValue> block_inputs, const SeqScratch &ss) {
   if (!ss.validate(slot_count(nl)).ok()) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
@@ -750,7 +750,8 @@ namespace detail {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
   std::size_t n_comb = 0;
-  if (!detail::eval_comb_phase1(nl, st, ss.resolved.data(), ss.gate_out.data(), ss.comb_order.data(), n_comb, nullptr).ok()) {
+  if (!detail::eval_comb_phase1(nl, st, ss.resolved.data(), ss.gate_out.data(), ss.comb_order.data(), n_comb, nullptr)
+           .ok()) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
   return detail::apply_level_resolve(nl, st, ss.resolved.data(), ss.gate_out.data(), ss.next_q);
@@ -770,12 +771,14 @@ namespace detail {
  *         topology errors, size mismatches, X/Z inputs, or S=R=1 nets
  *         (state untouched).
  */
-[[nodiscard]] inline core::Status apply_level_latches(Netlist &nl, SeqState &st, std::span<const LogicValue> block_inputs) {
+[[nodiscard]] inline core::Status apply_level_latches(Netlist &nl, SeqState &st,
+                                                      std::span<const LogicValue> block_inputs) {
   const std::size_t n = slot_count(nl);
   ensure_workspace(nl, n);
   const SeqScratch ss{std::span<LogicValue>(nl.ws_resolved.data(), n * kMaxInputs),
                       std::span<Slot>(nl.ws_comb_order.data(), n),
-                      std::span<LogicValue>(nl.ws_gate_out.data(), n), std::span<LogicValue>(nl.ws_next_q.data(), n),
+                      std::span<LogicValue>(nl.ws_gate_out.data(), n),
+                      std::span<LogicValue>(nl.ws_next_q.data(), n),
                       std::span<LogicValue>(nl.ws_forced_q.data(), n),
                       std::span<std::uint8_t>(nl.ws_force.data(), n)};
   return apply_level_latches(nl, st, block_inputs, ss);

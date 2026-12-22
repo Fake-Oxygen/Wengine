@@ -28,8 +28,7 @@ static const struct device *const uart = DEVICE_DT_GET(DT_CHOSEN(zephyr_console)
 /* RX heartbeat for single-UART diagnosis (no wire traffic): 1 Hz blink =
  * loop alive; extra toggle per stream line = bytes arriving. Boards
  * without a led0 alias degrade to a no-op. */
-static const struct gpio_dt_spec hb_led =
-    GPIO_DT_SPEC_GET_OR(DT_ALIAS(led0), gpios, {0});
+static const struct gpio_dt_spec hb_led = GPIO_DT_SPEC_GET_OR(DT_ALIAS(led0), gpios, {0});
 
 #if CONFIG_WUART_COBS
 #define WUART_COBS_MODE 1
@@ -90,14 +89,12 @@ int main(void) {
   /* RX heartbeat for single-UART diagnosis (no wire traffic): 1 Hz blink
    * proves the loop is alive; the stream case below adds one toggle per
    * line so arriving bytes visibly flicker. Absent led0: no-op. */
-  const bool hb_ok = gpio_is_ready_dt(&hb_led) &&
-                     gpio_pin_configure_dt(&hb_led, GPIO_OUTPUT_ACTIVE) == 0;
+  const bool hb_ok = gpio_is_ready_dt(&hb_led) && gpio_pin_configure_dt(&hb_led, GPIO_OUTPUT_ACTIVE) == 0;
   if (hb_ok) {
     printk("wengine: led heartbeat on led0\n");
   }
   wuart_init(&demux, WUART_COBS_MODE);
-  printk("wengine: uart hil sample (%s mode, 115200 8N1%s)\n",
-         WUART_COBS_MODE ? "cobs" : "ascii",
+  printk("wengine: uart hil sample (%s mode, 115200 8N1%s)\n", WUART_COBS_MODE ? "cobs" : "ascii",
          IS_ENABLED(CONFIG_WUART_QUIET) ? ", quiet wire" : "");
   /* Prove the control round-trip as soon as the host attaches. */
   tx_command("PING");
@@ -131,11 +128,9 @@ int main(void) {
         /* Float print is single precision on most boards: the wire
          * stays bit-exact (%.17g), the display rounds. Sample-exact
          * verification happens on the host (parse ==, see test). */
-        printk("sig id=%llu step=%llu t=%f v=%f %c%s\n", s.sig_id, s.step,
-               s.time, s.value, s.qty, gap ? " GAP" : "");
+        printk("sig id=%llu step=%llu t=%f v=%f %c%s\n", s.sig_id, s.step, s.time, s.value, s.qty, gap ? " GAP" : "");
         if (gap) {
-          printk("wengine: missed %llu sample(s) before step %llu\n", gap,
-                 s.step);
+          printk("wengine: missed %llu sample(s) before step %llu\n", gap, s.step);
         }
 #else
         (void)samples;

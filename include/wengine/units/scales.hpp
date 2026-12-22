@@ -60,14 +60,12 @@ struct SuffixScale {
 // Per-dimension suffix tables. Primary template is intentionally undefined:
 // asking for scales of a dimension without registered suffixes is a
 // compile-time error, which is exactly what we want.
-template <typename Dim>
-struct scales_for;
+template <typename Dim> struct scales_for;
 
 /**
  * @brief Accepted spellings for ElectricPotential (practical unit volt).
  */
-template <>
-struct scales_for<ElectricPotential> {
+template <> struct scales_for<ElectricPotential> {
   /**
    * @brief Suffix table; parsed number * scale yields volts (SI base).
    */
@@ -82,8 +80,7 @@ struct scales_for<ElectricPotential> {
 /**
  * @brief Accepted spellings for ElectricCurrent (practical unit ampere).
  */
-template <>
-struct scales_for<ElectricCurrent> {
+template <> struct scales_for<ElectricCurrent> {
   /**
    * @brief Suffix table; parsed number * scale yields amperes (SI base).
    */
@@ -100,8 +97,7 @@ struct scales_for<ElectricCurrent> {
  * @brief Accepted spellings for ElectricResistance (practical unit ohm;
  *        "R"/"kR" are the schematic shorthand spellings).
  */
-template <>
-struct scales_for<ElectricResistance> {
+template <> struct scales_for<ElectricResistance> {
   /**
    * @brief Suffix table; parsed number * scale yields ohms (SI base).
    */
@@ -119,8 +115,7 @@ struct scales_for<ElectricResistance> {
 /**
  * @brief Accepted spellings for Power (practical unit watt).
  */
-template <>
-struct scales_for<Power> {
+template <> struct scales_for<Power> {
   /**
    * @brief Suffix table; parsed number * scale yields watts (SI base).
    */
@@ -136,8 +131,7 @@ struct scales_for<Power> {
  * @brief Accepted spellings for Energy (practical unit joule; "Ws"/"Wh"/
  *        "kWh"/"MWh" are the composite watt-second spellings).
  */
-template <>
-struct scales_for<Energy> {
+template <> struct scales_for<Energy> {
   /**
    * @brief Suffix table; parsed number * scale yields joules (SI base).
    */
@@ -157,8 +151,7 @@ struct scales_for<Energy> {
  *        "rpm"/"rps" are revolution-per-minute/second spellings for
  *        motor speed).
  */
-template <>
-struct scales_for<Frequency> {
+template <> struct scales_for<Frequency> {
   /**
    * @brief Suffix table; parsed number * scale yields hertz (SI base).
    */
@@ -238,21 +231,20 @@ namespace time_detail {
  * @brief Accepted spellings for Time (practical unit second;
  *        "min"/"h" are the composite minute/hour spellings).
  */
-template <>
-struct scales_for<Time> {
+template <> struct scales_for<Time> {
   /**
    * @brief Suffix table; parsed number * scale yields seconds (SI base),
    *        while ps_mult/ps_exp10 give the exact picosecond factor per
    *        row (read by cli/time_ps.hpp — no double classification there).
    */
   static constexpr std::array<TimeScale, 8> value{{
-      {"s", 1.0, 1, 12},    // 10^12 ps
-      {"sec", 1.0, 1, 12},  // 10^12 ps
-      {"ms", 1e-3, 1, 9},   // 10^9 ps
-      {"us", 1e-6, 1, 6},   // 10^6 ps
-      {"ns", 1e-9, 1, 3},   // 10^3 ps
-      {"min", 60.0, 6, 13}, // 6x10^13 ps
-      {"h", 3600.0, 36, 14},// 36x10^14 ps
+      {"s", 1.0, 1, 12},     // 10^12 ps
+      {"sec", 1.0, 1, 12},   // 10^12 ps
+      {"ms", 1e-3, 1, 9},    // 10^9 ps
+      {"us", 1e-6, 1, 6},    // 10^6 ps
+      {"ns", 1e-9, 1, 3},    // 10^3 ps
+      {"min", 60.0, 6, 13},  // 6x10^13 ps
+      {"h", 3600.0, 36, 14}, // 36x10^14 ps
       {"ps", 1e-12, 1, 0},   // 1 ps
   }};
 };
@@ -286,8 +278,7 @@ static_assert([]() constexpr noexcept {
  *       unit); the SI base value is impulses per joule.
  */
 // Canonical base is impulses per kWh (composite, non-SI unit).
-template <>
-struct scales_for<MeterConstant> {
+template <> struct scales_for<MeterConstant> {
   /**
    * @brief Suffix table; parsed number * scale yields impulses per
    *        joule (SI base Count/Energy).
@@ -307,8 +298,7 @@ struct scales_for<MeterConstant> {
  *        counts, where a bare number is a count).
  */
 // Dimensionless counts (bare number = count).
-template <>
-struct scales_for<Count> {
+template <> struct scales_for<Count> {
   /**
    * @brief Suffix table; parsed number * scale yields the plain count
    *        (dimensionless, scale always 1).
@@ -325,8 +315,7 @@ struct scales_for<Count> {
 /**
  * @brief Accepted spellings for Capacitance (practical unit farad).
  */
-template <>
-struct scales_for<Capacitance> {
+template <> struct scales_for<Capacitance> {
   /**
    * @brief Suffix table; parsed number * scale yields farads (SI base).
    */

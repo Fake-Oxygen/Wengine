@@ -187,12 +187,12 @@ void check_scalar_word_parity(Netlist &nl) {
     for (std::size_t j = 0; j < n_in; ++j) {
       in_vals[j] = (((r >> j) & 1ULL) != 0ULL) ? LogicValue::kHigh : LogicValue::kLow;
     }
-    assert(solve(nl, std::span<const LogicValue>(in_vals.data(), n_in),
-                 std::span<LogicValue>(out_a.data(), n_out), nullptr)
+    assert(solve(nl, std::span<const LogicValue>(in_vals.data(), n_in), std::span<LogicValue>(out_a.data(), n_out),
+                 nullptr)
                .ok());
     // Repeat: bit-identical.
-    assert(solve(nl, std::span<const LogicValue>(in_vals.data(), n_in),
-                 std::span<LogicValue>(out_b.data(), n_out), nullptr)
+    assert(solve(nl, std::span<const LogicValue>(in_vals.data(), n_in), std::span<LogicValue>(out_b.data(), n_out),
+                 nullptr)
                .ok());
     for (std::size_t o = 0; o < n_out; ++o) {
       assert(out_a[o] == out_b[o]); // bit-identical repeats
@@ -270,12 +270,10 @@ void test_prefix_slice() {
     for (std::size_t j = 0; j < n_in; ++j) {
       in_vals[j] = (((r >> j) & 1ULL) != 0ULL) ? LogicValue::kHigh : LogicValue::kLow;
     }
-    assert(solve(small, std::span<const LogicValue>(in_vals.data(), n_in),
-                 std::span<LogicValue>(o_small.data(), n_out))
+    assert(solve(small, std::span<const LogicValue>(in_vals.data(), n_in), std::span<LogicValue>(o_small.data(), n_out))
                .ok());
-    assert(solve(*nl, std::span<const LogicValue>(in_vals.data(), n_in),
-                 std::span<LogicValue>(o_big.data(), n_out))
-               .ok());
+    assert(
+        solve(*nl, std::span<const LogicValue>(in_vals.data(), n_in), std::span<LogicValue>(o_big.data(), n_out)).ok());
     for (std::size_t o = 0; o < n_out; ++o) {
       assert(o_small[o] == o_big[o]);
     }
@@ -344,12 +342,12 @@ void test_scale_mixed() {
   const std::size_t n_out = block_output_count(*nl);
   std::vector<LogicValue> in_vals(n_in, LogicValue::kHigh);
   std::vector<LogicValue> out_a(n_out), out_b(n_out);
-  assert(solve(*nl, std::span<const LogicValue>(in_vals.data(), n_in),
-               std::span<LogicValue>(out_a.data(), n_out), nullptr)
-             .ok());
-  assert(solve(*nl, std::span<const LogicValue>(in_vals.data(), n_in),
-               std::span<LogicValue>(out_b.data(), n_out), nullptr)
-             .ok());
+  assert(
+      solve(*nl, std::span<const LogicValue>(in_vals.data(), n_in), std::span<LogicValue>(out_a.data(), n_out), nullptr)
+          .ok());
+  assert(
+      solve(*nl, std::span<const LogicValue>(in_vals.data(), n_in), std::span<LogicValue>(out_b.data(), n_out), nullptr)
+          .ok());
   for (std::size_t o = 0; o < n_out; ++o) {
     assert(out_a[o] == out_b[o]);
   }

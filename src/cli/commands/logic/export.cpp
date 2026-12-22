@@ -21,8 +21,8 @@
 
 namespace wengine::cli::logic {
 
-using wengine::logic::PinRef;
 using wengine::logic::Netlist;
+using wengine::logic::PinRef;
 using wengine::logic::Schematic;
 
 int LogicExportSpec::run(ArgCursor &args, std::ostream &out) {
@@ -34,8 +34,8 @@ int LogicExportSpec::run(ArgCursor &args, std::ostream &out) {
   std::optional<std::string_view> schema_path = args.take_option({"--schema"});
   std::optional<std::string_view> bmp_path = args.take_option({"--bmp"});
   std::optional<std::string_view> workers_text = args.take_option({"--workers"});
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   if (!truth_path) {
     return cli::usage_error(out, "export needs --truth <t.csv>", kUsage);
@@ -108,7 +108,8 @@ int LogicExportSpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicExportSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicExportSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                               std::vector<std::string> &out) {
   if (support::starts_with(partial, "--truth=") || support::starts_with(partial, "--schema=") ||
       support::starts_with(partial, "--bmp=") || support::starts_with(partial, "--workers=")) {
     return; // file paths / number: nothing to complete

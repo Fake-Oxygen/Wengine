@@ -16,8 +16,8 @@
 // Single place to add commands: append your Spec to the Registry list.
 // Validation (unique names, non-empty) happens at compile time.
 
-#include "wengine/cli/commands.hpp"
 #include "wengine/cli/command.hpp"
+#include "wengine/cli/commands.hpp"
 
 namespace wengine::cli {
 
@@ -28,8 +28,7 @@ namespace wengine::cli {
  *       tests/test_cli_args.cpp must stay in sync with this list.
  */
 using CliRegistry =
-    Registry<commands::OhmSpec, commands::S0Spec, commands::I2cSpec, commands::LdoSpec,
-             commands::LedSpec, commands::SimSpec, commands::SigSpec, commands::IcSpec,
-             commands::LogicSpec>;
+    Registry<commands::OhmSpec, commands::S0Spec, commands::I2cSpec, commands::LdoSpec, commands::LedSpec,
+             commands::SimSpec, commands::SigSpec, commands::IcSpec, commands::LogicSpec>;
 
 } // namespace wengine::cli

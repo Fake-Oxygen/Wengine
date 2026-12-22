@@ -241,13 +241,15 @@ namespace wengine::logic {
  *       (slot-order level order, slot-order output scan). No heap use
  *       once sized (amortized growth only).
  */
-[[nodiscard]] inline core::Status solve(Netlist &nl, std::span<const LogicValue> block_inputs, std::span<LogicValue> block_outputs, SolveDiag *diag = nullptr) {
+[[nodiscard]] inline core::Status solve(Netlist &nl, std::span<const LogicValue> block_inputs,
+                                        std::span<LogicValue> block_outputs, SolveDiag *diag = nullptr) {
   const std::size_t n = slot_count(nl);
   ensure_workspace(nl, n);
   if (diag != nullptr && diag->per_net.size() < n * kMaxInputs) {
     diag->per_net.assign(n * kMaxInputs, 0);
   }
-  return solve(nl, block_inputs, block_outputs, diag, std::span<LogicValue>(nl.ws_resolved.data(), n * kMaxInputs), std::span<LogicValue>(nl.ws_gate_out.data(), n));
+  return solve(nl, block_inputs, block_outputs, diag, std::span<LogicValue>(nl.ws_resolved.data(), n * kMaxInputs),
+               std::span<LogicValue>(nl.ws_gate_out.data(), n));
 }
 
 /**
@@ -281,8 +283,8 @@ namespace wengine::logic {
  *       only on a measured hot path.
  */
 [[nodiscard]] inline core::Status eval_block_word(Netlist &nl, std::uint64_t word_index,
-                                                   std::span<std::uint64_t> gate_scratch,
-                                                   std::span<std::uint64_t> block_outputs) {
+                                                  std::span<std::uint64_t> gate_scratch,
+                                                  std::span<std::uint64_t> block_outputs) {
   // (011) Word-loop entry points (verbs, bench, exact) check
   // shared_word_blocked() once before looping: the per-word path stays
   // branch-identical to v1 (D11 fast-path claim), and a shared net with
@@ -394,7 +396,8 @@ namespace wengine::logic {
   }
   if (n_inputs < 6) {
     const auto rows = static_cast<std::uint64_t>(1ULL << n_inputs);
-    const std::uint64_t mask = (rows >= 64) ? ~static_cast<std::uint64_t>(0ULL) : (static_cast<std::uint64_t>(1ULL << rows) - 1ULL);
+    const std::uint64_t mask =
+        (rows >= 64) ? ~static_cast<std::uint64_t>(0ULL) : (static_cast<std::uint64_t>(1ULL << rows) - 1ULL);
     for (std::size_t i = 0; i < n_outputs; ++i) {
       block_outputs[i] &= mask;
     }
@@ -604,7 +607,9 @@ inline void apply_gate_words(GateKind kind, const std::uint64_t *in_words, std::
  *       scalar lane words carry the speedup (auto-vectorized at -O3)
  *       and stay portable; vectorize only on a measured hot path.
  */
-[[nodiscard]] inline core::Status eval_block_words(Netlist &nl, std::uint64_t word_base, std::span<std::uint64_t> gate_scratch, std::span<std::uint64_t> block_outputs) {
+[[nodiscard]] inline core::Status eval_block_words(Netlist &nl, std::uint64_t word_base,
+                                                   std::span<std::uint64_t> gate_scratch,
+                                                   std::span<std::uint64_t> block_outputs) {
   // (011) Word-loop entry points (verbs, bench, exact) check
   // shared_word_blocked() once before looping: the per-word path stays
   // branch-identical to v1 (D11 fast-path claim), and a shared net with
@@ -672,20 +677,23 @@ inline void apply_gate_words(GateKind kind, const std::uint64_t *in_words, std::
     }
     if (g.output_fanout == 0 && !g.ignore_output) {
       for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
-        block_outputs[out_cursor * kWordBatchWidth + w] = gate_scratch[static_cast<std::size_t>(s) * kWordBatchWidth + w];
+        block_outputs[out_cursor * kWordBatchWidth + w] =
+            gate_scratch[static_cast<std::size_t>(s) * kWordBatchWidth + w];
       }
       ++out_cursor;
     }
     if (is_sequential_kind(g.kind) && g.nq_fanout == 0 && !g.ignore_nq_output) {
       for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
-        block_outputs[out_cursor * kWordBatchWidth + w] = ~gate_scratch[static_cast<std::size_t>(s) * kWordBatchWidth + w];
+        block_outputs[out_cursor * kWordBatchWidth + w] =
+            ~gate_scratch[static_cast<std::size_t>(s) * kWordBatchWidth + w];
       }
       ++out_cursor;
     }
   }
   if (n_inputs < 6) {
     const auto rows = static_cast<std::uint64_t>(1ULL << n_inputs);
-    const std::uint64_t mask = (rows >= 64) ? ~static_cast<std::uint64_t>(0ULL) : (static_cast<std::uint64_t>(1ULL << rows) - 1ULL);
+    const std::uint64_t mask =
+        (rows >= 64) ? ~static_cast<std::uint64_t>(0ULL) : (static_cast<std::uint64_t>(1ULL << rows) - 1ULL);
     for (std::size_t i = 0; i < n_outputs; ++i) {
       for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
         block_outputs[i * kWordBatchWidth + w] &= mask;
@@ -710,11 +718,12 @@ inline void apply_gate_words(GateKind kind, const std::uint64_t *in_words, std::
  * @return kOk on success; kInvalidArgument on output-size mismatch,
  *         out-of-range lanes, or topology errors.
  */
-[[nodiscard]] inline core::Status eval_block_words(Netlist &nl, std::uint64_t word_base, std::span<std::uint64_t> block_outputs) {
+[[nodiscard]] inline core::Status eval_block_words(Netlist &nl, std::uint64_t word_base,
+                                                   std::span<std::uint64_t> block_outputs) {
   const std::size_t n = slot_count(nl);
   ensure_workspace(nl, n);
-  return eval_block_words(nl, word_base,
-                          std::span<std::uint64_t>(nl.ws_wordblock.data(), n * kWordBatchWidth), block_outputs);
+  return eval_block_words(nl, word_base, std::span<std::uint64_t>(nl.ws_wordblock.data(), n * kWordBatchWidth),
+                          block_outputs);
 }
 
 namespace detail {
@@ -859,9 +868,7 @@ public:
   ParallelTeam &operator=(const ParallelTeam &) = delete;
 
   /** @brief False when construction could not spawn the team. */
-  [[nodiscard]] bool spawned_ok() const noexcept {
-    return spawn_ok_;
-  }
+  [[nodiscard]] bool spawned_ok() const noexcept { return spawn_ok_; }
 
   /**
    * @brief Dispatch [begin,end) over the team and rendezvous.
@@ -938,16 +945,13 @@ private:
   // Fixed-capacity slot table (stack-owned, no per-entry heap use).
   struct SlotTable {
     core::Status cells[kLevelTeamCap]{};
-    void store(std::uint32_t i, core::Status st) noexcept {
-      cells[static_cast<std::size_t>(i)] = st;
-    }
-    [[nodiscard]] core::Status load(std::uint32_t i) const noexcept {
-      return cells[static_cast<std::size_t>(i)];
-    }
+    void store(std::uint32_t i, core::Status st) noexcept { cells[static_cast<std::size_t>(i)] = st; }
+    [[nodiscard]] core::Status load(std::uint32_t i) const noexcept { return cells[static_cast<std::size_t>(i)]; }
   };
 
   template <typename Fn>
-  static core::Status invoke_chunk(void *ctx, std::size_t chunk_begin, std::size_t chunk_end, std::uint32_t slot) noexcept {
+  static core::Status invoke_chunk(void *ctx, std::size_t chunk_begin, std::size_t chunk_end,
+                                   std::uint32_t slot) noexcept {
     Fn *fn = static_cast<Fn *>(ctx);
     try {
       return (*fn)(chunk_begin, chunk_end, slot);
@@ -1034,8 +1038,9 @@ private:
  * levels only (joined before this range runs); writes gate_out for
  * this range's slots only.
  */
-[[nodiscard]] inline core::Status walk_solve_range(const Netlist &nl, const Slot *order, std::size_t begin, std::size_t end, const LogicValue *resolved,
-                                                   LogicValue *gate_out, SolveDiag *diag) {
+[[nodiscard]] inline core::Status walk_solve_range(const Netlist &nl, const Slot *order, std::size_t begin,
+                                                   std::size_t end, const LogicValue *resolved, LogicValue *gate_out,
+                                                   SolveDiag *diag) {
   LogicValue ins[kMaxInputs];
   for (std::size_t oi = begin; oi < end; ++oi) {
     const Slot s = order[oi];
@@ -1059,8 +1064,9 @@ private:
  * before dispatch (never rewritten by workers); writes gate_scratch
  * for this range's slots only.
  */
-[[nodiscard]] inline core::Status walk_word_range(const Netlist &nl, const Slot *order, std::size_t begin, std::size_t end, const Slot *in_pos,
-                                                  std::uint64_t word_index, std::uint64_t *gate_scratch) {
+[[nodiscard]] inline core::Status walk_word_range(const Netlist &nl, const Slot *order, std::size_t begin,
+                                                  std::size_t end, const Slot *in_pos, std::uint64_t word_index,
+                                                  std::uint64_t *gate_scratch) {
   for (std::size_t oi = begin; oi < end; ++oi) {
     const Slot s = order[oi];
     const Gate &g = nl.slots[s];
@@ -1133,8 +1139,9 @@ private:
  * reuse shape as the serial loop); writes slot-major gate_scratch
  * for this range's slots only.
  */
-[[nodiscard]] inline core::Status walk_words_range(const Netlist &nl, const Slot *order, std::size_t begin, std::size_t end, const Slot *in_pos,
-                                                   std::uint64_t word_base, std::uint64_t *gate_scratch) {
+[[nodiscard]] inline core::Status walk_words_range(const Netlist &nl, const Slot *order, std::size_t begin,
+                                                   std::size_t end, const Slot *in_pos, std::uint64_t word_base,
+                                                   std::uint64_t *gate_scratch) {
   std::uint64_t in_words[kMaxInputs * kWordBatchWidth];
   std::uint64_t out_words[kWordBatchWidth];
   for (std::size_t oi = begin; oi < end; ++oi) {
@@ -1147,7 +1154,8 @@ private:
     }
     for (std::uint8_t i = 0; i < g.input_count; ++i) {
       for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
-        in_words[static_cast<std::size_t>(i) * kWordBatchWidth + w] = resolve_word_lane(nl, s, i, gate_scratch, in_pos, word_base + static_cast<std::uint64_t>(w), w);
+        in_words[static_cast<std::size_t>(i) * kWordBatchWidth + w] =
+            resolve_word_lane(nl, s, i, gate_scratch, in_pos, word_base + static_cast<std::uint64_t>(w), w);
       }
     }
     apply_gate_words(g.kind, in_words, g.input_count, out_words);
@@ -1165,12 +1173,14 @@ private:
  * eval_slices_parallel: one eval_block_word per slice in ascending
  * order into slice-major out. Guards and sizes are the caller's job.
  */
-[[nodiscard]] inline core::Status eval_slice_range_serial(Netlist &nl, std::uint64_t first, std::uint64_t count, std::span<std::uint64_t> out,
+[[nodiscard]] inline core::Status eval_slice_range_serial(Netlist &nl, std::uint64_t first, std::uint64_t count,
+                                                          std::span<std::uint64_t> out,
                                                           std::span<std::uint64_t> scratch) {
   const std::size_t n_outputs = block_output_count(nl);
   for (std::uint64_t i = 0; i < count; ++i) {
     const std::size_t base = static_cast<std::size_t>(i) * n_outputs;
-    const core::Status st = eval_block_word(nl, first + i, scratch, std::span<std::uint64_t>(out.data() + base, n_outputs));
+    const core::Status st =
+        eval_block_word(nl, first + i, scratch, std::span<std::uint64_t>(out.data() + base, n_outputs));
     if (!st.ok()) {
       return st;
     }
@@ -1225,8 +1235,10 @@ private:
  *       spawns once per call (setup), per-gate work is allocation-
  *       and exception-free.
  */
-[[nodiscard]] inline core::Status solve_parallel(Netlist &nl, std::span<const LogicValue> block_inputs, std::span<LogicValue> block_outputs, SolveDiag *diag,
-                                                 std::span<LogicValue> resolved, std::span<LogicValue> gate_out, std::uint32_t workers) {
+[[nodiscard]] inline core::Status solve_parallel(Netlist &nl, std::span<const LogicValue> block_inputs,
+                                                 std::span<LogicValue> block_outputs, SolveDiag *diag,
+                                                 std::span<LogicValue> resolved, std::span<LogicValue> gate_out,
+                                                 std::uint32_t workers) {
   if (workers == 0) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
@@ -1262,10 +1274,9 @@ private:
   core::Status walk = core::Status::success();
   topo::detail::for_each_level_range(order, order_n, levels, [&](std::size_t begin, std::size_t end) {
     if (walk.ok()) {
-      walk = team.run(begin, end,
-                      [&](std::size_t chunk_begin, std::size_t chunk_end, std::uint32_t) {
-                        return detail::walk_solve_range(nl, order, chunk_begin, chunk_end, resolved.data(), gate_out.data(), diag);
-                      });
+      walk = team.run(begin, end, [&](std::size_t chunk_begin, std::size_t chunk_end, std::uint32_t) {
+        return detail::walk_solve_range(nl, order, chunk_begin, chunk_end, resolved.data(), gate_out.data(), diag);
+      });
     }
   });
   if (!walk.ok()) {
@@ -1313,13 +1324,15 @@ private:
  *         solve(); kInternal when the team cannot spawn.
  */
 [[nodiscard]] inline core::Status solve_parallel(Netlist &nl, std::span<const LogicValue> block_inputs,
-                                                 std::span<LogicValue> block_outputs, SolveDiag *diag, std::uint32_t workers) {
+                                                 std::span<LogicValue> block_outputs, SolveDiag *diag,
+                                                 std::uint32_t workers) {
   const std::size_t n = slot_count(nl);
   ensure_workspace(nl, n);
   if (diag != nullptr && diag->per_net.size() < n * kMaxInputs) {
     diag->per_net.assign(n * kMaxInputs, 0);
   }
-  return solve_parallel(nl, block_inputs, block_outputs, diag, std::span<LogicValue>(nl.ws_resolved.data(), n * kMaxInputs),
+  return solve_parallel(nl, block_inputs, block_outputs, diag,
+                        std::span<LogicValue>(nl.ws_resolved.data(), n * kMaxInputs),
                         std::span<LogicValue>(nl.ws_gate_out.data(), n), workers);
 }
 
@@ -1427,54 +1440,34 @@ public:
   }
 
   /** @brief True between a successful prepare() and invalidate()/re-prepare. */
-  [[nodiscard]] bool prepared() const noexcept {
-    return prepared_;
-  }
+  [[nodiscard]] bool prepared() const noexcept { return prepared_; }
 
   /** @brief Completed preparations over this stream's lifetime (instrumentation). */
-  [[nodiscard]] std::size_t preparations() const noexcept {
-    return preparations_;
-  }
+  [[nodiscard]] std::size_t preparations() const noexcept { return preparations_; }
 
   /** @brief Completed team lifecycles over this stream's lifetime (instrumentation). */
-  [[nodiscard]] std::size_t team_lifecycles() const noexcept {
-    return team_lifecycles_;
-  }
+  [[nodiscard]] std::size_t team_lifecycles() const noexcept { return team_lifecycles_; }
 
   /** @brief Successful eval_batch() calls over this stream's lifetime. */
-  [[nodiscard]] std::size_t batches_evaluated() const noexcept {
-    return batches_evaluated_;
-  }
+  [[nodiscard]] std::size_t batches_evaluated() const noexcept { return batches_evaluated_; }
 
   /** @brief Successful eval_slice() calls over this stream's lifetime. */
-  [[nodiscard]] std::size_t slices_evaluated() const noexcept {
-    return slices_evaluated_;
-  }
+  [[nodiscard]] std::size_t slices_evaluated() const noexcept { return slices_evaluated_; }
 
   /** @brief Effective team size chosen at prepare (1 when the widest level fits the inline cutoff). */
-  [[nodiscard]] std::uint32_t team_size() const noexcept {
-    return team_size_;
-  }
+  [[nodiscard]] std::uint32_t team_size() const noexcept { return team_size_; }
 
   /** @brief Pool slots covered by this preparation. */
-  [[nodiscard]] std::size_t prepared_slots() const noexcept {
-    return prepared_slots_;
-  }
+  [[nodiscard]] std::size_t prepared_slots() const noexcept { return prepared_slots_; }
 
   /** @brief Block-input count captured at prepare. */
-  [[nodiscard]] std::size_t n_inputs() const noexcept {
-    return n_inputs_;
-  }
+  [[nodiscard]] std::size_t n_inputs() const noexcept { return n_inputs_; }
 
   /** @brief Block-output count captured at prepare. */
-  [[nodiscard]] std::size_t n_outputs() const noexcept {
-    return n_outputs_;
-  }
+  [[nodiscard]] std::size_t n_outputs() const noexcept { return n_outputs_; }
 
   /** @brief Widest compiled level captured at prepare (0 for an empty order). */
-  [[nodiscard]] std::size_t widest_level() const noexcept {
-    return widest_level_;
-  }
+  [[nodiscard]] std::size_t widest_level() const noexcept { return widest_level_; }
 
   /** @brief BlockInterface output projection captured at prepare (slot order, Q then NQ per gate). */
   [[nodiscard]] std::span<const PinRef> output_pins() const noexcept {
@@ -1626,7 +1619,7 @@ private:
         topo::level_ranges(nl.topo_order.data(), nl.topo_order.size(), nl.topo_level.data(), nullptr, 0);
     levels_.resize(range_count);
     (void)topo::level_ranges(nl.topo_order.data(), nl.topo_order.size(), nl.topo_level.data(), levels_.data(),
-                            range_count);
+                             range_count);
     std::size_t widest = 0;
     for (const topo::LevelRange &range : levels_) {
       const std::size_t width = range.end - range.begin;
@@ -1757,8 +1750,10 @@ private:
  *       tail slices included) or eval_slices_parallel (a wave per setup).
  *       or eval_slices_parallel (a wave per setup).
  */
-[[nodiscard]] inline core::Status eval_block_word_parallel(Netlist &nl, std::uint64_t word_index, std::span<std::uint64_t> gate_scratch,
-                                                            std::span<std::uint64_t> block_outputs, std::uint32_t workers) {
+[[nodiscard]] inline core::Status eval_block_word_parallel(Netlist &nl, std::uint64_t word_index,
+                                                           std::span<std::uint64_t> gate_scratch,
+                                                           std::span<std::uint64_t> block_outputs,
+                                                           std::uint32_t workers) {
   if (workers == 0) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
@@ -1798,8 +1793,10 @@ private:
  *       WordEvalStream (one preparation/team across consecutive batches
  *       and the final slices) or eval_slices_parallel (a wave per setup).
  */
-[[nodiscard]] inline core::Status eval_block_words_parallel(Netlist &nl, std::uint64_t word_base, std::span<std::uint64_t> gate_scratch,
-                                                             std::span<std::uint64_t> block_outputs, std::uint32_t workers) {
+[[nodiscard]] inline core::Status eval_block_words_parallel(Netlist &nl, std::uint64_t word_base,
+                                                            std::span<std::uint64_t> gate_scratch,
+                                                            std::span<std::uint64_t> block_outputs,
+                                                            std::uint32_t workers) {
   if (workers == 0) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
@@ -1831,10 +1828,13 @@ private:
  * @return kOk on success; kInvalidArgument on the same conditions as
  *         eval_block_words(); kInternal when the team cannot spawn.
  */
-[[nodiscard]] inline core::Status eval_block_words_parallel(Netlist &nl, std::uint64_t word_base, std::span<std::uint64_t> block_outputs, std::uint32_t workers) {
+[[nodiscard]] inline core::Status eval_block_words_parallel(Netlist &nl, std::uint64_t word_base,
+                                                            std::span<std::uint64_t> block_outputs,
+                                                            std::uint32_t workers) {
   const std::size_t n = slot_count(nl);
   ensure_workspace(nl, n);
-  return eval_block_words_parallel(nl, word_base, std::span<std::uint64_t>(nl.ws_wordblock.data(), n * kWordBatchWidth), block_outputs, workers);
+  return eval_block_words_parallel(nl, word_base, std::span<std::uint64_t>(nl.ws_wordblock.data(), n * kWordBatchWidth),
+                                   block_outputs, workers);
 }
 
 /**
@@ -1847,7 +1847,8 @@ private:
  */
 [[nodiscard]] inline std::size_t slice_scratch_words(std::size_t slot_n, std::uint32_t workers) noexcept {
   const std::uint64_t team = (static_cast<std::uint64_t>(workers) < static_cast<std::uint64_t>(detail::kLevelTeamCap))
-          ? static_cast<std::uint64_t>(workers) : static_cast<std::uint64_t>(detail::kLevelTeamCap);
+                                 ? static_cast<std::uint64_t>(workers)
+                                 : static_cast<std::uint64_t>(detail::kLevelTeamCap);
   return static_cast<std::size_t>(team) * slot_n;
 }
 
@@ -1901,8 +1902,9 @@ inline constexpr std::uint64_t kShardSlices = 64;
  * @note Steady state allocates nothing and throws nothing: scratch
  *       stays caller-owned; the team spawns once per call (setup).
  */
-[[nodiscard]] inline core::Status eval_slices_parallel(Netlist &nl, std::uint64_t first, std::uint64_t count, std::span<std::uint64_t> out,
-                                                       std::span<std::uint64_t> scratch, std::uint32_t workers) {
+[[nodiscard]] inline core::Status eval_slices_parallel(Netlist &nl, std::uint64_t first, std::uint64_t count,
+                                                       std::span<std::uint64_t> out, std::span<std::uint64_t> scratch,
+                                                       std::uint32_t workers) {
   if (workers == 0) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
@@ -1910,7 +1912,8 @@ inline constexpr std::uint64_t kShardSlices = 64;
   // Exact arithmetic (FR-009): reject a product that would wrap before
   // sizing anything from it. n_outputs * count overflows iff
   // count > MAX / n_outputs (for count >= 1).
-  if (count != 0 && n_outputs > 0 && count > ((static_cast<std::uint64_t>(0) - 1ULL) / static_cast<std::uint64_t>(n_outputs))) {
+  if (count != 0 && n_outputs > 0 &&
+      count > ((static_cast<std::uint64_t>(0) - 1ULL) / static_cast<std::uint64_t>(n_outputs))) {
     return core::Status::failure(core::StatusCode::kInvalidArgument); // n_outputs * count overflows
   }
   if (out.size() != n_outputs * static_cast<std::size_t>(count)) {
@@ -1961,7 +1964,8 @@ inline constexpr std::uint64_t kShardSlices = 64;
   const std::size_t n_inputs = block_input_count(nl);
   const std::size_t need = (n_inputs < 31) ? bit_words_for_inputs(n_inputs) : 0;
   const std::uint32_t team_n = (workers < detail::kLevelTeamCap) ? workers : detail::kLevelTeamCap;
-  if (n > 0 && static_cast<std::uint64_t>(team_n) > ((static_cast<std::uint64_t>(0) - 1ULL) / static_cast<std::uint64_t>(n))) {
+  if (n > 0 &&
+      static_cast<std::uint64_t>(team_n) > ((static_cast<std::uint64_t>(0) - 1ULL) / static_cast<std::uint64_t>(n))) {
     return core::Status::failure(core::StatusCode::kInvalidArgument); // team * n overflows
   }
   if (scratch.size() < static_cast<std::size_t>(team_n) * n) {
@@ -1985,47 +1989,47 @@ inline constexpr std::uint64_t kShardSlices = 64;
     if (wave_n > kShardSlices) {
       wave_n = kShardSlices;
     }
-    wave_st = team.run(wave, wave + wave_n,
-                       [&](std::size_t chunk_begin, std::size_t chunk_end, std::uint32_t slot) {
-                         std::uint64_t *priv = scratch.data() + static_cast<std::size_t>(slot) * n;
-                         for (std::size_t i = chunk_begin; i < chunk_end; ++i) {
-                           const std::uint64_t w = first + i;
-                           if (n_inputs < 31 && w >= static_cast<std::uint64_t>(need)) {
-                             return core::Status::failure(core::StatusCode::kInvalidArgument);
-                           }
-                           core::Status slice_st = core::Status::success();
-                           topo::detail::for_each_level_range(
-                               order, order_n, levels, [&](std::size_t begin, std::size_t end) {
-                                 if (slice_st.ok()) {
-                                   slice_st = detail::walk_word_range(nl, order, begin, end, in_pos, w, priv);
-                                 }
-                               });
-                           if (!slice_st.ok()) {
-                             return slice_st;
-                           }
-                           const std::size_t base = i * n_outputs;
-                           std::size_t cursor = 0;
-                           for (Slot s = 0; s < slot_count(nl); ++s) {
-                             const Gate &g = nl.slots[s];
-                             if (!g.live) {
-                               continue;
-                             }
-                            if (g.output_fanout == 0 && !g.ignore_output) {
-                              out[base + cursor++] = priv[s];
-                            }
-                            if (is_sequential_kind(g.kind) && g.nq_fanout == 0 && !g.ignore_nq_output) {
-                              out[base + cursor++] = ~priv[s];
-                            }
-                           }
-                           if (n_inputs < 6) {
-                             for (std::size_t o = 0; o < n_outputs; ++o) {
-                               out[base + o] &= mask;
-                             }
-                           }
-                         }
-                         return core::Status::success();
-                       },
-                       slice_cutoff);
+    wave_st = team.run(
+        wave, wave + wave_n,
+        [&](std::size_t chunk_begin, std::size_t chunk_end, std::uint32_t slot) {
+          std::uint64_t *priv = scratch.data() + static_cast<std::size_t>(slot) * n;
+          for (std::size_t i = chunk_begin; i < chunk_end; ++i) {
+            const std::uint64_t w = first + i;
+            if (n_inputs < 31 && w >= static_cast<std::uint64_t>(need)) {
+              return core::Status::failure(core::StatusCode::kInvalidArgument);
+            }
+            core::Status slice_st = core::Status::success();
+            topo::detail::for_each_level_range(order, order_n, levels, [&](std::size_t begin, std::size_t end) {
+              if (slice_st.ok()) {
+                slice_st = detail::walk_word_range(nl, order, begin, end, in_pos, w, priv);
+              }
+            });
+            if (!slice_st.ok()) {
+              return slice_st;
+            }
+            const std::size_t base = i * n_outputs;
+            std::size_t cursor = 0;
+            for (Slot s = 0; s < slot_count(nl); ++s) {
+              const Gate &g = nl.slots[s];
+              if (!g.live) {
+                continue;
+              }
+              if (g.output_fanout == 0 && !g.ignore_output) {
+                out[base + cursor++] = priv[s];
+              }
+              if (is_sequential_kind(g.kind) && g.nq_fanout == 0 && !g.ignore_nq_output) {
+                out[base + cursor++] = ~priv[s];
+              }
+            }
+            if (n_inputs < 6) {
+              for (std::size_t o = 0; o < n_outputs; ++o) {
+                out[base + o] &= mask;
+              }
+            }
+          }
+          return core::Status::success();
+        },
+        slice_cutoff);
     if (!wave_st.ok()) {
       return wave_st;
     }

@@ -10,11 +10,11 @@
 // with the REPL is proven at the `cli::History` file-format level (the
 // TUI session loads the same default path the REPL appends to).
 
+#include "wengine/cli/line_reader.hpp"
+#include "wengine/cli/shell.hpp"
 #include "wengine/tui/exec.hpp"
 #include "wengine/tui/palette.hpp"
 #include "wengine/tui/popup.hpp"
-#include "wengine/cli/line_reader.hpp"
-#include "wengine/cli/shell.hpp"
 
 #include <cassert>
 #include <cstdio>
@@ -79,8 +79,7 @@ void test_parity_full_matrix() {
       // sig batch (dc + sine + rejections + stray; control shapes stay
       // validation-only here — live exchanges live in test_control_server).
       {"sig run --sig-kind dc --steps 2", 0, "kind=dc"},
-      {"sig run --sig-kind sine --sig-freq 1kHz --sig-amp 3.3V --steps 2 --dt 0.1ms", 0,
-       "kind=sine"},
+      {"sig run --sig-kind sine --sig-freq 1kHz --sig-amp 3.3V --steps 2 --dt 0.1ms", 0, "kind=sine"},
       {"sig run --sig-kind sum --steps 2", 2, "Error"}, // batch rejects sum
       {"sig run --sig-kind dc --steps 2 extra", 2, "Error"},
       {"sig list", 2, "Error"}, // control endpoint required
@@ -120,8 +119,7 @@ void test_parity_full_matrix() {
     const int rc_shell = shell.execute(c.line, expected);
     const tui::ExecResult got = exec.execute_line(c.line);
     if (got.rc != rc_shell || got.text != expected.str()) {
-      std::cerr << "parity mismatch for: " << c.line << "\n--- shell rc=" << rc_shell
-                << "\n"
+      std::cerr << "parity mismatch for: " << c.line << "\n--- shell rc=" << rc_shell << "\n"
                 << expected.str() << "\n--- tui rc=" << got.rc << "\n"
                 << got.text << "\n";
     }
@@ -176,18 +174,49 @@ void test_complete_parity_full() {
     std::size_t cursor;
   };
   const Probe probes[] = {
-      {"", 0},          {"o", 1},        {"h", 1},        {"s", 1},
-      {"si", 2},        {"i", 1},        {"l", 1},        {"ld", 2},
-      {"le", 2},        {"zzz", 3},      {"help ", 5},    {"help o", 6},
-      {"nope ", 5},     {"ohm --", 6},   {"ohm --u", 7},  {"ohm --from ", 11},
-      {"ohm --from=u", 12}, {"s0 ", 3},  {"s0 r", 4},    {"s0 --", 5},
-      {"i2c ", 4},      {"i2c p", 5},    {"i2c --", 6},  {"i2c pullup --speed ", 20},
-      {"ldo --", 6},    {"led --", 6},   {"sim ", 4},    {"sim --", 6},
-      {"sim run --solver ", 17}, {"sim run --solver=p", 18}, {"sig ", 4},
-      {"sig l", 5},     {"sig s", 5},    {"sig --", 6},  {"sig run --sig-kind ", 19},
-      {"sig run --sig-kind=s", 20}, {"sig run --sig-quantity ", 23}, {"ic ", 3},
-      {"ic --", 5},     {"ic ap", 5},      {"logic ", 6},
-      {"logic h", 7},   {"logic help ", 11},
+      {"", 0},
+      {"o", 1},
+      {"h", 1},
+      {"s", 1},
+      {"si", 2},
+      {"i", 1},
+      {"l", 1},
+      {"ld", 2},
+      {"le", 2},
+      {"zzz", 3},
+      {"help ", 5},
+      {"help o", 6},
+      {"nope ", 5},
+      {"ohm --", 6},
+      {"ohm --u", 7},
+      {"ohm --from ", 11},
+      {"ohm --from=u", 12},
+      {"s0 ", 3},
+      {"s0 r", 4},
+      {"s0 --", 5},
+      {"i2c ", 4},
+      {"i2c p", 5},
+      {"i2c --", 6},
+      {"i2c pullup --speed ", 20},
+      {"ldo --", 6},
+      {"led --", 6},
+      {"sim ", 4},
+      {"sim --", 6},
+      {"sim run --solver ", 17},
+      {"sim run --solver=p", 18},
+      {"sig ", 4},
+      {"sig l", 5},
+      {"sig s", 5},
+      {"sig --", 6},
+      {"sig run --sig-kind ", 19},
+      {"sig run --sig-kind=s", 20},
+      {"sig run --sig-quantity ", 23},
+      {"ic ", 3},
+      {"ic --", 5},
+      {"ic ap", 5},
+      {"logic ", 6},
+      {"logic h", 7},
+      {"logic help ", 11},
   };
   for (const auto &p : probes) {
     const std::string buf(p.buf);
@@ -225,7 +254,7 @@ void test_history_shares_repl_file() {
   assert(repl.add("sim run --steps 2 --particles 1"));
   assert(repl.append_to_file(path, "sim run --steps 2 --particles 1").ok());
   assert(!repl.add("sim run --steps 2 --particles 1")); // consecutive dup ignored
-  assert(!repl.add(""));                                 // blanks ignored
+  assert(!repl.add(""));                                // blanks ignored
 
   // TUI side: fresh load of the same file (mirrors `init_state`).
   cli::History tui;
@@ -245,8 +274,8 @@ void test_history_shares_repl_file() {
   const std::string def = cli::LineReader::default_history_path();
   assert(!def.empty());
   assert(def.size() >= std::string("/wengine/history").size());
-  assert(def.compare(def.size() - std::string("/wengine/history").size(),
-                     std::string("/wengine/history").size(), "/wengine/history") == 0);
+  assert(def.compare(def.size() - std::string("/wengine/history").size(), std::string("/wengine/history").size(),
+                     "/wengine/history") == 0);
 
   std::remove(path.c_str());
 }

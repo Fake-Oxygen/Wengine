@@ -35,7 +35,7 @@
 
 #include "wengine/core/status.hpp"
 #include "wengine/link/socket_publisher.hpp" // parse_endpoint (endpoint shape)
-#include "wengine/signal/control.hpp" // kMaxLineBytes (single source of truth)
+#include "wengine/signal/control.hpp"        // kMaxLineBytes (single source of truth)
 
 #include <cstddef>
 #include <string>
@@ -50,61 +50,64 @@ inline constexpr int kControlClientTimeoutMs = 3000;
 
 /**
  * @brief Blocking TCP line client for SIG-10 control verbs (send lines, read single-line verdicts).
- * @note CLI edge only: blocking I/O here can never stall a run. Copying is deleted (owns fd + buffers); movable. The destructor never blocks (closes only).
+ * @note CLI edge only: blocking I/O here can never stall a run. Copying is deleted (owns fd + buffers); movable. The
+ * destructor never blocks (closes only).
  */
 class ControlClient {
 public:
-/**
- * @brief Connect to a host:port endpoint with a construction-time timeout.
- * @param[in] endpoint host:port text (same shape as --emit-tcp; shape failures are kInvalidArgument, CLI exit 2).
- * @param[in] timeout_ms connect/read timeout in ms.
- * @note Connect/read failures are sticky kInternal with last_errno() (CLI exit 1): a refused control connection is a runtime failure, never a usage error.
- */
-  explicit ControlClient(std::string_view endpoint,
-                         int timeout_ms = kControlClientTimeoutMs);
-/** @brief Close the socket; never blocks. */
+  /**
+   * @brief Connect to a host:port endpoint with a construction-time timeout.
+   * @param[in] endpoint host:port text (same shape as --emit-tcp; shape failures are kInvalidArgument, CLI exit 2).
+   * @param[in] timeout_ms connect/read timeout in ms.
+   * @note Connect/read failures are sticky kInternal with last_errno() (CLI exit 1): a refused control connection is a
+   * runtime failure, never a usage error.
+   */
+  explicit ControlClient(std::string_view endpoint, int timeout_ms = kControlClientTimeoutMs);
+  /** @brief Close the socket; never blocks. */
   ~ControlClient();
 
-/** @brief Non-copyable (owns fd + buffers). */
+  /** @brief Non-copyable (owns fd + buffers). */
   ControlClient(const ControlClient &) = delete;
-/** @brief Non-copyable (owns fd + buffers). */
+  /** @brief Non-copyable (owns fd + buffers). */
   ControlClient &operator=(const ControlClient &) = delete;
-/** @brief Move-construct. @param[in] other Source; left inert. */
+  /** @brief Move-construct. @param[in] other Source; left inert. */
   ControlClient(ControlClient &&other) noexcept;
-/** @brief Move-assign. @param[in] other Source; left inert. */
+  /** @brief Move-assign. @param[in] other Source; left inert. */
   ControlClient &operator=(ControlClient &&other) noexcept;
 
   // Send one command line (`\n` appended here). False when !ok() or the
   // peer is dead (sticky kInternal); overlong lines are refused locally
   // (sticky kInvalidArgument, nothing sent).
-/**
- * @brief Send one command line (newline appended here).
- * @param[in] line command text without trailing newline (over signal::control::kMaxLineBytes refused locally, nothing sent).
- * @return False when !ok() or the peer is dead (sticky kInternal); overlong lines fail sticky kInvalidArgument.
- */
+  /**
+   * @brief Send one command line (newline appended here).
+   * @param[in] line command text without trailing newline (over signal::control::kMaxLineBytes refused locally, nothing
+   * sent).
+   * @return False when !ok() or the peer is dead (sticky kInternal); overlong lines fail sticky kInvalidArgument.
+   */
   bool send_line(std::string_view line) noexcept;
 
   // Read one `\n`-terminated response line (trailing `\r` stripped, no
   // newline kept). False on timeout, disconnect, or an overlong line
   // (sticky kInternal, line discarded). LIST answers need 1 + n calls
   // (the `OK list <n>` verdict first, then exactly n `SRC` lines).
-/**
- * @brief Read one newline-terminated response line (trailing CR stripped, newline not kept).
- * @param[out] line received line (discarded on failure).
- * @return False on timeout, disconnect, or an overlong line (sticky kInternal, line discarded). LIST answers need 1 + n calls (verdict first, then exactly n SRC lines).
- */
+  /**
+   * @brief Read one newline-terminated response line (trailing CR stripped, newline not kept).
+   * @param[out] line received line (discarded on failure).
+   * @return False on timeout, disconnect, or an overlong line (sticky kInternal, line discarded). LIST answers need 1 +
+   * n calls (verdict first, then exactly n SRC lines).
+   */
   bool recv_line(std::string &line) noexcept;
 
-/** @brief Close the connection; idempotent, never blocks. */
+  /** @brief Close the connection; idempotent, never blocks. */
   void close() noexcept;
 
-/** @brief Success predicate: true while no sticky failure latched. @return True when status is kOk. */
+  /** @brief Success predicate: true while no sticky failure latched. @return True when status is kOk. */
   [[nodiscard]] bool ok() const noexcept { return status_.ok(); }
-/** @brief Latched sticky status. @return kOk, kInvalidArgument (local refusal), or kInternal (peer/timeout). */
+  /** @brief Latched sticky status. @return kOk, kInvalidArgument (local refusal), or kInternal (peer/timeout). */
   [[nodiscard]] core::Status status() const noexcept { return status_; }
-/** @brief Errno captured at the failing syscall (0 when ok). @return Captured errno value. */
+  /** @brief Errno captured at the failing syscall (0 when ok). @return Captured errno value. */
   [[nodiscard]] int last_errno() const noexcept { return last_errno_; }
-/** @brief Configured host:port endpoint text. @return Endpoint string. */
+  /** @brief Configured host:port endpoint text. @return Endpoint string. */
   [[nodiscard]] const std::string &endpoint() const noexcept { return endpoint_; }
 
 private:

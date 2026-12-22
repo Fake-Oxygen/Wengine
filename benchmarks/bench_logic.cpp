@@ -71,8 +71,7 @@ int main(int argc, char **argv) {
   }
 
   using namespace wengine::logic;
-  if (width == 0 || depth == 0 || width > kMaxGates || depth > kMaxGates ||
-      width * depth > kMaxGates) {
+  if (width == 0 || depth == 0 || width > kMaxGates || depth > kMaxGates || width * depth > kMaxGates) {
     std::cout << "bench_logic: setup failed (width*depth must be 1.." << kMaxGates << ")\n";
     return 1;
   }
@@ -133,16 +132,14 @@ int main(int argc, char **argv) {
   }
 
   // Warmup: one slice so topology/scratch are hot before timing.
-  if (!eval_block_word(nl, 0, std::span<std::uint64_t>(scratch.data(), scratch.size()), out_span)
-           .ok()) {
+  if (!eval_block_word(nl, 0, std::span<std::uint64_t>(scratch.data(), scratch.size()), out_span).ok()) {
     std::cout << "bench_logic: setup failed (eval)\n";
     return 1;
   }
 
   auto t0 = std::chrono::high_resolution_clock::now();
   for (std::uint64_t w = 0; w < words; ++w) {
-    const auto st = eval_block_word(nl, w, std::span<std::uint64_t>(scratch.data(), scratch.size()),
-                                    out_span);
+    const auto st = eval_block_word(nl, w, std::span<std::uint64_t>(scratch.data(), scratch.size()), out_span);
     if (!st.ok()) {
       // Word index out of range only when the net enumerates < `words`
       // slices (tiny widths): wrap so the timed loop stays valid. Huge
@@ -153,9 +150,8 @@ int main(int argc, char **argv) {
         std::cout << "bench_logic: run failed\n";
         return 1;
       }
-      const auto wrap =
-          eval_block_word(nl, w % static_cast<std::uint64_t>(need),
-                          std::span<std::uint64_t>(scratch.data(), scratch.size()), out_span);
+      const auto wrap = eval_block_word(nl, w % static_cast<std::uint64_t>(need),
+                                        std::span<std::uint64_t>(scratch.data(), scratch.size()), out_span);
       if (!wrap.ok()) {
         std::cout << "bench_logic: run failed\n";
         return 1;
@@ -174,9 +170,8 @@ int main(int argc, char **argv) {
 
   const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
   const double gate_words = static_cast<double>(gates) * static_cast<double>(words);
-  std::cout << "bench_logic: " << gates << " gates (" << width << "w x " << depth << "d) x "
-            << words << " words, " << static_cast<double>(ns) / gate_words
-            << " ns/gate-word (checksum=" << checksum << ")\n";
+  std::cout << "bench_logic: " << gates << " gates (" << width << "w x " << depth << "d) x " << words << " words, "
+            << static_cast<double>(ns) / gate_words << " ns/gate-word (checksum=" << checksum << ")\n";
 
   // (017) Batched twin of the word loop above: same net, same slices,
   // opaque xorshift wrap, checksummed outputs. Full batches share one
@@ -200,8 +195,7 @@ int main(int argc, char **argv) {
       // single-slice outputs fold into the checksum as they land.
       for (std::size_t w = 0; w < kBW; ++w) {
         const std::uint64_t slice = b * static_cast<std::uint64_t>(kBW) + static_cast<std::uint64_t>(w);
-        const auto sst = eval_block_word(nl, slice, std::span<std::uint64_t>(scratch.data(), scratch.size()),
-                                         out_span);
+        const auto sst = eval_block_word(nl, slice, std::span<std::uint64_t>(scratch.data(), scratch.size()), out_span);
         if (sst.ok()) {
           for (std::size_t i = 0; i < n_out; ++i) {
             bchecksum ^= out[i] + static_cast<std::uint64_t>(w);
@@ -214,9 +208,8 @@ int main(int argc, char **argv) {
           std::cout << "bench_logic_batch: run failed\n";
           return 1;
         }
-        const auto wrap =
-            eval_block_word(nl, slice % static_cast<std::uint64_t>(need),
-                            std::span<std::uint64_t>(scratch.data(), scratch.size()), out_span);
+        const auto wrap = eval_block_word(nl, slice % static_cast<std::uint64_t>(need),
+                                          std::span<std::uint64_t>(scratch.data(), scratch.size()), out_span);
         if (!wrap.ok()) {
           std::cout << "bench_logic_batch: run failed\n";
           return 1;
@@ -228,8 +221,7 @@ int main(int argc, char **argv) {
       }
     }
     for (std::uint64_t w = nbatches * static_cast<std::uint64_t>(kBW); w < words; ++w) {
-      const auto st = eval_block_word(nl, w, std::span<std::uint64_t>(scratch.data(), scratch.size()),
-                                      out_span);
+      const auto st = eval_block_word(nl, w, std::span<std::uint64_t>(scratch.data(), scratch.size()), out_span);
       if (!st.ok()) {
         std::cout << "bench_logic_batch: tail failed\n";
         return 1;
@@ -249,9 +241,9 @@ int main(int argc, char **argv) {
     do_not_optimize(bchecksum);
 
     const auto bns = std::chrono::duration_cast<std::chrono::nanoseconds>(b1 - b0).count();
-    std::cout << "bench_logic_batch: " << gates << " gates (" << width << "w x " << depth << "d) x "
-              << words << " words, " << static_cast<double>(bns) / gate_words
-              << " ns/gate-word (checksum=" << bchecksum << ")\n";
+    std::cout << "bench_logic_batch: " << gates << " gates (" << width << "w x " << depth << "d) x " << words
+              << " words, " << static_cast<double>(bns) / gate_words << " ns/gate-word (checksum=" << bchecksum
+              << ")\n";
   }
 
   // (019) Device bulk word eval: the same net, slice-count sweep
@@ -285,8 +277,8 @@ int main(int argc, char **argv) {
     }
     for (std::uint64_t count : kSweep) {
       if (need != 0 && count > static_cast<std::uint64_t>(need)) {
-        std::cout << "bench_logic_device: " << gates << " gates x " << count
-                  << " words SKIPPED (truth holds " << need << " slices)\n";
+        std::cout << "bench_logic_device: " << gates << " gates x " << count << " words SKIPPED (truth holds " << need
+                  << " slices)\n";
         continue;
       }
       const wengine::logic::DevicePolicy polys[] = {wengine::logic::DevicePolicy::kCpu,
@@ -326,11 +318,10 @@ int main(int argc, char **argv) {
         }
         const double dgate_words = static_cast<double>(gates) * static_cast<double>(count);
         std::cout << "bench_logic_device: " << gates << " gates x " << count << " words, "
-                  << static_cast<double>(best) / dgate_words << " ns/gate-word (reps " << rep_ns[0] << "/"
-                  << rep_ns[1] << "/" << rep_ns[2] << "ns, policy="
-                  << (pi == 0 ? "cpu" : "device") << ", answered="
-                  << (answered == wengine::logic::DeviceAnswer::kDevice ? "device" : "cpu") << ", device="
-                  << (dev_present ? "present" : "absent") << ", checksum=" << dchecksum << ")\n";
+                  << static_cast<double>(best) / dgate_words << " ns/gate-word (reps " << rep_ns[0] << "/" << rep_ns[1]
+                  << "/" << rep_ns[2] << "ns, policy=" << (pi == 0 ? "cpu" : "device")
+                  << ", answered=" << (answered == wengine::logic::DeviceAnswer::kDevice ? "device" : "cpu")
+                  << ", device=" << (dev_present ? "present" : "absent") << ", checksum=" << dchecksum << ")\n";
       }
       if (dchecks[0] != dchecks[1]) {
         std::cout << "bench_logic_device: parity failed at " << count << " words\n";
@@ -428,8 +419,8 @@ int main(int argc, char **argv) {
       }
       auto t0 = std::chrono::high_resolution_clock::now();
       for (std::uint64_t b = 0; b < kPBatches; ++b) {
-        const auto ste = eval_block_words_parallel(pnl, b * static_cast<std::uint64_t>(kPBW), pscratch_span,
-                                                   pout_span, w);
+        const auto ste =
+            eval_block_words_parallel(pnl, b * static_cast<std::uint64_t>(kPBW), pscratch_span, pout_span, w);
         if (!ste.ok()) {
           std::cout << "bench_logic_level_parallel: run failed\n";
           return 1;
@@ -461,8 +452,8 @@ int main(int argc, char **argv) {
       const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
       const double gate_words =
           static_cast<double>(pgates) * static_cast<double>(kPBatches * static_cast<std::uint64_t>(kPBW));
-      std::cout << "bench_logic_level_parallel: " << pgates << " gates (" << kPW << "w x " << kPD
-                << "d) x " << (kPBatches * static_cast<std::uint64_t>(kPBW)) << " words, workers=" << w << ", "
+      std::cout << "bench_logic_level_parallel: " << pgates << " gates (" << kPW << "w x " << kPD << "d) x "
+                << (kPBatches * static_cast<std::uint64_t>(kPBW)) << " words, workers=" << w << ", "
                 << static_cast<double>(ns) / gate_words << " ns/gate-word (checksum=" << csum << ")\n";
     }
   }
@@ -496,8 +487,7 @@ int main(int argc, char **argv) {
     std::vector<std::uint64_t> sscratch(slot_count(snl), 0);
     std::vector<std::uint64_t> sout(s_out == 0 ? 1 : s_out, 0);
     std::span<std::uint64_t> sout_span(sout.data(), s_out);
-    if (!eval_block_word_parallel(snl, 0, std::span<std::uint64_t>(sscratch.data(), sscratch.size()),
-                                  sout_span, 1)
+    if (!eval_block_word_parallel(snl, 0, std::span<std::uint64_t>(sscratch.data(), sscratch.size()), sout_span, 1)
              .ok()) {
       std::cout << "bench_logic_level_single: setup failed (eval)\n";
       return 1;
@@ -513,9 +503,8 @@ int main(int argc, char **argv) {
       }
       auto t0 = std::chrono::high_resolution_clock::now();
       for (std::uint64_t s = 0; s < kSSlices; ++s) {
-        const auto ste = eval_block_word_parallel(snl, s,
-                                                 std::span<std::uint64_t>(sscratch.data(), sscratch.size()),
-                                                 sout_span, w);
+        const auto ste =
+            eval_block_word_parallel(snl, s, std::span<std::uint64_t>(sscratch.data(), sscratch.size()), sout_span, w);
         if (!ste.ok()) {
           std::cout << "bench_logic_level_single: run failed\n";
           return 1;
@@ -600,8 +589,7 @@ int main(int argc, char **argv) {
     std::vector<std::uint64_t> nscratch(slot_count(nnl), 0);
     std::vector<std::uint64_t> nout(n_out == 0 ? 1 : n_out, 0);
     std::span<std::uint64_t> nout_span(nout.data(), n_out);
-    if (!eval_block_word_parallel(nnl, 0, std::span<std::uint64_t>(nscratch.data(), nscratch.size()),
-                                  nout_span, 1)
+    if (!eval_block_word_parallel(nnl, 0, std::span<std::uint64_t>(nscratch.data(), nscratch.size()), nout_span, 1)
              .ok()) {
       std::cout << "bench_logic_level_narrow: setup failed (eval)\n";
       return 1;
@@ -619,9 +607,8 @@ int main(int argc, char **argv) {
       }
       auto t0 = std::chrono::high_resolution_clock::now();
       for (std::uint64_t s = 0; s < kNSlices; ++s) {
-        const auto ste = eval_block_word_parallel(nnl, s,
-                                                 std::span<std::uint64_t>(nscratch.data(), nscratch.size()),
-                                                 nout_span, w);
+        const auto ste =
+            eval_block_word_parallel(nnl, s, std::span<std::uint64_t>(nscratch.data(), nscratch.size()), nout_span, w);
         if (!ste.ok()) {
           std::cout << "bench_logic_level_narrow: run failed\n";
           return 1;
@@ -647,9 +634,9 @@ int main(int argc, char **argv) {
       do_not_optimize(csum);
       const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
       const double gate_words = static_cast<double>(ngates) * static_cast<double>(kNSlices);
-      std::cout << "bench_logic_level_narrow: " << ngates << " gates (" << kNW << "w x " << kND
-                << "d) x " << kNSlices << " words, workers=" << w << ", "
-                << static_cast<double>(ns) / gate_words << " ns/gate-word (checksum=" << csum << ")\n";
+      std::cout << "bench_logic_level_narrow: " << ngates << " gates (" << kNW << "w x " << kND << "d) x " << kNSlices
+                << " words, workers=" << w << ", " << static_cast<double>(ns) / gate_words
+                << " ns/gate-word (checksum=" << csum << ")\n";
     }
   }
 
@@ -756,8 +743,7 @@ int main(int argc, char **argv) {
           wave_n = kTWave;
         }
         const std::size_t wave_words = static_cast<std::size_t>(wave_n) * t_out;
-        const auto ste = eval_slices_parallel(tnl, base, wave_n,
-                                              std::span<std::uint64_t>(tout.data(), wave_words),
+        const auto ste = eval_slices_parallel(tnl, base, wave_n, std::span<std::uint64_t>(tout.data(), wave_words),
                                               std::span<std::uint64_t>(tscratch.data(), tscratch.size()), w);
         if (!ste.ok()) {
           std::cout << "bench_logic_shards: run failed\n";
@@ -781,8 +767,8 @@ int main(int argc, char **argv) {
       }
       const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
       const double gate_slices = static_cast<double>(tgates) * static_cast<double>(tslices);
-      std::cout << "bench_logic_shards: " << tgates << " gates (" << t_in << " inputs, full truth "
-                << tslices << " slices) workers=" << w << ", " << static_cast<double>(ns) / gate_slices
+      std::cout << "bench_logic_shards: " << tgates << " gates (" << t_in << " inputs, full truth " << tslices
+                << " slices) workers=" << w << ", " << static_cast<double>(ns) / gate_slices
                 << " ns/gate-slice (checksum=" << csum << ")\n";
     }
   }
@@ -824,10 +810,8 @@ int main(int argc, char **argv) {
         shared_ok = false;
         break;
       }
-      if (!wire(snl, bufa.value, sink.value, 0).ok() ||
-          !mark_shared(snl, sink.value, 0).ok() ||
-          !wire(snl, bufb.value, sink.value, 0).ok() ||
-          !wire(snl, bufc.value, sink.value, 0).ok()) {
+      if (!wire(snl, bufa.value, sink.value, 0).ok() || !mark_shared(snl, sink.value, 0).ok() ||
+          !wire(snl, bufb.value, sink.value, 0).ok() || !wire(snl, bufc.value, sink.value, 0).ok()) {
         shared_ok = false;
         break;
       }
@@ -852,16 +836,14 @@ int main(int argc, char **argv) {
         const PinRef nq1{dff1.value, true, 0, true};
         const PinRef nq2{dff2.value, true, 0, true};
         const PinRef dst{sink.value, false, 0};
-        if (!wire_pins(snl, nq1, dst).ok() || !mark_shared(snl, sink.value, 0).ok() ||
-            !wire_pins(snl, nq2, dst).ok()) {
+        if (!wire_pins(snl, nq1, dst).ok() || !mark_shared(snl, sink.value, 0).ok() || !wire_pins(snl, nq2, dst).ok()) {
           shared_ok = false;
         }
         // Driven + pull is inert (exercises the check on a driven span);
         // the second input + all four flop pins terminate.
-        if (shared_ok &&
-            (!set_pull(snl, sink.value, 0, 1).ok() || !set_pull(snl, sink.value, 1, 2).ok() ||
-             !set_pull(snl, dff1.value, 0, 2).ok() || !set_pull(snl, dff1.value, 1, 1).ok() ||
-             !set_pull(snl, dff2.value, 0, 2).ok() || !set_pull(snl, dff2.value, 1, 1).ok())) {
+        if (shared_ok && (!set_pull(snl, sink.value, 0, 1).ok() || !set_pull(snl, sink.value, 1, 2).ok() ||
+                          !set_pull(snl, dff1.value, 0, 2).ok() || !set_pull(snl, dff1.value, 1, 1).ok() ||
+                          !set_pull(snl, dff2.value, 0, 2).ok() || !set_pull(snl, dff2.value, 1, 1).ok())) {
           shared_ok = false;
         }
       }
@@ -869,8 +851,8 @@ int main(int argc, char **argv) {
     // Floating bus (pull map path): marked input, no drivers, pull-up.
     if (shared_ok) {
       auto sink = add_gate(snl, GateKind::kOr, 2);
-      if (!sink.ok() || !mark_shared(snl, sink.value, 0).ok() ||
-          !set_pull(snl, sink.value, 0, 1).ok() || !set_pull(snl, sink.value, 1, 2).ok()) {
+      if (!sink.ok() || !mark_shared(snl, sink.value, 0).ok() || !set_pull(snl, sink.value, 0, 1).ok() ||
+          !set_pull(snl, sink.value, 1, 2).ok()) {
         shared_ok = false;
       }
     }
@@ -883,8 +865,7 @@ int main(int argc, char **argv) {
     }
     // The inverted bus must actually hold the inverted extra (else the
     // bench silently times the wrong path).
-    if (shared_attachment_count(snl, inv_sink, 0) != 2 ||
-        shared_extra_inv(snl, tie_flat(inv_sink, 0), 0) == 0) {
+    if (shared_attachment_count(snl, inv_sink, 0) != 2 || shared_extra_inv(snl, tie_flat(inv_sink, 0), 0) == 0) {
       std::cout << "bench_logic_shared: setup failed (inverted extra missing)\n";
       return 1;
     }
@@ -896,8 +877,7 @@ int main(int argc, char **argv) {
     for (std::size_t j = 0; j < n_in; ++j) {
       bin[j] = (((xorshift(rng) & 1u) != 0u) ? LogicValue::kHigh : LogicValue::kLow);
     }
-    if (!solve(snl, std::span<const LogicValue>(bin.data(), n_in),
-               std::span<LogicValue>(bout.data(), n_out), &diag)
+    if (!solve(snl, std::span<const LogicValue>(bin.data(), n_in), std::span<LogicValue>(bout.data(), n_out), &diag)
              .ok()) {
       std::cout << "bench_logic_shared: setup failed (solve)\n";
       return 1;
@@ -908,8 +888,7 @@ int main(int argc, char **argv) {
       for (std::size_t j = 0; j < n_in; ++j) {
         bin[j] = (((xorshift(rng) & 1u) != 0u) ? LogicValue::kHigh : LogicValue::kLow);
       }
-      if (!solve(snl, std::span<const LogicValue>(bin.data(), n_in),
-                 std::span<LogicValue>(bout.data(), n_out), &diag)
+      if (!solve(snl, std::span<const LogicValue>(bin.data(), n_in), std::span<LogicValue>(bout.data(), n_out), &diag)
                .ok()) {
         std::cout << "bench_logic_shared: run failed\n";
         return 1;
@@ -934,9 +913,8 @@ int main(int argc, char **argv) {
 
     const auto sns = std::chrono::duration_cast<std::chrono::nanoseconds>(s1 - s0).count();
     const double sgates = static_cast<double>(snl.live_count);
-    std::cout << "bench_logic_shared: " << snl.live_count << " gates (" << kBuses
-              << " buses + inv + float) x " << words << " solves, "
-              << static_cast<double>(sns) / static_cast<double>(words) << " ns/solve ("
+    std::cout << "bench_logic_shared: " << snl.live_count << " gates (" << kBuses << " buses + inv + float) x " << words
+              << " solves, " << static_cast<double>(sns) / static_cast<double>(words) << " ns/solve ("
               << static_cast<double>(sns) / (sgates * static_cast<double>(words))
               << " ns/gate-solve, checksum=" << schecksum << ")\n";
 
@@ -952,9 +930,8 @@ int main(int argc, char **argv) {
     }
     auto r1 = std::chrono::high_resolution_clock::now();
     const auto rns = std::chrono::duration_cast<std::chrono::nanoseconds>(r1 - r0).count();
-    std::cout << "bench_logic_shared_rebuild: " << snl.live_count << " gates x " << kRebuildIters
-              << " rebuilds, " << static_cast<double>(rns) / static_cast<double>(kRebuildIters)
-              << " ns/rebuild\n";
+    std::cout << "bench_logic_shared_rebuild: " << snl.live_count << " gates x " << kRebuildIters << " rebuilds, "
+              << static_cast<double>(rns) / static_cast<double>(kRebuildIters) << " ns/rebuild\n";
   }
   return 0;
 }

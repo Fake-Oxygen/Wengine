@@ -1,6 +1,6 @@
+#include "wengine/solvers/i2c.hpp"
 #include "wengine/cli/commands.hpp"
 #include "wengine/cli/status.hpp"
-#include "wengine/solvers/i2c.hpp"
 
 #include <array>
 #include <optional>
@@ -22,17 +22,13 @@ namespace {
   return s.size() >= suf.size() && s.substr(s.size() - suf.size()) == suf;
 }
 
-[[nodiscard]] constexpr bool looks_like_cap(std::string_view s) noexcept {
-  return ends_with(s, "F");
-}
+[[nodiscard]] constexpr bool looks_like_cap(std::string_view s) noexcept { return ends_with(s, "F"); }
 
 [[nodiscard]] constexpr bool looks_like_res(std::string_view s) noexcept {
   return ends_with(s, "Ohm") || ends_with(s, "ohm") || ends_with(s, "R");
 }
 
-int usage_error(std::ostream &out, std::string_view msg) {
-  return cli::usage_error(out, msg, I2cSpec::kUsage);
-}
+int usage_error(std::ostream &out, std::string_view msg) { return cli::usage_error(out, msg, I2cSpec::kUsage); }
 
 int unexpected_error(std::ostream &out, std::string_view tok) {
   return cli::unexpected_error(out, tok, I2cSpec::kUsage);
@@ -63,8 +59,7 @@ const char *speed_name(solvers::I2cMode m) noexcept {
   return "std";
 }
 
-void push_matches(std::string_view partial, std::span<const std::string_view> options,
-                  std::vector<std::string> &out) {
+void push_matches(std::string_view partial, std::span<const std::string_view> options, std::vector<std::string> &out) {
   for (std::string_view o : options) {
     if (o.substr(0, partial.size()) == partial) {
       out.emplace_back(o);
@@ -85,9 +80,9 @@ constexpr std::array<std::string_view, 3> kI2cSpeeds{{
 }};
 
 constexpr std::array<std::string_view, 20> kI2cOptions{{
-    "--vdd", "--cb", "--speed", "--vol", "--iol", "--tr", "--rp", "--rs", "--help", "-h",
-    "--voltage", "--capacitance", "--pullup", "--series", "--resistance", "--current",
-    "--low", "--time", "--rise", "--fall",
+    "--vdd",        "--cb",      "--speed", "--vol",     "--iol",         "--tr",     "--rp",
+    "--rs",         "--help",    "-h",      "--voltage", "--capacitance", "--pullup", "--series",
+    "--resistance", "--current", "--low",   "--time",    "--rise",        "--fall",
 }};
 
 } // namespace
@@ -171,8 +166,8 @@ int I2cSpec::run(ArgCursor &args, std::ostream &out) {
     }
     pos[n_pos++] = *p;
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   if (n_pos == 0 || !is_i2c_mode(pos[0])) {
     return usage_error(out, "missing mode (pullup|series|full)");
@@ -278,9 +273,8 @@ int I2cSpec::run(ArgCursor &args, std::ostream &out) {
     return usage_error(out, "rise time must be > 0");
   }
 
-  out << "limits: " << speed_name(speed) << " (tr " << tr * 1e9 << " ns, tf "
-      << lim.tf_max_s * 1e9 << " ns, VOL " << vol << " V, IOL " << iol * 1e3 << " mA, Cbmax "
-      << lim.cb_max_f * 1e12 << " pF)\n";
+  out << "limits: " << speed_name(speed) << " (tr " << tr * 1e9 << " ns, tf " << lim.tf_max_s * 1e9 << " ns, VOL "
+      << vol << " V, IOL " << iol * 1e3 << " mA, Cbmax " << lim.cb_max_f * 1e12 << " pF)\n";
   out << "VDD = " << *vdd_v << " V, Cb = " << *cb_f * 1e12 << " pF\n";
   if (*cb_f > lim.cb_max_f) {
     out << "WARN: Cb exceeds mode maximum (" << lim.cb_max_f * 1e12 << " pF)\n";
@@ -300,8 +294,8 @@ int I2cSpec::run(ArgCursor &args, std::ostream &out) {
       out << "Rp used = " << pull.rp_used_ohm << " Ohm\n";
       out << "tr @Rp = " << pull.actual_tr_s * 1e9 << " ns (limit " << tr * 1e9 << " ns) "
           << (pull.tr_ok ? "OK" : "FAIL") << '\n';
-      out << "I static = " << pull.static_current_a * 1e3 << " mA (limit " << iol * 1e3
-          << " mA) " << (pull.iol_ok ? "OK" : "FAIL") << '\n';
+      out << "I static = " << pull.static_current_a * 1e3 << " mA (limit " << iol * 1e3 << " mA) "
+          << (pull.iol_ok ? "OK" : "FAIL") << '\n';
       out << "P static = " << pull.static_power_w * 1e3 << " mW per line\n";
     }
   };
@@ -313,9 +307,7 @@ int I2cSpec::run(ArgCursor &args, std::ostream &out) {
       return core::kExitRuntime;
     }
     print_pullup();
-    return (pull.rp_used_ohm > 0.0 && (!pull.tr_ok || !pull.iol_ok))
-               ? core::kExitRuntime
-               : core::kExitOk;
+    return (pull.rp_used_ohm > 0.0 && (!pull.tr_ok || !pull.iol_ok)) ? core::kExitRuntime : core::kExitOk;
   }
 
   // series / full need an Rp in place: explicit or the pullup E12 pick.
@@ -331,22 +323,18 @@ int I2cSpec::run(ArgCursor &args, std::ostream &out) {
     return core::kExitRuntime;
   }
 
-  const auto ser =
-      S::solve_series(*vdd_v, vol, iol, rp_used, *cb_f, tr, lim.tf_max_s,
-                      has_rs ? *rs_ohm : -1.0);
+  const auto ser = S::solve_series(*vdd_v, vol, iol, rp_used, *cb_f, tr, lim.tf_max_s, has_rs ? *rs_ohm : -1.0);
 
   auto print_series = [&] {
     out << "Rs(max, LOW) = " << ser.rs_max_low_ohm << " Ohm\n";
     out << "Rs(max, rise) = " << ser.rs_max_rise_ohm << " Ohm\n";
-    out << "Rs(max) = " << ser.rs_max_ohm << " Ohm"
-        << (ser.feasible ? "" : " INFEASIBLE") << '\n';
+    out << "Rs(max) = " << ser.rs_max_ohm << " Ohm" << (ser.feasible ? "" : " INFEASIBLE") << '\n';
     if (!has_rs) {
       out << "Rs assumed = " << ser.rs_used_ohm << " Ohm (max in spec)\n";
     }
-    out << "VOL(bus) = " << ser.vol_at_bus_v << " V, VIL margin = " << ser.vil_margin_v
-        << " V " << (ser.low_ok ? "OK" : "FAIL") << '\n';
-    out << "tr @Rp+Rs = " << ser.tr_with_rs_s * 1e9 << " ns " << (ser.rise_ok ? "OK" : "FAIL")
-        << '\n';
+    out << "VOL(bus) = " << ser.vol_at_bus_v << " V, VIL margin = " << ser.vil_margin_v << " V "
+        << (ser.low_ok ? "OK" : "FAIL") << '\n';
+    out << "tr @Rp+Rs = " << ser.tr_with_rs_s * 1e9 << " ns " << (ser.rise_ok ? "OK" : "FAIL") << '\n';
     out << "tf est = " << ser.tf_est_s * 1e9 << " ns (limit " << lim.tf_max_s * 1e9 << " ns) "
         << (ser.fall_ok ? "OK" : "FAIL") << '\n';
   };
@@ -358,8 +346,8 @@ int I2cSpec::run(ArgCursor &args, std::ostream &out) {
 
   print_pullup();
   print_series();
-  const bool ok = pull.feasible && pull.tr_ok && pull.iol_ok && ser.low_ok && ser.rise_ok &&
-                  ser.fall_ok && *cb_f <= lim.cb_max_f;
+  const bool ok =
+      pull.feasible && pull.tr_ok && pull.iol_ok && ser.low_ok && ser.rise_ok && ser.fall_ok && *cb_f <= lim.cb_max_f;
   out << "summary: " << (ok ? "PASS" : "FAIL") << '\n';
   return ok ? core::kExitOk : core::kExitRuntime;
 }

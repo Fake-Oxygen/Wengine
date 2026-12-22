@@ -24,7 +24,7 @@ namespace {
 
 // Response byte cap per control pump (mirrors the TCP control server:
 // past it, new responses are refused and counted, never grown).
-inline constexpr std::size_t kControlOutCap = 64 * 1024;
+inline constexpr std::size_t kControlOutCap = static_cast<std::size_t>(64) * 1024;
 
 // Control-run identity for HELLO provenance (same process/time mixing as
 // the stream publishers and the TCP control server).
@@ -32,8 +32,7 @@ std::uint64_t make_run_id() noexcept {
   timespec now{};
   (void)::clock_gettime(CLOCK_MONOTONIC, &now);
   std::uint64_t z = static_cast<std::uint64_t>(::getpid()) * 0x9E3779B97F4A7C15ULL +
-                    static_cast<std::uint64_t>(now.tv_sec) * 1000000000ULL +
-                    static_cast<std::uint64_t>(now.tv_nsec);
+                    static_cast<std::uint64_t>(now.tv_sec) * 1000000000ULL + static_cast<std::uint64_t>(now.tv_nsec);
   z += 0x9E3779B97F4A7C15ULL;
   z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
   z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
@@ -73,8 +72,7 @@ bool baud_to_speed(unsigned baud, speed_t &speed) noexcept {
 
 } // namespace
 
-UartPort::UartPort(std::string_view device, unsigned baud)
-    : device_(device.data(), device.size()), baud_(baud) {
+UartPort::UartPort(std::string_view device, unsigned baud) : device_(device.data(), device.size()), baud_(baud) {
   if (device_.empty() || !baud_supported(baud_)) {
     status_ = {core::StatusCode::kInvalidArgument};
     return;
@@ -123,8 +121,8 @@ UartPort::UartPort(std::string_view device, unsigned baud)
 UartPort::~UartPort() { cleanup(); }
 
 UartPort::UartPort(UartPort &&other) noexcept
-    : device_(std::move(other.device_)), baud_(other.baud_), fd_(other.fd_),
-      status_(other.status_), last_errno_(other.last_errno_) {
+    : device_(std::move(other.device_)), baud_(other.baud_), fd_(other.fd_), status_(other.status_),
+      last_errno_(other.last_errno_) {
   other.fd_ = -1;
   other.baud_ = kDefaultUartBaud;
   other.last_errno_ = 0;
@@ -152,8 +150,7 @@ void UartPort::cleanup() noexcept {
   }
 }
 
-UartPort::WriteOutcome UartPort::write_nowait(const char *data, std::size_t len,
-                                              std::size_t &accepted) noexcept {
+UartPort::WriteOutcome UartPort::write_nowait(const char *data, std::size_t len, std::size_t &accepted) noexcept {
   accepted = 0;
   if (fd_ < 0) {
     return WriteOutcome::kDead;
@@ -224,9 +221,8 @@ void UartPublisher::on_snapshot(const world::Snapshot &snapshot) {
   bool complete = true;
   for (std::size_t k = 0; k < snapshot.signal_count(); ++k) {
     const auto qty = static_cast<signal::QuantityId>(snapshot.sig_quantity[k]);
-    const std::string line = build_stream_line(snapshot.step_index, snapshot.sim_time,
-                                               snapshot.sig_serial[k], snapshot.sig_value[k],
-                                               signal::quantity_suffix(qty));
+    const std::string line = build_stream_line(snapshot.step_index, snapshot.sim_time, snapshot.sig_serial[k],
+                                               snapshot.sig_value[k], signal::quantity_suffix(qty));
     wire_.clear();
     if (mode_ == UartMode::kAscii) {
       wire_.append(line.data(), line.size());
@@ -267,8 +263,7 @@ void UartPublisher::on_snapshot(const world::Snapshot &snapshot) {
   }
 }
 
-UartControl::UartControl(UartPort &port, UartMode mode)
-    : port_(port), mode_(mode), run_id_(make_run_id()) {
+UartControl::UartControl(UartPort &port, UartMode mode) : port_(port), mode_(mode), run_id_(make_run_id()) {
   if (!port_.ok()) {
     status_ = port_.status();
   }
@@ -331,8 +326,7 @@ void UartControl::poll_lines(std::vector<std::string> &out) {
       if (unit.empty()) {
         continue; // stray delimiter: ignore silently
       }
-      const auto decoded =
-          cobs_decode(std::string_view(unit.data(), unit.size()));
+      const auto decoded = cobs_decode(std::string_view(unit.data(), unit.size()));
       if (!decoded.ok() || decoded.value.empty()) {
         ++malformed_;
         continue;
@@ -390,8 +384,7 @@ bool UartControl::flush() noexcept {
   }
   while (!outbuf_.empty()) {
     std::size_t accepted = 0;
-    const UartPort::WriteOutcome w =
-        port_.write_nowait(outbuf_.data(), outbuf_.size(), accepted);
+    const UartPort::WriteOutcome w = port_.write_nowait(outbuf_.data(), outbuf_.size(), accepted);
     outbuf_.erase(0, accepted);
     if (w == UartPort::WriteOutcome::kDead) {
       status_ = {core::StatusCode::kInternal};

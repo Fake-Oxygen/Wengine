@@ -49,8 +49,7 @@ int main(int argc, char **argv) {
     }
   }
 
-  std::uint32_t rng = 0x51ED270Bu ^ (static_cast<std::uint32_t>(argc) * 0x9E3779B9u +
-                                     0xC2B2AE35u);
+  std::uint32_t rng = 0x51ED270Bu ^ (static_cast<std::uint32_t>(argc) * 0x9E3779B9u + 0xC2B2AE35u);
   wengine::core::Runner runner{{.dt = 0.001}};
   wengine::solvers::SignalSolver solver;
   runner.add_solver(solver);
@@ -82,11 +81,9 @@ int main(int argc, char **argv) {
   }
   do_not_optimize(checksum);
 
-  const auto ns =
-      std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+  const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
   const double ssteps = static_cast<double>(sources) * static_cast<double>(steps);
-  std::cout << "bench_signal: " << sources << " sources x " << steps << " steps, "
-            << static_cast<double>(ns) / ssteps << " ns/source-step (checksum=" << checksum
-            << ")\n";
+  std::cout << "bench_signal: " << sources << " sources x " << steps << " steps, " << static_cast<double>(ns) / ssteps
+            << " ns/source-step (checksum=" << checksum << ")\n";
   return 0;
 }

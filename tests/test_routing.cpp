@@ -24,9 +24,7 @@ using namespace wengine;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 struct Capture : emit::ISink {
   std::vector<world::Snapshot> snaps;
@@ -60,7 +58,7 @@ void test_serial_stability() {
   assert(runner.state().signals.serial[b.index] == 1);
   assert(runner.state().despawn_entity(a));
   const world::Entity c = spawn_checked(runner, dc(9.0));
-  assert(c.index == a.index); // slot recycled
+  assert(c.index == a.index);                          // slot recycled
   assert(runner.state().signals.serial[c.index] == 2); // serial never reused
   assert(!world::find_serial(runner.state().signals, 0).has_value());
   assert(*world::find_serial(runner.state().signals, 1) == b.index);
@@ -69,7 +67,7 @@ void test_serial_stability() {
   assert(runner.run(3).ok());
   const world::Snapshot snap = world::take_snapshot(runner.state());
   assert(snap.signal_count() == 2);
-  assert(snap.sig_serial[0] == 2 && snap.sig_serial[1] == 1); // slot order
+  assert(snap.sig_serial[0] == 2 && snap.sig_serial[1] == 1);   // slot order
   assert(snap.sig_value[0] == 9.0 && snap.sig_value[1] == 3.0); // B untouched
 }
 
@@ -112,8 +110,8 @@ void test_subset_routing() {
   assert(only0.snaps.size() == 5);
   assert(only0.snaps[3].signal_count() == 2 && only0.snaps[4].signal_count() == 2);
   assert(only1.snaps.size() == 3); // muted: nothing more forwarded
-  assert(sub1.dropped() == 2); // two muted snapshots counted loudly
-  assert(full.snaps.size() == 5); // unfiltered sink unaffected
+  assert(sub1.dropped() == 2);     // two muted snapshots counted loudly
+  assert(full.snaps.size() == 5);  // unfiltered sink unaffected
 }
 
 void test_subset_ticks_and_drops() {
@@ -140,8 +138,7 @@ void test_select_order() {
   s.sig_serial = {0, 1, 2};
   s.sig_value = {10.0, 20.0, 30.0};
   s.sig_quantity = {0, 0, 0};
-  const world::Snapshot sub =
-      world::select_signals(s, std::span<const std::uint64_t>({2, 0}));
+  const world::Snapshot sub = world::select_signals(s, std::span<const std::uint64_t>({2, 0}));
   assert(sub.step_index == 4 && sub.sim_time == 0.04);
   assert(sub.signal_count() == 2);
   assert(sub.sig_serial[0] == 0 && sub.sig_serial[1] == 2);
@@ -181,7 +178,7 @@ void test_sum_golden() {
   signal::SignalParams sine;
   sine.freq_hz = 1.0;
   sine.amp = 2.0;
-  spawn_checked(runner, sine); // serial 0
+  spawn_checked(runner, sine);    // serial 0
   spawn_checked(runner, dc(3.0)); // serial 1
   signal::SignalParams sum;
   sum.kind = signal::SignalKind::kSum;
@@ -214,13 +211,12 @@ void test_sum_rejections() {
     sum.ops[0] = a;
     sum.ops[1] = b;
     sum.op_count = n;
-    const core::Status st =
-        world::configure_source(e, runner.state().signals, sum, 0.0);
+    const core::Status st = world::configure_source(e, runner.state().signals, sum, 0.0);
     runner.state().despawn_entity(e); // keep the pool tidy either way
     return st;
   };
-  assert(!try_sum(9, 0, 2).ok()); // unknown serial
-  assert(!try_sum(0, 0, 0).ok()); // empty operand list
+  assert(!try_sum(9, 0, 2).ok());                      // unknown serial
+  assert(!try_sum(0, 0, 0).ok());                      // empty operand list
   assert(runner.state().signals.live_count == before); // untouched on failure
   // Sum-of-sum is rejected (sums stay flattened).
   world::Entity e1 = runner.state().spawn_entity();
@@ -266,9 +262,9 @@ void test_dangling_operand_fails_loudly() {
   assert(runner.state().despawn_entity(a)); // operand gone mid-run
   const std::uint64_t step = runner.state().step_index;
   const double t = runner.state().sim_time;
-  assert(!runner.run(1).ok()); // loud, deterministic failure...
+  assert(!runner.run(1).ok());               // loud, deterministic failure...
   assert(runner.state().step_index == step); // ...advancing neither time
-  assert(runner.state().sim_time == t); // ...nor index, emitting nothing
+  assert(runner.state().sim_time == t);      // ...nor index, emitting nothing
 }
 
 void test_sink_failure_isolation() {
@@ -334,27 +330,27 @@ void test_serialize_v3_and_v2() {
     }
   };
   auto put_f64 = [&](double v) { put_u64(std::bit_cast<std::uint64_t>(v)); };
-  put_u32(2); // version
-  put_f64(0.5); // sim_time
-  put_u64(5); // step_index
-  put_u32(1); // one entity...
-  put_u32(0); // ...generation 0...
-  put_u32(0); // ...nothing freed
-  put_u32(0); // particles
-  put_u32(1); // one signal slot
+  put_u32(2);                 // version
+  put_f64(0.5);               // sim_time
+  put_u64(5);                 // step_index
+  put_u32(1);                 // one entity...
+  put_u32(0);                 // ...generation 0...
+  put_u32(0);                 // ...nothing freed
+  put_u32(0);                 // particles
+  put_u32(1);                 // one signal slot
   v2 += static_cast<char>(1); // present
   v2 += static_cast<char>(4); // kind = dc
   v2 += static_cast<char>(0); // quantity = U
   v2 += static_cast<char>(1); // running
-  put_f64(0.0); // freq
-  put_f64(0.0); // amp
-  put_f64(2.5); // offset
-  put_f64(0.0); // phase
-  put_f64(0.5); // duty
-  put_f64(0.0); // t0
-  put_f64(2.5); // value
-  put_u64(7); // seed
-  put_u64(7); // rng
+  put_f64(0.0);               // freq
+  put_f64(0.0);               // amp
+  put_f64(2.5);               // offset
+  put_f64(0.0);               // phase
+  put_f64(0.5);               // duty
+  put_f64(0.0);               // t0
+  put_f64(2.5);               // value
+  put_u64(7);                 // seed
+  put_u64(7);                 // rng
   world::State old;
   std::istringstream vin(v2);
   assert(world::load_state(old, vin).ok());
@@ -388,8 +384,7 @@ void test_sum_quantity_validation() {
         continue;
       }
       const std::array<signal::QuantityId, 2> mixed{same, e.id};
-      assert(!signal::sum_quantities_compatible(
-          same, std::span<const signal::QuantityId>(mixed.data(), mixed.size())));
+      assert(!signal::sum_quantities_compatible(same, std::span<const signal::QuantityId>(mixed.data(), mixed.size())));
     }
   }
 
@@ -420,8 +415,7 @@ void test_sum_quantity_validation() {
     sum.ops[0] = o0;
     sum.ops[1] = o1;
     sum.op_count = 2;
-    const core::Status st =
-        world::configure_source(e, runner.state().signals, sum, 0.0);
+    const core::Status st = world::configure_source(e, runner.state().signals, sum, 0.0);
     runner.state().despawn_entity(e);
     return st;
   };
@@ -520,12 +514,10 @@ void test_sum_quantity_validation() {
   {
     // Corrupt the sum's output tag behind configure's back: save the
     // tampered pool, then the load must reject it.
-    runner.state().signals.quantity[e0.index] =
-        static_cast<std::uint8_t>(q1);
+    runner.state().signals.quantity[e0.index] = static_cast<std::uint8_t>(q1);
     std::ostringstream bad;
     assert(world::save_state(runner.state(), bad).ok());
-    runner.state().signals.quantity[e0.index] =
-        static_cast<std::uint8_t>(q0); // restore the live pool
+    runner.state().signals.quantity[e0.index] = static_cast<std::uint8_t>(q0); // restore the live pool
     world::State dst;
     std::istringstream in(bad.str());
     assert(!world::load_state(dst, in).ok());

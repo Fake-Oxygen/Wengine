@@ -36,17 +36,11 @@ Slot add_ok(Netlist &nl, GateKind kind, std::uint8_t fanin) {
   return added.value;
 }
 
-void wire_ok(Netlist &nl, Slot drv, Slot sink, std::uint8_t input) {
-  assert(logic::wire(nl, drv, sink, input).ok());
-}
+void wire_ok(Netlist &nl, Slot drv, Slot sink, std::uint8_t input) { assert(logic::wire(nl, drv, sink, input).ok()); }
 
-PinRef pin(Slot s, std::uint8_t i) {
-  return PinRef{.slot = s, .is_output = false, .input = i};
-}
+PinRef pin(Slot s, std::uint8_t i) { return PinRef{.slot = s, .is_output = false, .input = i}; }
 
-void compile_ok(Netlist &nl) {
-  assert(logic::topo::compile(nl, logic::EdgeFilter::kAll).ok());
-}
+void compile_ok(Netlist &nl) { assert(logic::topo::compile(nl, logic::EdgeFilter::kAll).ok()); }
 
 // Widths of the compiled level ranges must sum to the compiled gate
 // count; every range is contiguous and non-overlapping.
@@ -58,8 +52,7 @@ void check_ranges_tile(Netlist &nl) {
     return;
   }
   std::vector<logic::topo::LevelRange> ranges(n, logic::topo::LevelRange{});
-  const std::size_t count =
-      logic::topo::level_ranges(nl.topo_order.data(), n, nl.topo_level.data(), ranges.data(), n);
+  const std::size_t count = logic::topo::level_ranges(nl.topo_order.data(), n, nl.topo_level.data(), ranges.data(), n);
   assert(count > 0 && count <= n);
   std::size_t covered = 0;
   std::size_t prev_end = 0;
@@ -72,11 +65,9 @@ void check_ranges_tile(Netlist &nl) {
   assert(covered == n);
   // Short storage reports the needed count without writing past cap.
   std::vector<logic::topo::LevelRange> one(1, logic::topo::LevelRange{});
-  const std::size_t need =
-      logic::topo::level_ranges(nl.topo_order.data(), n, nl.topo_level.data(), one.data(), 1);
+  const std::size_t need = logic::topo::level_ranges(nl.topo_order.data(), n, nl.topo_level.data(), one.data(), 1);
   assert(need == count);
-  const std::size_t none =
-      logic::topo::level_ranges(nl.topo_order.data(), n, nl.topo_level.data(), nullptr, 0);
+  const std::size_t none = logic::topo::level_ranges(nl.topo_order.data(), n, nl.topo_level.data(), nullptr, 0);
   assert(none == count);
 }
 
@@ -93,8 +84,7 @@ void test_level_ranges_single() {
   compile_ok(nl);
   assert(nl.topo_order.size() == 1);
   std::vector<logic::topo::LevelRange> ranges(1, logic::topo::LevelRange{});
-  const std::size_t count =
-      logic::topo::level_ranges(nl.topo_order.data(), 1, nl.topo_level.data(), ranges.data(), 1);
+  const std::size_t count = logic::topo::level_ranges(nl.topo_order.data(), 1, nl.topo_level.data(), ranges.data(), 1);
   assert(count == 1);
   assert(ranges[0].begin == 0 && ranges[0].end == 1);
 }
@@ -110,8 +100,7 @@ void test_level_ranges_chain() {
   check_ranges_tile(nl);
   assert(nl.topo_order.size() == 3);
   std::vector<logic::topo::LevelRange> ranges(3, logic::topo::LevelRange{});
-  const std::size_t count =
-      logic::topo::level_ranges(nl.topo_order.data(), 3, nl.topo_level.data(), ranges.data(), 3);
+  const std::size_t count = logic::topo::level_ranges(nl.topo_order.data(), 3, nl.topo_level.data(), ranges.data(), 3);
   assert(count == 3);
   for (std::size_t r = 0; r < 3; ++r) {
     assert(ranges[r].end - ranges[r].begin == 1);
@@ -131,8 +120,7 @@ void test_level_ranges_wide() {
   }
   check_ranges_tile(nl);
   std::vector<logic::topo::LevelRange> ranges(9, logic::topo::LevelRange{});
-  const std::size_t count =
-      logic::topo::level_ranges(nl.topo_order.data(), 9, nl.topo_level.data(), ranges.data(), 9);
+  const std::size_t count = logic::topo::level_ranges(nl.topo_order.data(), 9, nl.topo_level.data(), ranges.data(), 9);
   assert(count == 2);
   assert(ranges[0].begin == 0 && ranges[0].end == 8);
   assert(ranges[1].begin == 8 && ranges[1].end == 9);
@@ -379,9 +367,8 @@ void check_solve_parity(Netlist &nl) {
   std::vector<LogicValue> gate_out(n == 0 ? 1 : n, kL);
   auto run_ref = [&](std::size_t pattern) {
     fill_inputs(in, pattern);
-    assert(logic::solve(nl, std::span<const LogicValue>(in.data(), nin),
-                        std::span<LogicValue>(ref.data(), nout), nullptr,
-                        std::span<LogicValue>(resolved.data(), resolved.size()),
+    assert(logic::solve(nl, std::span<const LogicValue>(in.data(), nin), std::span<LogicValue>(ref.data(), nout),
+                        nullptr, std::span<LogicValue>(resolved.data(), resolved.size()),
                         std::span<LogicValue>(gate_out.data(), gate_out.size()))
                .ok());
   };
@@ -416,16 +403,15 @@ void check_solve_parity(Netlist &nl) {
       for (std::size_t j = 0; j < nin; ++j) {
         in[j] = ((((r >> j) & 1ULL) != 0ULL) ? kH : kL);
       }
-      assert(logic::solve(nl, std::span<const LogicValue>(in.data(), nin),
-                          std::span<LogicValue>(ref.data(), nout), nullptr,
-                          std::span<LogicValue>(resolved.data(), resolved.size()),
+      assert(logic::solve(nl, std::span<const LogicValue>(in.data(), nin), std::span<LogicValue>(ref.data(), nout),
+                          nullptr, std::span<LogicValue>(resolved.data(), resolved.size()),
                           std::span<LogicValue>(gate_out.data(), gate_out.size()))
                  .ok());
       for (std::uint32_t w : kWorkers) {
         assert(logic::solve_parallel(nl, std::span<const LogicValue>(in.data(), nin),
-                                      std::span<LogicValue>(got.data(), nout), nullptr,
-                                      std::span<LogicValue>(resolved.data(), resolved.size()),
-                                      std::span<LogicValue>(gate_out.data(), gate_out.size()), w)
+                                     std::span<LogicValue>(got.data(), nout), nullptr,
+                                     std::span<LogicValue>(resolved.data(), resolved.size()),
+                                     std::span<LogicValue>(gate_out.data(), gate_out.size()), w)
                    .ok());
         for (std::size_t o = 0; o < nout; ++o) {
           assert(got[o] == ref[o]);
@@ -449,9 +435,8 @@ void check_diag_parity(Netlist &nl) {
   fill_inputs(in, 2);
   logic::SolveDiag ref_diag{};
   ref_diag.per_net.assign(n * logic::kMaxInputs, 0);
-  assert(logic::solve(nl, std::span<const LogicValue>(in.data(), nin),
-                      std::span<LogicValue>(ref.data(), nout), &ref_diag,
-                      std::span<LogicValue>(resolved.data(), resolved.size()),
+  assert(logic::solve(nl, std::span<const LogicValue>(in.data(), nin), std::span<LogicValue>(ref.data(), nout),
+                      &ref_diag, std::span<LogicValue>(resolved.data(), resolved.size()),
                       std::span<LogicValue>(gate_out.data(), gate_out.size()))
              .ok());
   for (std::uint32_t w : kWorkers) {
@@ -543,17 +528,15 @@ void check_word_parity(Netlist &nl) {
                                   std::span<std::uint64_t>(single.data(), nout))
                .ok());
     for (std::uint32_t q : kWorkers) {
-      assert(logic::eval_block_word_parallel(
-                 nl, w, std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
-                 std::span<std::uint64_t>(psingle.data(), nout), q)
+      assert(logic::eval_block_word_parallel(nl, w, std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
+                                             std::span<std::uint64_t>(psingle.data(), nout), q)
                  .ok());
       for (std::size_t o = 0; o < nout; ++o) {
         assert(psingle[o] == single[o]);
       }
       // Repeat determinism.
-      assert(logic::eval_block_word_parallel(
-                 nl, w, std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
-                 std::span<std::uint64_t>(psingle.data(), nout), q)
+      assert(logic::eval_block_word_parallel(nl, w, std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
+                                             std::span<std::uint64_t>(psingle.data(), nout), q)
                  .ok());
       for (std::size_t o = 0; o < nout; ++o) {
         assert(psingle[o] == single[o]);
@@ -568,14 +551,12 @@ void check_word_parity(Netlist &nl) {
     const std::size_t nb = need / kW;
     for (std::size_t b = 0; b < nb; ++b) {
       const auto base = static_cast<std::uint64_t>(b * kW);
-      assert(logic::eval_block_words(nl, base,
-                                     std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
+      assert(logic::eval_block_words(nl, base, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
                                      std::span<std::uint64_t>(batch.data(), nout * kW))
                  .ok());
       for (std::uint32_t q : kWorkers) {
-        assert(logic::eval_block_words_parallel(
-                   nl, base, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
-                   std::span<std::uint64_t>(pbatch.data(), nout * kW), q)
+        assert(logic::eval_block_words_parallel(nl, base, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
+                                                std::span<std::uint64_t>(pbatch.data(), nout * kW), q)
                    .ok());
         for (std::size_t i = 0; i < nout * kW; ++i) {
           assert(pbatch[i] == batch[i]);
@@ -584,8 +565,8 @@ void check_word_parity(Netlist &nl) {
       // Batch lanes agree with the single-slice path slice by slice.
       for (std::size_t l = 0; l < kW; ++l) {
         assert(logic::eval_block_word(nl, base + static_cast<std::uint64_t>(l),
-                                       std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
-                                       std::span<std::uint64_t>(single.data(), nout))
+                                      std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
+                                      std::span<std::uint64_t>(single.data(), nout))
                    .ok());
         for (std::size_t o = 0; o < nout; ++o) {
           assert(batch[o * kW + l] == single[o]);
@@ -595,12 +576,11 @@ void check_word_parity(Netlist &nl) {
     // Trailing partial batch must refuse loudly in both spellings.
     if (need % kW != 0) {
       const auto tail = static_cast<std::uint64_t>(nb * kW);
-      const auto s1 = logic::eval_block_words(nl, tail,
-                                              std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
+      const auto s1 = logic::eval_block_words(nl, tail, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
                                               std::span<std::uint64_t>(batch.data(), nout * kW));
-      const auto s2 = logic::eval_block_words_parallel(
-          nl, tail, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
-          std::span<std::uint64_t>(pbatch.data(), nout * kW), 8);
+      const auto s2 =
+          logic::eval_block_words_parallel(nl, tail, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
+                                           std::span<std::uint64_t>(pbatch.data(), nout * kW), 8);
       assert(!s1.ok() && !s2.ok());
       assert(s1.code == s2.code);
     }
@@ -628,8 +608,7 @@ void check_word_parity(Netlist &nl) {
       for (std::size_t j = 0; j < nin; ++j) {
         in[j] = ((((r >> j) & 1ULL) != 0ULL) ? kH : kL);
       }
-      assert(logic::solve(nl, std::span<const LogicValue>(in.data(), nin),
-                          std::span<LogicValue>(s_out.data(), nout))
+      assert(logic::solve(nl, std::span<const LogicValue>(in.data(), nin), std::span<LogicValue>(s_out.data(), nout))
                  .ok());
       const std::uint64_t w = r / 64;
       const unsigned lane = static_cast<unsigned>(r % 64);
@@ -697,24 +676,21 @@ void test_parallel_refusals() {
     std::vector<LogicValue> resolved(n * logic::kMaxInputs, kL);
     std::vector<LogicValue> gate_out(n, kL);
     const auto st =
-        logic::solve_parallel(nl, std::span<const LogicValue>(in.data(), nin),
-                              std::span<LogicValue>(out.data(), nout), nullptr,
-                              std::span<LogicValue>(resolved.data(), resolved.size()),
+        logic::solve_parallel(nl, std::span<const LogicValue>(in.data(), nin), std::span<LogicValue>(out.data(), nout),
+                              nullptr, std::span<LogicValue>(resolved.data(), resolved.size()),
                               std::span<LogicValue>(gate_out.data(), gate_out.size()), 0);
     assert(!st.ok());
     assert(st.code == wengine::core::StatusCode::kInvalidArgument);
     std::vector<std::uint64_t> scratch1(n, 0);
     std::vector<std::uint64_t> single(nout == 0 ? 1 : nout, 0);
-    const auto w1 = logic::eval_block_word_parallel(
-        nl, 0, std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
-        std::span<std::uint64_t>(single.data(), nout), 0);
+    const auto w1 = logic::eval_block_word_parallel(nl, 0, std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
+                                                    std::span<std::uint64_t>(single.data(), nout), 0);
     assert(!w1.ok());
     assert(w1.code == wengine::core::StatusCode::kInvalidArgument);
     std::vector<std::uint64_t> scratchW(n * kW, 0);
     std::vector<std::uint64_t> batch(nout * kW, 0);
-    const auto wW = logic::eval_block_words_parallel(
-        nl, 0, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
-        std::span<std::uint64_t>(batch.data(), batch.size()), 0);
+    const auto wW = logic::eval_block_words_parallel(nl, 0, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
+                                                     std::span<std::uint64_t>(batch.data(), batch.size()), 0);
     assert(!wW.ok());
     assert(wW.code == wengine::core::StatusCode::kInvalidArgument);
   }
@@ -747,15 +723,13 @@ void test_parallel_refusals() {
     std::vector<std::uint64_t> single(1, 0);
     // Undersized scratch.
     const auto s1 = logic::eval_block_word(nl, 0, std::span<std::uint64_t>{}, std::span<std::uint64_t>{});
-    const auto s2 = logic::eval_block_word_parallel(nl, 0, std::span<std::uint64_t>{},
-                                                    std::span<std::uint64_t>{}, 4);
+    const auto s2 = logic::eval_block_word_parallel(nl, 0, std::span<std::uint64_t>{}, std::span<std::uint64_t>{}, 4);
     assert(!s1.ok() && !s2.ok());
     assert(s1.code == s2.code);
     // Output-size mismatch.
     const auto o1 = logic::eval_block_word(nl, 0, std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
                                            std::span<std::uint64_t>{});
-    const auto o2 = logic::eval_block_word_parallel(nl, 0,
-                                                    std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
+    const auto o2 = logic::eval_block_word_parallel(nl, 0, std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
                                                     std::span<std::uint64_t>{}, 4);
     assert(!o1.ok() && !o2.ok());
     assert(o1.code == o2.code);
@@ -771,9 +745,8 @@ void test_parallel_refusals() {
     const std::uint64_t bad = static_cast<std::uint64_t>(logic::bit_words_for_inputs(3));
     const auto s1 = logic::eval_block_word(nl, bad, std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
                                            std::span<std::uint64_t>(single.data(), nout));
-    const auto s2 = logic::eval_block_word_parallel(
-        nl, bad, std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
-        std::span<std::uint64_t>(single.data(), nout), 4);
+    const auto s2 = logic::eval_block_word_parallel(nl, bad, std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
+                                                    std::span<std::uint64_t>(single.data(), nout), 4);
     assert(!s1.ok() && !s2.ok());
     assert(s1.code == s2.code);
   }
@@ -787,8 +760,7 @@ void test_parallel_refusals() {
     std::vector<std::uint64_t> single(1, 0);
     const auto s1 = logic::eval_block_word(nl, 0, std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
                                            std::span<std::uint64_t>(single.data(), 1));
-    const auto s2 = logic::eval_block_word_parallel(nl, 0,
-                                                    std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
+    const auto s2 = logic::eval_block_word_parallel(nl, 0, std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
                                                     std::span<std::uint64_t>(single.data(), 1), 4);
     assert(!s1.ok() && !s2.ok());
     assert(s1.code == s2.code);
@@ -927,10 +899,10 @@ void test_shard_two_waves() {
 void test_shard_tail_wave() {
   // Uneven ranges: full wave plus a short tail, and tail-only ranges.
   Netlist nl = build_thirteen_inputs();
-  check_slice_range_parity(nl, 0, 100); // one wave + 36-slice tail
+  check_slice_range_parity(nl, 0, 100);  // one wave + 36-slice tail
   check_slice_range_parity(nl, 100, 28); // tail-only wave
-  check_slice_range_parity(nl, 0, 1); // single slice
-  check_slice_range_parity(nl, 127, 1); // last slice
+  check_slice_range_parity(nl, 0, 1);    // single slice
+  check_slice_range_parity(nl, 127, 1);  // last slice
 }
 
 void test_shard_straddles() {
@@ -957,7 +929,7 @@ void test_shard_seq_fallthrough() {
 void test_shard_wide_team() {
   // Unbounded net: multi-wave range with a short tail.
   Netlist nl = build_wide_team();
-  check_slice_range_parity(nl, 0, 200); // three waves + 8-slice tail
+  check_slice_range_parity(nl, 0, 200);   // three waves + 8-slice tail
   check_slice_range_parity(nl, 1000, 65); // unaligned start, tail wave
 }
 
@@ -1048,9 +1020,8 @@ void test_shard_refusals() {
     std::vector<std::uint64_t> scratch(8 * n, 0);
     for (std::uint32_t w : kWorkers) {
       // out too small for 4 slices.
-      const auto short_out = logic::eval_slices_parallel(
-          nl, 0, 4, std::span<std::uint64_t>(out.data(), nout * 2),
-          std::span<std::uint64_t>(scratch.data(), scratch.size()), w);
+      const auto short_out = logic::eval_slices_parallel(nl, 0, 4, std::span<std::uint64_t>(out.data(), nout * 2),
+                                                         std::span<std::uint64_t>(scratch.data(), scratch.size()), w);
       assert(!short_out.ok());
     }
   }
@@ -1064,9 +1035,8 @@ void test_shard_refusals() {
     std::vector<std::uint64_t> out(nout * 2, 0);
     std::vector<std::uint64_t> scratch(8 * n, 0);
     for (std::uint32_t w : kWorkers) {
-      const auto short_scratch = logic::eval_slices_parallel(
-          nl, 0, 2, std::span<std::uint64_t>(out.data(), out.size()),
-          std::span<std::uint64_t>(scratch.data(), n), w);
+      const auto short_scratch = logic::eval_slices_parallel(nl, 0, 2, std::span<std::uint64_t>(out.data(), out.size()),
+                                                             std::span<std::uint64_t>(scratch.data(), n), w);
       if (w == 1) {
         // workers == 1 delegates sizing to the frozen entry per slice
         // (n words suffice for one slice).
@@ -1146,15 +1116,16 @@ void test_slice_dispatch_participation() {
     std::array<std::size_t, 4> begins{};
     std::array<std::size_t, 4> ends{};
     std::array<std::uint32_t, 4> calls{};
-    const auto st = team.run(0, 64,
-                             [&](std::size_t b, std::size_t e, std::uint32_t slot) {
-                               ids[slot] = std::this_thread::get_id();
-                               begins[slot] = b;
-                               ends[slot] = e;
-                               calls[slot] += 1;
-                               return core::Status::success();
-                             },
-                             logic::detail::slice_inline_cutoff(1024));
+    const auto st = team.run(
+        0, 64,
+        [&](std::size_t b, std::size_t e, std::uint32_t slot) {
+          ids[slot] = std::this_thread::get_id();
+          begins[slot] = b;
+          ends[slot] = e;
+          calls[slot] += 1;
+          return core::Status::success();
+        },
+        logic::detail::slice_inline_cutoff(1024));
     assert(st.ok());
     assert(ids[0] == caller);
     bool saw_worker = false;
@@ -1185,12 +1156,13 @@ void test_slice_dispatch_participation() {
     assert(!gate_off_caller);
     // Single-slice tail inlines under the slice cutoff too.
     std::array<std::uint32_t, 4> tail_calls{};
-    const auto tst = team.run(7, 8,
-                              [&](std::size_t, std::size_t, std::uint32_t slot) {
-                                tail_calls[slot] += 1;
-                                return core::Status::success();
-                              },
-                              logic::detail::slice_inline_cutoff(1024));
+    const auto tst = team.run(
+        7, 8,
+        [&](std::size_t, std::size_t, std::uint32_t slot) {
+          tail_calls[slot] += 1;
+          return core::Status::success();
+        },
+        logic::detail::slice_inline_cutoff(1024));
     assert(tst.ok());
     assert(tail_calls[0] == 1 && tail_calls[1] == 0 && tail_calls[2] == 0 && tail_calls[3] == 0);
   }
@@ -1316,8 +1288,9 @@ void check_batched_stream_parity(Netlist &nl, std::uint64_t rows) {
       }
     }
     for (std::uint64_t widx = nbatches * static_cast<std::uint64_t>(kW); widx < nwords; ++widx) {
-      assert(logic::eval_block_word_parallel(nl, widx, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
-                                             std::span<std::uint64_t>(got.data() + static_cast<std::size_t>(widx) * nout, nout), workers)
+      assert(logic::eval_block_word_parallel(
+                 nl, widx, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
+                 std::span<std::uint64_t>(got.data() + static_cast<std::size_t>(widx) * nout, nout), workers)
                  .ok());
     }
   };
@@ -1464,11 +1437,9 @@ void test_word_stream_wide_multi_batch() {
     }
   }
   for (std::uint64_t s = nbatches * static_cast<std::uint64_t>(kW); s < kSlices; ++s) {
-    assert(logic::eval_block_word_parallel(nl, s, std::span<std::uint64_t>(scratchW.data(), n),
-                                           std::span<std::uint64_t>(got3.data() +
-                                                       static_cast<std::size_t>(s) * nout,
-                                                       nout),
-                                           4)
+    assert(logic::eval_block_word_parallel(
+               nl, s, std::span<std::uint64_t>(scratchW.data(), n),
+               std::span<std::uint64_t>(got3.data() + static_cast<std::size_t>(s) * nout, nout), 4)
                .ok());
   }
   assert(got3 == ref);
@@ -1529,7 +1500,7 @@ void test_word_stream_narrow_serial_and_projection() {
     std::vector<PinRef> expected_in(logic::block_input_count(nl), PinRef{});
     std::vector<PinRef> expected_out(logic::block_output_count(nl), PinRef{});
     assert(logic::block_interface(nl, expected_in.data(), expected_in.size(), nullptr, expected_out.data(),
-                                    expected_out.size(), nullptr)
+                                  expected_out.size(), nullptr)
                .ok());
     for (std::size_t o = 0; o < expected_out.size(); ++o) {
       assert(pins[o] == expected_out[o]);
@@ -1638,8 +1609,9 @@ void test_word_stream_refusals() {
     assert(!bad.prepared());
     std::vector<std::uint64_t> single_scratch(n, 0);
     logic::WordEvalStream stream;
-    assert(stream.prepare_borrowed(nl, 2, std::span<std::uint64_t>{},
-                                    std::span<std::uint64_t>(single_scratch.data(), single_scratch.size()), false, true)
+    assert(stream
+               .prepare_borrowed(nl, 2, std::span<std::uint64_t>{},
+                                 std::span<std::uint64_t>(single_scratch.data(), single_scratch.size()), false, true)
                .ok());
     std::vector<std::uint64_t> batch(nout * kW, 0);
     assert(!stream.eval_batch(0, std::span<std::uint64_t>(batch.data(), batch.size())).ok());

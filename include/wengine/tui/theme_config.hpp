@@ -119,4 +119,4 @@ inline bool save_preference(const std::string &path, std::string_view name, std:
   return true;
 }
 
-}  // namespace wengine::tui::themes
+} // namespace wengine::tui::themes

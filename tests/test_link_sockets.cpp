@@ -52,8 +52,7 @@ int make_listener(std::uint16_t &port_out) {
   addr.sin_family = AF_INET;
   addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   addr.sin_port = 0;
-  if (::bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) != 0 ||
-      ::listen(fd, 8) != 0) {
+  if (::bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) != 0 || ::listen(fd, 8) != 0) {
     ::close(fd);
     return -1;
   }
@@ -90,9 +89,7 @@ int make_udp_receiver(std::uint16_t &port_out) {
   return fd;
 }
 
-std::string endpoint_for(std::uint16_t port) {
-  return "127.0.0.1:" + std::to_string(port);
-}
+std::string endpoint_for(std::uint16_t port) { return "127.0.0.1:" + std::to_string(port); }
 
 // Blocking read of exactly len bytes (SO_RCVTIMEO bounds stalls).
 bool recv_all(int fd, unsigned char *buf, std::size_t len) {
@@ -154,8 +151,7 @@ void make_backpressure_snapshot(world::Snapshot &snap) {
   }
 }
 
-bool flood_until_pending(link::TcpPublisher &pub, int peer, world::Snapshot &snap,
-                         std::uint64_t max_frames) {
+bool flood_until_pending(link::TcpPublisher &pub, int peer, world::Snapshot &snap, std::uint64_t max_frames) {
   int small = 4096;
   (void)::setsockopt(peer, SOL_SOCKET, SO_RCVBUF, &small, sizeof(small));
   for (std::uint64_t k = 1; k <= max_frames; ++k) {
@@ -186,9 +182,8 @@ void test_parse_endpoint() {
     const auto r = link::parse_endpoint("[2001:db8::1]:9000");
     assert(r.ok() && r.value.host == "2001:db8::1" && r.value.port == 9000);
   }
-  const char *bad[] = {"",          "no-colon",  ":8080",  "host:",   "host:0",
-                       "host:65536", "host:abc", "host:80x", "host:123456",
-                       "[::1]",     "[::1]:",   "[]:9000"};
+  const char *bad[] = {"",         "no-colon", ":8080",       "host:", "host:0", "host:65536",
+                       "host:abc", "host:80x", "host:123456", "[::1]", "[::1]:", "[]:9000"};
   for (const char *text : bad) {
     assert(!link::parse_endpoint(text).ok());
   }
@@ -266,9 +261,7 @@ void test_tcp_round_trip() {
     std::uint64_t got_run = 0;
     std::uint64_t seq = 0;
     link::compact::RecordKind kind{};
-    assert(link::compact::decode_record(rec_bytes.data(), rec_len, "projectile", got,
-                                        got_run, seq, kind)
-               .ok());
+    assert(link::compact::decode_record(rec_bytes.data(), rec_len, "projectile", got, got_run, seq, kind).ok());
     assert(got == want);
     assert(got_run == run_id && seq == k + 1);
     assert(kind == link::compact::RecordKind::kFrame);
@@ -307,8 +300,7 @@ void test_tcp_backpressure_drops_without_stalling() {
     published = pub.stats().published;
     dropped_send = pub.stats().dropped_send;
     pending_frame = pub.has_pending_frame();
-    assert(published + dropped_send + pub.stats().dropped_pending_blocked +
-               static_cast<std::uint64_t>(pending_frame) ==
+    assert(published + dropped_send + pub.stats().dropped_pending_blocked + static_cast<std::uint64_t>(pending_frame) ==
            kAttempts);
     assert(pub.stats().attempted == kAttempts);
     assert(pub.stats().disabled_after_error == 0);
@@ -334,8 +326,7 @@ void test_tcp_backpressure_drops_without_stalling() {
   std::uint64_t received = 0;
   std::size_t cursor = 0;
   while (cursor + 4 <= bytes.size()) {
-    const std::uint32_t rec_len =
-        link::socket_detail::get_u32_le(bytes.data() + cursor);
+    const std::uint32_t rec_len = link::socket_detail::get_u32_le(bytes.data() + cursor);
     assert(rec_len >= link::compact::kHeaderSize);
     assert(rec_len <= link::compact::kMaxRecordBytes);
     if (cursor + 4 + rec_len > bytes.size()) {
@@ -345,9 +336,7 @@ void test_tcp_backpressure_drops_without_stalling() {
     std::uint64_t run_id = 0;
     std::uint64_t seq = 0;
     link::compact::RecordKind kind{};
-    assert(link::compact::decode_record(bytes.data() + cursor + 4, rec_len,
-                                        "projectile", got, run_id, seq, kind)
-               .ok());
+    assert(link::compact::decode_record(bytes.data() + cursor + 4, rec_len, "projectile", got, run_id, seq, kind).ok());
     assert(seq > prev_seq);
     prev_seq = seq;
     (void)link::lag_observe(lag, seq);
@@ -409,8 +398,7 @@ void test_udp_round_trip() {
   std::uint16_t port = 0;
   const int receiver = make_udp_receiver(port);
   assert(receiver >= 0);
-  link::UdpPublisher pub(endpoint_for(port), "signal",
-                         &link::frame_from_signal_snapshot);
+  link::UdpPublisher pub(endpoint_for(port), "signal", &link::frame_from_signal_snapshot);
   assert(pub.ok());
 
   world::State final_state;
@@ -426,16 +414,14 @@ void test_udp_round_trip() {
   for (std::size_t k = 0; k < 5; ++k) {
     sockaddr_in from{};
     socklen_t from_len = sizeof(from);
-    const ssize_t n = ::recvfrom(receiver, buf.data(), buf.size(), 0,
-                                 reinterpret_cast<sockaddr *>(&from), &from_len);
+    const ssize_t n = ::recvfrom(receiver, buf.data(), buf.size(), 0, reinterpret_cast<sockaddr *>(&from), &from_len);
     assert(n > 0);
     link::Frame got;
     std::uint64_t got_run = 0;
     std::uint64_t seq = 0;
     link::compact::RecordKind kind{};
-    assert(link::compact::decode_record(buf.data(), static_cast<std::size_t>(n),
-                                        "signal", got, got_run, seq, kind)
-               .ok());
+    assert(
+        link::compact::decode_record(buf.data(), static_cast<std::size_t>(n), "signal", got, got_run, seq, kind).ok());
     assert(seq == k + 1 && got_run == run_id);
     assert(kind == link::compact::RecordKind::kFrame);
     assert(got == link::frame_from_signal_snapshot(rec.snaps[k]));
@@ -475,9 +461,7 @@ void test_subhz_tcp() {
     std::uint64_t run_id = 0;
     std::uint64_t seq = 0;
     link::compact::RecordKind kind{};
-    assert(link::compact::decode_record(rec_bytes.data(), rec_len, "projectile", got,
-                                        run_id, seq, kind)
-               .ok());
+    assert(link::compact::decode_record(rec_bytes.data(), rec_len, "projectile", got, run_id, seq, kind).ok());
     assert(got == link::frame_from_snapshot(rec.snaps[k]));
     assert(got.step == k + 1 && seq == k + 1);
   }
@@ -536,8 +520,7 @@ void test_soak_100khz_tcp() {
   bool pending_frame = false;
   Recorder rec;
   {
-    link::TcpPublisher pub(endpoint_for(port), "signal",
-                           &link::frame_from_signal_snapshot);
+    link::TcpPublisher pub(endpoint_for(port), "signal", &link::frame_from_signal_snapshot);
     assert(pub.ok());
     peer = ::accept(listen_fd, nullptr, nullptr);
     assert(peer >= 0);
@@ -566,8 +549,7 @@ void test_soak_100khz_tcp() {
   ::close(listen_fd);
 
   assert(attempted == kSteps);
-  assert(published + dropped_send + dropped_blocked +
-             static_cast<std::uint64_t>(pending_frame) ==
+  assert(published + dropped_send + dropped_blocked + static_cast<std::uint64_t>(pending_frame) ==
          kSteps); // exact accounting, no stall
   assert(dropped_bound == 0);
   assert(drain.hello_ok);
@@ -579,8 +561,7 @@ void test_soak_100khz_tcp() {
   std::size_t cursor = 0;
   link::LagStats lag;
   while (cursor + 4 <= drain.bytes.size()) {
-    const std::uint32_t rec_len =
-        link::socket_detail::get_u32_le(drain.bytes.data() + cursor);
+    const std::uint32_t rec_len = link::socket_detail::get_u32_le(drain.bytes.data() + cursor);
     assert(rec_len >= link::compact::kHeaderSize);
     assert(rec_len <= link::compact::kMaxRecordBytes);
     if (cursor + 4 + rec_len > drain.bytes.size()) {
@@ -590,9 +571,8 @@ void test_soak_100khz_tcp() {
     std::uint64_t run_id = 0;
     std::uint64_t seq = 0;
     link::compact::RecordKind kind{};
-    assert(link::compact::decode_record(drain.bytes.data() + cursor + 4, rec_len,
-                                        "signal", got, run_id, seq, kind)
-               .ok());
+    assert(
+        link::compact::decode_record(drain.bytes.data() + cursor + 4, rec_len, "signal", got, run_id, seq, kind).ok());
     assert(seq > prev_seq); // strictly increasing, never reordered
     prev_seq = seq;
     (void)link::lag_observe(lag, seq);
@@ -616,8 +596,7 @@ void test_udp_soak() {
   std::uint16_t port = 0;
   const int receiver = make_udp_receiver(port);
   assert(receiver >= 0);
-  link::UdpPublisher pub(endpoint_for(port), "signal",
-                         &link::frame_from_signal_snapshot);
+  link::UdpPublisher pub(endpoint_for(port), "signal", &link::frame_from_signal_snapshot);
   assert(pub.ok());
 
   struct UdpDrain {
@@ -655,9 +634,7 @@ void test_udp_soak() {
     std::uint64_t got_run = 0;
     std::uint64_t seq = 0;
     link::compact::RecordKind kind{};
-    assert(link::compact::decode_record(packet.data(), packet.size(), "signal", got,
-                                        got_run, seq, kind)
-               .ok());
+    assert(link::compact::decode_record(packet.data(), packet.size(), "signal", got, got_run, seq, kind).ok());
     assert(seq > previous && seq <= kSteps && got_run == run_id);
     previous = seq;
     assert(got == link::frame_from_signal_snapshot(rec.snaps[seq - 1]));
@@ -783,8 +760,7 @@ void test_finish_completes_after_reader_resumes() {
   std::size_t cursor = 0;
   while (cursor < drain.bytes.size()) {
     assert(cursor + 4 <= drain.bytes.size());
-    const std::uint32_t rec_len =
-        link::socket_detail::get_u32_le(drain.bytes.data() + cursor);
+    const std::uint32_t rec_len = link::socket_detail::get_u32_le(drain.bytes.data() + cursor);
     assert(rec_len >= link::compact::kHeaderSize);
     assert(rec_len <= link::compact::kMaxRecordBytes);
     assert(cursor + 4 + rec_len <= drain.bytes.size());
@@ -792,9 +768,9 @@ void test_finish_completes_after_reader_resumes() {
     std::uint64_t run_id = 0;
     std::uint64_t seq = 0;
     link::compact::RecordKind kind{};
-    assert(link::compact::decode_record(drain.bytes.data() + cursor + 4, rec_len,
-                                        "projectile", decoded, run_id, seq, kind)
-               .ok());
+    assert(
+        link::compact::decode_record(drain.bytes.data() + cursor + 4, rec_len, "projectile", decoded, run_id, seq, kind)
+            .ok());
     assert(seq > prev_seq);
     prev_seq = seq;
     ++received;
@@ -889,9 +865,7 @@ void test_tcp_empty_and_max_records() {
     assert(pub.ok() && pub.stats().published == 1);
     unsigned char hello[40]{};
     assert(recv_all(peer, hello, sizeof(hello)));
-    assert(link::check_tcp_hello(*reinterpret_cast<link::TcpHello *>(hello),
-                                    "projectile")
-               .ok());
+    assert(link::check_tcp_hello(*reinterpret_cast<link::TcpHello *>(hello), "projectile").ok());
     unsigned char prefix[4]{};
     assert(recv_all(peer, prefix, sizeof(prefix)));
     assert(link::socket_detail::get_u32_le(prefix) == link::compact::kHeaderSize);
@@ -902,9 +876,7 @@ void test_tcp_empty_and_max_records() {
     std::uint64_t run_id = 0;
     std::uint64_t seq = 0;
     link::compact::RecordKind kind{};
-    assert(link::compact::decode_record(rec.data(), rec.size(), "projectile", got,
-                                        run_id, seq, kind)
-               .ok());
+    assert(link::compact::decode_record(rec.data(), rec.size(), "projectile", got, run_id, seq, kind).ok());
     assert(got == link::Frame{});
     assert(seq == 1);
     ::close(peer);
@@ -952,9 +924,7 @@ void test_tcp_empty_and_max_records() {
     std::uint64_t run_id = 0;
     std::uint64_t seq = 0;
     link::compact::RecordKind kind{};
-    assert(link::compact::decode_record(rec_bytes.data(), rec_len, "projectile", got,
-                                        run_id, seq, kind)
-               .ok());
+    assert(link::compact::decode_record(rec_bytes.data(), rec_len, "projectile", got, run_id, seq, kind).ok());
     assert(got == want);
     assert(run_id == pub.run_id() && seq == 1);
     ::close(peer);
@@ -977,8 +947,7 @@ void test_tcp_stall_pending_finish() {
     bool hello_ok = false;
     void run() {
       link::TcpHello hello_msg{};
-      if (!recv_all(peer, reinterpret_cast<unsigned char *>(&hello_msg),
-                    sizeof(hello_msg))) {
+      if (!recv_all(peer, reinterpret_cast<unsigned char *>(&hello_msg), sizeof(hello_msg))) {
         return;
       }
       if (!link::check_tcp_hello(hello_msg, "projectile").ok()) {
@@ -1038,9 +1007,7 @@ void test_tcp_stall_pending_finish() {
     assert(pub.ok()); // transient drops never poison
     assert(pub.pending_bytes() > 0);
     assert(pub.stats().attempted == attempts);
-    assert(pub.stats().published + pub.stats().dropped_send +
-               pub.stats().dropped_pending_blocked + 1 ==
-           attempts);
+    assert(pub.stats().published + pub.stats().dropped_send + pub.stats().dropped_pending_blocked + 1 == attempts);
     assert(link::output_accounting_ok(pub.stats(), 1));
 
     drain.peer = peer;
@@ -1056,8 +1023,7 @@ void test_tcp_stall_pending_finish() {
   std::uint64_t received = 0;
   while (cursor < drain.bytes.size()) {
     assert(cursor + 4 <= drain.bytes.size());
-    const std::uint32_t rec_len =
-        link::socket_detail::get_u32_le(drain.bytes.data() + cursor);
+    const std::uint32_t rec_len = link::socket_detail::get_u32_le(drain.bytes.data() + cursor);
     assert(rec_len >= link::compact::kHeaderSize);
     assert(rec_len <= link::compact::kMaxRecordBytes);
     assert(cursor + 4 + rec_len <= drain.bytes.size());
@@ -1065,8 +1031,7 @@ void test_tcp_stall_pending_finish() {
     std::uint64_t got_run = 0;
     std::uint64_t seq = 0;
     link::compact::RecordKind kind{};
-    assert(link::compact::decode_record(drain.bytes.data() + cursor + 4, rec_len,
-                                        "projectile", got, got_run, seq, kind)
+    assert(link::compact::decode_record(drain.bytes.data() + cursor + 4, rec_len, "projectile", got, got_run, seq, kind)
                .ok());
     assert(got_run == run_id && seq > prev_seq);
     prev_seq = seq;
@@ -1096,8 +1061,7 @@ void test_udp_payload_budget() {
     assert(!zero.ok() && zero.status().code == core::StatusCode::kInvalidArgument);
   }
   {
-    link::UdpPublisher huge("127.0.0.1:9", "d", &link::frame_from_snapshot,
-                            link::kMaxUdpPayload + 1);
+    link::UdpPublisher huge("127.0.0.1:9", "d", &link::frame_from_snapshot, link::kMaxUdpPayload + 1);
     assert(!huge.ok() && huge.status().code == core::StatusCode::kInvalidArgument);
   }
   {
@@ -1140,9 +1104,7 @@ void test_udp_payload_budget() {
     std::uint64_t got_run = 0;
     std::uint64_t seq = 0;
     link::compact::RecordKind kind{};
-    assert(link::compact::decode_record(buf.data(), static_cast<std::size_t>(n), "d",
-                                        got, got_run, seq, kind)
-               .ok());
+    assert(link::compact::decode_record(buf.data(), static_cast<std::size_t>(n), "d", got, got_run, seq, kind).ok());
     assert(seq == 1 && got_run == pub.run_id());
     assert(kind == link::compact::RecordKind::kFrame);
     assert(got == budget_frame_adapter(snap));

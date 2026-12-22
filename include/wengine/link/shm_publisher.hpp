@@ -82,54 +82,58 @@ namespace wengine::link {
  *       call on_snapshot from one runner thread only.
  */
 class ShmPublisher : public emit::ISink {
- public:
-/**
- * @brief Create a fresh segment and publish into it.
- * @param[in] name POSIX segment name ("/name": single leading slash, non-empty; bad shapes leave an inert !ok() publisher).
- * @param[in] domain solver/domain tag recorded in the segment header (drives reader adapter choice).
- * @param[in] adapter per-snapshot mapping (default: particle adapter; future solvers publish through the same class with their own adapter + domain — no subclassing, no engine change).
- * @note Open failures (bad name/domain, shm_open/ftruncate/mmap errno in last_errno()) leave an inert !ok() publisher.
- */
-  explicit ShmPublisher(std::string_view name, std::string_view domain,
-                        FrameAdapter adapter = &frame_from_snapshot);
-/** @brief Unmap, close, and unlink the segment (readers never unlink: the publisher owns the segment lifetime). */
+public:
+  /**
+   * @brief Create a fresh segment and publish into it.
+   * @param[in] name POSIX segment name ("/name": single leading slash, non-empty; bad shapes leave an inert !ok()
+   * publisher).
+   * @param[in] domain solver/domain tag recorded in the segment header (drives reader adapter choice).
+   * @param[in] adapter per-snapshot mapping (default: particle adapter; future solvers publish through the same class
+   * with their own adapter + domain — no subclassing, no engine change).
+   * @note Open failures (bad name/domain, shm_open/ftruncate/mmap errno in last_errno()) leave an inert !ok()
+   * publisher.
+   */
+  explicit ShmPublisher(std::string_view name, std::string_view domain, FrameAdapter adapter = &frame_from_snapshot);
+  /** @brief Unmap, close, and unlink the segment (readers never unlink: the publisher owns the segment lifetime). */
   ~ShmPublisher() override;
 
-/** @brief Non-copyable (owns fd + mapping). */
+  /** @brief Non-copyable (owns fd + mapping). */
   ShmPublisher(const ShmPublisher &) = delete;
-/** @brief Non-copyable (owns fd + mapping). */
+  /** @brief Non-copyable (owns fd + mapping). */
   ShmPublisher &operator=(const ShmPublisher &) = delete;
-/** @brief Move-construct. @param[in] other Source; left inert. */
+  /** @brief Move-construct. @param[in] other Source; left inert. */
   ShmPublisher(ShmPublisher &&other) noexcept;
-/** @brief Move-assign. @param[in] other Source; left inert. */
+  /** @brief Move-assign. @param[in] other Source; left inert. */
   ShmPublisher &operator=(ShmPublisher &&other) noexcept;
 
-/**
- * @brief Publish one emitted snapshot (Runner fan-out; synchronous, non-blocking).
- * @param[in] snapshot Runner-owned emission buffer (observed synchronously; the publisher copies out before returning and never retains the reference).
- * @note No syscalls, no I/O, no throws: adapt (edge-owned, may allocate like take_snapshot) -> encode
- *       into the member staging frame -> seqlock copy -> publish counter. Adapter throw is sticky
- *       kInternal; over-bound frame is sticky kOutOfRange counted in dropped_over_bound (frame skipped).
- *       A slow or absent reader never stalls the sim or sibling sinks (writer drops oldest on full).
- */
+  /**
+   * @brief Publish one emitted snapshot (Runner fan-out; synchronous, non-blocking).
+   * @param[in] snapshot Runner-owned emission buffer (observed synchronously; the publisher copies out before returning
+   * and never retains the reference).
+   * @note No syscalls, no I/O, no throws: adapt (edge-owned, may allocate like take_snapshot) -> encode
+   *       into the member staging frame -> seqlock copy -> publish counter. Adapter throw is sticky
+   *       kInternal; over-bound frame is sticky kOutOfRange counted in dropped_over_bound (frame skipped).
+   *       A slow or absent reader never stalls the sim or sibling sinks (writer drops oldest on full).
+   */
   void on_snapshot(const world::Snapshot &snapshot) override;
 
-/** @brief Success predicate. @return True while no sticky failure latched. */
+  /** @brief Success predicate. @return True while no sticky failure latched. */
   [[nodiscard]] bool ok() const noexcept { return status_.ok(); }
-/** @brief Latched sticky status. @return kOk, or the first sticky failure (kInternal/kOutOfRange). */
+  /** @brief Latched sticky status. @return kOk, or the first sticky failure (kInternal/kOutOfRange). */
   [[nodiscard]] core::Status status() const noexcept { return status_; }
   // errno captured at the failing open syscall (0 when ok).
-/** @brief Errno captured at the failing open syscall (0 when ok). @return Captured errno value. */
+  /** @brief Errno captured at the failing open syscall (0 when ok). @return Captured errno value. */
   [[nodiscard]] int last_errno() const noexcept { return last_errno_; }
-/** @brief Monotonic publisher counters (stats().published == header publish_count; counts are local acceptance only — remote receipt needs a receiver LagStats). @return Counter snapshot. */
+  /** @brief Monotonic publisher counters (stats().published == header publish_count; counts are local acceptance only —
+   * remote receipt needs a receiver LagStats). @return Counter snapshot. */
   [[nodiscard]] const PublisherStats &stats() const noexcept { return stats_; }
   // Live segment header, or nullptr while !ok() (never copy it: atomics).
-/** @brief Live segment header, or nullptr while !ok() (never copy it: atomics). @return Header pointer or null. */
+  /** @brief Live segment header, or nullptr while !ok() (never copy it: atomics). @return Header pointer or null. */
   [[nodiscard]] const SegmentHeader *header() const noexcept { return header_; }
-/** @brief Configured segment name. @return Segment name. */
+  /** @brief Configured segment name. @return Segment name. */
   [[nodiscard]] const std::string &name() const noexcept { return name_; }
 
- private:
+private:
   void cleanup() noexcept;
 
   std::string name_;

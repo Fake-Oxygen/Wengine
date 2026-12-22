@@ -7,8 +7,8 @@
 
 #include "panels/closed_form_panels.hpp"
 
-#include "models/closed_form_models.hpp"
 #include "imgui.h"
+#include "models/closed_form_models.hpp"
 
 namespace wengine::gui {
 
@@ -43,8 +43,7 @@ void draw_ohm_panel() {
 }
 
 void draw_s0_panel() {
-  static const char *const kModes[] = {"rate", "power", "energy",
-                                       "pulses", "convert", "full"};
+  static const char *const kModes[] = {"rate", "power", "energy", "pulses", "convert", "full"};
   static S0Model model;
   static char power_buf[64] = "2kW";
   static char freq_buf[64] = "";
@@ -55,8 +54,7 @@ void draw_s0_panel() {
   static char u_buf[64] = "";
   static char i_buf[64] = "";
   static char pf_buf[64] = "";
-  ImGui::Combo("mode", &model.mode, kModes,
-               static_cast<int>(sizeof(kModes) / sizeof(kModes[0])));
+  ImGui::Combo("mode", &model.mode, kModes, static_cast<int>(sizeof(kModes) / sizeof(kModes[0])));
   ImGui::InputText("power", power_buf, sizeof(power_buf));
   ImGui::InputText("freq", freq_buf, sizeof(freq_buf));
   ImGui::InputText("pulses", pulses_buf, sizeof(pulses_buf));
@@ -90,10 +88,8 @@ void draw_i2c_panel() {
   static char tr_buf[64] = "";
   static char rp_buf[64] = "1.2kOhm";
   static char rs_buf[64] = "100Ohm";
-  ImGui::Combo("mode", &model.mode, kModes,
-               static_cast<int>(sizeof(kModes) / sizeof(kModes[0])));
-  ImGui::Combo("speed", &model.speed, kSpeeds,
-               static_cast<int>(sizeof(kSpeeds) / sizeof(kSpeeds[0])));
+  ImGui::Combo("mode", &model.mode, kModes, static_cast<int>(sizeof(kModes) / sizeof(kModes[0])));
+  ImGui::Combo("speed", &model.speed, kSpeeds, static_cast<int>(sizeof(kSpeeds) / sizeof(kSpeeds[0])));
   ImGui::InputText("VDD", vdd_buf, sizeof(vdd_buf));
   ImGui::InputText("Cb", cb_buf, sizeof(cb_buf));
   ImGui::InputText("VOL (auto)", vol_buf, sizeof(vol_buf));

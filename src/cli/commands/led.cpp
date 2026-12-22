@@ -1,6 +1,6 @@
+#include "wengine/solvers/led.hpp"
 #include "wengine/cli/commands.hpp"
 #include "wengine/cli/status.hpp"
-#include "wengine/solvers/led.hpp"
 
 #include <array>
 #include <limits>
@@ -15,9 +15,7 @@ namespace wengine::cli::commands {
 
 namespace {
 
-int usage_error(std::ostream &out, std::string_view msg) {
-  return cli::usage_error(out, msg, LedSpec::kUsage);
-}
+int usage_error(std::ostream &out, std::string_view msg) { return cli::usage_error(out, msg, LedSpec::kUsage); }
 
 void push_matches(std::string_view partial, std::span<const std::string_view> options, std::vector<std::string> &out) {
   for (std::string_view o : options) {
@@ -28,7 +26,13 @@ void push_matches(std::string_view partial, std::span<const std::string_view> op
 }
 
 constexpr std::array<std::string_view, 7> kLedOptions{{
-    "--vs", "--vf", "--if", "--rs", "--prating", "--help", "-h",
+    "--vs",
+    "--vf",
+    "--if",
+    "--rs",
+    "--prating",
+    "--help",
+    "-h",
 }};
 
 } // namespace
@@ -88,8 +92,8 @@ int LedSpec::run(ArgCursor &args, std::ostream &out) {
   if (auto p = args.next_positional()) {
     return cli::unexpected_error(out, *p, kUsage);
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
 
   if (!vs_v || !vf_v || !if_a) {
@@ -122,11 +126,9 @@ int LedSpec::run(ArgCursor &args, std::ostream &out) {
   }
   out << "Rs exact = " << r.rs_ohm << " Ohm\n";
   out << "Rs(E12) = " << r.rs_e12_ohm << " Ohm\n";
-  out << "Rs used = " << r.rs_used_ohm << " Ohm"
-      << (rs_ohm ? " (explicit)" : " (E12 pick)") << '\n';
+  out << "Rs used = " << r.rs_used_ohm << " Ohm" << (rs_ohm ? " (explicit)" : " (E12 pick)") << '\n';
   out << "IF actual = " << r.if_actual_a << " A\n";
-  out << "P res = " << r.p_res_w << " W, P led = " << r.p_led_w
-      << " W, P total = " << r.p_total_w << " W\n";
+  out << "P res = " << r.p_res_w << " W, P led = " << r.p_led_w << " W, P total = " << r.p_total_w << " W\n";
   out << "eff = " << r.eff * 100.0 << " %\n";
   if (has_prating) {
     out << "P rating = " << prating_w << " W " << (r.rating_ok ? "OK" : "FAIL") << '\n';
@@ -137,7 +139,8 @@ int LedSpec::run(ArgCursor &args, std::ostream &out) {
   return r.pass ? core::kExitOk : core::kExitRuntime;
 }
 
-void LedSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LedSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out) {
   (void)prior_args;
   // All options take numeric values: complete option names only.
   if (!partial.empty() && partial.front() == '-') {

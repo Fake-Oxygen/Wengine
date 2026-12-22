@@ -37,9 +37,7 @@ namespace wengine::logic {
  * @param[in] k Kind to convert.
  * @return Underlying byte value of k.
  */
-[[nodiscard]] constexpr std::uint8_t kind_ordinal(GateKind k) noexcept {
-  return static_cast<std::uint8_t>(k);
-}
+[[nodiscard]] constexpr std::uint8_t kind_ordinal(GateKind k) noexcept { return static_cast<std::uint8_t>(k); }
 
 namespace detail {
 /**
@@ -209,8 +207,13 @@ inline constexpr KindInfo kKinds[] = {
     {GateKind::kNot, "NOT", 1, 0x01u, 0, {}},
     {GateKind::kBuf, "BUF", 1, 0x01u, 0, {}},
     {GateKind::kTbuf, "TBUF", 2, 0x02u, 0, {}},
-    {GateKind::kDff, "DFF", 2, 0x12u, 5,
-     {{"D", 0, 2, 1}, {"CLK", 1, 2, 2, true}, {"RST", 2, 3, 3}, {"SET", 3, 4, 4}, {"EN", 4, 5, 5}}, "D"},
+    {GateKind::kDff,
+     "DFF",
+     2,
+     0x12u,
+     5,
+     {{"D", 0, 2, 1}, {"CLK", 1, 2, 2, true}, {"RST", 2, 3, 3}, {"SET", 3, 4, 4}, {"EN", 4, 5, 5}},
+     "D"},
     {GateKind::kDlatch, "DLATCH", 2, 0x02u, 2, {{"D", 0, 2, 1}, {"EN", 1, 2, 2, false, true}}, "DL"},
     {GateKind::kJk, "JK", 3, 0x04u, 3, {{"J", 0, 3, 1}, {"K", 1, 3, 4}, {"CLK", 2, 3, 2, true}}, "JK"},
     {GateKind::kT, "T", 2, 0x02u, 2, {{"T", 0, 2, 1}, {"CLK", 1, 2, 2, true}}, "T"},
@@ -256,8 +259,7 @@ inline constexpr KindInfo kKinds[] = {
         if (e.pins[p].anchor_row < 1 || e.pins[p].anchor_row > 5) {
           return false; // role row 1..5 of 6ths (contract C2)
         }
-        if ((e.pins[p].is_clock && e.pins[p].anchor_row != 2) ||
-            (e.pins[p].is_notch && e.pins[p].anchor_row != 2)) {
+        if ((e.pins[p].is_clock && e.pins[p].anchor_row != 2) || (e.pins[p].is_notch && e.pins[p].anchor_row != 2)) {
           return false; // clock wedge + latch notch both sit at row 2 (I-CLK)
         }
         for (std::uint8_t q = 0; q < p; ++q) {
@@ -397,7 +399,8 @@ namespace detail {
       return core::Result<GateKind>::success(e.kind);
     }
   }
-  return core::Result<GateKind>::failure("bad gate kind: want AND|OR|NAND|NOR|XOR|XNOR|NOT|BUF|TBUF|DFF|DLATCH|JK|T|SRLATCH");
+  return core::Result<GateKind>::failure(
+      "bad gate kind: want AND|OR|NAND|NOR|XOR|XNOR|NOT|BUF|TBUF|DFF|DLATCH|JK|T|SRLATCH");
 }
 
 /**
@@ -475,9 +478,7 @@ struct LinearScanResolver {
    * @param[in] name Gate display text.
    * @return Slot on success; lookup error otherwise.
    */
-  [[nodiscard]] core::Result<Slot> operator()(std::string_view name) const noexcept {
-    return resolve(name);
-  }
+  [[nodiscard]] core::Result<Slot> operator()(std::string_view name) const noexcept { return resolve(name); }
 };
 
 /**
@@ -567,9 +568,7 @@ struct IndexedBulkResolver {
    * @param[in] name Gate display text.
    * @return Slot on success; lookup error otherwise.
    */
-  [[nodiscard]] core::Result<Slot> operator()(std::string_view name) const noexcept {
-    return resolve(name);
-  }
+  [[nodiscard]] core::Result<Slot> operator()(std::string_view name) const noexcept { return resolve(name); }
 };
 
 /**
@@ -591,7 +590,8 @@ struct IndexedBulkResolver {
  *         ("input index out of range").
  */
 template <typename GateLookup>
-[[nodiscard]] inline core::Result<PinRef> parse_pin_with(const Netlist &nl, std::string_view text, GateLookup &&lookup_gate) {
+[[nodiscard]] inline core::Result<PinRef> parse_pin_with(const Netlist &nl, std::string_view text,
+                                                         GateLookup &&lookup_gate) {
   std::size_t dot = text.find('.');
   if (dot == std::string_view::npos) {
     return core::Result<PinRef>::failure("bad pin: want NAME.Y|NAME.i");

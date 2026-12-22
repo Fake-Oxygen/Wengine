@@ -50,8 +50,7 @@ namespace wengine::tui::forms::definitions {
           argument("rs", "Series resistor (Rs)", 3, 3),
           argument("prating", "Resistor power rating", 4, 4),
       },
-      {profile("led", {}, {rule(bit(0) | bit(1) | bit(2), bit(3) | bit(4))},
-               bit(0) | bit(1) | bit(2))},
+      {profile("led", {}, {rule(bit(0) | bit(1) | bit(2), bit(3) | bit(4))}, bit(0) | bit(1) | bit(2))},
   };
 }
 

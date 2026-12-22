@@ -58,7 +58,8 @@ namespace adjacency {
  * @param[in] extra 1 when the edge is a shared-net extra attachment.
  * @return True on insert; false on exhaustion/out-of-range.
  */
-[[nodiscard]] inline bool adj_insert_edge(Netlist &nl, Slot from, Slot sink, std::uint8_t input, std::uint8_t extra) noexcept {
+[[nodiscard]] inline bool adj_insert_edge(Netlist &nl, Slot from, Slot sink, std::uint8_t input,
+                                          std::uint8_t extra) noexcept {
   if (from >= nl.succ_head.size() || nl.succ_free.empty()) {
     return false;
   }
@@ -70,8 +71,7 @@ namespace adjacency {
   Slot *link = &nl.succ_head[from];
   while (*link != kNoDriver) {
     const Slot c = *link;
-    if (nl.succ_sink[c] > sink ||
-        (nl.succ_sink[c] == sink && nl.succ_input[c] > input) ||
+    if (nl.succ_sink[c] > sink || (nl.succ_sink[c] == sink && nl.succ_input[c] > input) ||
         (nl.succ_sink[c] == sink && nl.succ_input[c] == input && nl.succ_extra[c] > extra)) {
       break;
     }
@@ -94,7 +94,8 @@ namespace adjacency {
  * @return True when an entry was removed; false when no entry matched
  *         (content-invariant violation — callers fail loudly).
  */
-[[nodiscard]] inline bool adj_unlink_edge(Netlist &nl, Slot from, Slot sink, std::uint8_t input, std::uint8_t extra) noexcept {
+[[nodiscard]] inline bool adj_unlink_edge(Netlist &nl, Slot from, Slot sink, std::uint8_t input,
+                                          std::uint8_t extra) noexcept {
   if (from >= nl.succ_head.size()) {
     return false;
   }
@@ -194,8 +195,7 @@ namespace adjacency {
  * @param[in] edit Table mutation running between detach and insert.
  * @return True when both halves maintained every edge.
  */
-template <typename F>
-inline bool adj_rewire_sink(Netlist &nl, Slot sink, F &&edit) noexcept(noexcept(edit())) {
+template <typename F> inline bool adj_rewire_sink(Netlist &nl, Slot sink, F &&edit) noexcept(noexcept(edit())) {
   const bool detached = adj_detach_sink(nl, sink);
   edit();
   const bool inserted = adj_insert_sink(nl, sink);

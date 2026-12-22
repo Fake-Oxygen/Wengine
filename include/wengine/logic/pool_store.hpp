@@ -134,9 +134,7 @@ inline void recompute_feeds(Netlist &nl) noexcept {
  * @param[in] need Minimum addressable slot count.
  * @return True when `need` slots are addressable; false past kMaxGates.
  */
-[[nodiscard]] inline bool grow(Netlist &nl, std::size_t need) {
-  return ensure_slots(nl, need);
-}
+[[nodiscard]] inline bool grow(Netlist &nl, std::size_t need) { return ensure_slots(nl, need); }
 
 /**
  * @brief Grow pool workspace scratch for `n` slots (the one scratch seam:
@@ -145,9 +143,7 @@ inline void recompute_feeds(Netlist &nl) noexcept {
  * @param[out] nl Pool whose workspace grows.
  * @param[in] n Addressable slot count the workspace must cover.
  */
-inline void ensure_scratch(Netlist &nl, std::size_t n) {
-  ensure_workspace(nl, n);
-}
+inline void ensure_scratch(Netlist &nl, std::size_t n) { ensure_workspace(nl, n); }
 
 /**
  * @brief The one mutation mark: every incremental edge/table event funnels
@@ -157,9 +153,7 @@ inline void ensure_scratch(Netlist &nl, std::size_t n) {
  *
  * @param[out] nl Netlist whose topology is now stale.
  */
-inline void note_edge_event(Netlist &nl) noexcept {
-  nl.dirty = true;
-}
+inline void note_edge_event(Netlist &nl) noexcept { nl.dirty = true; }
 
 /**
  * @brief Clear every derived store to its sized-empty state without

@@ -65,7 +65,8 @@ namespace wengine::cli {
     }
     for (char c : num) {
       if (c < '0' || c > '9') {
-        return core::Result<std::uint64_t>::failure("bare form is integer picoseconds; use a suffix for other spellings");
+        return core::Result<std::uint64_t>::failure(
+            "bare form is integer picoseconds; use a suffix for other spellings");
       }
     }
     std::uint64_t v = 0;
@@ -146,11 +147,26 @@ namespace wengine::cli {
     return core::Result<std::uint64_t>::failure("value exceeds the 64-bit picosecond field");
   }
   constexpr std::uint64_t kU64Max = 0xFFFFFFFFFFFFFFFFULL;
-  constexpr std::uint64_t kPow10[] = {
-      1ULL, 10ULL, 100ULL, 1000ULL, 10000ULL, 100000ULL, 1000000ULL, 10000000ULL, 100000000ULL,
-      1000000000ULL, 10000000000ULL, 100000000000ULL, 1000000000000ULL, 10000000000000ULL,
-      100000000000000ULL, 1000000000000000ULL, 10000000000000000ULL, 100000000000000000ULL,
-      1000000000000000000ULL, 10000000000000000000ULL};
+  constexpr std::uint64_t kPow10[] = {1ULL,
+                                      10ULL,
+                                      100ULL,
+                                      1000ULL,
+                                      10000ULL,
+                                      100000ULL,
+                                      1000000ULL,
+                                      10000000ULL,
+                                      100000000ULL,
+                                      1000000000ULL,
+                                      10000000000ULL,
+                                      100000000000ULL,
+                                      1000000000000ULL,
+                                      10000000000000ULL,
+                                      100000000000000ULL,
+                                      1000000000000000ULL,
+                                      10000000000000000ULL,
+                                      100000000000000000ULL,
+                                      1000000000000000000ULL,
+                                      10000000000000000000ULL};
   const int frac_digits = static_cast<int>(frac_part.size());
   // A stripped nonzero fraction against a remaining denominator of 10^d
   // with d >= 3 can never clear it: 5^d must divide the fraction (the

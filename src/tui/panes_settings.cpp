@@ -34,10 +34,22 @@ struct Rgb {
 
 [[nodiscard]] Rgb xterm_rgb(int color) noexcept {
   constexpr std::array<Rgb, 16> kAnsi{{
-      {0, 0, 0}, {205, 0, 0}, {0, 205, 0}, {205, 205, 0},
-      {0, 0, 238}, {205, 0, 205}, {0, 205, 205}, {229, 229, 229},
-      {127, 127, 127}, {255, 0, 0}, {0, 255, 0}, {255, 255, 0},
-      {92, 92, 255}, {255, 0, 255}, {0, 255, 255}, {255, 255, 255},
+      {0, 0, 0},
+      {205, 0, 0},
+      {0, 205, 0},
+      {205, 205, 0},
+      {0, 0, 238},
+      {205, 0, 205},
+      {0, 205, 205},
+      {229, 229, 229},
+      {127, 127, 127},
+      {255, 0, 0},
+      {0, 255, 0},
+      {255, 255, 0},
+      {92, 92, 255},
+      {255, 0, 255},
+      {0, 255, 255},
+      {255, 255, 255},
   }};
   if (color < 16) {
     return kAnsi[static_cast<std::size_t>(color)];
@@ -45,8 +57,7 @@ struct Rgb {
   if (color < 232) {
     constexpr std::array<int, 6> kLevels{0, 95, 135, 175, 215, 255};
     const int index = color - 16;
-    return {kLevels[static_cast<std::size_t>(index / 36)],
-            kLevels[static_cast<std::size_t>((index / 6) % 6)],
+    return {kLevels[static_cast<std::size_t>(index / 36)], kLevels[static_cast<std::size_t>((index / 6) % 6)],
             kLevels[static_cast<std::size_t>(index % 6)]};
   }
   const int gray = 8 + (color - 232) * 10;
@@ -75,7 +86,7 @@ struct Rgb {
   return static_cast<short>(best);
 }
 
-}  // namespace
+} // namespace
 
 void install_theme(const themes::Theme &theme, bool default_colors) {
   const auto init = [default_colors](short pair, themes::PairStyle style) {
@@ -102,9 +113,7 @@ void install_theme(const themes::Theme &theme, bool default_colors) {
     // reverse-video blocks in the draw layer.
     init(views::kDialogPair, theme.title);
     init(views::kDialogSelPair, {theme.title.background, theme.title.foreground});
-    const auto shadow = [](short pair) {
-      (void)init_pair(pair, COLOR_BLACK, COLOR_BLACK);
-    };
+    const auto shadow = [](short pair) { (void)init_pair(pair, COLOR_BLACK, COLOR_BLACK); };
     shadow(views::kDialogShadowPair);
   }
   (void)bkgd(COLOR_PAIR(7));
@@ -120,14 +129,16 @@ void draw_settings_pane(State &s) {
 
   const int page = s.out_rows > 4 ? s.out_rows - 4 : 0;
   const std::size_t first = page > 0 && s.settings_selection >= static_cast<std::size_t>(page)
-                                ? s.settings_selection - static_cast<std::size_t>(page) + 1 : 0;
+                                ? s.settings_selection - static_cast<std::size_t>(page) + 1
+                                : 0;
   for (int i = 0; i < page; ++i) {
     const std::size_t index = first + static_cast<std::size_t>(i);
     if (index >= themes::kThemes.size()) {
       break;
     }
     const themes::Theme &theme = themes::kThemes[index];
-    const std::string row = std::string(index == s.theme_index ? "  [*] " : "  [ ] ") + std::string(theme.label) + " - " + std::string(theme.description);
+    const std::string row = std::string(index == s.theme_index ? "  [*] " : "  [ ] ") + std::string(theme.label) +
+                            " - " + std::string(theme.description);
     if (index == s.settings_selection) {
       (void)attron(A_REVERSE);
     }
@@ -147,8 +158,6 @@ void settings_key(State &s, int ch) {
     }
     s.overlay = s.settings_return_overlay;
     s.status_msg = "theme preview cancelled";
-  } else if (ch == KEY_F(9)) {
-    commit_theme(s);
   } else if (ch == KEY_UP || ch == KEY_DOWN) {
     if (ch == KEY_UP && s.settings_selection > 0) {
       --s.settings_selection;
@@ -159,9 +168,9 @@ void settings_key(State &s, int ch) {
     if (s.use_color) {
       install_theme(themes::kThemes[s.theme_index], s.default_colors);
     }
-  } else if (ch == '\n' || ch == '\r' || ch == KEY_ENTER) {
+  } else if (ch == KEY_F(9) || ch == '\n' || ch == '\r' || ch == KEY_ENTER) {
     commit_theme(s);
   }
 }
 
-}  // namespace wengine::tui
+} // namespace wengine::tui

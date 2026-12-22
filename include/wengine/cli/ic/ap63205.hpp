@@ -36,8 +36,7 @@ struct Ap63205Spec {
   /**
    * @brief One-line summary for the `ic` chip list.
    */
-  static constexpr std::string_view kDescription =
-      "AP63205WU-7 buck design (inductor, COUT, UVLO, EN delay, thermal)";
+  static constexpr std::string_view kDescription = "AP63205WU-7 buck design (inductor, COUT, UVLO, EN delay, thermal)";
   /**
    * @brief Full usage text (printed with usage errors and chip `--help`).
    */

@@ -25,7 +25,8 @@ int LogicUnshareSpec::run(ArgCursor &args, std::ostream &out) {
   }
   Netlist &nl = workspace();
   wengine::logic::PinRef pin{};
-  if (!support::parse_input_pin(nl, pos[0], pin, out, kUsage, "unshare needs an input pin TO.i (outputs carry no mark)")) {
+  if (!support::parse_input_pin(nl, pos[0], pin, out, kUsage,
+                                "unshare needs an input pin TO.i (outputs carry no mark)")) {
     return core::kExitUsage;
   }
   const unsigned attached = wengine::logic::shared_attachment_count(nl, pin.slot, pin.input);
@@ -38,12 +39,13 @@ int LogicUnshareSpec::run(ArgCursor &args, std::ostream &out) {
   if (!st.ok()) {
     return cli::usage_error(out, "input is not shared", kUsage);
   }
-  out << "unshared " << support::pin_text(nl, pin.slot, false, pin.input) << " (" << attached
-      << " driver" << (attached == 1 ? "" : "s") << " attached)\n";
+  out << "unshared " << support::pin_text(nl, pin.slot, false, pin.input) << " (" << attached << " driver"
+      << (attached == 1 ? "" : "s") << " attached)\n";
   return core::kExitOk;
 }
 
-void LogicUnshareSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicUnshareSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                                std::vector<std::string> &out) {
   constexpr std::string_view kOpts[] = {"--help", "-h"};
   if (support::complete_opts(partial, kOpts, out)) {
     return;

@@ -11,12 +11,10 @@
 
 namespace wengine::logic::gpu_backend {
 
-bool available() noexcept {
-  return false;
-}
+bool available() noexcept { return false; }
 
 core::Status run_bulk(Netlist & /*nl*/, std::uint64_t /*word_first*/, std::uint64_t /*word_count*/,
-                       std::span<std::uint64_t> /*block_outputs*/) {
+                      std::span<std::uint64_t> /*block_outputs*/) {
   // Unreachable through the dispatcher (it checks available() first);
   // a loud standing failure, never partial words, for direct callers.
   return core::Status::failure(core::StatusCode::kInternal);

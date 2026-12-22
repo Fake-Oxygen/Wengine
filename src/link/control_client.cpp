@@ -38,7 +38,7 @@ bool wait_connected(int fd, int timeout_ms) noexcept {
   FD_SET(fd, &wfds);
   timeval tv{};
   tv.tv_sec = timeout_ms / 1000;
-  tv.tv_usec = (timeout_ms % 1000) * 1000;
+  tv.tv_usec = static_cast<suseconds_t>(timeout_ms % 1000) * 1000;
   const int rc = ::select(fd + 1, nullptr, &wfds, nullptr, &tv);
   if (rc == 0) {
     errno = ETIMEDOUT;
@@ -68,8 +68,7 @@ int open_client(const HostPort &hp, int timeout_ms, int &err_out) noexcept {
   hints.ai_family = AF_UNSPEC;
   hints.ai_socktype = SOCK_STREAM;
   addrinfo *list = nullptr;
-  if (::getaddrinfo(hp.host.c_str(), port.c_str(), &hints, &list) != 0 ||
-      list == nullptr) {
+  if (::getaddrinfo(hp.host.c_str(), port.c_str(), &hints, &list) != 0 || list == nullptr) {
     err_out = 0;
     return -1;
   }
@@ -125,15 +124,14 @@ int open_client(const HostPort &hp, int timeout_ms, int &err_out) noexcept {
 bool set_recv_timeout(int fd, int timeout_ms) noexcept {
   timeval tv{};
   tv.tv_sec = timeout_ms / 1000;
-  tv.tv_usec = (timeout_ms % 1000) * 1000;
+  tv.tv_usec = static_cast<suseconds_t>(timeout_ms % 1000) * 1000;
   return ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) == 0;
 }
 
 } // namespace
 
 ControlClient::ControlClient(std::string_view endpoint, int timeout_ms)
-    : endpoint_(endpoint.data(), endpoint.size()),
-      timeout_ms_(timeout_ms < 0 ? 0 : timeout_ms) {
+    : endpoint_(endpoint.data(), endpoint.size()), timeout_ms_(timeout_ms < 0 ? 0 : timeout_ms) {
   const auto ep = parse_endpoint(endpoint);
   if (!ep.ok()) {
     status_ = {core::StatusCode::kInvalidArgument};
@@ -158,9 +156,8 @@ ControlClient::ControlClient(std::string_view endpoint, int timeout_ms)
 ControlClient::~ControlClient() { cleanup(); }
 
 ControlClient::ControlClient(ControlClient &&other) noexcept
-    : endpoint_(std::move(other.endpoint_)), timeout_ms_(other.timeout_ms_),
-      fd_(other.fd_), inbuf_(std::move(other.inbuf_)), status_(other.status_),
-      last_errno_(other.last_errno_) {
+    : endpoint_(std::move(other.endpoint_)), timeout_ms_(other.timeout_ms_), fd_(other.fd_),
+      inbuf_(std::move(other.inbuf_)), status_(other.status_), last_errno_(other.last_errno_) {
   other.fd_ = -1;
   other.status_ = {core::StatusCode::kInternal};
   other.last_errno_ = 0;
@@ -211,8 +208,7 @@ bool ControlClient::send_line(std::string_view line) noexcept {
   wire.push_back('\n');
   std::size_t sent = 0;
   while (sent < wire.size()) {
-    const ssize_t n =
-        ::send(fd_, wire.data() + sent, wire.size() - sent, MSG_NOSIGNAL);
+    const ssize_t n = ::send(fd_, wire.data() + sent, wire.size() - sent, MSG_NOSIGNAL);
     if (n < 0) {
       const int err = errno;
       if (err == EINTR) {

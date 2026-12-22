@@ -264,10 +264,9 @@ inline void ensure_timing_scratch(TimingScratch &scratch, std::size_t n) {
  * @param[in] blk Current dangling-net values (leaders authoritative).
  * @param[out] out Resolved four-state input value.
  */
-inline void timing_resolve_input(const Netlist &nl, Slot slot, std::uint8_t input, const LogicValue *cur, const LogicValue *blk, LogicValue &out) noexcept {
-  auto gate_read = [](LogicValue v) noexcept {
-    return (v == LogicValue::kHighZ) ? LogicValue::kUnknown : v;
-  };
+inline void timing_resolve_input(const Netlist &nl, Slot slot, std::uint8_t input, const LogicValue *cur,
+                                 const LogicValue *blk, LogicValue &out) noexcept {
+  auto gate_read = [](LogicValue v) noexcept { return (v == LogicValue::kHighZ) ? LogicValue::kUnknown : v; };
   if (slot >= slot_count(nl) || input >= kMaxInputs) {
     out = LogicValue::kUnknown;
     return;
@@ -349,7 +348,8 @@ inline void timing_resolve_input(const Netlist &nl, Slot slot, std::uint8_t inpu
  *
  * (No noexcept: pool workspace and scratch growth may allocate.)
  */
-[[nodiscard]] inline core::Status timing_settle_initial(Netlist &nl, std::span<const LogicValue> block_inputs, TimingScratch &scratch, EdgeFilter filter) {
+[[nodiscard]] inline core::Status timing_settle_initial(Netlist &nl, std::span<const LogicValue> block_inputs,
+                                                        TimingScratch &scratch, EdgeFilter filter) {
   core::Status st = topo::compile(nl, filter);
   if (!st.ok()) {
     return st;
@@ -390,7 +390,8 @@ namespace timing_detail {
  * (research D4): the second insert is silent. Insert beyond the
  * budget refuses loudly (research D9).
  */
-[[nodiscard]] inline core::Status schedule_at(TimingScratch &scratch, std::uint64_t t, Slot slot, bool force, LogicValue val) noexcept {
+[[nodiscard]] inline core::Status schedule_at(TimingScratch &scratch, std::uint64_t t, Slot slot, bool force,
+                                              LogicValue val) noexcept {
   for (std::size_t i = 0; i < scratch.n_pending; ++i) {
     if (scratch.pending_t[i] == t && scratch.pending_s[i] == slot) {
       return core::Status::success();
@@ -421,7 +422,8 @@ namespace timing_detail {
 /**
  * @brief Record one consumer's recompute after its driver's change.
  */
-[[nodiscard]] inline core::Status schedule_consumers(const Netlist &nl, TimingScratch &scratch, const Slot *head, std::size_t key, std::uint64_t now) noexcept {
+[[nodiscard]] inline core::Status schedule_consumers(const Netlist &nl, TimingScratch &scratch, const Slot *head,
+                                                     std::size_t key, std::uint64_t now) noexcept {
   for (Slot e = head[key]; e != kNoDriver; e = scratch.sink_next[e]) {
     const Slot c = scratch.sink_slot[e];
     const std::uint64_t delay = timing_gate_delay(nl, c);
@@ -579,7 +581,9 @@ inline void timing_build_sink_maps(const Netlist &nl, TimingScratch &scratch) {
  *
  * (No noexcept: scratch growth may allocate.)
  */
-[[nodiscard]] inline core::Status run_timing_window_inner(const Netlist &nl, std::span<const TimingSeed> seeds, TimingTrace &trace, TimingScratch &scratch, bool recompute_latches) {
+[[nodiscard]] inline core::Status run_timing_window_inner(const Netlist &nl, std::span<const TimingSeed> seeds,
+                                                          TimingTrace &trace, TimingScratch &scratch,
+                                                          bool recompute_latches) {
   const std::size_t n = slot_count(nl);
   ensure_timing_scratch(scratch, n);
   trace.n_events = 0;
@@ -650,7 +654,8 @@ inline void timing_build_sink_maps(const Netlist &nl, TimingScratch &scratch) {
   while (scratch.n_pending > 0) {
     std::size_t best = 0;
     for (std::size_t i = 1; i < scratch.n_pending; ++i) {
-      if (scratch.pending_t[i] < scratch.pending_t[best] || (scratch.pending_t[i] == scratch.pending_t[best] && scratch.pending_s[i] < scratch.pending_s[best])) {
+      if (scratch.pending_t[i] < scratch.pending_t[best] ||
+          (scratch.pending_t[i] == scratch.pending_t[best] && scratch.pending_s[i] < scratch.pending_s[best])) {
         best = i;
       }
     }
@@ -763,7 +768,9 @@ inline void timing_build_sink_maps(const Netlist &nl, TimingScratch &scratch) {
  *
  * (No noexcept: sink-map and scratch growth may allocate.)
  */
-[[nodiscard]] inline core::Status run_timing_window(const Netlist &nl, std::span<const TimingSeed> seeds, TimingTrace &trace, TimingScratch &scratch, bool recompute_latches) {
+[[nodiscard]] inline core::Status run_timing_window(const Netlist &nl, std::span<const TimingSeed> seeds,
+                                                    TimingTrace &trace, TimingScratch &scratch,
+                                                    bool recompute_latches) {
   timing_build_sink_maps(nl, scratch);
   const core::Status st = run_timing_window_inner(nl, seeds, trace, scratch, recompute_latches);
   if (!st.ok()) {

@@ -49,13 +49,10 @@ public:
   /** @brief Registry key: the solver named by `sim run --solver`. */
   static constexpr std::string_view kName = "projectile";
   /** @brief One-line listing text shown by the CLI and GUI. */
-  static constexpr std::string_view kDescription =
-      "Point particles under constant gravity (semi-implicit Euler)";
+  static constexpr std::string_view kDescription = "Point particles under constant gravity (semi-implicit Euler)";
 
   /** @brief Registry factory. @return A default-configured (9.81 m/s^2) instance. */
-  static std::unique_ptr<core::ISolver> create() {
-    return std::make_unique<ProjectileSolver>();
-  }
+  static std::unique_ptr<core::ISolver> create() { return std::make_unique<ProjectileSolver>(); }
 
   /**
    * @brief Construct with a gravity setting, in m/s^2.

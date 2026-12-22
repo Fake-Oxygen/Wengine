@@ -26,8 +26,8 @@ int LogicUnwireSpec::run(ArgCursor &args, std::ostream &out) {
   if (!first) {
     return cli::usage_error(out, "unwire needs TO.i (e.g. unwire NOT1.1, unwire AND1.Y NOT1.1)", kUsage);
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   Netlist &nl = workspace();
   // Two-argument form: unwire FROM.out TO.in releases exactly that edge
@@ -40,7 +40,8 @@ int LogicUnwireSpec::run(ArgCursor &args, std::ostream &out) {
     }
     const auto to = wengine::logic::parse_pin(nl, *second);
     if (!to.ok() || to.value.is_output) {
-      return cli::usage_error(out, std::string("bad destination pin '") + std::string(*second) + "' (want NAME.in)", kUsage);
+      return cli::usage_error(out, std::string("bad destination pin '") + std::string(*second) + "' (want NAME.in)",
+                              kUsage);
     }
     const core::Status st = wengine::logic::unwire_driver(nl, from.value.slot, to.value.slot, to.value.input);
     if (!st.ok()) {
@@ -65,7 +66,8 @@ int LogicUnwireSpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicUnwireSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicUnwireSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                               std::vector<std::string> &out) {
   if (!partial.empty() && partial.front() == '-') {
     constexpr std::string_view kOpts[] = {"--help", "-h"};
     support::push_matches(partial, kOpts, out);
@@ -88,8 +90,8 @@ void LogicUnwireSpec::complete(std::span<const std::string_view> prior_args, std
     }
   }
   if (n_pins == 0) {
-    support::collect_pins(nl, true, false, partial, out);  // sources: outputs
-    support::collect_pins(nl, false, true, partial, out);   // ...or the destination
+    support::collect_pins(nl, true, false, partial, out); // sources: outputs
+    support::collect_pins(nl, false, true, partial, out); // ...or the destination
   } else if (n_pins == 1 && first_is_source) {
     support::collect_pins(nl, false, true, partial, out); // destinations: inputs
   }

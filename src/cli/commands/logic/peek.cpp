@@ -22,7 +22,8 @@ namespace {
 void print_flop(std::ostream &out, const Netlist &nl, wengine::logic::SeqState &st, wengine::logic::Slot slot) {
   const wengine::logic::LogicValue q = st.q[slot];
   const char qb = support::bit_of(q);
-  const char nb = support::bit_of(q == wengine::logic::LogicValue::kHigh ? wengine::logic::LogicValue::kLow : wengine::logic::LogicValue::kHigh);
+  const char nb = support::bit_of(q == wengine::logic::LogicValue::kHigh ? wengine::logic::LogicValue::kLow
+                                                                         : wengine::logic::LogicValue::kHigh);
   out << support::pin_text(nl, slot, true, 0) << '=' << qb << " NQ=" << nb << " (serial " << st.serial[slot] << ")\n";
 }
 
@@ -34,8 +35,8 @@ int LogicPeekSpec::run(ArgCursor &args, std::ostream &out) {
     return core::kExitOk;
   }
   std::optional<std::string_view> gate_text = args.next_positional();
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   Netlist &nl = workspace();
   wengine::logic::SeqState &st = support::seq_state();
@@ -60,14 +61,16 @@ int LogicPeekSpec::run(ArgCursor &args, std::ostream &out) {
     return cli::usage_error(out, std::string("peek: unknown gate '") + std::string(*gate_text) + "'", kUsage);
   }
   if (!wengine::logic::is_sequential_kind(nl.slots[gate.value].kind)) {
-    return cli::usage_error(out, std::string("peek: '") + std::string(*gate_text) + "' is not a sequential gate", kUsage);
+    return cli::usage_error(out, std::string("peek: '") + std::string(*gate_text) + "' is not a sequential gate",
+                            kUsage);
   }
   print_flop(out, nl, st, gate.value);
   out << "flops: 1\n";
   return core::kExitOk;
 }
 
-void LogicPeekSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicPeekSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                             std::vector<std::string> &out) {
   if (!prior_args.empty()) {
     return; // single optional positional
   }

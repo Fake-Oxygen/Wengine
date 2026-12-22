@@ -32,9 +32,7 @@ namespace {
 constexpr LogicValue kL = LogicValue::kLow;
 constexpr LogicValue kH = LogicValue::kHigh;
 
-bool contains(const std::string &hay, const std::string &needle) {
-  return hay.find(needle) != std::string::npos;
-}
+bool contains(const std::string &hay, const std::string &needle) { return hay.find(needle) != std::string::npos; }
 
 // Extended structural equality: the T005 state (polarity, NQ fanout,
 // NQ ignore, full 18-wide counters) must round-trip exactly.
@@ -61,10 +59,9 @@ bool netlists_equal_full(const Netlist &a, const Netlist &b) {
   for (logic::Slot s = 0; s < a.slots.size(); ++s) {
     const logic::Gate &x = a.slots[s];
     const logic::Gate &y = b.slots[s];
-    if (x.live != y.live || x.kind != y.kind || x.counter != y.counter ||
-        x.input_count != y.input_count || x.ignored_mask != y.ignored_mask ||
-        x.ignore_output != y.ignore_output || x.ignore_nq_output != y.ignore_nq_output ||
-        x.output_fanout != y.output_fanout || x.nq_fanout != y.nq_fanout ||
+    if (x.live != y.live || x.kind != y.kind || x.counter != y.counter || x.input_count != y.input_count ||
+        x.ignored_mask != y.ignored_mask || x.ignore_output != y.ignore_output ||
+        x.ignore_nq_output != y.ignore_nq_output || x.output_fanout != y.output_fanout || x.nq_fanout != y.nq_fanout ||
         x.propagation_delay_ps != y.propagation_delay_ps) {
       return false;
     }
@@ -192,8 +189,8 @@ void test_nq_sink_word() {
   assert(logic::ignore_pin(nl, logic::parse_pin(nl, "DFF1.CLK").value).ok());
   assert(logic::wire_text(nl, "DFF1.Q", "NOT1.1").ok());
   assert(logic::wire_text(nl, "DFF1.NQ", "NOT2.1").ok());
-  assert(logic::block_input_count(nl) == 1);   // DFF1.D
-  assert(logic::block_output_count(nl) == 2);  // NOT1.Y, NOT2.Y
+  assert(logic::block_input_count(nl) == 1);  // DFF1.D
+  assert(logic::block_output_count(nl) == 2); // NOT1.Y, NOT2.Y
   std::vector<std::uint64_t> scratch(logic::slot_count(nl), 0);
   std::uint64_t words[2] = {};
   assert(logic::eval_block_word(nl, 0, std::span<std::uint64_t>(scratch.data(), scratch.size()),
@@ -218,8 +215,8 @@ void test_yaml_nq_round_trip() {
   assert(logic::wire_text(nl, "DFF1.Q", "NOT1.1").ok());
   assert(logic::wire_text(nl, "DFF1.NQ", "AND1.1").ok());
   assert(logic::ignore_pin(nl, logic::parse_pin(nl, "DFF1.NQ").value).ok());
-  assert(logic::block_input_count(nl) == 2);   // BUF1.1, AND1.2
-  assert(logic::block_output_count(nl) == 2);  // NOT1.Y, AND1.Y
+  assert(logic::block_input_count(nl) == 2);  // BUF1.1, AND1.2
+  assert(logic::block_output_count(nl) == 2); // NOT1.Y, AND1.Y
   std::string text;
   const std::vector<LogicValue> inits(logic::slot_count(nl), kL);
   logic::yaml::save_text(nl, inits, text);

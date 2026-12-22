@@ -93,8 +93,7 @@ struct Stats {
  * @return kOk when the pacing is realizable; kInvalidArgument when the
  *         period is invalid or chunk_steps is zero.
  */
-[[nodiscard]] inline core::Status validate(double rate_hz,
-                                           std::uint64_t chunk_steps) noexcept {
+[[nodiscard]] inline core::Status validate(double rate_hz, std::uint64_t chunk_steps) noexcept {
   if (period_ns(rate_hz) <= 0 || chunk_steps < 1) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
@@ -165,9 +164,8 @@ struct SteadyClock {
  *         Status unchanged when a step fails.
  */
 template <typename Clock, typename StopFn, typename IdleFn, typename StepFn>
-core::Status run_paced(ConfiguredRun &run, std::uint64_t total_steps, double rate_hz,
-                       std::uint64_t chunk_steps, typename Clock::time_point epoch,
-                       StopFn &&stop_requested, IdleFn &&idle, Stats &stats,
+core::Status run_paced(ConfiguredRun &run, std::uint64_t total_steps, double rate_hz, std::uint64_t chunk_steps,
+                       typename Clock::time_point epoch, StopFn &&stop_requested, IdleFn &&idle, Stats &stats,
                        StepFn &&before_chunk) {
   stats = Stats{};
   if (!validate(rate_hz, chunk_steps).ok()) {
@@ -215,8 +213,7 @@ core::Status run_paced(ConfiguredRun &run, std::uint64_t total_steps, double rat
       if (now >= deadline) {
         if (now > deadline) {
           stats.late_steps += n;
-          const double late_s =
-              std::chrono::duration<double>(now - deadline).count();
+          const double late_s = std::chrono::duration<double>(now - deadline).count();
           if (late_s > stats.max_late_s) {
             stats.max_late_s = late_s;
           }
@@ -263,13 +260,12 @@ core::Status run_paced(ConfiguredRun &run, std::uint64_t total_steps, double rat
  *         the solver Status unchanged on step failure.
  */
 template <typename Clock, typename StopFn, typename IdleFn>
-core::Status run_paced(ConfiguredRun &run, std::uint64_t total_steps, double rate_hz,
-                       std::uint64_t chunk_steps, typename Clock::time_point epoch,
-                       StopFn &&stop_requested, IdleFn &&idle, Stats &stats) {
+core::Status run_paced(ConfiguredRun &run, std::uint64_t total_steps, double rate_hz, std::uint64_t chunk_steps,
+                       typename Clock::time_point epoch, StopFn &&stop_requested, IdleFn &&idle, Stats &stats) {
   auto noop = [](std::uint64_t) {};
-  return run_paced<Clock, StopFn, IdleFn, decltype(noop)>(
-      run, total_steps, rate_hz, chunk_steps, epoch, std::forward<StopFn>(stop_requested),
-      std::forward<IdleFn>(idle), stats, std::move(noop));
+  return run_paced<Clock, StopFn, IdleFn, decltype(noop)>(run, total_steps, rate_hz, chunk_steps, epoch,
+                                                          std::forward<StopFn>(stop_requested),
+                                                          std::forward<IdleFn>(idle), stats, std::move(noop));
 }
 
 } // namespace wengine::solvers::paced

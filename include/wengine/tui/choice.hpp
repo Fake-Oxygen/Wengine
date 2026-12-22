@@ -70,8 +70,8 @@ struct ChoiceDialog {
  *       option, else the first option.
  */
 [[nodiscard]] inline bool open_choice(ChoiceDialog &dialog, std::string_view title,
-                                      const std::vector<std::string> &options,
-                                      std::size_t field, std::string_view current) {
+                                      const std::vector<std::string> &options, std::size_t field,
+                                      std::string_view current) {
   if (options.empty()) {
     dialog.open = false;
     return false;

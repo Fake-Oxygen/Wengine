@@ -22,10 +22,8 @@ using namespace wengine;
 
 namespace {
 
-world::Snapshot make_snapshot(std::uint64_t step, double time,
-                              const std::vector<std::uint64_t> &serials,
-                              const std::vector<std::uint8_t> &quantities,
-                              const std::vector<double> &values) {
+world::Snapshot make_snapshot(std::uint64_t step, double time, const std::vector<std::uint64_t> &serials,
+                              const std::vector<std::uint8_t> &quantities, const std::vector<double> &values) {
   world::Snapshot s;
   s.step_index = step;
   s.sim_time = time;
@@ -41,29 +39,29 @@ world::Snapshot make_snapshot(std::uint64_t step, double time,
 // (step 43, time 0.75, [3.5, 0.5])].
 // Total: 68 header + 2x12 schema + 2x(16+16) values = 156 bytes.
 constexpr std::array<unsigned char, 156> kGolden{{
-    0x57, 0x4C, 0x56, 0x32, // magic "WLV2"
-    0x03, 0x00, 0x00, 0x00, // schema 3
-    0x02, // kind = sample block
-    0x00, 0x00, 0x00, // reserved
+    0x57, 0x4C, 0x56, 0x32,                         // magic "WLV2"
+    0x03, 0x00, 0x00, 0x00,                         // schema 3
+    0x02,                                           // kind = sample block
+    0x00, 0x00, 0x00,                               // reserved
     0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, // run_id
     0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // block_seq 7
-    0x73, 0x69, 0x67, 0x6E, 0x61, 0x6C, 0x00, // "signal\0"
+    0x73, 0x69, 0x67, 0x6E, 0x61, 0x6C, 0x00,       // "signal\0"
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // pad
-    0x02, 0x00, 0x00, 0x00, // channel_count 2
-    0x02, 0x00, 0x00, 0x00, // sample_count 2
-    0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // serial 9
-    0x00, 0x00, 0x00, 0x00, // qty 0 + reserved
-    0x0A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // serial 10
-    0x01, 0x00, 0x00, 0x00, // qty 1 + reserved
-    0x2A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // step 42
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xE0, 0x3F, // time 0.5
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x40, // 2.5
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF4, 0xBF, // -1.25
-    0x2B, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // step 43
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xE8, 0x3F, // time 0.75
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x40, // 3.5
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xE0, 0x3F, // 0.5
+    0x02, 0x00, 0x00, 0x00,                                                 // channel_count 2
+    0x02, 0x00, 0x00, 0x00,                                                 // sample_count 2
+    0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,                         // serial 9
+    0x00, 0x00, 0x00, 0x00,                                                 // qty 0 + reserved
+    0x0A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,                         // serial 10
+    0x01, 0x00, 0x00, 0x00,                                                 // qty 1 + reserved
+    0x2A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,                         // step 42
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xE0, 0x3F,                         // time 0.5
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x40,                         // 2.5
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF4, 0xBF,                         // -1.25
+    0x2B, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,                         // step 43
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xE8, 0x3F,                         // time 0.75
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x40,                         // 3.5
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xE0, 0x3F,                         // 0.5
 }};
 
 link::sample::SampleBlock golden_block() {
@@ -79,9 +77,8 @@ link::sample::SampleBlock golden_block() {
 void test_golden_fixture() {
   std::array<unsigned char, 256> buf{};
   std::size_t len = 0;
-  assert(link::sample::encode_block(golden_block(), "signal", 0x0102030405060708ULL, 7,
-                                    buf.data(), buf.size(), len)
-             .ok());
+  assert(
+      link::sample::encode_block(golden_block(), "signal", 0x0102030405060708ULL, 7, buf.data(), buf.size(), len).ok());
   assert(len == kGolden.size());
   assert(link::sample::encoded_size(golden_block()) == kGolden.size());
   for (std::size_t i = 0; i < len; ++i) {
@@ -91,9 +88,7 @@ void test_golden_fixture() {
   std::uint64_t run_id = 0;
   std::uint64_t seq = 0;
   link::compact::RecordKind kind{};
-  assert(link::sample::decode_block(kGolden.data(), kGolden.size(), "signal", out,
-                                    run_id, seq, kind)
-             .ok());
+  assert(link::sample::decode_block(kGolden.data(), kGolden.size(), "signal", out, run_id, seq, kind).ok());
   assert(out == golden_block());
   assert(run_id == 0x0102030405060708ULL);
   assert(seq == 7);
@@ -104,8 +99,7 @@ void test_empty_selection_ticks() {
   // Zero channels still records every tick (step/time preserved, no values).
   link::sample::SampleBlockBuilder builder;
   for (std::uint64_t step = 0; step < 5; ++step) {
-    const world::Snapshot s = make_snapshot(step, 0.25 * static_cast<double>(step),
-                                            {}, {}, {});
+    const world::Snapshot s = make_snapshot(step, 0.25 * static_cast<double>(step), {}, {}, {});
     link::sample::SampleBlock sealed;
     bool has_sealed = true;
     assert(builder.push(s, sealed, has_sealed).ok());
@@ -120,19 +114,15 @@ void test_empty_selection_ticks() {
   assert(block.channel_count() == 0);
   assert(block.sample_count() == 5);
   assert(block.values.empty());
-  assert(link::sample::encoded_size(block) ==
-         link::sample::kBlockHeaderSize + 5 * link::sample::kSampleOverhead);
+  assert(link::sample::encoded_size(block) == link::sample::kBlockHeaderSize + 5 * link::sample::kSampleOverhead);
   std::array<unsigned char, 1024> buf{};
   std::size_t len = 0;
-  assert(link::sample::encode_block(block, "signal", 1, 2, buf.data(), buf.size(), len)
-             .ok());
+  assert(link::sample::encode_block(block, "signal", 1, 2, buf.data(), buf.size(), len).ok());
   link::sample::SampleBlock out;
   std::uint64_t run_id = 0;
   std::uint64_t seq = 0;
   link::compact::RecordKind kind{};
-  assert(
-      link::sample::decode_block(buf.data(), len, "signal", out, run_id, seq, kind)
-          .ok());
+  assert(link::sample::decode_block(buf.data(), len, "signal", out, run_id, seq, kind).ok());
   assert(out == block);
   assert(run_id == 1 && seq == 2);
   for (std::size_t k = 0; k < 5; ++k) {
@@ -198,8 +188,7 @@ void test_partial_blocks_and_count_seal() {
   std::vector<link::sample::SampleBlock> sealed;
   for (std::uint64_t step = 0; step < 7; ++step) {
     const double t = 0.01 * static_cast<double>(step);
-    const world::Snapshot s =
-        make_snapshot(step, t, serials, qty, {100.0 + static_cast<double>(step)});
+    const world::Snapshot s = make_snapshot(step, t, serials, qty, {100.0 + static_cast<double>(step)});
     link::sample::SampleBlock out;
     bool has = false;
     assert(builder.push(s, out, has).ok());
@@ -249,18 +238,15 @@ void test_flatten_batch_stream_equality() {
     if (step < 80) {
       const std::vector<std::uint64_t> serials{0, 1};
       const std::vector<std::uint8_t> qty{0, 1};
-      stream.push_back(make_snapshot(step, t, serials, qty,
-                                     {std::sin(t), std::cos(t)}));
+      stream.push_back(make_snapshot(step, t, serials, qty, {std::sin(t), std::cos(t)}));
     } else if (step < 140) {
       const std::vector<std::uint64_t> serials{0, 1, 2};
       const std::vector<std::uint8_t> qty{0, 1, 0};
-      stream.push_back(make_snapshot(step, t, serials, qty,
-                                     {std::sin(t), std::cos(t), std::sin(2.0 * t)}));
+      stream.push_back(make_snapshot(step, t, serials, qty, {std::sin(t), std::cos(t), std::sin(2.0 * t)}));
     } else {
       const std::vector<std::uint64_t> serials{1, 2};
       const std::vector<std::uint8_t> qty{1, 0};
-      stream.push_back(make_snapshot(step, t, serials, qty,
-                                     {std::cos(t), std::sin(2.0 * t)}));
+      stream.push_back(make_snapshot(step, t, serials, qty, {std::cos(t), std::sin(2.0 * t)}));
     }
   }
   std::vector<link::sample::SampleBlock> blocks;
@@ -287,15 +273,12 @@ void test_flatten_batch_stream_equality() {
   for (const auto &b : blocks) {
     std::vector<unsigned char> buf(link::sample::kBlockMaxBytes);
     std::size_t len = 0;
-    assert(link::sample::encode_block(b, "signal", 99, seq, buf.data(), buf.size(), len)
-               .ok());
+    assert(link::sample::encode_block(b, "signal", 99, seq, buf.data(), buf.size(), len).ok());
     link::sample::SampleBlock out;
     std::uint64_t run_id = 0;
     std::uint64_t out_seq = 0;
     link::compact::RecordKind kind{};
-    assert(link::sample::decode_block(buf.data(), len, "signal", out, run_id, out_seq,
-                                      kind)
-               .ok());
+    assert(link::sample::decode_block(buf.data(), len, "signal", out, run_id, out_seq, kind).ok());
     assert(out == b);
     assert(run_id == 99 && out_seq == seq);
     ++seq;
@@ -347,20 +330,16 @@ void test_above_linkframe_capacity() {
   assert(kSources > link::kMaxChannels);
   std::vector<unsigned char> buf(link::sample::kBlockMaxBytes);
   std::size_t len = 0;
-  assert(
-      link::sample::encode_block(block, "signal", 3, 4, buf.data(), buf.size(), len)
-          .ok());
+  assert(link::sample::encode_block(block, "signal", 3, 4, buf.data(), buf.size(), len).ok());
   assert(len == need);
   link::sample::SampleBlock out;
   std::uint64_t run_id = 0;
   std::uint64_t seq = 0;
   link::compact::RecordKind kind{};
-  assert(link::sample::decode_block(buf.data(), len, "signal", out, run_id, seq, kind)
-             .ok());
+  assert(link::sample::decode_block(buf.data(), len, "signal", out, run_id, seq, kind).ok());
   assert(out == block);
   // ByteDeco: schema once (12 B/source) + 16 B step/time + 8 B/value.
-  const std::size_t expect = link::sample::kBlockHeaderSize +
-                             kSources * link::sample::kChannelEntrySize +
+  const std::size_t expect = link::sample::kBlockHeaderSize + kSources * link::sample::kChannelEntrySize +
                              (link::sample::kSampleOverhead + kSources * 8);
   assert(len == expect);
 }
@@ -406,8 +385,7 @@ void test_over_bound() {
     link::sample::SampleBlock bad = golden_block();
     bad.quantities[0] = 99;
     assert(link::sample::encoded_size(bad) != 0); // size is structural
-    assert(!link::sample::encode_block(bad, "signal", 0, 0, buf.data(), buf.size(), len)
-                .ok());
+    assert(!link::sample::encode_block(bad, "signal", 0, 0, buf.data(), buf.size(), len).ok());
     assert(untouched());
   }
   // Tiny byte budget: first row fits nothing after sealing — loud OutOfRange.
@@ -426,19 +404,11 @@ void test_over_bound() {
   }
   // Encode capacity too small / null / bad domain: untouched output.
   {
-    assert(!link::sample::encode_block(golden_block(), "signal", 0, 0, buf.data(),
-                                       kGolden.size() - 1, len)
-                .ok());
+    assert(!link::sample::encode_block(golden_block(), "signal", 0, 0, buf.data(), kGolden.size() - 1, len).ok());
     assert(untouched());
-    assert(!link::sample::encode_block(golden_block(), "", 0, 0, buf.data(),
-                                       buf.size(), len)
-                .ok());
-    assert(!link::sample::encode_block(golden_block(), std::string(32, 'd'), 0, 0,
-                                       buf.data(), buf.size(), len)
-                .ok());
-    assert(!link::sample::encode_block(golden_block(), "signal", 0, 0, nullptr, 999,
-                                       len)
-                .ok());
+    assert(!link::sample::encode_block(golden_block(), "", 0, 0, buf.data(), buf.size(), len).ok());
+    assert(!link::sample::encode_block(golden_block(), std::string(32, 'd'), 0, 0, buf.data(), buf.size(), len).ok());
+    assert(!link::sample::encode_block(golden_block(), "signal", 0, 0, nullptr, 999, len).ok());
     assert(untouched());
   }
 }
@@ -450,16 +420,12 @@ void test_malformed() {
   sentinel.steps = {9};
   sentinel.times = {1.5};
   sentinel.values = {2.5};
-  auto refuses = [&](std::vector<unsigned char> bytes,
-                     std::string_view domain = "signal") {
+  auto refuses = [&](std::vector<unsigned char> bytes, std::string_view domain = "signal") {
     link::sample::SampleBlock out = sentinel;
     std::uint64_t run_id = 0xBEEF;
     std::uint64_t seq = 0xBEEF;
     link::compact::RecordKind kind{};
-    const bool ok =
-        link::sample::decode_block(bytes.data(), bytes.size(), domain, out, run_id,
-                                   seq, kind)
-            .ok();
+    const bool ok = link::sample::decode_block(bytes.data(), bytes.size(), domain, out, run_id, seq, kind).ok();
     assert(!ok);
     assert(out == sentinel);
     assert(run_id == 0xBEEF && seq == 0xBEEF);
@@ -539,23 +505,17 @@ void test_malformed() {
     f.channels.push_back({"sig.count", 1.0});
     std::array<unsigned char, 1024> fbuf{};
     std::size_t flen = 0;
-    assert(link::compact::encode_record(f, "signal", 5, 6, fbuf.data(), fbuf.size(),
-                                        flen)
-               .ok());
+    assert(link::compact::encode_record(f, "signal", 5, 6, fbuf.data(), fbuf.size(), flen).ok());
     link::sample::SampleBlock out = sentinel;
     std::uint64_t run_id = 0;
     std::uint64_t seq = 0;
     link::compact::RecordKind kind{};
-    assert(!link::sample::decode_block(fbuf.data(), flen, "signal", out, run_id, seq,
-                                       kind)
-                .ok());
+    assert(!link::sample::decode_block(fbuf.data(), flen, "signal", out, run_id, seq, kind).ok());
     assert(kind == link::compact::RecordKind::kFrame);
     assert(out == sentinel);
     link::Frame fout;
     link::compact::RecordKind fkind{};
-    assert(!link::compact::decode_record(good.data(), good.size(), "signal", fout,
-                                         run_id, seq, fkind)
-                .ok());
+    assert(!link::compact::decode_record(good.data(), good.size(), "signal", fout, run_id, seq, fkind).ok());
     assert(fkind == link::compact::RecordKind::kSampleBlock);
   }
   // Non-finite values are bit-exact carriers (incl. NaN payloads).
@@ -572,15 +532,12 @@ void test_malformed() {
     nan_block.values = {nan_value};
     std::array<unsigned char, 512> nbuf{};
     std::size_t nlen = 0;
-    assert(link::sample::encode_block(nan_block, "signal", 0, 0, nbuf.data(),
-                                      nbuf.size(), nlen)
-               .ok());
+    assert(link::sample::encode_block(nan_block, "signal", 0, 0, nbuf.data(), nbuf.size(), nlen).ok());
     link::sample::SampleBlock nout;
     std::uint64_t run_id = 0;
     std::uint64_t seq = 0;
     link::compact::RecordKind kind{};
-    assert(link::sample::decode_block(nbuf.data(), nlen, "", nout, run_id, seq, kind)
-               .ok());
+    assert(link::sample::decode_block(nbuf.data(), nlen, "", nout, run_id, seq, kind).ok());
     // NaN != NaN, so == cannot hold for the payload itself: compare the
     // schema/clocks exactly and the value by bits (same as test_link_compact).
     assert(nout.serials == nan_block.serials);
@@ -599,10 +556,8 @@ void test_byte_budget_seal() {
   // sized for exactly 4 samples seal 4+4+2 over 10 pushes.
   const std::size_t channels = 1;
   const std::size_t want_samples = 4;
-  const std::size_t budget = link::sample::kBlockHeaderSize +
-                             channels * link::sample::kChannelEntrySize +
-                             want_samples * (link::sample::kSampleOverhead +
-                                             channels * sizeof(double));
+  const std::size_t budget = link::sample::kBlockHeaderSize + channels * link::sample::kChannelEntrySize +
+                             want_samples * (link::sample::kSampleOverhead + channels * sizeof(double));
   link::sample::SampleBlockConfig cfg;
   cfg.max_samples = 64;
   cfg.max_bytes = budget;
@@ -611,8 +566,7 @@ void test_byte_budget_seal() {
   const std::vector<std::uint8_t> qty{0};
   std::vector<link::sample::SampleBlock> sealed;
   for (std::uint64_t step = 0; step < 10; ++step) {
-    const world::Snapshot s =
-        make_snapshot(step, 0.1 * static_cast<double>(step), serials, qty, {1.0});
+    const world::Snapshot s = make_snapshot(step, 0.1 * static_cast<double>(step), serials, qty, {1.0});
     link::sample::SampleBlock out;
     bool has = false;
     assert(builder.push(s, out, has).ok());

@@ -48,7 +48,8 @@ namespace wengine::logic {
  * @return kOk on success; kInvalidArgument for unparsable pins or any
  *         wire_pins refusal.
  */
-[[nodiscard]] inline core::Status wire_text(Netlist &nl, std::string_view from_text, std::string_view to_text) noexcept {
+[[nodiscard]] inline core::Status wire_text(Netlist &nl, std::string_view from_text,
+                                            std::string_view to_text) noexcept {
   auto from = parse_pin(nl, from_text);
   if (!from.ok()) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);

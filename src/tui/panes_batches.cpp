@@ -29,8 +29,8 @@ void draw_batches_pane(State &s) {
     if (idx >= s.batch_defs.size()) {
       break;
     }
-    const std::string row = "  " + std::string(s.batch_defs[idx].command) + " " + std::string(s.batch_defs[idx].mode) + " - " +
-                            std::string(s.batch_defs[idx].description);
+    const std::string row = "  " + std::string(s.batch_defs[idx].command) + " " + std::string(s.batch_defs[idx].mode) +
+                            " - " + std::string(s.batch_defs[idx].description);
     if (idx == s.batches_sel) {
       (void)attron(A_REVERSE);
     }
@@ -53,8 +53,9 @@ const batches::BatchProfile *sync_batch_profile(State &s, std::size_t batch) {
     s.batch_active_profile[batch] = static_cast<int>(index);
     s.batch_arg_selected[batch] = def.profiles[index].default_selected;
     s.batch_arg_sel = 0;
-    while (s.batch_arg_sel < def.arguments.size() && batches::argument_state(def.arguments[s.batch_arg_sel], s.batch_arg_selected[batch],
-                                   def.profiles[index]) == batches::ArgumentState::kInactive) {
+    while (s.batch_arg_sel < def.arguments.size() &&
+           batches::argument_state(def.arguments[s.batch_arg_sel], s.batch_arg_selected[batch], def.profiles[index]) ==
+               batches::ArgumentState::kInactive) {
       ++s.batch_arg_sel;
     }
   }
@@ -65,7 +66,8 @@ bool batch_field_visible(const batches::BatchDef &def, std::size_t field, const 
   return batches::field_visible(def, field, selected);
 }
 
-std::vector<std::size_t> batch_argument_rows(const batches::BatchDef &def, const batches::BatchProfile &profile, const ArgSet &selected) {
+std::vector<std::size_t> batch_argument_rows(const batches::BatchDef &def, const batches::BatchProfile &profile,
+                                             const ArgSet &selected) {
   std::vector<std::size_t> rows;
   for (std::size_t i = 0; i < def.arguments.size(); ++i) {
     if (batches::argument_state(def.arguments[i], selected, profile) != batches::ArgumentState::kInactive) {
@@ -75,10 +77,8 @@ std::vector<std::size_t> batch_argument_rows(const batches::BatchDef &def, const
   return rows;
 }
 
-std::size_t step_batch_argument(const batches::BatchDef &def,
-                                 const batches::BatchProfile &profile,
-                                 const ArgSet &selected, std::size_t current,
-                                 int direction) {
+std::size_t step_batch_argument(const batches::BatchDef &def, const batches::BatchProfile &profile,
+                                const ArgSet &selected, std::size_t current, int direction) {
   const auto rows = batch_argument_rows(def, profile, selected);
   for (std::size_t i = 0; i < rows.size(); ++i) {
     if (rows[i] != current) {
@@ -116,16 +116,18 @@ void draw_dynamic_batch(State &s, std::size_t sbi) {
   const int right_width = cols - right_x;
   const int left_text_width = left_width > 1 ? left_width - 1 : 1;
 
-  const std::string builder_title =
-      std::string(def.command) + " " + std::string(def.mode) + " builder";
-  const std::string left_header = s.batch_active_pane == 0 ? builder_title + " [active]" : builder_title + " (Ctrl+B, Left)";
-  const std::string right_header = s.batch_active_pane == 1 ? "Arguments [active]: " + std::string(profile->kind)
-      : "Arguments: " + std::string(profile->kind) + " (Ctrl+B, Right)";
+  const std::string builder_title = std::string(def.command) + " " + std::string(def.mode) + " builder";
+  const std::string left_header =
+      s.batch_active_pane == 0 ? builder_title + " [active]" : builder_title + " (Ctrl+B, Left)";
+  const std::string right_header = s.batch_active_pane == 1
+                                       ? "Arguments [active]: " + std::string(profile->kind)
+                                       : "Arguments: " + std::string(profile->kind) + " (Ctrl+B, Right)";
   (void)mvaddnstr(1, 0, left_header.c_str(), left_text_width);
   (void)mvaddnstr(1, right_x, right_header.c_str(), right_width - 1);
   const std::string argv = "argv: " + batches::compose_line(def, values, selected);
   (void)mvaddnstr(2, 0, argv.c_str(), left_text_width);
-  const std::string arg_hint = profile->supported ? "Space toggles valid arguments" : "not supported in batch runs (configure per-source)";
+  const std::string arg_hint =
+      profile->supported ? "Space toggles valid arguments" : "not supported in batch runs (configure per-source)";
   (void)mvaddnstr(2, right_x, arg_hint.c_str(), right_width - 1);
 
   std::vector<std::size_t> visible_fields;
@@ -177,8 +179,9 @@ void draw_dynamic_batch(State &s, std::size_t sbi) {
       const std::string flag_text = field.flag ? "[flag] " : "";
       const bool has_choice = batches::batch_field_has_choices(def, field_index, values);
       const std::string choice_mark = has_choice ? " [choice]" : std::string{};
-      const std::string text = "  " + std::string(field.label) + " " +
-          std::string(field.key) + ": " + flag_text + val + choice_mark + "  # " + std::string(field.hint);
+      std::string text = "  ";
+      text.append(field.label).append(" ").append(field.key).append(": ");
+      text.append(flag_text).append(val).append(choice_mark).append("  # ").append(field.hint);
       if (s.batch_active_pane == 0 && field_index == s.batch_field) {
         (void)attron(A_REVERSE);
       }
@@ -194,17 +197,15 @@ void draw_dynamic_batch(State &s, std::size_t sbi) {
     ++row;
   }
 
-  const bool running_here = s.async.busy() && s.async_origin == AsyncOrigin::kBatch &&
-                            s.async_index == sbi;
+  const bool running_here = s.async.busy() && s.async_origin == AsyncOrigin::kBatch && s.async_index == sbi;
   std::vector<std::string> result_lines;
   if (running_here) {
     std::string progress = "starting...";
     if (cli::progress_active()) {
       const std::uint64_t done = cli::progress_done();
       const std::uint64_t total = cli::progress_total();
-      progress = total == UINT64_MAX
-          ? "steps " + std::to_string(done) + " (forever)"
-          : "steps " + std::to_string(done) + "/" + std::to_string(total);
+      progress = total == UINT64_MAX ? "steps " + std::to_string(done) + " (forever)"
+                                     : "steps " + std::to_string(done) + "/" + std::to_string(total);
     }
     result_lines.push_back("running `" + s.async.line() + "` " + progress);
     result_lines.push_back("input stays live -- Ctrl-C cancels");
@@ -222,16 +223,16 @@ void draw_dynamic_batch(State &s, std::size_t sbi) {
     }
   }
   if (row < 1 + out_rows) {
-    const std::string divider = running_here ? "--- running (Ctrl-C cancels) ---"
-        : (s.batch_has[sbi] ? "--- result rc=" + std::to_string(s.batch_res[sbi].rc) + " ---"
-                            : "--- result (Enter to run) ---");
+    const std::string divider =
+        running_here ? "--- running (Ctrl-C cancels) ---"
+                     : (s.batch_has[sbi] ? "--- result rc=" + std::to_string(s.batch_res[sbi].rc) + " ---"
+                                         : "--- result (Enter to run) ---");
     (void)mvaddnstr(row, 0, divider.c_str(), left_text_width);
     (void)move(row, left_width);
     (void)addch('|');
     ++row;
   }
-  const std::size_t result_width = left_text_width > 1
-      ? static_cast<std::size_t>(left_text_width - 1) : std::size_t{1};
+  const std::size_t result_width = left_text_width > 1 ? static_cast<std::size_t>(left_text_width - 1) : std::size_t{1};
   const views::Wrapped wrapped = views::wrap_lines(result_lines, result_width);
   std::size_t result_top = s.batch_res_first[sbi];
   if (wrapped.rows.empty()) {
@@ -240,23 +241,20 @@ void draw_dynamic_batch(State &s, std::size_t sbi) {
     result_top = wrapped.rows.size() - 1;
   }
   s.batch_res_first[sbi] = result_top;
-  for (std::size_t i = result_top;
-       i < wrapped.rows.size() && row < 1 + out_rows; ++i) {
+  for (std::size_t i = result_top; i < wrapped.rows.size() && row < 1 + out_rows; ++i) {
     const std::size_t logical = wrapped.logical_for_row[i];
-    const views::LineKind kind = logical < result_lines.size()
-        ? views::classify_line(result_lines[logical]) : views::LineKind::kNormal;
+    const views::LineKind kind =
+        logical < result_lines.size() ? views::classify_line(result_lines[logical]) : views::LineKind::kNormal;
     const int pair = views::color_pair_for(kind);
     if (s.use_color && pair != 0) {
       (void)attron(COLOR_PAIR(pair));
-    } else if (!s.use_color && (kind == views::LineKind::kFail ||
-                                kind == views::LineKind::kError)) {
+    } else if (!s.use_color && (kind == views::LineKind::kFail || kind == views::LineKind::kError)) {
       (void)attron(A_BOLD);
     }
     (void)mvaddnstr(row, 0, wrapped.rows[i].c_str(), left_text_width);
     if (s.use_color && pair != 0) {
       (void)attroff(COLOR_PAIR(pair));
-    } else if (!s.use_color && (kind == views::LineKind::kFail ||
-                                kind == views::LineKind::kError)) {
+    } else if (!s.use_color && (kind == views::LineKind::kFail || kind == views::LineKind::kError)) {
       (void)attroff(A_BOLD);
     }
     (void)move(row, left_width);
@@ -264,10 +262,8 @@ void draw_dynamic_batch(State &s, std::size_t sbi) {
     ++row;
   }
 
-  const std::vector<std::size_t> arguments =
-      batch_argument_rows(def, *profile, selected);
-  const std::size_t arg_cap = out_rows > 3
-      ? static_cast<std::size_t>(out_rows - 3) : 1U;
+  const std::vector<std::size_t> arguments = batch_argument_rows(def, *profile, selected);
+  const std::size_t arg_cap = out_rows > 3 ? static_cast<std::size_t>(out_rows - 3) : 1U;
   std::size_t &arg_top = s.batch_arg_top;
   std::size_t focused_arg = 0;
   for (std::size_t i = 0; i < arguments.size(); ++i) {
@@ -286,25 +282,21 @@ void draw_dynamic_batch(State &s, std::size_t sbi) {
   }
   std::size_t shown = 0;
   int arg_row = 3;
-  for (std::size_t visible = arg_top;
-       visible < arguments.size() && shown < arg_cap && arg_row < 1 + out_rows;
+  for (std::size_t visible = arg_top; visible < arguments.size() && shown < arg_cap && arg_row < 1 + out_rows;
        ++visible, ++shown, ++arg_row) {
     const std::size_t index = arguments[visible];
     const batches::BatchArgument &argument = def.arguments[index];
     const batches::BatchField &field = def.fields[argument.field_index];
-    const batches::ArgumentState state =
-        batches::argument_state(argument, selected, *profile);
+    const batches::ArgumentState state = batches::argument_state(argument, selected, *profile);
     std::string text;
     switch (state) {
     case batches::ArgumentState::kSelected:
       text = "[x] " + std::string(field.label) +
-             (batches::argument_required(argument, *profile)
-                  ? "  selected (required)" : "  selected");
+             (batches::argument_required(argument, *profile) ? "  selected (required)" : "  selected");
       break;
     case batches::ArgumentState::kAvailable:
       text = "[ ] " + std::string(field.label) +
-             (batches::argument_required(argument, *profile)
-                  ? "  required" : "  optional");
+             (batches::argument_required(argument, *profile) ? "  required" : "  optional");
       break;
     case batches::ArgumentState::kBlocked: {
       std::string required;
@@ -360,7 +352,7 @@ void draw_batch_pane(State &s) {
   }
   const std::vector<std::string> &vals = s.batch_vals[sbi];
   const std::string head = std::string(def.command) + " " + std::string(def.mode) +
-      " builder  (Up/Down/Tab: field, Enter: run, PgUp/PgDn: result, Esc: back)";
+                           " builder  (Up/Down/Tab: field, Enter: run, PgUp/PgDn: result, Esc: back)";
   (void)mvaddnstr(1, 0, head.c_str(), cols - 1);
   (void)wclrtoeol(stdscr);
   const std::string argv = batches::compose_line(def, vals);
@@ -410,7 +402,9 @@ void draw_batch_pane(State &s) {
     const auto &f = def.fields[i];
     const std::string flag_mark = f.flag ? "[flag] " : "";
     const std::string val = i < vals.size() ? vals[i] : std::string{};
-    const std::string frow = "  " + std::string(f.label) + " " + std::string(f.key) + ": " + flag_mark + val + "  # " + std::string(f.hint);
+    std::string frow = "  ";
+    frow.append(f.label).append(" ").append(f.key).append(": ").append(flag_mark).append(val).append("  # ").append(
+        f.hint);
     if (i == s.batch_field) {
       (void)attron(A_REVERSE);
     }
@@ -427,7 +421,8 @@ void draw_batch_pane(State &s) {
     if (running_here) {
       sep = "--- running (Ctrl-C cancels at step boundary) ---";
     } else {
-      sep = s.batch_has[sbi] ? ("--- result rc=" + std::to_string(s.batch_res[sbi].rc) + " ---") : "--- result (Enter to run) ---";
+      sep = s.batch_has[sbi] ? ("--- result rc=" + std::to_string(s.batch_res[sbi].rc) + " ---")
+                             : "--- result (Enter to run) ---";
     }
     (void)mvaddnstr(row, 0, sep.c_str(), cols - 1);
     (void)wclrtoeol(stdscr);
@@ -454,7 +449,8 @@ void draw_batch_pane(State &s) {
     std::size_t dropped = 0;
     split_capped(res_lines, s.batch_res[sbi].text, kMaxOutputLines, dropped);
     if (dropped > 0) {
-      res_lines.push_back("[... " + std::to_string(dropped) + " lines truncated -- rerun with --emit-csv for the full log]");
+      res_lines.push_back("[... " + std::to_string(dropped) +
+                          " lines truncated -- rerun with --emit-csv for the full log]");
     }
     if (res_lines.empty()) {
       res_lines.push_back("(no output)");
@@ -472,7 +468,8 @@ void draw_batch_pane(State &s) {
   s.batch_res_first[sbi] = first_res;
   for (std::size_t i = first_res; i < res_total && row < 1 + out_rows; ++i) {
     const std::size_t logical = res_wrapped.logical_for_row[i];
-    const views::LineKind kind = logical < res_lines.size() ? views::classify_line(res_lines[logical]) : views::LineKind::kNormal;
+    const views::LineKind kind =
+        logical < res_lines.size() ? views::classify_line(res_lines[logical]) : views::LineKind::kNormal;
     const int pair = views::color_pair_for(kind);
     if (s.use_color && pair != 0) {
       (void)attron(COLOR_PAIR(pair));
@@ -533,20 +530,18 @@ void batches_key(State &s, int ch) {
       s.batch_active_pane = 0;
       s.batch_pane_prefix = false;
       if (!s.batch_defs[s.batches_sel].arguments.empty()) {
-        const batches::BatchProfile *profile =
-            sync_batch_profile(s, s.batches_sel);
+        const batches::BatchProfile *profile = sync_batch_profile(s, s.batches_sel);
         if (profile != nullptr) {
-          const auto rows = batch_argument_rows(
-              s.batch_defs[s.batches_sel], *profile,
-              s.batch_arg_selected[s.batches_sel]);
+          const auto rows =
+              batch_argument_rows(s.batch_defs[s.batches_sel], *profile, s.batch_arg_selected[s.batches_sel]);
           s.batch_arg_sel = rows.empty() ? 0U : rows.front();
           s.batch_arg_top = 0;
         }
       }
       s.batch_col = s.batch_vals[s.batches_sel].empty() ? 0 : s.batch_vals[s.batches_sel][0].size();
       s.overlay = Overlay::kBatch;
-      s.status_msg = std::string(s.batch_defs[s.batches_sel].command) + " " + std::string(s.batch_defs[s.batches_sel].mode) +
-                     " builder -- Enter runs, Esc lists";
+      s.status_msg = std::string(s.batch_defs[s.batches_sel].command) + " " +
+                     std::string(s.batch_defs[s.batches_sel].mode) + " builder -- Enter runs, Esc lists";
     }
   } else {
     edit_key(s, ch);
@@ -557,10 +552,8 @@ void batch_key(State &s, int ch) {
   const std::size_t sbi = (s.open_batch >= 0) ? static_cast<std::size_t>(s.open_batch) : 0;
   const std::size_t bnfields = sbi < s.batch_defs.size() ? s.batch_defs[sbi].fields.size() : 0;
   const std::size_t page = s.out_rows > 1 ? static_cast<std::size_t>(s.out_rows - 1) : std::size_t{1};
-  const batches::BatchProfile *profile = sbi < s.batch_defs.size()
-      ? sync_batch_profile(s, sbi) : nullptr;
-  const bool dynamic_builder =
-      profile != nullptr && !s.batch_defs[sbi].arguments.empty();
+  const batches::BatchProfile *profile = sbi < s.batch_defs.size() ? sync_batch_profile(s, sbi) : nullptr;
+  const bool dynamic_builder = profile != nullptr && !s.batch_defs[sbi].arguments.empty();
 
   // Enum-choice dialog owns its keys while open (see form_key).
   if (s.choice.open) {
@@ -632,27 +625,20 @@ void batch_key(State &s, int ch) {
   if (dynamic_builder && s.batch_active_pane == 1) {
     const batches::BatchDef &def = s.batch_defs[sbi];
     if (ch == KEY_UP || ch == KEY_DOWN) {
-      s.batch_arg_sel = step_batch_argument(
-          def, *profile, s.batch_arg_selected[sbi], s.batch_arg_sel,
-          ch == KEY_UP ? -1 : 1);
+      s.batch_arg_sel =
+          step_batch_argument(def, *profile, s.batch_arg_selected[sbi], s.batch_arg_sel, ch == KEY_UP ? -1 : 1);
       return;
     }
     if (ch == ' ' && s.batch_arg_sel < def.arguments.size()) {
       const batches::BatchArgument &argument = def.arguments[s.batch_arg_sel];
-      const batches::ArgumentState state = batches::argument_state(
-          argument, s.batch_arg_selected[sbi], *profile);
+      const batches::ArgumentState state = batches::argument_state(argument, s.batch_arg_selected[sbi], *profile);
       if (state == batches::ArgumentState::kSelected) {
         s.batch_arg_selected[sbi] -= argument.bit;
-        if (s.batch_field < bnfields &&
-            !batch_field_visible(def, s.batch_field,
-                                 s.batch_arg_selected[sbi])) {
-          s.batch_field = first_visible_batch_field(
-              def, s.batch_arg_selected[sbi]);
-          s.batch_col = s.batch_field < bnfields
-              ? s.batch_vals[sbi][s.batch_field].size() : 0;
+        if (s.batch_field < bnfields && !batch_field_visible(def, s.batch_field, s.batch_arg_selected[sbi])) {
+          s.batch_field = first_visible_batch_field(def, s.batch_arg_selected[sbi]);
+          s.batch_col = s.batch_field < bnfields ? s.batch_vals[sbi][s.batch_field].size() : 0;
         }
-        s.status_msg = std::string(def.fields[argument.field_index].label) +
-                       " deselected";
+        s.status_msg = std::string(def.fields[argument.field_index].label) + " deselected";
       } else if (state == batches::ArgumentState::kAvailable) {
         s.batch_arg_selected[sbi] |= argument.bit;
         s.batch_field = argument.field_index;
@@ -660,13 +646,11 @@ void batch_key(State &s, int ch) {
           s.batch_vals[sbi][argument.field_index] = "1";
         }
         s.batch_col = s.batch_vals[sbi][s.batch_field].size();
-        s.status_msg = std::string(def.fields[argument.field_index].label) +
-                       " selected";
+        s.status_msg = std::string(def.fields[argument.field_index].label) + " selected";
       } else {
         std::string missing;
         for (const batches::BatchArgument &candidate : def.arguments) {
-          if ((argument.requires_mask & candidate.bit).any() &&
-              !(s.batch_arg_selected[sbi] & candidate.bit).any()) {
+          if ((argument.requires_mask & candidate.bit).any() && !(s.batch_arg_selected[sbi] & candidate.bit).any()) {
             missing = std::string(def.fields[candidate.field_index].label);
             break;
           }
@@ -674,18 +658,15 @@ void batch_key(State &s, int ch) {
         if (!profile->supported) {
           s.status_msg = "not supported in batch runs (configure per-source)";
         } else if (!missing.empty()) {
-          s.status_msg = std::string(def.fields[argument.field_index].label) +
-                         " needs " + missing + " first";
+          s.status_msg = std::string(def.fields[argument.field_index].label) + " needs " + missing + " first";
         } else {
-          s.status_msg = std::string(def.fields[argument.field_index].label) +
-                         " is not valid with this selection";
+          s.status_msg = std::string(def.fields[argument.field_index].label) + " is not valid with this selection";
         }
       }
       return;
     }
-    if (ch != kEsc && ch != KEY_F(1) && ch != KEY_F(2) && ch != KEY_F(3) &&
-        ch != KEY_F(4) && ch != KEY_PPAGE && ch != KEY_NPAGE &&
-        ch != '\n' && ch != '\r' && ch != KEY_ENTER) {
+    if (ch != kEsc && ch != KEY_F(1) && ch != KEY_F(2) && ch != KEY_F(3) && ch != KEY_F(4) && ch != KEY_PPAGE &&
+        ch != KEY_NPAGE && ch != '\n' && ch != '\r' && ch != KEY_ENTER) {
       return;
     }
   }
@@ -733,13 +714,11 @@ void batch_key(State &s, int ch) {
         do {
           --s.batch_field;
         } while (s.batch_field > 0 && s.batch_field < bnfields &&
-                 !batch_field_visible(s.batch_defs[sbi], s.batch_field,
-                                      s.batch_arg_selected[sbi]));
+                 !batch_field_visible(s.batch_defs[sbi], s.batch_field, s.batch_arg_selected[sbi]));
       } else {
         --s.batch_field;
       }
-      if (s.batch_field < bnfields && sbi < s.batch_vals.size() &&
-          s.batch_field < s.batch_vals[sbi].size()) {
+      if (s.batch_field < bnfields && sbi < s.batch_vals.size() && s.batch_field < s.batch_vals[sbi].size()) {
         s.batch_col = s.batch_vals[sbi][s.batch_field].size();
       } else {
         s.batch_col = 0;
@@ -751,16 +730,14 @@ void batch_key(State &s, int ch) {
         do {
           ++s.batch_field;
         } while (s.batch_field < bnfields &&
-                 !batch_field_visible(s.batch_defs[sbi], s.batch_field,
-                                      s.batch_arg_selected[sbi]));
+                 !batch_field_visible(s.batch_defs[sbi], s.batch_field, s.batch_arg_selected[sbi]));
       } else {
         ++s.batch_field;
         if (s.batch_field > bnfields) {
           s.batch_field = bnfields;
         }
       }
-      if (s.batch_field < bnfields && sbi < s.batch_vals.size() &&
-          s.batch_field < s.batch_vals[sbi].size()) {
+      if (s.batch_field < bnfields && sbi < s.batch_vals.size() && s.batch_field < s.batch_vals[sbi].size()) {
         s.batch_col = s.batch_vals[sbi][s.batch_field].size();
       } else {
         s.batch_col = 0;
@@ -771,34 +748,29 @@ void batch_key(State &s, int ch) {
       --s.batch_col;
     }
   } else if (ch == KEY_RIGHT) {
-    if (s.batch_field < bnfields && sbi < s.batch_vals.size() &&
-        s.batch_field < s.batch_vals[sbi].size() &&
+    if (s.batch_field < bnfields && sbi < s.batch_vals.size() && s.batch_field < s.batch_vals[sbi].size() &&
         s.batch_col < s.batch_vals[sbi][s.batch_field].size()) {
       ++s.batch_col;
     }
   } else if (ch == KEY_HOME) {
     s.batch_col = 0;
   } else if (ch == KEY_END) {
-    if (s.batch_field < bnfields && sbi < s.batch_vals.size() &&
-        s.batch_field < s.batch_vals[sbi].size()) {
+    if (s.batch_field < bnfields && sbi < s.batch_vals.size() && s.batch_field < s.batch_vals[sbi].size()) {
       s.batch_col = s.batch_vals[sbi][s.batch_field].size();
     }
   } else if (ch == KEY_BACKSPACE || ch == kBackspaceAscii || ch == 8) {
-    if (s.batch_field < bnfields && sbi < s.batch_vals.size() &&
-        s.batch_field < s.batch_vals[sbi].size() && s.batch_col > 0 &&
-        s.batch_col <= s.batch_vals[sbi][s.batch_field].size()) {
+    if (s.batch_field < bnfields && sbi < s.batch_vals.size() && s.batch_field < s.batch_vals[sbi].size() &&
+        s.batch_col > 0 && s.batch_col <= s.batch_vals[sbi][s.batch_field].size()) {
       s.batch_vals[sbi][s.batch_field].erase(s.batch_col - 1, 1);
       --s.batch_col;
     }
   } else if (ch == KEY_DC) {
-    if (s.batch_field < bnfields && sbi < s.batch_vals.size() &&
-        s.batch_field < s.batch_vals[sbi].size() &&
+    if (s.batch_field < bnfields && sbi < s.batch_vals.size() && s.batch_field < s.batch_vals[sbi].size() &&
         s.batch_col < s.batch_vals[sbi][s.batch_field].size()) {
       s.batch_vals[sbi][s.batch_field].erase(s.batch_col, 1);
     }
   } else if (ch == kCtrlU || ch == kCtrlC) {
-    if (s.batch_field < bnfields && sbi < s.batch_vals.size() &&
-        s.batch_field < s.batch_vals[sbi].size()) {
+    if (s.batch_field < bnfields && sbi < s.batch_vals.size() && s.batch_field < s.batch_vals[sbi].size()) {
       s.batch_vals[sbi][s.batch_field].clear();
       s.batch_col = 0;
     }
@@ -806,7 +778,8 @@ void batch_key(State &s, int ch) {
     submit_batch(s);
     // Stay in the builder so the CLI-identical result sits beside the
     // fields (or the async hold note for --forever); Esc lists, F4 closes.
-  } else if (ch == ' ' && s.batch_active_pane == 0 && s.batch_field < bnfields && sbi < s.batch_defs.size() && sbi < s.batch_vals.size()) {
+  } else if (ch == ' ' && s.batch_active_pane == 0 && s.batch_field < bnfields && sbi < s.batch_defs.size() &&
+             sbi < s.batch_vals.size()) {
     // Space on an enum field opens the choice dialog instead of typing a
     // space (enum values never contain spaces).
     const batches::BatchDef &def = s.batch_defs[sbi];
@@ -826,8 +799,7 @@ void batch_key(State &s, int ch) {
       ++s.batch_col;
     }
   } else if (ch >= 32 && ch < 127) {
-    if (s.batch_field < bnfields && sbi < s.batch_vals.size() &&
-        s.batch_field < s.batch_vals[sbi].size()) {
+    if (s.batch_field < bnfields && sbi < s.batch_vals.size() && s.batch_field < s.batch_vals[sbi].size()) {
       std::string &val = s.batch_vals[sbi][s.batch_field];
       if (s.batch_col > val.size()) {
         s.batch_col = val.size();

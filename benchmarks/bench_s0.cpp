@@ -39,8 +39,7 @@ int main(int argc, char **argv) {
     }
   }
 
-  std::uint32_t rng = 0x51ED270Bu ^ (static_cast<std::uint32_t>(argc) * 0x85EBCA6Bu +
-                                     0xC2B2AE35u);
+  std::uint32_t rng = 0x51ED270Bu ^ (static_cast<std::uint32_t>(argc) * 0x85EBCA6Bu + 0xC2B2AE35u);
   constexpr std::size_t kVals = 1024;
   constexpr double kConsts[] = {500.0, 1000.0, 2000.0, 3200.0};
   std::vector<double> power_w(kVals);
@@ -56,16 +55,13 @@ int main(int argc, char **argv) {
   double sink = 0.0;
   for (std::size_t n = 0; n < iters; ++n) {
     const std::size_t k = n % kVals;
-    const auto r = wengine::solvers::S0PulseSolver::solve_full(power_w[k], time_s[k],
-                                                              imp_per_kwh[k]);
+    const auto r = wengine::solvers::S0PulseSolver::solve_full(power_w[k], time_s[k], imp_per_kwh[k]);
     sink += r.pulses + r.freq_hz + r.energy_j;
   }
   do_not_optimize(sink);
   auto t1 = std::chrono::high_resolution_clock::now();
-  const auto ns =
-      std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
-  std::cout << "bench_s0: " << iters << " iters, "
-            << static_cast<double>(ns) / static_cast<double>(iters) << " ns/iter (sink=" << sink
-            << ")\n";
+  const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+  std::cout << "bench_s0: " << iters << " iters, " << static_cast<double>(ns) / static_cast<double>(iters)
+            << " ns/iter (sink=" << sink << ")\n";
   return 0;
 }

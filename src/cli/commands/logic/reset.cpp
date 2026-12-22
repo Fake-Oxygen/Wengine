@@ -20,8 +20,8 @@ int LogicResetSpec::run(ArgCursor &args, std::ostream &out) {
     return core::kExitOk;
   }
   (void)args.take_flag({"--force"});
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   Netlist &nl = workspace();
   const std::uint32_t cleared = nl.live_count;
@@ -31,7 +31,8 @@ int LogicResetSpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicResetSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicResetSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                              std::vector<std::string> &out) {
   (void)prior_args;
   if (partial.empty() || partial.front() != '-') {
     return;

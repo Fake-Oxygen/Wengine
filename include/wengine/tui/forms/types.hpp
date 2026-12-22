@@ -38,7 +38,14 @@ namespace wengine::tui::forms {
  *       `kLed` (series resistor + E12 selection), `kIc` (registry-
  *       derived chip/op calculators).
  */
-enum class FormKind : int { kOhm = 0, kS0, kI2c, kLdo, kLed, kIc };
+enum class FormKind : int {
+  kOhm = 0,
+  kS0,
+  kI2c,
+  kLdo,
+  kLed,
+  kIc
+};
 
 /**
  * @brief Number of registered forms (one per FormKind).
@@ -256,7 +263,8 @@ struct FormDef {
  *         profile mentions it but no compatible rule does; `kInactive`
  *         when the profile never mentions it at all.
  */
-[[nodiscard]] inline ArgumentState argument_state( const ArgumentDef &argument, const ArgSet &selected, const ArgumentProfile &profile) {
+[[nodiscard]] inline ArgumentState argument_state(const ArgumentDef &argument, const ArgSet &selected,
+                                                  const ArgumentProfile &profile) {
   if (!argument.user_input) {
     return ArgumentState::kDerived;
   }
@@ -266,8 +274,8 @@ struct FormDef {
   bool appears_in_profile = false;
   for (const ArgumentRule &rule : profile.rules) {
     const ArgSet allowed = rule.required_mask | rule.optional_mask;
-    appears_in_profile = appears_in_profile || (allowed & argument.bit).any() || (rule.computed_mask & argument.bit).any() ||
-                         (rule.derived_mask & argument.bit).any();
+    appears_in_profile = appears_in_profile || (allowed & argument.bit).any() ||
+                         (rule.computed_mask & argument.bit).any() || (rule.derived_mask & argument.bit).any();
     if (!(selected - allowed).empty()) {
       continue;
     }
@@ -298,7 +306,7 @@ struct FormDef {
  *         another; `kOptional` when no compatible rule requires it.
  */
 [[nodiscard]] inline ArgumentRequirement argument_requirement(const ArgumentDef &argument, const ArgSet &selected,
-    const ArgumentProfile &profile) {
+                                                              const ArgumentProfile &profile) {
   bool required = false;
   bool optional = false;
   for (const ArgumentRule &rule : profile.rules) {
@@ -311,8 +319,7 @@ struct FormDef {
   if (required && !optional) {
     return ArgumentRequirement::kRequired;
   }
-  return required ? ArgumentRequirement::kAlternative
-                  : ArgumentRequirement::kOptional;
+  return required ? ArgumentRequirement::kAlternative : ArgumentRequirement::kOptional;
 }
 
 /**
@@ -328,9 +335,7 @@ namespace definition {
  *            dense per form, 0..N-1.
  * @return The singleton set for `index`.
  */
-[[nodiscard]] inline ArgSet bit(unsigned index) {
-  return ArgSet::single(index);
-}
+[[nodiscard]] inline ArgSet bit(unsigned index) { return ArgSet::single(index); }
 
 /**
  * @brief Union of every argument slot in a form.
@@ -360,11 +365,8 @@ namespace definition {
  *            values the CLI computes.
  * @return The assembled argument definition.
  */
-[[nodiscard]] inline ArgumentDef argument(std::string_view name,
-                                          std::string_view label,
-                                          std::size_t field_index,
-                                          unsigned bit_index,
-                                          bool user_input = true) {
+[[nodiscard]] inline ArgumentDef argument(std::string_view name, std::string_view label, std::size_t field_index,
+                                          unsigned bit_index, bool user_input = true) {
   return {name, label, field_index, bit(bit_index), user_input};
 }
 
@@ -378,10 +380,8 @@ namespace definition {
  * @param[in] derived Slots implied by the rule rather than typed.
  * @return The assembled rule.
  */
-[[nodiscard]] inline ArgumentRule rule(ArgSet required,
-                                          ArgSet optional = ArgSet{},
-                                          ArgSet computed = ArgSet{},
-                                          ArgSet derived = ArgSet{}) {
+[[nodiscard]] inline ArgumentRule rule(ArgSet required, ArgSet optional = ArgSet{}, ArgSet computed = ArgSet{},
+                                       ArgSet derived = ArgSet{}) {
   return {required, optional, computed, derived};
 }
 
@@ -396,10 +396,8 @@ namespace definition {
  *            values.
  * @return The assembled profile.
  */
-[[nodiscard]] inline ArgumentProfile profile(
-    std::string_view name, std::vector<ProfileSelector> selectors,
-    std::vector<ArgumentRule> rules, ArgSet defaults,
-    bool fallback = false) {
+[[nodiscard]] inline ArgumentProfile profile(std::string_view name, std::vector<ProfileSelector> selectors,
+                                             std::vector<ArgumentRule> rules, ArgSet defaults, bool fallback = false) {
   return {name, std::move(selectors), std::move(rules), defaults, fallback};
 }
 
@@ -526,8 +524,8 @@ namespace detail {
  *         as an out-of-range sentinel when nothing matches and no
  *         fallback is declared (callers guard with a size check).
  */
-[[nodiscard]] inline std::size_t active_profile_index(
-    const FormDef &def, const std::vector<std::string> &values) noexcept {
+[[nodiscard]] inline std::size_t active_profile_index(const FormDef &def,
+                                                      const std::vector<std::string> &values) noexcept {
   std::size_t fallback = def.profiles.size();
   for (std::size_t i = 0; i < def.profiles.size(); ++i) {
     const ArgumentProfile &profile = def.profiles[i];
@@ -537,8 +535,7 @@ namespace detail {
     }
     bool matches = true;
     for (const ProfileSelector &selector : profile.selectors) {
-      if (selector.field_index >= values.size() ||
-          detail::trim(values[selector.field_index]) != selector.value) {
+      if (selector.field_index >= values.size() || detail::trim(values[selector.field_index]) != selector.value) {
         matches = false;
         break;
       }
@@ -559,8 +556,7 @@ namespace detail {
  * @return The active profile's `default_selected`; an empty set when no
  *         profile matches and no fallback is declared.
  */
-[[nodiscard]] inline ArgSet profile_default_selection(
-    const FormDef &def, const std::vector<std::string> &values) {
+[[nodiscard]] inline ArgSet profile_default_selection(const FormDef &def, const std::vector<std::string> &values) {
   const std::size_t index = active_profile_index(def, values);
   return index < def.profiles.size() ? def.profiles[index].default_selected : ArgSet{};
 }
@@ -580,9 +576,8 @@ namespace detail {
  *       user-input argument appear only when that argument's slot is
  *       selected; fields without one always appear.
  */
-[[nodiscard]] inline std::string compose_line(
-    const FormDef &def, const std::vector<std::string> &values,
-    const ArgSet &selected_arguments) {
+[[nodiscard]] inline std::string compose_line(const FormDef &def, const std::vector<std::string> &values,
+                                              const ArgSet &selected_arguments) {
   std::string line(def.command);
   for (std::size_t i = 0; i < def.fields.size() && i < values.size(); ++i) {
     bool selected = true;
@@ -616,8 +611,7 @@ namespace detail {
  * @param[in] values One value string per field, in field order.
  * @return The composed line (see the selected-arguments overload).
  */
-[[nodiscard]] inline std::string compose_line(
-    const FormDef &def, const std::vector<std::string> &values) {
+[[nodiscard]] inline std::string compose_line(const FormDef &def, const std::vector<std::string> &values) {
   return compose_line(def, values, definition::all_arguments(def.arguments));
 }
 
@@ -634,7 +628,8 @@ namespace detail {
  *         there.
  * @note New enum arguments only declare `choices`, never pane logic.
  */
-[[nodiscard]] inline std::vector<std::string> form_field_choices(const FormDef &def, std::size_t field_index, const std::vector<std::string> &values) {
+[[nodiscard]] inline std::vector<std::string> form_field_choices(const FormDef &def, std::size_t field_index,
+                                                                 const std::vector<std::string> &values) {
   if (field_index >= def.fields.size()) {
     return {};
   }
@@ -668,7 +663,8 @@ namespace detail {
  * @return True when `form_field_choices` yields options; false means
  *         Space keeps its typing meaning.
  */
-[[nodiscard]] inline bool form_field_has_choices(const FormDef &def, std::size_t field_index, const std::vector<std::string> &values) {
+[[nodiscard]] inline bool form_field_has_choices(const FormDef &def, std::size_t field_index,
+                                                 const std::vector<std::string> &values) {
   return !form_field_choices(def, field_index, values).empty();
 }
 

@@ -11,8 +11,7 @@
 
 namespace wengine::gui {
 
-[[nodiscard]] inline std::uint32_t item_color(std::size_t index,
-                                              std::uint32_t hint) {
+[[nodiscard]] inline std::uint32_t item_color(std::size_t index, std::uint32_t hint) {
   if (hint != 0) {
     return hint;
   }

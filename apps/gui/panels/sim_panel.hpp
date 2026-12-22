@@ -8,8 +8,8 @@
 // invalidates the old trajectory. Rejected edits keep the live run and show
 // the reason inline. New solvers appear in the combo by registry entry only.
 
-#include "imgui.h"
 #include "controllers/sim_controller.hpp"
+#include "imgui.h"
 #include "views/frame_source.hpp"
 #include "wengine/solvers/solver_registry.hpp"
 
@@ -44,8 +44,7 @@ struct SimPanel {
   int solver_idx = 0;
 
   void sync_from(const core::RunConfig &cfg) {
-    const std::span<const solvers::SolverDef> all =
-        solvers::SolverRegistry::all();
+    const std::span<const solvers::SolverDef> all = solvers::SolverRegistry::all();
     for (std::size_t i = 0; i < all.size(); ++i) {
       if (all[i].name == cfg.solver) {
         solver_idx = static_cast<int>(i);
@@ -63,8 +62,7 @@ struct SimPanel {
   }
 
   void draw(SimController &sim) {
-    const std::span<const solvers::SolverDef> all =
-        solvers::SolverRegistry::all();
+    const std::span<const solvers::SolverDef> all = solvers::SolverRegistry::all();
     const int solver_count = static_cast<int>(all.size());
 
     ImGui::Separator();
@@ -73,8 +71,7 @@ struct SimPanel {
       if (solver_idx < 0 || solver_idx >= solver_count) {
         solver_idx = 0;
       }
-      ImGui::Combo("solver", &solver_idx, &detail::solver_combo_getter,
-                   nullptr, solver_count);
+      ImGui::Combo("solver", &solver_idx, &detail::solver_combo_getter, nullptr, solver_count);
     }
     ImGui::InputDouble("dt (s)", &dt, 0.001, 0.01, "%.6f");
     ImGui::InputInt("steps (budget)", &steps);
@@ -103,14 +100,10 @@ struct SimPanel {
     // Gravity is projectile-scoped (mirrors the CLI/engine contract): only
     // mark it explicit for that solver so future solvers stay selectable.
     cfg.has_gravity = (cfg.solver == solvers::ProjectileSolver::kName);
-    if (cfg.loop.dt != sim.config().loop.dt ||
-        cfg.loop.emit_every != sim.config().loop.emit_every ||
-        cfg.steps != sim.config().steps ||
-        cfg.particles != sim.config().particles ||
-        cfg.gravity != sim.config().gravity ||
-        cfg.x0 != sim.config().x0 || cfg.y0 != sim.config().y0 ||
-        cfg.vx0 != sim.config().vx0 || cfg.vy0 != sim.config().vy0 ||
-        cfg.solver != sim.config().solver) {
+    if (cfg.loop.dt != sim.config().loop.dt || cfg.loop.emit_every != sim.config().loop.emit_every ||
+        cfg.steps != sim.config().steps || cfg.particles != sim.config().particles ||
+        cfg.gravity != sim.config().gravity || cfg.x0 != sim.config().x0 || cfg.y0 != sim.config().y0 ||
+        cfg.vx0 != sim.config().vx0 || cfg.vy0 != sim.config().vy0 || cfg.solver != sim.config().solver) {
       // Forward the stored runtime so transport tweaks never silently drop
       // the scripting solver (panels must preserve what they don't own).
       sim.set_config(cfg, sim.extras(), sim.has_lua_runtime());
@@ -140,10 +133,9 @@ struct SimPanel {
   // item count, and the primary item's kinematics when present. Item-less
   // domains (signals) show their first channels instead.
   void draw_status(SimController &sim, const link::Frame &frame) {
-    ImGui::Text("step=%llu t=%.4fs solver=%.*s%s",
-                static_cast<unsigned long long>(frame.step), frame.time,
-                static_cast<int>(sim.config().solver.size()),
-                sim.config().solver.data(), sim.playing() ? " (playing)" : "");
+    ImGui::Text("step=%llu t=%.4fs solver=%.*s%s", static_cast<unsigned long long>(frame.step), frame.time,
+                static_cast<int>(sim.config().solver.size()), sim.config().solver.data(),
+                sim.playing() ? " (playing)" : "");
     if (frame.items.empty()) {
       std::size_t shown = 0;
       for (const link::FrameChannel &c : frame.channels) {

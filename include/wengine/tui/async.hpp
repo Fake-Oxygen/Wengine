@@ -122,9 +122,7 @@ public:
    * @return True while a started task has not been joined by
    *         `try_take`/`wait_take`; `start` fails while this is true.
    */
-  [[nodiscard]] bool busy() const noexcept {
-    return busy_.load(std::memory_order_acquire);
-  }
+  [[nodiscard]] bool busy() const noexcept { return busy_.load(std::memory_order_acquire); }
 
   /**
    * @brief Whether the worker finished but the result is untaken.
@@ -132,9 +130,7 @@ public:
    * @return True once the worker stored its result and is waiting for a
    *         `try_take`/`wait_take` join; false while idle or running.
    */
-  [[nodiscard]] bool done() const noexcept {
-    return done_.load(std::memory_order_acquire);
-  }
+  [[nodiscard]] bool done() const noexcept { return done_.load(std::memory_order_acquire); }
 
   /**
    * @brief Whether Ctrl-C was requested for this task.
@@ -142,9 +138,7 @@ public:
    * @return True after `request_cancel` on this task and before the next
    *         `start` clears it.
    */
-  [[nodiscard]] bool cancel_requested() const noexcept {
-    return cancel_local_.load(std::memory_order_relaxed);
-  }
+  [[nodiscard]] bool cancel_requested() const noexcept { return cancel_local_.load(std::memory_order_relaxed); }
 
   /**
    * @brief The stored line for progress display.
@@ -153,9 +147,7 @@ public:
    * @note Calling thread only (the UI thread): `line_` is plain string
    *       state guarded by the single-task contract, not an atom.
    */
-  [[nodiscard]] std::string line() const {
-    return line_;
-  }
+  [[nodiscard]] std::string line() const { return line_; }
 
   /**
    * @brief Seconds since the last successful `start`.

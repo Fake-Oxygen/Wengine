@@ -94,23 +94,23 @@ inline constexpr std::size_t kMaxLineBytes = 4096;
  * kInvalidArgument and a literal message, never a throw, never partial state.
  */
 enum class Verb : std::uint8_t {
-/** @brief Version handshake + run provenance (HELLO). */
+  /** @brief Version handshake + run provenance (HELLO). */
   kHello,
-/** @brief Liveness probe (PING). */
+  /** @brief Liveness probe (PING). */
   kPing,
-/** @brief Read-only source census in slot order (LIST). */
+  /** @brief Read-only source census in slot order (LIST). */
   kList,
-/** @brief Spawn a source; the serial returns in the response (ADD). */
+  /** @brief Spawn a source; the serial returns in the response (ADD). */
   kAdd,
-/** @brief Retune one parameter mid-run (SET). */
+  /** @brief Retune one parameter mid-run (SET). */
   kSet,
-/** @brief Resume a source, phase-exact; idempotent (START). */
+  /** @brief Resume a source, phase-exact; idempotent (START). */
   kStart,
-/** @brief Freeze a source; idempotent (STOP). */
+  /** @brief Freeze a source; idempotent (STOP). */
   kStop,
-/** @brief Detach a source; the serial is never reused (DROP). */
+  /** @brief Detach a source; the serial is never reused (DROP). */
   kDrop,
-/** @brief Mux input select; reserved, rejected until the mux combinator exists (SELECT). */
+  /** @brief Mux input select; reserved, rejected until the mux combinator exists (SELECT). */
   kSelect,
 };
 
@@ -120,21 +120,21 @@ enum class Verb : std::uint8_t {
  * parsed with cli::parse_quantity_value before enqueue.
  */
 enum class Param : std::uint8_t {
-/** @brief FREQ: frequency in hertz (SI). */
+  /** @brief FREQ: frequency in hertz (SI). */
   kFreq,
-/** @brief AMP: amplitude in SI (V or A per quantity). */
+  /** @brief AMP: amplitude in SI (V or A per quantity). */
   kAmp,
-/** @brief OFFSET: offset in SI base units. */
+  /** @brief OFFSET: offset in SI base units. */
   kOffset,
-/** @brief PHASE: phase in radians. */
+  /** @brief PHASE: phase in radians. */
   kPhase,
-/** @brief DUTY: high fraction in [0,1]. */
+  /** @brief DUTY: high fraction in [0,1]. */
   kDuty,
-/** @brief SEED: noise seed (u64). */
+  /** @brief SEED: noise seed (u64). */
   kSeed,
-/** @brief QUANTITY: stamped quantity tag. */
+  /** @brief QUANTITY: stamped quantity tag. */
   kQuantity,
-/** @brief Sentinel for unrecognized parameter text. */
+  /** @brief Sentinel for unrecognized parameter text. */
   kUnknown,
 };
 
@@ -256,13 +256,11 @@ namespace detail {
  * @note A byte-equality test locks this single formatter; never duplicate it.
  */
 [[nodiscard]] inline std::string format_src_row(std::uint64_t serial, std::string_view kind_name,
-                                               std::string_view qty_suffix, double freq, double amp,
-                                               double offset, double phase, double duty,
-                                               std::uint64_t seed, bool running) {
-  return "SRC " + std::to_string(serial) + " " + std::string(kind_name) + " " +
-         std::string(qty_suffix) + " " + detail::fmt_f64(freq) + " " + detail::fmt_f64(amp) +
-         " " + detail::fmt_f64(offset) + " " + detail::fmt_f64(phase) + " " +
-         detail::fmt_f64(duty) + " " + std::to_string(seed) + " " +
+                                                std::string_view qty_suffix, double freq, double amp, double offset,
+                                                double phase, double duty, std::uint64_t seed, bool running) {
+  return "SRC " + std::to_string(serial) + " " + std::string(kind_name) + " " + std::string(qty_suffix) + " " +
+         detail::fmt_f64(freq) + " " + detail::fmt_f64(amp) + " " + detail::fmt_f64(offset) + " " +
+         detail::fmt_f64(phase) + " " + detail::fmt_f64(duty) + " " + std::to_string(seed) + " " +
          (running ? "1" : "0");
 }
 
@@ -275,54 +273,55 @@ namespace detail {
  * line alive until the command is applied.
  */
 struct Command {
-/** @brief Dispatched verb. */
+  /** @brief Dispatched verb. */
   Verb verb = Verb::kPing;
-/** @brief Target source serial for SET/START/STOP/DROP/SELECT. */
+  /** @brief Target source serial for SET/START/STOP/DROP/SELECT. */
   std::uint64_t serial = 0; // SET/START/STOP/DROP/SELECT target
   // HELLO:
-/** @brief Offered protocol version (HELLO). */
+  /** @brief Offered protocol version (HELLO). */
   std::uint32_t hello_version = 0;
-/** @brief Client name borrowing the HELLO line. */
+  /** @brief Client name borrowing the HELLO line. */
   std::string_view client;
   // ADD:
-/** @brief Requested kind (ADD). */
+  /** @brief Requested kind (ADD). */
   SignalKind kind = SignalKind::kSine;
-/** @brief Requested quantity (ADD). */
+  /** @brief Requested quantity (ADD). */
   QuantityId quantity = QuantityId::kVoltage;
-/** @brief Parametric keys over SignalParams defaults (ADD). */
+  /** @brief Parametric keys over SignalParams defaults (ADD). */
   SignalParams params; // parametric keys over SignalParams defaults
-/** @brief Operand serials for kind=sum (ADD OPS). */
+                       /** @brief Operand serials for kind=sum (ADD OPS). */
   std::array<std::uint64_t, SignalParams::kMaxOps> ops{};
-/** @brief Number of live serials in ops. */
+  /** @brief Number of live serials in ops. */
   std::uint8_t op_count = 0;
-/** @brief Rest-of-line program text for kind=expression (ADD EXPR). */
+  /** @brief Rest-of-line program text for kind=expression (ADD EXPR). */
   std::string_view expr; // rest-of-line program text (kind=expression)
-/** @brief True when EXPR program text was supplied. */
+                         /** @brief True when EXPR program text was supplied. */
   bool has_expr = false;
   // SET:
-/** @brief Target parameter (SET). */
+  /** @brief Target parameter (SET). */
   Param param = Param::kUnknown;
-/** @brief Value for FREQ/AMP/OFFSET/PHASE/DUTY (SET, SI, finite). */
-  double number = 0.0; // FREQ/AMP/OFFSET/PHASE/DUTY value (SI, finite)
-/** @brief Value for SEED (SET). */
-  std::uint64_t seed = 0; // SEED value
-/** @brief Value for QUANTITY (SET). */
+  /** @brief Value for FREQ/AMP/OFFSET/PHASE/DUTY (SET, SI, finite). */
+  double number = 0.0;                            // FREQ/AMP/OFFSET/PHASE/DUTY value (SI, finite)
+                                                  /** @brief Value for SEED (SET). */
+  std::uint64_t seed = 0;                         // SEED value
+                                                  /** @brief Value for QUANTITY (SET). */
   QuantityId set_quantity = QuantityId::kVoltage; // QUANTITY value
   // SELECT:
-/** @brief Mux input index (SELECT, reserved). */
+  /** @brief Mux input index (SELECT, reserved). */
   std::uint64_t select_index = 0;
 };
 
 namespace detail {
 
 // Strict u64: full-string from_chars, no signs, no whitespace, no empty.
-[[nodiscard]] inline core::Result<std::uint64_t>
-/**
- * @brief Strict u64 field parse: full-string from_chars, no signs or whitespace.
- * @param[in] s text field to parse.
- * @return Success with the value, or kInvalidArgument ("expected integer"/"invalid integer").
- */
-parse_u64(std::string_view s) noexcept {
+[[nodiscard]] inline core::
+    Result<std::uint64_t>
+    /**
+     * @brief Strict u64 field parse: full-string from_chars, no signs or whitespace.
+     * @param[in] s text field to parse.
+     * @return Success with the value, or kInvalidArgument ("expected integer"/"invalid integer").
+     */
+    parse_u64(std::string_view s) noexcept {
   if (s.empty()) {
     return core::Result<std::uint64_t>::failure("expected integer");
   }
@@ -433,8 +432,7 @@ parse_u64(std::string_view s) noexcept {
       return R::failure("HELLO wants <version> <client>");
     }
     cmd.verb = Verb::kHello;
-    cmd.hello_version = (v.value > 0xFFFFFFFFu) ? 0xFFFFFFFFu
-                                                : static_cast<std::uint32_t>(v.value);
+    cmd.hello_version = (v.value > 0xFFFFFFFFu) ? 0xFFFFFFFFu : static_cast<std::uint32_t>(v.value);
     cmd.client = detail::trim(rest);
     return R::success(cmd);
   }
@@ -569,8 +567,7 @@ parse_u64(std::string_view s) noexcept {
         cmd.op_count = 0;
         while (!tail.empty()) {
           const std::size_t comma = tail.find(',');
-          const std::string_view item =
-              (comma == std::string_view::npos) ? tail : tail.substr(0, comma);
+          const std::string_view item = (comma == std::string_view::npos) ? tail : tail.substr(0, comma);
           const auto n = detail::parse_u64(item);
           if (!n.ok() || cmd.op_count >= SignalParams::kMaxOps) {
             return R::failure("bad OPS serials");
@@ -616,9 +613,9 @@ parse_u64(std::string_view s) noexcept {
       case Param::kDuty:
         cmd.params.duty = n.value;
         break;
-      case Param::kSeed: // handled above; unreachable
+      case Param::kSeed:     // handled above; unreachable
       case Param::kQuantity: // rejected above; unreachable
-      case Param::kUnknown: // rejected above; unreachable
+      case Param::kUnknown:  // rejected above; unreachable
         return R::failure("unknown ADD key");
       }
     }
@@ -648,9 +645,7 @@ inline void ok_hello(std::uint64_t run_id, std::vector<std::string> &responses) 
  * @brief Append an "OK pong" line.
  * @param[in,out] responses caller-owned sink for the appended line (no trailing newline).
  */
-inline void ok_pong(std::vector<std::string> &responses) {
-  responses.emplace_back("OK pong");
-}
+inline void ok_pong(std::vector<std::string> &responses) { responses.emplace_back("OK pong"); }
 
 /**
  * @brief Append an "OK list <n>" header for exactly n following SRC rows.
@@ -713,8 +708,7 @@ inline void ok_dropped(std::uint64_t serial, std::vector<std::string> &responses
  * @param[in] what human-readable reason.
  * @param[in,out] responses caller-owned sink for the appended line (no trailing newline).
  */
-inline void err_status(core::Status st, std::string_view what,
-                       std::vector<std::string> &responses) {
+inline void err_status(core::Status st, std::string_view what, std::vector<std::string> &responses) {
   responses.push_back("ERR " + std::string(status_name(st.code)) + " " + std::string(what));
 }
 

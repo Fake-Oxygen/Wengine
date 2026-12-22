@@ -63,28 +63,28 @@ namespace wengine::signal {
  * owning solver branches explicitly.
  */
 enum class SignalKind : std::uint8_t {
-/** @brief Sine generator: offset + amp * sin(2*pi*f*t + phase). */
+  /** @brief Sine generator: offset + amp * sin(2*pi*f*t + phase). */
   kSine = 0,
-/** @brief Square generator: +/-amp about offset, high while phase01 < duty. */
+  /** @brief Square generator: +/-amp about offset, high while phase01 < duty. */
   kSquare = 1,
-/** @brief Triangle generator: linear +/-amp ramps about offset. */
+  /** @brief Triangle generator: linear +/-amp ramps about offset. */
   kTriangle = 2,
-/** @brief Sawtooth generator: -amp..+amp ramp about offset. */
+  /** @brief Sawtooth generator: -amp..+amp ramp about offset. */
   kSaw = 3,
-/** @brief Constant generator: always offset; ignores amp and phase. */
+  /** @brief Constant generator: always offset; ignores amp and phase. */
   kDc = 4,
-/** @brief Pulse generator: offset + amp while phase01 < duty, else offset. */
+  /** @brief Pulse generator: offset + amp while phase01 < duty, else offset. */
   kPulse = 5,
-/** @brief Seeded white-noise generator: offset + amp * (2*u01 - 1). */
+  /** @brief Seeded white-noise generator: offset + amp * (2*u01 - 1). */
   kNoise = 6,
-/** @brief Combinator: sums live operand sources; solver-only kind. */
-  kSum = 7, // combinator: sums operand sources (SIG-5); solver-only kind
-/** @brief Closed-form custom math (RPN program); solver-only evaluation. */
+  /** @brief Combinator: sums live operand sources; solver-only kind. */
+  kSum = 7,        // combinator: sums operand sources (SIG-5); solver-only kind
+                   /** @brief Closed-form custom math (RPN program); solver-only evaluation. */
   kExpression = 8, // closed-form custom math (SIG-4a); solver-only evaluation
-/** @brief CSV waveform replay with linear interpolation; solver-only evaluation. */
-  kTable = 9, // CSV waveform replay (SIG-4a); solver-only evaluation
-/** @brief Lua scripting source; evaluated by the Lua extra solver. */
-  kLua = 10, // Lua scripting source (SIG-4b); evaluated by the Lua extra solver
+                   /** @brief CSV waveform replay with linear interpolation; solver-only evaluation. */
+  kTable = 9,      // CSV waveform replay (SIG-4a); solver-only evaluation
+                   /** @brief Lua scripting source; evaluated by the Lua extra solver. */
+  kLua = 10,       // Lua scripting source (SIG-4b); evaluated by the Lua extra solver
 };
 
 // Canonical kind names for CLI/GUI/control-plane vocabularies (single
@@ -95,8 +95,7 @@ enum class SignalKind : std::uint8_t {
  * @note Single source of truth: parse_kind accepts exactly these spellings.
  */
 inline constexpr std::array<std::string_view, 11> kKindNames{
-    {"sine", "square", "triangle", "saw", "dc", "pulse", "noise", "sum",
-     "expression", "table", "lua"}};
+    {"sine", "square", "triangle", "saw", "dc", "pulse", "noise", "sum", "expression", "table", "lua"}};
 
 // Physical-quantity tag. Stored as `uint8` in pools/snapshots/wire, never
 // as strings. U/I first; the mechanism is generic (see kQuantities).
@@ -106,7 +105,10 @@ inline constexpr std::array<std::string_view, 11> kKindNames{
  * strings; U/I first, extended one kQuantities row at a time.
  * Values: kVoltage (suffix U, SI volts), kCurrent (suffix I, SI amperes).
  */
-enum class QuantityId : std::uint8_t { kVoltage = 0, kCurrent = 1 };
+enum class QuantityId : std::uint8_t {
+  kVoltage = 0,
+  kCurrent = 1
+};
 
 // Single quantity table: every per-quantity fact lives in exactly one row
 // (channel/CSV suffix, human name, accepted `--sig-quantity` spellings,
@@ -118,16 +120,16 @@ enum class QuantityId : std::uint8_t { kVoltage = 0, kCurrent = 1 };
  * spellings, units-owned suffix scales) lives in exactly one row.
  */
 struct QuantityDesc {
-/** @brief Quantity tag this row describes; rows sit at index id. */
+  /** @brief Quantity tag this row describes; rows sit at index id. */
   QuantityId id;
-/** @brief Channel and CSV suffix ("U", "I"). */
-  std::string_view suffix; // "U" — channel (`sig.0.U`), CSV, console tag
-/** @brief Human name for messages and future GUI/control display. */
-  std::string_view name; // "voltage" — messages, future GUI/control display
-/** @brief Units-owned suffix-to-scale parse table for this dimension. */
+  /** @brief Channel and CSV suffix ("U", "I"). */
+  std::string_view suffix;                    // "U" — channel (`sig.0.U`), CSV, console tag
+                                              /** @brief Human name for messages and future GUI/control display. */
+  std::string_view name;                      // "voltage" — messages, future GUI/control display
+                                              /** @brief Units-owned suffix-to-scale parse table for this dimension. */
   std::span<const units::SuffixScale> scales; // units-owned parse table
-/** @brief Accepted --sig-quantity spellings for parse_quantity. */
-  std::array<std::string_view, 2> spellings; // accepted --sig-quantity text
+                                              /** @brief Accepted --sig-quantity spellings for parse_quantity. */
+  std::array<std::string_view, 2> spellings;  // accepted --sig-quantity text
 };
 
 /**
@@ -136,10 +138,8 @@ struct QuantityDesc {
  * rows, codes, and DimensionFor in sync.
  */
 inline constexpr std::array<QuantityDesc, 2> kQuantities{{
-    {QuantityId::kVoltage, "U", "voltage", units::scales_for<units::ElectricPotential>::value,
-     {"U", "V"}},
-    {QuantityId::kCurrent, "I", "current", units::scales_for<units::ElectricCurrent>::value,
-     {"I", "A"}},
+    {QuantityId::kVoltage, "U", "voltage", units::scales_for<units::ElectricPotential>::value, {"U", "V"}},
+    {QuantityId::kCurrent, "I", "current", units::scales_for<units::ElectricCurrent>::value, {"I", "A"}},
 }};
 
 /** @brief Number of rows in kQuantities. */
@@ -157,10 +157,8 @@ namespace detail {
 }
 } // namespace detail
 
-static_assert(kQuantities[static_cast<std::size_t>(QuantityId::kVoltage)].id ==
-              QuantityId::kVoltage);
-static_assert(kQuantities[static_cast<std::size_t>(QuantityId::kCurrent)].id ==
-              QuantityId::kCurrent);
+static_assert(kQuantities[static_cast<std::size_t>(QuantityId::kVoltage)].id == QuantityId::kVoltage);
+static_assert(kQuantities[static_cast<std::size_t>(QuantityId::kCurrent)].id == QuantityId::kCurrent);
 
 // Compile-time tag -> Dimension binding for typed `units::Value<Dim>`
 // work at control/display edges. One line per quantity, beside the table.
@@ -173,13 +171,13 @@ struct DimensionFor;
 template <>
 /** @brief Voltage binds to units::ElectricPotential. */
 struct DimensionFor<QuantityId::kVoltage> {
-/** @brief Voltage dimension bound to the kVoltage tag. */
+  /** @brief Voltage dimension bound to the kVoltage tag. */
   using type = units::ElectricPotential;
 };
 template <>
 /** @brief Current binds to units::ElectricCurrent. */
 struct DimensionFor<QuantityId::kCurrent> {
-/** @brief Current dimension bound to the kCurrent tag. */
+  /** @brief Current dimension bound to the kCurrent tag. */
   using type = units::ElectricCurrent;
 };
 template <QuantityId Q>
@@ -197,8 +195,7 @@ static_assert(std::is_same_v<DimensionForT<QuantityId::kCurrent>, units::Electri
  * @note Carries the dimension tag AND a matching Value<Dim>, so misreading
  * volts as amps is a compile-time error wherever this type is used.
  */
-using StampedValue =
-    std::variant<units::Value<units::ElectricPotential>, units::Value<units::ElectricCurrent>>;
+using StampedValue = std::variant<units::Value<units::ElectricPotential>, units::Value<units::ElectricCurrent>>;
 
 /**
  * @brief Build a dimensionally typed sample from a hot-path SI value.
@@ -221,42 +218,42 @@ using StampedValue =
  * serials, resolved to slots per step by the solver.
  */
 struct SignalParams {
-/** @brief Waveform kind; solver-only kinds need pool/solver context. */
+  /** @brief Waveform kind; solver-only kinds need pool/solver context. */
   SignalKind kind = SignalKind::kSine;
-/** @brief Stamped quantity of every sample (SI volts or amperes). */
+  /** @brief Stamped quantity of every sample (SI volts or amperes). */
   QuantityId quantity = QuantityId::kVoltage;
-/** @brief Frequency in hertz (periodic kinds only; must be finite and > 0). */
+  /** @brief Frequency in hertz (periodic kinds only; must be finite and > 0). */
   double freq_hz = 1.0; // periodic kinds only; ignored by dc/noise/sum
-/** @brief Peak amplitude in SI (V or A per quantity); scales noise output. */
-  double amp = 1.0; // SI peak: V or A per `quantity`
-/** @brief Offset in SI base units; stamps the initial sample of every kind. */
-  double offset = 0.0; // SI base
-/** @brief Phase offset in radians. */
+                        /** @brief Peak amplitude in SI (V or A per quantity); scales noise output. */
+  double amp = 1.0;     // SI peak: V or A per `quantity`
+                        /** @brief Offset in SI base units; stamps the initial sample of every kind. */
+  double offset = 0.0;  // SI base
+                        /** @brief Phase offset in radians. */
   double phase_rad = 0.0;
-/** @brief High fraction in [0,1]; read by square/pulse only. */
-  double duty = 0.5; // square/pulse high fraction in [0,1]
-/** @brief Noise seed; advanced once per step per live slot in slot order. */
+  /** @brief High fraction in [0,1]; read by square/pulse only. */
+  double duty = 0.5;      // square/pulse high fraction in [0,1]
+                          /** @brief Noise seed; advanced once per step per live slot in slot order. */
   std::uint64_t seed = 1; // noise only
   // Sum operands: operand source serials (kSum only, 1..kMaxOps). Stored as
   // serials (stable across despawn/respawn), resolved to slots per step.
-/** @brief Maximum sum operands per kSum source. */
+  /** @brief Maximum sum operands per kSum source. */
   static constexpr std::size_t kMaxOps = 8;
-/** @brief Operand source serials (kSum only, 1..kMaxOps entries used). */
+  /** @brief Operand source serials (kSum only, 1..kMaxOps entries used). */
   std::array<std::uint64_t, kMaxOps> ops{};
-/** @brief Number of live operand serials in ops. */
+  /** @brief Number of live operand serials in ops. */
   std::uint8_t op_count = 0;
   // Closed expression program (kExpression only; empty otherwise). Fixed
   // RPN nodes — no allocation, no strings — so per-step copies stay memcpy.
   // Table points (kTable) do NOT live here: variable-length data would
   // allocate on every per-step copy. Tables live in the pool's append-only
   // store (see world::Signals) and in SignalRunConfig::table for batches.
-/** @brief Closed RPN program (kExpression only); fixed nodes, no allocation. */
+  /** @brief Closed RPN program (kExpression only); fixed nodes, no allocation. */
   ExprProgram expr;
 
-/**
- * @brief Field-wise equality.
- * @return true when every field compares equal.
- */
+  /**
+   * @brief Field-wise equality.
+   * @return true when every field compares equal.
+   */
   bool operator==(const SignalParams &) const noexcept = default;
 };
 
@@ -273,8 +270,7 @@ struct SignalParams {
  * @return Cycle fraction; floor keeps it exact for negative phases too.
  * @note Integer cycle counting: no unbounded phase accumulator drifts.
  */
-[[nodiscard]] inline double phase01(double freq_hz, double t_seconds,
-                                    double phase_rad) noexcept {
+[[nodiscard]] inline double phase01(double freq_hz, double t_seconds, double phase_rad) noexcept {
   const double cycles = freq_hz * t_seconds + phase_rad / two_pi();
   return cycles - std::floor(cycles);
 }
@@ -289,8 +285,7 @@ struct SignalParams {
  * @return Waveform value in SI (V or A per p.quantity); solver-only kinds return the offset identity.
  * @note Closed form over t: exactly reproducible for fixed inputs.
  */
-[[nodiscard]] inline double eval_signal(const SignalParams &p, double t_seconds,
-                                        double u01) noexcept {
+[[nodiscard]] inline double eval_signal(const SignalParams &p, double t_seconds, double u01) noexcept {
   switch (p.kind) {
   case SignalKind::kDc:
     return p.offset;
@@ -407,7 +402,8 @@ static_assert((rng_next(0) & 0xFFFFFFFFu) == 0x7B1DCDAFu);
  * @return true when sum_q is valid and every operand equals sum_q.
  * @note Equality only, no per-quantity switch: future kQuantities rows work untouched.
  */
-[[nodiscard]] inline constexpr bool sum_quantities_compatible(QuantityId sum_q, std::span<const QuantityId> operand_qs) noexcept {
+[[nodiscard]] inline constexpr bool sum_quantities_compatible(QuantityId sum_q,
+                                                              std::span<const QuantityId> operand_qs) noexcept {
   if (!is_valid_quantity(sum_q)) {
     return false;
   }
@@ -434,15 +430,16 @@ static_assert((rng_next(0) & 0xFFFFFFFFu) == 0x7B1DCDAFu);
   return core::Result<SignalKind>::failure("unknown signal kind");
 }
 
-[[nodiscard]] inline core::Result<QuantityId>
-/**
- * @brief Parse a quantity tag from accepted spellings.
- * @param[in] s spelling from any kQuantities spellings row.
- * @return Success with the tag, or kInvalidArgument ("unknown quantity (want U|I)") for unknown text.
- * @note Cross-dimension text (e.g. "2mA" as volts) is parsed at display edges via
- * cli::parse_quantity_value and fails loudly; no voltage/current switch lives at call sites.
- */
-parse_quantity(std::string_view s) noexcept {
+[[nodiscard]] inline core::
+    Result<QuantityId>
+    /**
+     * @brief Parse a quantity tag from accepted spellings.
+     * @param[in] s spelling from any kQuantities spellings row.
+     * @return Success with the tag, or kInvalidArgument ("unknown quantity (want U|I)") for unknown text.
+     * @note Cross-dimension text (e.g. "2mA" as volts) is parsed at display edges via
+     * cli::parse_quantity_value and fails loudly; no voltage/current switch lives at call sites.
+     */
+    parse_quantity(std::string_view s) noexcept {
   for (const QuantityDesc &d : kQuantities) {
     for (std::string_view spelling : d.spellings) {
       if (s == spelling) {
@@ -472,15 +469,15 @@ parse_quantity(std::string_view s) noexcept {
  * into the pool store once per run, never on the hot path).
  */
 struct SignalRunConfig {
-/** @brief Parsed source parameters for the batch. */
+  /** @brief Parsed source parameters for the batch. */
   SignalParams params;
-/** @brief Number of sources to spawn from params. */
+  /** @brief Number of sources to spawn from params. */
   std::uint64_t count = 1;
-/** @brief True when explicitly provided options selected this section. */
+  /** @brief True when explicitly provided options selected this section. */
   bool set = false;
-/** @brief CSV points for kTable batches (empty unless kind is kTable). */
+  /** @brief CSV points for kTable batches (empty unless kind is kTable). */
   std::vector<TablePoint> table;
-/** @brief Script text for kLua batches (empty unless kind is kLua). */
+  /** @brief Script text for kLua batches (empty unless kind is kLua). */
   std::string lua;
 };
 
@@ -554,8 +551,7 @@ inline constexpr std::size_t kMaxLuaScriptBytes = 65536;
   if (!is_valid_quantity(p.quantity)) {
     return {core::StatusCode::kInvalidArgument};
   }
-  if ((p.kind == SignalKind::kSquare || p.kind == SignalKind::kPulse) &&
-      !(p.duty >= 0.0 && p.duty <= 1.0)) {
+  if ((p.kind == SignalKind::kSquare || p.kind == SignalKind::kPulse) && !(p.duty >= 0.0 && p.duty <= 1.0)) {
     return {core::StatusCode::kInvalidArgument};
   }
   return core::Status::success();

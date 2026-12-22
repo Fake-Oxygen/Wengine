@@ -21,7 +21,14 @@ namespace {
 // keywords, net names, and component names all compare in lowercase.
 
 struct Token {
-  enum class Kind : std::uint8_t { kIdent, kChar, kString, kNumber, kPunct, kEnd };
+  enum class Kind : std::uint8_t {
+    kIdent,
+    kChar,
+    kString,
+    kNumber,
+    kPunct,
+    kEnd
+  };
   Kind kind = Kind::kEnd;
   std::string text{};
   int line = 1;
@@ -31,27 +38,22 @@ struct Token {
   return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
 }
 
-[[nodiscard]] bool is_ident_char(char c) noexcept {
-  return is_ident_start(c) || (c >= '0' && c <= '9');
-}
+[[nodiscard]] bool is_ident_char(char c) noexcept { return is_ident_start(c) || (c >= '0' && c <= '9'); }
 
 [[nodiscard]] bool is_digit(char c) noexcept { return c >= '0' && c <= '9'; }
 
-[[nodiscard]] char lower_char(char c) noexcept {
-  return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
-}
+[[nodiscard]] char lower_char(char c) noexcept { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
 
 [[nodiscard]] bool is_keyword(std::string_view text) noexcept {
   constexpr std::string_view kKeywords[] = {
-      "entity",   "architecture", "is",       "port",    "end",    "of",      "signal",   "component",
-      "map",      "library",      "use",      "in",      "out",    "inout",   "buffer",   "downto",
-      "to",       "range",        "process",  "begin",   "if",     "then",    "else",     "elsif",
-      "case",     "when",         "loop",     "exit",    "next",   "wait",    "after",    "assert",
-      "report",   "alias",        "attribute", "constant", "variable", "file", "procedure", "function",
-      "return",   "type",         "subtype",  "record",  "generic", "generate", "for",    "while",
-      "select",   "with",         "others",   "null",    "open",   "pure",    "impure",   "shared",
-      "unaffected", "all",        "and",      "or",      "nand",   "nor",     "xor",      "xnor",
-      "not",      "mod",          "rem",      "abs",
+      "entity",   "architecture", "is",         "port",     "end",    "of",     "signal",  "component", "map",
+      "library",  "use",          "in",         "out",      "inout",  "buffer", "downto",  "to",        "range",
+      "process",  "begin",        "if",         "then",     "else",   "elsif",  "case",    "when",      "loop",
+      "exit",     "next",         "wait",       "after",    "assert", "report", "alias",   "attribute", "constant",
+      "variable", "file",         "procedure",  "function", "return", "type",   "subtype", "record",    "generic",
+      "generate", "for",          "while",      "select",   "with",   "others", "null",    "open",      "pure",
+      "impure",   "shared",       "unaffected", "all",      "and",    "or",     "nand",    "nor",       "xor",
+      "xnor",     "not",          "mod",        "rem",      "abs",
   };
   for (const std::string_view kw : kKeywords) {
     if (text == kw) {
@@ -260,8 +262,7 @@ private:
 
   [[nodiscard]] bool expect_punct(std::string_view text, const char *what) {
     if (!at_punct(text)) {
-      return fail(peek().line,
-                  "expected '" + std::string(text) + "' " + what + " (found '" + describe(peek()) + "')");
+      return fail(peek().line, "expected '" + std::string(text) + "' " + what + " (found '" + describe(peek()) + "')");
     }
     (void)take();
     return true;
@@ -583,7 +584,7 @@ private:
     GateKind kind = GateKind::kAnd;
     if (!primitive_kind_for(name.text, kind)) {
       return fail(name.line, "only primitive gate components are in the subset (found component '" + name.text +
-                                "'; want and_gate/or_gate/nand_gate/nor_gate/xor_gate/xnor_gate/not_gate/buf_gate)");
+                                 "'; want and_gate/or_gate/nand_gate/nor_gate/xor_gate/xnor_gate/not_gate/buf_gate)");
     }
     if (find_component(name.text) >= 0) {
       return fail(name.line, "duplicate component declaration '" + name.text + "'");
@@ -713,9 +714,8 @@ private:
 
   [[nodiscard]] bool parse_statement() {
     if (peek().kind != Token::Kind::kIdent) {
-      return fail(peek().line,
-                  "unsupported construct '" + describe(peek()) +
-                      "' (subset: concurrent assignments, primitive gate port maps)");
+      return fail(peek().line, "unsupported construct '" + describe(peek()) +
+                                   "' (subset: concurrent assignments, primitive gate port maps)");
     }
     const Token first = peek();
     const Token &second = peek_at(1);
@@ -821,8 +821,9 @@ private:
     const Token label = take();
     (void)take(); // ':'
     if (is_keyword(label.text)) {
-      return fail(label.line, "unsupported construct '" + label.text + ":' (subset: concurrent assignments, "
-                              "primitive gate port maps)");
+      return fail(label.line, "unsupported construct '" + label.text +
+                                  ":' (subset: concurrent assignments, "
+                                  "primitive gate port maps)");
     }
     if (peek().kind != Token::Kind::kIdent || is_keyword(peek().text)) {
       return fail(peek().line, "unsupported construct '" + label.text + ": " + describe(peek()) +
@@ -843,7 +844,7 @@ private:
     const int comp_idx = find_component(comp_name.text);
     if (comp_idx < 0) {
       return fail(comp_name.line, "undeclared component '" + comp_name.text +
-                                     "' in instantiation (no such component declaration in this architecture)");
+                                      "' in instantiation (no such component declaration in this architecture)");
     }
     const Component &comp = components_[static_cast<std::size_t>(comp_idx)];
     for (const std::string &seen : labels_) {
@@ -920,23 +921,22 @@ private:
           return fail(assoc.formal_line, "component '" + comp.name + "' has no port '" + assoc.formal + "'");
         }
         if (filled[static_cast<std::size_t>(port_idx)]) {
-          return fail(assoc.formal_line,
-                      "duplicate association for port '" + assoc.formal + "' in port map");
+          return fail(assoc.formal_line, "duplicate association for port '" + assoc.formal + "' in port map");
         }
         filled[static_cast<std::size_t>(port_idx)] = true;
         by_port[static_cast<std::size_t>(port_idx)] = assoc.actual;
       }
       for (std::size_t p = 0; p < comp.ports.size(); ++p) {
         if (!filled[p]) {
-          return fail(label.line, "port map for '" + comp.name + "' leaves port '" + comp.ports[p].name +
-                                       "' unassociated");
+          return fail(label.line,
+                      "port map for '" + comp.name + "' leaves port '" + comp.ports[p].name + "' unassociated");
         }
       }
     } else {
       if (assocs.size() != comp.ports.size()) {
         return fail(label.line, "port map for '" + comp.name + "' has " + std::to_string(assocs.size()) +
-                                    " association(s) but the component declares " +
-                                    std::to_string(comp.ports.size()) + " port(s)");
+                                    " association(s) but the component declares " + std::to_string(comp.ports.size()) +
+                                    " port(s)");
       }
       for (std::size_t p = 0; p < assocs.size(); ++p) {
         by_port[p] = assocs[p].actual;
@@ -959,7 +959,7 @@ private:
       if (port.dir == NetDir::kOut) {
         if (actual.is_slot() || !actual.is_net()) {
           return fail(actual.line, "output port '" + port.name + "' of '" + comp.name +
-                                        "' must map to a net name (found a constant)");
+                                       "' must map to a net name (found a constant)");
         }
         if (!builder_.claim_driver(actual.net, slot, actual.line, "port map instantiation")) {
           return false;

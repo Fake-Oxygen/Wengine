@@ -120,8 +120,7 @@ void test_compat_matrix() {
   assert(link::check_header(good).ok()); // consistent with the report
 
   // Foreign versions: older, newer, zero (mid-construction), max.
-  for (std::uint32_t v : {std::uint32_t{0}, link::kVersion + 1,
-                           std::uint32_t{0xFFFFFFFFu}}) {
+  for (std::uint32_t v : {std::uint32_t{0}, link::kVersion + 1, std::uint32_t{0xFFFFFFFFu}}) {
     if (v == link::kVersion) {
       continue;
     }
@@ -496,8 +495,8 @@ void test_seqlock_concurrent() {
       staged.channels.push_back({"probe", static_cast<double>(i) * 1.5});
       link::LinkFrame wire{};
       assert(link::encode_frame(staged, wire, i).ok());
-      const std::size_t slot = static_cast<std::size_t>(
-          link::ring_slot(i, static_cast<std::uint64_t>(link::kSlotCount)));
+      const std::size_t slot =
+          static_cast<std::size_t>(link::ring_slot(i, static_cast<std::uint64_t>(link::kSlotCount)));
       link::slot_begin_write(ring[slot]);
       link::slot_store_frame(ring[slot], wire);
       link::slot_end_write(ring[slot]);
@@ -595,8 +594,8 @@ void test_seqlock_concurrent_multi_reader() {
       staged.channels.push_back({"probe", static_cast<double>(i) * 1.5});
       link::LinkFrame wire{};
       assert(link::encode_frame(staged, wire, i).ok());
-      const std::size_t slot = static_cast<std::size_t>(
-          link::ring_slot(i, static_cast<std::uint64_t>(link::kSlotCount)));
+      const std::size_t slot =
+          static_cast<std::size_t>(link::ring_slot(i, static_cast<std::uint64_t>(link::kSlotCount)));
       link::slot_begin_write(ring[slot]);
       link::slot_store_frame(ring[slot], wire);
       link::slot_end_write(ring[slot]);
@@ -614,8 +613,7 @@ void test_seqlock_concurrent_multi_reader() {
   bool found_final = false;
   for (auto &s : ring) {
     link::LinkFrame got{};
-    if (link::slot_try_read(s, got) == link::SlotRead::kOk &&
-        got.frame_seq == kFrames) {
+    if (link::slot_try_read(s, got) == link::SlotRead::kOk && got.frame_seq == kFrames) {
       check_clean(got);
       found_final = true;
     }

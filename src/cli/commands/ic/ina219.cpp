@@ -17,9 +17,7 @@ namespace {
 
 using S = solvers::ic::Ina219Solver;
 
-int usage_error(std::ostream &out, std::string_view msg) {
-  return cli::usage_error(out, msg, Ina219Spec::kUsage);
-}
+int usage_error(std::ostream &out, std::string_view msg) { return cli::usage_error(out, msg, Ina219Spec::kUsage); }
 
 int unexpected_error(std::ostream &out, std::string_view tok) {
   return cli::unexpected_error(out, tok, Ina219Spec::kUsage);
@@ -77,14 +75,14 @@ core::Result<int> parse_reg16(std::string_view s) noexcept {
 
 const char *pga_name(int idx) {
   switch (idx) {
-    case 0:
-      return "/1";
-    case 1:
-      return "/2";
-    case 2:
-      return "/4";
-    default:
-      return "/8";
+  case 0:
+    return "/1";
+  case 1:
+    return "/2";
+  case 2:
+    return "/4";
+  default:
+    return "/8";
   }
 }
 
@@ -124,15 +122,14 @@ int run_cal(ArgCursor &args, std::ostream &out) {
     }
     vbus_max = p.value;
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const auto r = S::solve_calibration(imax.value, rshunt.value, vbus_max, lsb_req);
   out << "IMAX = " << imax.value << " A, RSHUNT = " << rshunt.value << " Ohm\n";
   out << "VSHUNT(FS) = " << r.vshunt_fs_v * 1e3 << " mV";
   if (r.shunt_ok) {
-    out << ", PGA = " << pga_name(r.pga_idx) << " (FS " << S::pga_range_v(r.pga_idx) * 1e3
-        << " mV) OK\n";
+    out << ", PGA = " << pga_name(r.pga_idx) << " (FS " << S::pga_range_v(r.pga_idx) * 1e3 << " mV) OK\n";
   } else {
     out << " (over 320 mV FS) FAIL\n";
   }
@@ -194,8 +191,8 @@ int run_shunt(ArgCursor &args, std::ostream &out) {
     vshunt = S::shunt_v(ci.value, rs.value);
     out << "I = " << ci.value << " A, RSHUNT = " << rs.value << " Ohm\n";
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const double vabs = (vshunt >= 0.0) ? vshunt : -vshunt;
   const int pga = S::pga_for_shunt(vabs);
@@ -224,8 +221,8 @@ int run_bus(ArgCursor &args, std::ostream &out) {
   if (!(p.value >= 0.0)) {
     return usage_error(out, "--vbus must be >= 0");
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const double vbus = p.value;
   const int shifted = S::bus_shifted(vbus);
@@ -270,14 +267,12 @@ int run_decode(ArgCursor &args, std::ostream &out) {
   if (ca.value % 2 != 0) {
     return usage_error(out, "Cal FS0 is void (value must be even)");
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   // Shunt register is signed (two's complement); bus raw is unsigned.
-  const int shunt_reg_value =
-      (sh.value > 0x7FFF) ? sh.value - 0x10000 : sh.value;
-  const auto r = S::solve_readout(shunt_reg_value, bu.value,
-                                  static_cast<unsigned>(ca.value), lsb.value);
+  const int shunt_reg_value = (sh.value > 0x7FFF) ? sh.value - 0x10000 : sh.value;
+  const auto r = S::solve_readout(shunt_reg_value, bu.value, static_cast<unsigned>(ca.value), lsb.value);
   out << "VSHUNT = " << r.vshunt_v * 1e3 << " mV (ShuntReg = " << shunt_reg_value << ")\n";
   out << "VBUS = " << r.vbus_v << " V (BusRaw = ";
   print_hex4(out, bu.value);
@@ -310,11 +305,10 @@ int run_correct(ArgCursor &args, std::ostream &out) {
   if (!(imeas.value > 0.0) || !(iina.value > 0.0)) {
     return usage_error(out, "--imeas and --iina must be > 0");
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
-  const unsigned corrected =
-      S::correct_cal(static_cast<unsigned>(ca.value), imeas.value, iina.value);
+  const unsigned corrected = S::correct_cal(static_cast<unsigned>(ca.value), imeas.value, iina.value);
   out << "Cal = " << ca.value << " (";
   print_hex_cal(out, static_cast<unsigned>(ca.value));
   out << ")\n";
@@ -357,8 +351,8 @@ int run_adc(ArgCursor &args, std::ostream &out) {
     }
     out << "ADC = " << p.value << "-sample average\n";
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   out << "tconv = " << tus << " us (" << tus / 1e3 << " ms) per channel\n";
   out << "tcycle(shunt+bus) = " << 2.0 * tus << " us (" << 2.0 * tus / 1e3 << " ms)\n";
@@ -385,8 +379,7 @@ core::Result<int> parse_pga_idx(std::string_view s) noexcept {
   return core::Result<int>::failure("--pga must be 40|80|160|320 (mV FS)");
 }
 
-core::Result<int> parse_adc_code(std::string_view bits_raw, std::string_view avg_raw,
-                                 bool have_bits) noexcept {
+core::Result<int> parse_adc_code(std::string_view bits_raw, std::string_view avg_raw, bool have_bits) noexcept {
   if (have_bits) {
     auto p = parse_i64(bits_raw);
     if (!p.ok() || p.value < 9 || p.value > 12) {
@@ -461,22 +454,22 @@ core::Result<int> parse_mode(std::string_view s) noexcept {
 
 const char *mode_name(int mode) {
   switch (mode) {
-    case 0:
-      return "power-down";
-    case 1:
-      return "shunt triggered";
-    case 2:
-      return "bus triggered";
-    case 3:
-      return "shunt+bus triggered";
-    case 4:
-      return "ADC off";
-    case 5:
-      return "shunt continuous";
-    case 6:
-      return "bus continuous";
-    default:
-      return "shunt+bus continuous";
+  case 0:
+    return "power-down";
+  case 1:
+    return "shunt triggered";
+  case 2:
+    return "bus triggered";
+  case 3:
+    return "shunt+bus triggered";
+  case 4:
+    return "ADC off";
+  case 5:
+    return "shunt continuous";
+  case 6:
+    return "bus continuous";
+  default:
+    return "shunt+bus continuous";
   }
 }
 
@@ -520,12 +513,12 @@ int run_config(ArgCursor &args, std::ostream &out) {
     }
     mode = p.value;
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const unsigned word = S::config_word(brng, pga, adc_code, adc_code, mode);
-  out << "BRNG = " << (brng == 0 ? "16V" : "32V") << ", PGA = " << pga_name(pga) << " ("
-      << S::pga_range_v(pga) * 1e3 << " mV)\n";
+  out << "BRNG = " << (brng == 0 ? "16V" : "32V") << ", PGA = " << pga_name(pga) << " (" << S::pga_range_v(pga) * 1e3
+      << " mV)\n";
   out << "BADC = SADC = code " << adc_code << ", MODE = " << mode_name(mode) << '\n';
   out << "CFG = ";
   print_hex_cal(out, word);
@@ -538,8 +531,8 @@ int run_config(ArgCursor &args, std::ostream &out) {
 }
 
 int run_spec(ArgCursor &args, std::ostream &out) {
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   out << "INA219: zero-drift bidirectional current/power monitor, I2C/SMBus, 16 addresses\n";
   out << "VS 3..5.5 V, VBUS 0..26 V (ADC ranges 16/32V), VSHUNT PGA /1 /2 /4 /8 (40..320 mV)\n";
@@ -562,14 +555,27 @@ constexpr std::array<std::string_view, 8> kIna219Ops{{
 }};
 
 constexpr std::array<std::string_view, 16> kIna219Options{{
-    "--imax", "--rshunt", "--lsb", "--vbus", "--vshunt", "--current", "--shunt", "--bus",
-    "--cal", "--imeas", "--iina", "--bits", "--avg", "--brng", "--pga", "--mode",
+    "--imax",
+    "--rshunt",
+    "--lsb",
+    "--vbus",
+    "--vshunt",
+    "--current",
+    "--shunt",
+    "--bus",
+    "--cal",
+    "--imeas",
+    "--iina",
+    "--bits",
+    "--avg",
+    "--brng",
+    "--pga",
+    "--mode",
 }};
 
 constexpr std::array<std::string_view, 2> kIna219Help{{"--help", "-h"}};
 
-void push_matches(std::string_view partial, std::span<const std::string_view> options,
-                  std::vector<std::string> &out) {
+void push_matches(std::string_view partial, std::span<const std::string_view> options, std::vector<std::string> &out) {
   for (std::string_view o : options) {
     if (o.substr(0, partial.size()) == partial) {
       out.emplace_back(o);

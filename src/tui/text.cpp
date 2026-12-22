@@ -37,10 +37,12 @@ void push_text(std::vector<std::string> &scrollback, std::string_view text, std:
   // `split_capped` caps only what this call appends; trim older history here.
   if (scrollback.size() > kMaxScrollback) {
     const auto excess = scrollback.size() - kMaxScrollback;
-    scrollback.erase(scrollback.begin(), scrollback.begin() + static_cast<std::vector<std::string>::difference_type>(excess));
+    scrollback.erase(scrollback.begin(),
+                     scrollback.begin() + static_cast<std::vector<std::string>::difference_type>(excess));
   }
   if (dropped > 0) {
-    scrollback.push_back("[... " + std::to_string(dropped) + " lines truncated -- rerun with --emit-csv for the full log]");
+    scrollback.push_back("[... " + std::to_string(dropped) +
+                         " lines truncated -- rerun with --emit-csv for the full log]");
   }
 }
 

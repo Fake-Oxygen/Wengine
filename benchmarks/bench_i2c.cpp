@@ -40,8 +40,7 @@ int main(int argc, char **argv) {
   }
 
   using wengine::solvers::I2cMode;
-  std::uint32_t rng = 0x1B873593u ^ (static_cast<std::uint32_t>(argc) * 0x85EBCA6Bu +
-                                     0xC2B2AE35u);
+  std::uint32_t rng = 0x1B873593u ^ (static_cast<std::uint32_t>(argc) * 0x85EBCA6Bu + 0xC2B2AE35u);
   constexpr std::size_t kVals = 1024;
   constexpr double kVdd[] = {1.8, 3.3, 5.0};
   std::vector<double> vdd_v(kVals);
@@ -60,18 +59,15 @@ int main(int argc, char **argv) {
     const auto lim = wengine::solvers::i2c_mode_limits(modes[k]);
     const double vol = wengine::solvers::i2c_default_vol_v(vdd_v[k]);
     const double iol = wengine::solvers::i2c_default_iol_a(vdd_v[k], modes[k]);
-    const auto pu = wengine::solvers::I2cBusSolver::solve_pullup(
-        vdd_v[k], cb_f[k], lim.tr_max_s, vol, iol);
-    const auto se = wengine::solvers::I2cBusSolver::solve_series(
-        vdd_v[k], vol, iol, pu.rp_used_ohm, cb_f[k], lim.tr_max_s, lim.tf_max_s);
+    const auto pu = wengine::solvers::I2cBusSolver::solve_pullup(vdd_v[k], cb_f[k], lim.tr_max_s, vol, iol);
+    const auto se = wengine::solvers::I2cBusSolver::solve_series(vdd_v[k], vol, iol, pu.rp_used_ohm, cb_f[k],
+                                                                 lim.tr_max_s, lim.tf_max_s);
     sink += pu.rp_used_ohm + pu.actual_tr_s + se.tr_with_rs_s + se.tf_est_s;
   }
   do_not_optimize(sink);
   auto t1 = std::chrono::high_resolution_clock::now();
-  const auto ns =
-      std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
-  std::cout << "bench_i2c: " << iters << " iters, "
-            << static_cast<double>(ns) / static_cast<double>(iters) << " ns/iter (sink=" << sink
-            << ")\n";
+  const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+  std::cout << "bench_i2c: " << iters << " iters, " << static_cast<double>(ns) / static_cast<double>(iters)
+            << " ns/iter (sink=" << sink << ")\n";
   return 0;
 }

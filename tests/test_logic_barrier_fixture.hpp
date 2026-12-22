@@ -6,9 +6,9 @@
 // the test itself.
 
 #include "wengine/logic/netlist.hpp"
-#include "wengine/logic/topo.hpp"
 #include "wengine/logic/seq_state.hpp"
 #include "wengine/logic/seq_step.hpp"
+#include "wengine/logic/topo.hpp"
 #include "wengine/logic/types.hpp"
 
 #include <cassert>
@@ -23,7 +23,8 @@
 // the same white-box placement as test_logic_seq_step.cpp). Per-kind
 // counters are assigned in slot order so O2's fresh build reproduces the
 // same display names.
-void barrier_place_seq(wengine::logic::Netlist &nl, wengine::logic::Slot slot, wengine::logic::GateKind kind, std::uint32_t counter, std::uint8_t inputs = 2) {
+void barrier_place_seq(wengine::logic::Netlist &nl, wengine::logic::Slot slot, wengine::logic::GateKind kind,
+                       std::uint32_t counter, std::uint8_t inputs = 2) {
   assert(slot < wengine::logic::kMaxGates);
   assert(wengine::logic::ensure_slots(nl, static_cast<std::size_t>(slot) + 1));
   assert(wengine::logic::is_sequential_kind(kind));
@@ -70,8 +71,8 @@ wengine::logic::Netlist barrier_closed_counter() {
   assert(wengine::logic::wire(nl, x, 1, 0).ok()); // XOR.Y -> DFF2.D
   assert(wengine::logic::wire(nl, 0, x, 0).ok()); // Q0 -> XOR.1
   assert(wengine::logic::wire(nl, 1, x, 1).ok()); // Q1 -> XOR.2
-  barrier_ignore(nl, 0, 1);              // DFF1.CLK ignored (edge assumed)
-  barrier_ignore(nl, 1, 1);              // DFF2.CLK ignored
+  barrier_ignore(nl, 0, 1);                       // DFF1.CLK ignored (edge assumed)
+  barrier_ignore(nl, 1, 1);                       // DFF2.CLK ignored
   assert(wengine::logic::topo::query(nl, wengine::logic::EdgeFilter::kCombOnly).ok());
   assert(wengine::logic::block_input_count(nl) == 0);
   assert(wengine::logic::block_output_count(nl) == 0);
@@ -82,21 +83,21 @@ wengine::logic::Netlist barrier_closed_counter() {
 // sampling Q0 with EN frozen (ignored). One block input, two outputs.
 wengine::logic::Netlist barrier_counter_glue() {
   wengine::logic::Netlist nl;
-  barrier_place_seq(nl, 0, wengine::logic::GateKind::kDff, 1);   // DFF1 = Q0
-  barrier_place_seq(nl, 1, wengine::logic::GateKind::kDff, 2);   // DFF2 = Q1
+  barrier_place_seq(nl, 0, wengine::logic::GateKind::kDff, 1); // DFF1 = Q0
+  barrier_place_seq(nl, 1, wengine::logic::GateKind::kDff, 2); // DFF2 = Q1
   const wengine::logic::Slot n = wengine::logic::add_gate(nl, wengine::logic::GateKind::kNot, 1).value;
   const wengine::logic::Slot x = wengine::logic::add_gate(nl, wengine::logic::GateKind::kXor, 2).value;
   const wengine::logic::Slot a = wengine::logic::add_gate(nl, wengine::logic::GateKind::kAnd, 3).value;
   barrier_place_seq(nl, 5, wengine::logic::GateKind::kDlatch, 1); // DLATCH1
-  assert(wengine::logic::wire(nl, n, 0, 0).ok());          // NOT.Y -> DFF1.D
-  assert(wengine::logic::wire(nl, 0, n, 0).ok());          // Q0 -> NOT.1
-  assert(wengine::logic::wire(nl, x, 1, 0).ok());          // XOR.Y -> DFF2.D
-  assert(wengine::logic::wire(nl, 0, x, 0).ok());          // Q0 -> XOR.1
-  assert(wengine::logic::wire(nl, 1, x, 1).ok());          // Q1 -> XOR.2
-  assert(wengine::logic::wire(nl, 0, a, 0).ok());          // Q0 -> AND.1
-  assert(wengine::logic::wire(nl, 1, a, 1).ok());          // Q1 -> AND.2 (AND.3 = EXT)
-  assert(wengine::logic::wire(nl, 0, 5, 0).ok());          // Q0 -> DLATCH1.D
-  barrier_ignore(nl, 0, 1);                       // CLKs ignored
+  assert(wengine::logic::wire(nl, n, 0, 0).ok());                 // NOT.Y -> DFF1.D
+  assert(wengine::logic::wire(nl, 0, n, 0).ok());                 // Q0 -> NOT.1
+  assert(wengine::logic::wire(nl, x, 1, 0).ok());                 // XOR.Y -> DFF2.D
+  assert(wengine::logic::wire(nl, 0, x, 0).ok());                 // Q0 -> XOR.1
+  assert(wengine::logic::wire(nl, 1, x, 1).ok());                 // Q1 -> XOR.2
+  assert(wengine::logic::wire(nl, 0, a, 0).ok());                 // Q0 -> AND.1
+  assert(wengine::logic::wire(nl, 1, a, 1).ok());                 // Q1 -> AND.2 (AND.3 = EXT)
+  assert(wengine::logic::wire(nl, 0, 5, 0).ok());                 // Q0 -> DLATCH1.D
+  barrier_ignore(nl, 0, 1);                                       // CLKs ignored
   barrier_ignore(nl, 1, 1);
   barrier_ignore(nl, 5, 1); // DLATCH1.EN ignored: frozen (hold row)
   assert(wengine::logic::topo::query(nl, wengine::logic::EdgeFilter::kCombOnly).ok());
@@ -111,11 +112,11 @@ wengine::logic::Netlist barrier_counter_glue() {
 wengine::logic::Netlist barrier_pipeline() {
   wengine::logic::Netlist nl;
   const wengine::logic::Slot b = wengine::logic::add_gate(nl, wengine::logic::GateKind::kBuf, 1).value; // BUF1 @0
-  barrier_place_seq(nl, 1, wengine::logic::GateKind::kDff, 1);                          // DFF1 @1
-  barrier_place_seq(nl, 2, wengine::logic::GateKind::kDff, 2);                          // DFF2 @2
+  barrier_place_seq(nl, 1, wengine::logic::GateKind::kDff, 1);                                          // DFF1 @1
+  barrier_place_seq(nl, 2, wengine::logic::GateKind::kDff, 2);                                          // DFF2 @2
   assert(wengine::logic::wire(nl, b, 1, 0).ok()); // BUF.Y -> DFF1.D
   assert(wengine::logic::wire(nl, 1, 2, 0).ok()); // Q1 -> DFF2.D
-  barrier_ignore(nl, 1, 1);              // CLKs ignored
+  barrier_ignore(nl, 1, 1);                       // CLKs ignored
   barrier_ignore(nl, 2, 1);
   assert(wengine::logic::topo::query(nl, wengine::logic::EdgeFilter::kCombOnly).ok());
   assert(wengine::logic::block_input_count(nl) == 1);  // SER (BUF.1 dangling)
@@ -133,10 +134,10 @@ wengine::logic::Netlist barrier_jk_nq() {
   const wengine::logic::Slot n = wengine::logic::add_gate(nl, wengine::logic::GateKind::kNot, 1).value;
   const wengine::logic::Slot a = wengine::logic::add_gate(nl, wengine::logic::GateKind::kAnd, 2).value;
   const wengine::logic::Slot q = wengine::logic::add_gate(nl, wengine::logic::GateKind::kAnd, 2).value;
-  assert(wengine::logic::wire(nl, 0, n, 0).ok());  // Q -> NOT.1
-  assert(wengine::logic::wire(nl, n, a, 0).ok());  // NOT.Y -> AND1.1
-  assert(wengine::logic::wire(nl, 0, a, 1).ok());  // Q -> AND1.2 (AND1 = Q & ~Q)
-  wengine::logic::PinRef nq{};                     // NQ -> AND2.1
+  assert(wengine::logic::wire(nl, 0, n, 0).ok()); // Q -> NOT.1
+  assert(wengine::logic::wire(nl, n, a, 0).ok()); // NOT.Y -> AND1.1
+  assert(wengine::logic::wire(nl, 0, a, 1).ok()); // Q -> AND1.2 (AND1 = Q & ~Q)
+  wengine::logic::PinRef nq{};                    // NQ -> AND2.1
   nq.slot = 0;
   nq.is_output = true;
   nq.negated = true;
@@ -145,8 +146,8 @@ wengine::logic::Netlist barrier_jk_nq() {
   dst.is_output = false;
   dst.input = 0;
   assert(wengine::logic::wire_pins(nl, nq, dst).ok());
-  assert(wengine::logic::wire(nl, 0, q, 1).ok());  // Q -> AND2.2 (AND2 = ~Q & Q)
-  barrier_ignore(nl, 0, 2); // JK1.CLK ignored (edge assumed)
+  assert(wengine::logic::wire(nl, 0, q, 1).ok()); // Q -> AND2.2 (AND2 = ~Q & Q)
+  barrier_ignore(nl, 0, 2);                       // JK1.CLK ignored (edge assumed)
   assert(wengine::logic::topo::query(nl, wengine::logic::EdgeFilter::kCombOnly).ok());
   assert(wengine::logic::block_input_count(nl) == 2);  // J K
   assert(wengine::logic::block_output_count(nl) == 2); // AND1.Y AND2.Y
@@ -158,10 +159,10 @@ wengine::logic::Netlist barrier_jk_nq() {
 wengine::logic::Netlist barrier_full_dff() {
   wengine::logic::Netlist nl;
   barrier_place_seq(nl, 0, wengine::logic::GateKind::kDff, 1, 5); // DFF1: D=0 rest ignored
-  barrier_ignore(nl, 0, 1);                       // CLK
-  barrier_ignore(nl, 0, 2);                       // RST
-  barrier_ignore(nl, 0, 3);                       // SET
-  barrier_ignore(nl, 0, 4);                       // EN
+  barrier_ignore(nl, 0, 1);                                       // CLK
+  barrier_ignore(nl, 0, 2);                                       // RST
+  barrier_ignore(nl, 0, 3);                                       // SET
+  barrier_ignore(nl, 0, 4);                                       // EN
   assert(wengine::logic::topo::query(nl, wengine::logic::EdgeFilter::kCombOnly).ok());
   assert(wengine::logic::block_input_count(nl) == 1);  // D
   assert(wengine::logic::block_output_count(nl) == 1); // Q
@@ -181,13 +182,16 @@ std::string barrier_gate_name(const wengine::logic::Netlist &nl, wengine::logic:
 // must also read the same source gate by name — valid for the in-place
 // O0/O1 levels; O2 converts upstream glue, so O2 tests use the shape-only
 // form and rely on run parity for functional equivalence.
-enum class SeqDriverCheck : std::uint8_t { kStrict = 0, kShapeOnly = 1 };
+enum class SeqDriverCheck : std::uint8_t {
+  kStrict = 0,
+  kShapeOnly = 1
+};
 
-void assert_seq_equal_with_check(const wengine::logic::Netlist &before, const wengine::logic::Netlist &after, SeqDriverCheck check) {
+void assert_seq_equal_with_check(const wengine::logic::Netlist &before, const wengine::logic::Netlist &after,
+                                 SeqDriverCheck check) {
   std::size_t n_before = 0;
   std::size_t n_after = 0;
-  const std::size_t n_slots =
-      before.slots.size() < after.slots.size() ? after.slots.size() : before.slots.size();
+  const std::size_t n_slots = before.slots.size() < after.slots.size() ? after.slots.size() : before.slots.size();
   for (wengine::logic::Slot s = 0; s < n_slots; ++s) {
     if (s < after.slots.size() && after.slots[s].live && wengine::logic::is_sequential_kind(after.slots[s].kind)) {
       ++n_after;
@@ -250,8 +254,7 @@ void assert_seq_shape_equal(const wengine::logic::Netlist &before, const wengine
 // for O2's fresh build where combinational consumers are renamed); the
 // 10-step run-parity check is the functional backstop.
 void assert_seq_fanout_equal(const wengine::logic::Netlist &before, const wengine::logic::Netlist &after) {
-  const std::size_t n_slots =
-      before.slots.size() < after.slots.size() ? after.slots.size() : before.slots.size();
+  const std::size_t n_slots = before.slots.size() < after.slots.size() ? after.slots.size() : before.slots.size();
   for (wengine::logic::Slot s = 0; s < n_slots; ++s) {
     if (s >= before.slots.size()) {
       continue;
@@ -309,7 +312,8 @@ void assert_seq_fanout_equal(const wengine::logic::Netlist &before, const wengin
 // it replicates (O2 duplicates dangling pins for inversion, so `b` may
 // expose more pins than `a` — the same projection idea as check_equiv_proj).
 void assert_seq_run_parity_proj(const wengine::logic::Netlist &a, const wengine::logic::Netlist &b, std::uint16_t steps,
-                               const std::vector<wengine::logic::LogicValue> &stim, const std::vector<std::size_t> &proj) {
+                                const std::vector<wengine::logic::LogicValue> &stim,
+                                const std::vector<std::size_t> &proj) {
   const std::size_t nin_a = wengine::logic::block_input_count(a);
   const std::size_t nin_b = wengine::logic::block_input_count(b);
   assert(proj.size() == nin_b);
@@ -344,7 +348,8 @@ void assert_seq_run_parity_proj(const wengine::logic::Netlist &a, const wengine:
   }
 }
 
-void assert_seq_run_parity(const wengine::logic::Netlist &a, const wengine::logic::Netlist &b, std::uint16_t steps, const std::vector<wengine::logic::LogicValue> &stim) {
+void assert_seq_run_parity(const wengine::logic::Netlist &a, const wengine::logic::Netlist &b, std::uint16_t steps,
+                           const std::vector<wengine::logic::LogicValue> &stim) {
   const std::size_t nin = wengine::logic::block_input_count(a);
   assert(wengine::logic::block_input_count(b) == nin);
   std::vector<std::size_t> ident(nin, 0);
@@ -360,4 +365,3 @@ std::vector<std::size_t> barrier_proj_all_zero(const wengine::logic::Netlist &b)
   const std::size_t nin_b = wengine::logic::block_input_count(b);
   return std::vector<std::size_t>(nin_b, 0);
 }
-

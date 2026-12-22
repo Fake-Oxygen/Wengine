@@ -21,8 +21,8 @@
 // - intentional stride/subset skips: routing wrappers (emit/routing.hpp),
 //   passed in by the caller — never folded into PublisherStats.
 // - over-bound: shared encode-bound refusal (sticky kOutOfRange).
- // - queue-full: bounded-queue refusal (link/output_queue.hpp);
- //   transports with no queue stage report 0.
+// - queue-full: bounded-queue refusal (link/output_queue.hpp);
+//   transports with no queue stage report 0.
 // - socket-backpressure: transient kernel/peer refusal (dropped_send).
 // - pending-blocked: TCP new frame dropped while the depth-1 pending tail
 //   is still blocked (dropped_pending_blocked).
@@ -49,21 +49,19 @@ namespace wengine::link {
  * @brief Labeling rule appended to every publisher summary: local acceptance is never remote receipt.
  * @note Remote receipt is unknown without receiver LagStats.
  */
-inline constexpr const char *kLocalOnlyNote =
-    "local acceptance only; remote receipt unknown without receiver LagStats";
+inline constexpr const char *kLocalOnlyNote = "local acceptance only; remote receipt unknown without receiver LagStats";
 
 /**
  * @brief Conservation check over one PublisherStats snapshot (PHYSI-39 vocabulary).
  * @param[in] s publisher counters to close.
  * @param[in] pending_frames 0/1 TCP tail frames still held (edge state, reported at finish/close).
- * @return True when attempted == published + over_bound + backpressure + pending_blocked + queue_full + disabled (+ 1 while a TCP frame is pending).
+ * @return True when attempted == published + over_bound + backpressure + pending_blocked + queue_full + disabled (+ 1
+ * while a TCP frame is pending).
  * @note Intentional stride/subset skips live in the routing wrappers, never here.
  */
-[[nodiscard]] inline bool output_accounting_ok(const PublisherStats &s,
-                                              std::uint64_t pending_frames) noexcept {
-  return s.attempted == s.published + s.dropped_over_bound + s.dropped_send +
-                            s.dropped_pending_blocked + s.dropped_queue_full +
-                            s.disabled_after_error + pending_frames;
+[[nodiscard]] inline bool output_accounting_ok(const PublisherStats &s, std::uint64_t pending_frames) noexcept {
+  return s.attempted == s.published + s.dropped_over_bound + s.dropped_send + s.dropped_pending_blocked +
+                            s.dropped_queue_full + s.disabled_after_error + pending_frames;
 }
 
 /**
@@ -73,16 +71,16 @@ inline constexpr const char *kLocalOnlyNote =
  */
 [[nodiscard]] inline const char *status_name(core::StatusCode code) noexcept {
   switch (code) {
-    case core::StatusCode::kOk:
-      return "ok";
-    case core::StatusCode::kInvalidArgument:
-      return "kInvalidArgument";
-    case core::StatusCode::kOutOfRange:
-      return "kOutOfRange";
-    case core::StatusCode::kNotImplemented:
-      return "kNotImplemented";
-    case core::StatusCode::kInternal:
-      return "kInternal";
+  case core::StatusCode::kOk:
+    return "ok";
+  case core::StatusCode::kInvalidArgument:
+    return "kInvalidArgument";
+  case core::StatusCode::kOutOfRange:
+    return "kOutOfRange";
+  case core::StatusCode::kNotImplemented:
+    return "kNotImplemented";
+  case core::StatusCode::kInternal:
+    return "kInternal";
   }
   return "?";
 }
@@ -100,10 +98,9 @@ inline constexpr const char *kLocalOnlyNote =
  * @param[in] abandoned_frames tail still held at finish/close time (normally == pending_frames then).
  * @return Summary line; appends ACCOUNTING_MISMATCH when output_accounting_ok fails, plus the local-only note.
  */
-[[nodiscard]] inline std::string format_publisher_health(
-    const PublisherStats &s, core::Status status, int last_errno,
-    std::uint64_t pending_frames, std::uint64_t pending_bytes,
-    std::uint64_t abandoned_frames) {
+[[nodiscard]] inline std::string format_publisher_health(const PublisherStats &s, core::Status status, int last_errno,
+                                                         std::uint64_t pending_frames, std::uint64_t pending_bytes,
+                                                         std::uint64_t abandoned_frames) {
   std::string r;
   r += "attempted=" + std::to_string(s.attempted);
   r += " published_local=" + std::to_string(s.published);
@@ -128,4 +125,4 @@ inline constexpr const char *kLocalOnlyNote =
   return r;
 }
 
-}  // namespace wengine::link
+} // namespace wengine::link

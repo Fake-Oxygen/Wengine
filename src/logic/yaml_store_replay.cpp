@@ -146,8 +146,8 @@ struct WirePins {
   PinRef to{};
 };
 
-[[nodiscard]] bool validate_wire_row(const Netlist &tmp, const IndexedBulkResolver &idx, const WireRow &w, WirePins &pins,
-                                     std::string &err) {
+[[nodiscard]] bool validate_wire_row(const Netlist &tmp, const IndexedBulkResolver &idx, const WireRow &w,
+                                     WirePins &pins, std::string &err) {
   const std::string at = "line " + std::to_string(w.line) + ": ";
   const auto from = parse_pin_with(tmp, w.from, idx);
   if (!from.ok()) {
@@ -244,7 +244,7 @@ struct WirePins {
 // net with probe=true. One loop, one predicate — no fast/slow
 // duplication.
 [[nodiscard]] bool replay_wire_rows(Netlist &nl, const IndexedBulkResolver &idx, const Collected &in, bool probe_cycle,
-                                   std::string &err, bool generic_row_errors) {
+                                    std::string &err, bool generic_row_errors) {
   for (const WireRow &w : in.wires) {
     WirePins pins{};
     if (!validate_wire_row(nl, idx, w, pins, err)) {
@@ -436,7 +436,8 @@ struct WirePins {
   return true;
 }
 
-[[nodiscard]] bool apply_inits_and_validate_clocks(const Collected &in, const Netlist &tmp, std::vector<LogicValue> &inits, std::string &err) {
+[[nodiscard]] bool apply_inits_and_validate_clocks(const Collected &in, const Netlist &tmp,
+                                                   std::vector<LogicValue> &inits, std::string &err) {
   // Per-slot power-on values: explicit `init:` keys land on their gate's
   // slot; every other slot reads Low. `check_gate_map` already rejected
   // `init` on combinational rows. The caller sizes `inits` to the pool;
@@ -477,7 +478,8 @@ struct WirePins {
       }
     }
     if (!found) {
-      err = "line " + std::to_string(c.line) + ": unknown clock domain '" + c.name + "' (not derived from this workspace)";
+      err = "line " + std::to_string(c.line) + ": unknown clock domain '" + c.name +
+            "' (not derived from this workspace)";
       return false;
     }
   }

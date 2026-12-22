@@ -25,8 +25,8 @@ int LogicRemoveSpec::run(ArgCursor &args, std::ostream &out) {
   if (!name) {
     return cli::usage_error(out, "remove needs a gate name (e.g. remove AND1)", kUsage);
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   Netlist &nl = workspace();
   const auto gate = wengine::logic::resolve_gate(nl, *name);
@@ -42,7 +42,8 @@ int LogicRemoveSpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicRemoveSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicRemoveSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                               std::vector<std::string> &out) {
   if (!partial.empty() && partial.front() == '-') {
     constexpr std::string_view kOpts[] = {"--help", "-h"};
     support::push_matches(partial, kOpts, out);

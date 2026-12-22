@@ -39,7 +39,7 @@ constexpr LogicValue Z = LogicValue::kHighZ;
 // data, released drives Z, exactly like eval_gate.
 void test_clean_parity_exhaustive() {
   constexpr GateKind kWide[] = {GateKind::kAnd, GateKind::kNand, GateKind::kOr,
-                                GateKind::kNor, GateKind::kXor, GateKind::kXnor};
+                                GateKind::kNor, GateKind::kXor,  GateKind::kXnor};
   LogicValue ins[logic::kMaxInputs];
   for (GateKind kind : kWide) {
     for (std::uint8_t n = 2; n <= logic::kMaxInputs; ++n) {

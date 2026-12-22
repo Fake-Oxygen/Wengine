@@ -17,17 +17,18 @@
 
 namespace wengine::cli::logic {
 
-using wengine::logic::PinRef;
 using wengine::logic::GateKind;
 using wengine::logic::kMaxInputs;
 using wengine::logic::kNoDriver;
 using wengine::logic::Netlist;
+using wengine::logic::PinRef;
 using wengine::logic::Slot;
 using wengine::logic::slot_count;
 
 namespace support {
 
-bool handle_help(ArgCursor &args, std::ostream &out, std::string_view name, std::string_view description, std::string_view usage) {
+bool handle_help(ArgCursor &args, std::ostream &out, std::string_view name, std::string_view description,
+                 std::string_view usage) {
   if (!args.take_flag({"--help", "-h"})) {
     return false;
   }
@@ -43,7 +44,8 @@ bool complete_opts(std::string_view partial, std::span<const std::string_view> o
   return true;
 }
 
-bool take_positionals(ArgCursor &args, std::ostream &out, std::string_view usage, std::vector<std::string_view> &out_pos, std::size_t min, std::size_t max,
+bool take_positionals(ArgCursor &args, std::ostream &out, std::string_view usage,
+                      std::vector<std::string_view> &out_pos, std::size_t min, std::size_t max,
                       std::string_view missing_msg, bool include_options) {
   out_pos.clear();
   for (std::size_t i = 0; i < max; ++i) {
@@ -73,7 +75,8 @@ bool take_positionals(ArgCursor &args, std::ostream &out, std::string_view usage
   return true;
 }
 
-bool parse_input_pin(const Netlist &nl, std::string_view text, PinRef &pin_out, std::ostream &out, std::string_view usage, std::string_view output_msg) {
+bool parse_input_pin(const Netlist &nl, std::string_view text, PinRef &pin_out, std::ostream &out,
+                     std::string_view usage, std::string_view output_msg) {
   const auto pin = wengine::logic::parse_pin(nl, text);
   if (!pin.ok()) {
     cli::usage_error(out, std::string("bad pin '") + std::string(text) + "' (want NAME.i)", usage);
@@ -159,7 +162,8 @@ void collect_gate_names(const Netlist &nl, std::string_view partial, std::vector
   }
 }
 
-void collect_pins(const Netlist &nl, bool want_out, bool want_in, std::string_view partial, std::vector<std::string> &out) {
+void collect_pins(const Netlist &nl, bool want_out, bool want_in, std::string_view partial,
+                  std::vector<std::string> &out) {
   for (Slot s = 0; s < slot_count(nl); ++s) {
     const auto &g = nl.slots[s];
     if (!g.live) {
@@ -216,7 +220,8 @@ void interface_pins(const Netlist &nl, std::vector<PinRef> &in_pins, std::vector
   out_pins.assign(nout, PinRef{});
   std::size_t nin_got = nin;
   std::size_t nout_got = nout;
-  const core::Status st = wengine::logic::block_interface(nl, in_pins.data(), in_pins.size(), &nin_got, out_pins.data(), out_pins.size(), &nout_got);
+  const core::Status st = wengine::logic::block_interface(nl, in_pins.data(), in_pins.size(), &nin_got, out_pins.data(),
+                                                          out_pins.size(), &nout_got);
   (void)st; // sizes are exact by construction
 }
 
@@ -297,13 +302,17 @@ core::Status apply_async_and_report(Netlist &nl, std::ostream &out) {
   // runs, so a level refusal (S=R=1) must roll back async forces too —
   // callers additionally revert their own topology/map mutation.
   const wengine::logic::SeqState committed = st;
-  if (!wengine::logic::apply_async_controls(nl, st, std::span<const wengine::logic::LogicValue>(inputs.data(), inputs.size())).ok()) {
+  if (!wengine::logic::apply_async_controls(nl, st,
+                                            std::span<const wengine::logic::LogicValue>(inputs.data(), inputs.size()))
+           .ok()) {
     st = committed;
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
   // Level latches settle at once (transparent D follows D while EN is
   // active, frozen latches hold); same report shape as async forces below.
-  if (!wengine::logic::apply_level_latches(nl, st, std::span<const wengine::logic::LogicValue>(inputs.data(), inputs.size())).ok()) {
+  if (!wengine::logic::apply_level_latches(nl, st,
+                                           std::span<const wengine::logic::LogicValue>(inputs.data(), inputs.size()))
+           .ok()) {
     st = committed;
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
@@ -346,7 +355,11 @@ namespace {
 // sharded > serial batched spelling); the CLI seam in truth.cpp refuses
 // the combinations that never reach here, and direct callers keep the
 // same priority the two writers used to spell out separately.
-enum class TruthExecMode { kBatched, kSharded, kDevice };
+enum class TruthExecMode {
+  kBatched,
+  kSharded,
+  kDevice
+};
 
 [[nodiscard]] constexpr TruthExecMode select_truth_exec_mode(std::uint32_t workers, wengine::logic::DevicePolicy policy,
                                                              std::uint32_t batch_workers) noexcept {
@@ -371,7 +384,7 @@ enum class TruthExecMode { kBatched, kSharded, kDevice };
 // (rows == 0) keep the old no-evaluation success.
 template <typename EmitSlice>
 core::Status stream_batched_slices(Netlist &nl, std::uint64_t rows, std::size_t nout, std::uint32_t batch_workers,
-                                  EmitSlice emit) {
+                                   EmitSlice emit) {
   constexpr std::size_t kBW = wengine::logic::kWordBatchWidth;
   const std::uint64_t nwords = (rows + 63ULL) / 64ULL;
   if (nwords == 0) {
@@ -387,7 +400,8 @@ core::Status stream_batched_slices(Netlist &nl, std::uint64_t rows, std::size_t 
   std::vector<std::uint64_t> slice_words(nout == 0 ? 1 : nout, 0);
   for (std::uint64_t b = 0; b < nbatches; ++b) {
     const std::uint64_t base = b * static_cast<std::uint64_t>(kBW);
-    std::span<std::uint64_t> out_span = nout == 0 ? std::span<std::uint64_t>{} : std::span<std::uint64_t>{words.data(), nout * kBW};
+    std::span<std::uint64_t> out_span =
+        nout == 0 ? std::span<std::uint64_t>{} : std::span<std::uint64_t>{words.data(), nout * kBW};
     const core::Status st = stream.eval_batch(base, out_span);
     if (!st.ok()) {
       return st;
@@ -403,7 +417,8 @@ core::Status stream_batched_slices(Netlist &nl, std::uint64_t rows, std::size_t 
     }
   }
   for (std::uint64_t widx = nbatches * static_cast<std::uint64_t>(kBW); widx < nwords; ++widx) {
-    std::span<std::uint64_t> out_span = nout == 0 ? std::span<std::uint64_t>{} : std::span<std::uint64_t>{slice_words.data(), nout};
+    std::span<std::uint64_t> out_span =
+        nout == 0 ? std::span<std::uint64_t>{} : std::span<std::uint64_t>{slice_words.data(), nout};
     const core::Status st = stream.eval_slice(widx, out_span);
     if (!st.ok()) {
       return st;
@@ -422,7 +437,7 @@ core::Status stream_batched_slices(Netlist &nl, std::uint64_t rows, std::size_t 
 // already slice-major, so slices stream straight to the sink in order.
 template <typename EmitSlice>
 core::Status stream_sharded_slices(Netlist &nl, std::uint64_t rows, std::size_t nout, std::uint32_t workers,
-                                  EmitSlice emit) {
+                                   EmitSlice emit) {
   const std::uint64_t nwords = (rows + 63ULL) / 64ULL;
   constexpr std::uint64_t kWave = wengine::logic::kShardSlices;
   std::vector<std::uint64_t> wave_out(static_cast<std::size_t>(kWave) * (nout == 0 ? 1 : nout), 0);
@@ -433,8 +448,9 @@ core::Status stream_sharded_slices(Netlist &nl, std::uint64_t rows, std::size_t 
       wave_n = kWave;
     }
     const std::size_t wave_words = static_cast<std::size_t>(wave_n) * nout;
-    const core::Status st = wengine::logic::eval_slices_parallel(nl, base, wave_n, std::span<std::uint64_t>(wave_out.data(), wave_words),
-        std::span<std::uint64_t>(scratch.data(), scratch.size()), workers);
+    const core::Status st =
+        wengine::logic::eval_slices_parallel(nl, base, wave_n, std::span<std::uint64_t>(wave_out.data(), wave_words),
+                                             std::span<std::uint64_t>(scratch.data(), scratch.size()), workers);
     if (!st.ok()) {
       return st;
     }
@@ -470,8 +486,9 @@ core::Status stream_device_slices(Netlist &nl, std::uint64_t rows, std::size_t n
       wave_n = kWave;
     }
     const std::size_t wave_words = static_cast<std::size_t>(wave_n) * nout;
-    const core::Status st = wengine::logic::eval_block_bulk(nl, base, wave_n, std::span<std::uint64_t>(wave_out.data(), wave_words),
-        wengine::logic::DevicePolicy::kDevice, nullptr);
+    const core::Status st =
+        wengine::logic::eval_block_bulk(nl, base, wave_n, std::span<std::uint64_t>(wave_out.data(), wave_words),
+                                        wengine::logic::DevicePolicy::kDevice, nullptr);
     if (!st.ok()) {
       return st;
     }
@@ -494,12 +511,12 @@ template <typename EmitSlice>
 core::Status stream_truth_slices(Netlist &nl, std::uint64_t rows, std::size_t nout, std::uint32_t workers,
                                  wengine::logic::DevicePolicy policy, std::uint32_t batch_workers, EmitSlice emit) {
   switch (select_truth_exec_mode(workers, policy, batch_workers)) {
-    case TruthExecMode::kDevice:
-      return stream_device_slices(nl, rows, nout, emit);
-    case TruthExecMode::kSharded:
-      return stream_sharded_slices(nl, rows, nout, workers, emit);
-    case TruthExecMode::kBatched:
-      return stream_batched_slices(nl, rows, nout, batch_workers, emit);
+  case TruthExecMode::kDevice:
+    return stream_device_slices(nl, rows, nout, emit);
+  case TruthExecMode::kSharded:
+    return stream_sharded_slices(nl, rows, nout, workers, emit);
+  case TruthExecMode::kBatched:
+    return stream_batched_slices(nl, rows, nout, batch_workers, emit);
   }
   return core::Status::failure(core::StatusCode::kInternal);
 }
@@ -545,7 +562,8 @@ core::Status emit_csv_slice_rows(std::ostream &os, std::uint64_t slice, const st
 // sink over the ordered slice stream, shared by every execution mode.
 core::Status emit_pretty_slice_rows(std::ostream &os, std::uint64_t slice, const std::uint64_t *slice_words,
                                     const std::vector<std::size_t> &widths, std::size_t nin, std::size_t ncols,
-                                    std::uint64_t rows, const std::uint64_t *settle_ps, bool want_settle, std::size_t settle_width) {
+                                    std::uint64_t rows, const std::uint64_t *settle_ps, bool want_settle,
+                                    std::size_t settle_width) {
   for (std::uint64_t b = 0; b < 64; ++b) {
     const std::uint64_t row = slice * 64ULL + b;
     if (row >= rows) {
@@ -578,7 +596,9 @@ core::Status emit_pretty_slice_rows(std::ostream &os, std::uint64_t slice, const
 }
 } // namespace
 
-core::Status write_truth_csv(Netlist &nl, std::uint64_t rows, const std::vector<PinRef> &in_pins, const std::vector<PinRef> &out_pins, std::ostream &os, const std::uint64_t *settle_ps, std::uint32_t workers, wengine::logic::DevicePolicy policy, std::uint32_t batch_workers) {
+core::Status write_truth_csv(Netlist &nl, std::uint64_t rows, const std::vector<PinRef> &in_pins,
+                             const std::vector<PinRef> &out_pins, std::ostream &os, const std::uint64_t *settle_ps,
+                             std::uint32_t workers, wengine::logic::DevicePolicy policy, std::uint32_t batch_workers) {
   // (011) Word-loop entry guard (see eval_block_word): four-value nets
   // refuse loudly once, never per word.
   if (wengine::logic::shared_word_blocked(nl)) {
@@ -626,7 +646,10 @@ core::Status write_truth_csv(Netlist &nl, std::uint64_t rows, const std::vector<
   return stream_truth_slices(nl, rows, nout, workers, policy, batch_workers, emit_csv);
 }
 
-core::Status write_truth_pretty(Netlist &nl, std::uint64_t rows, std::uint64_t total_rows, const std::vector<PinRef> &in_pins, const std::vector<PinRef> &out_pins, std::ostream &os, const std::uint64_t *settle_ps, std::uint32_t workers, wengine::logic::DevicePolicy policy, std::uint32_t batch_workers) {
+core::Status write_truth_pretty(Netlist &nl, std::uint64_t rows, std::uint64_t total_rows,
+                                const std::vector<PinRef> &in_pins, const std::vector<PinRef> &out_pins,
+                                std::ostream &os, const std::uint64_t *settle_ps, std::uint32_t workers,
+                                wengine::logic::DevicePolicy policy, std::uint32_t batch_workers) {
   // (011) Word-loop entry guard (see eval_block_word): four-value nets
   // refuse loudly once, never per word.
   if (wengine::logic::shared_word_blocked(nl)) {
@@ -846,7 +869,8 @@ namespace support {
 
 namespace yaml {
 
-bool load_text(const std::string &text, Netlist &out, std::vector<wengine::logic::LogicValue> &inits, std::string &err) {
+bool load_text(const std::string &text, Netlist &out, std::vector<wengine::logic::LogicValue> &inits,
+               std::string &err) {
   // Strict v1 loader lives in the versioned store
   // (src/logic/yaml_store.cpp, the single TU allowed to know yaml-cpp
   // exists); this CLI wrapper forwards the bundle. Atomic: `out` and
@@ -887,8 +911,8 @@ void build_block_seeds(const std::vector<PinRef> &in_pins, std::span<const wengi
 }
 
 [[nodiscard]] std::string timing_window_refused(std::string_view verb) {
-  return std::string(verb) + ": timing window refused (event budget " + std::to_string(wengine::logic::kMaxTimingEvents) +
-         " exceeded or picosecond time overflow)";
+  return std::string(verb) + ": timing window refused (event budget " +
+         std::to_string(wengine::logic::kMaxTimingEvents) + " exceeded or picosecond time overflow)";
 }
 
 [[nodiscard]] char timing_value_char(wengine::logic::LogicValue v) noexcept {
@@ -904,7 +928,8 @@ void build_block_seeds(const std::vector<PinRef> &in_pins, std::span<const wengi
   return 'X';
 }
 
-void print_timing_trace(const Netlist &nl, const wengine::logic::TimingTrace &trace, std::ostream &out, std::string_view edge) {
+void print_timing_trace(const Netlist &nl, const wengine::logic::TimingTrace &trace, std::ostream &out,
+                        std::string_view edge) {
   out << "timing";
   if (!edge.empty()) {
     out << " (" << edge << ')';
@@ -918,7 +943,8 @@ void print_timing_trace(const Netlist &nl, const wengine::logic::TimingTrace &tr
     } else {
       pin = pin_text(nl, ev.slot, true, 0, ev.nq);
     }
-    out << "  t=" << ev.t_ps << "ps " << pin << ": " << timing_value_char(ev.old_value) << "->" << timing_value_char(ev.new_value) << '\n';
+    out << "  t=" << ev.t_ps << "ps " << pin << ": " << timing_value_char(ev.old_value) << "->"
+        << timing_value_char(ev.new_value) << '\n';
   }
   out << "settled in " << trace.drain_ps << "ps\n";
 }

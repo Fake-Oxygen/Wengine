@@ -4,7 +4,8 @@
 // the header above stays untouched.
 
 #if defined(_WIN32)
-#error "wengine-link SHM reader is POSIX-only (shm_open/mmap). Windows port uses OpenFileMapping/MapViewOfFile — see shm_reader.hpp."
+#error                                                                                                                 \
+    "wengine-link SHM reader is POSIX-only (shm_open/mmap). Windows port uses OpenFileMapping/MapViewOfFile — see shm_reader.hpp."
 #endif
 
 #include "wengine/link/shm_reader.hpp"
@@ -55,8 +56,7 @@ ShmReader::ShmReader(std::string_view name) {
     cleanup();
     return;
   }
-  void *base =
-      ::mmap(nullptr, mapping_size_, PROT_READ, MAP_SHARED, fd_, 0);
+  void *base = ::mmap(nullptr, mapping_size_, PROT_READ, MAP_SHARED, fd_, 0);
   if (base == MAP_FAILED) {
     last_errno_ = errno;
     status_ = {core::StatusCode::kInternal};
@@ -89,16 +89,9 @@ ShmReader::ShmReader(std::string_view name) {
 ShmReader::~ShmReader() { cleanup(); }
 
 ShmReader::ShmReader(ShmReader &&other) noexcept
-    : name_(std::move(other.name_)),
-      fd_(other.fd_),
-      base_(other.base_),
-      mapping_size_(other.mapping_size_),
-      header_(other.header_),
-      slots_(other.slots_),
-      status_(other.status_),
-      state_(other.state_),
-      report_(other.report_),
-      last_errno_(other.last_errno_) {
+    : name_(std::move(other.name_)), fd_(other.fd_), base_(other.base_), mapping_size_(other.mapping_size_),
+      header_(other.header_), slots_(other.slots_), status_(other.status_), state_(other.state_),
+      report_(other.report_), last_errno_(other.last_errno_) {
   other.fd_ = -1;
   other.base_ = nullptr;
   other.mapping_size_ = 0;
@@ -164,8 +157,7 @@ bool ShmReader::read_latest(LinkFrame &out) const {
     bool found = false;
     for (std::size_t i = 0; i < kSlotCount; ++i) {
       const std::uint64_t before = slots_[i].seq.load(std::memory_order_acquire);
-      if (before == std::uint64_t{0} ||
-          (before & std::uint64_t{1}) != std::uint64_t{0}) {
+      if (before == std::uint64_t{0} || (before & std::uint64_t{1}) != std::uint64_t{0}) {
         continue; // never written, or writer active
       }
       const std::uint64_t candidate = slot_peek_seq(slots_[i]);
@@ -209,8 +201,7 @@ bool ShmReader::poll_newer(std::uint64_t &last_seq, LinkFrame &out) const {
   return true;
 }
 
-ShmReader::OrderedOutcome ShmReader::poll_next(std::uint64_t &cursor, LinkFrame &out,
-                                              std::uint64_t &skipped) const {
+ShmReader::OrderedOutcome ShmReader::poll_next(std::uint64_t &cursor, LinkFrame &out, std::uint64_t &skipped) const {
   skipped = 0;
   if (slots_ == nullptr) {
     return OrderedOutcome::kEmpty;
@@ -313,8 +304,7 @@ ShmReader::OrderedOutcome ShmReader::poll_next(std::uint64_t &cursor, LinkFrame 
   return OrderedOutcome::kBusy;
 }
 
-ShmReader::OrderedOutcome ShmReader::poll_next_frame(std::uint64_t &cursor, Frame &out,
-                                                    std::uint64_t &skipped) const {
+ShmReader::OrderedOutcome ShmReader::poll_next_frame(std::uint64_t &cursor, Frame &out, std::uint64_t &skipped) const {
   skipped = 0;
   std::uint64_t probe = cursor;
   LinkFrame wire{};
@@ -331,8 +321,7 @@ ShmReader::OrderedOutcome ShmReader::poll_next_frame(std::uint64_t &cursor, Fram
   return OrderedOutcome::kOk;
 }
 
-ShmReader::OrderedBatch ShmReader::read_batch(std::uint64_t &cursor, LinkFrame *out,
-                                             std::size_t capacity) const {
+ShmReader::OrderedBatch ShmReader::read_batch(std::uint64_t &cursor, LinkFrame *out, std::size_t capacity) const {
   OrderedBatch report{};
   if (capacity == 0) {
     return report;

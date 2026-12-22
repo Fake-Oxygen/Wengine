@@ -31,17 +31,19 @@ int LogicWireSpec::run(ArgCursor &args, std::ostream &out) {
   if (!from_text || !to_text) {
     return cli::usage_error(out, "wire needs FROM.out and TO.in (e.g. wire AND1.Y NOT1.1, wire DFF1.Q AND1.1)", kUsage);
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   Netlist &nl = workspace();
   const auto from = wengine::logic::parse_pin(nl, *from_text);
   if (!from.ok()) {
-    return cli::usage_error(out, std::string("bad source pin '") + std::string(*from_text) + "' (want NAME.out)", kUsage);
+    return cli::usage_error(out, std::string("bad source pin '") + std::string(*from_text) + "' (want NAME.out)",
+                            kUsage);
   }
   const auto to = wengine::logic::parse_pin(nl, *to_text);
   if (!to.ok()) {
-    return cli::usage_error(out, std::string("bad destination pin '") + std::string(*to_text) + "' (want NAME.in)", kUsage);
+    return cli::usage_error(out, std::string("bad destination pin '") + std::string(*to_text) + "' (want NAME.in)",
+                            kUsage);
   }
   if (!from.value.is_output || to.value.is_output) {
     return cli::usage_error(out, "wire needs FROM.out (output) and TO.in (input)", kUsage);
@@ -68,18 +70,18 @@ int LogicWireSpec::run(ArgCursor &args, std::ostream &out) {
     return cli::usage_error(out, "input is tied (untie it first)", kUsage);
   }
   const bool shared_append = occupied && shared;
-  if (shared_append &&
-      wengine::logic::shared_attachment_count(nl, to.value.slot, to.value.input) == 1 + wengine::logic::kMaxSharedExtra) {
+  if (shared_append && wengine::logic::shared_attachment_count(nl, to.value.slot, to.value.input) ==
+                           1 + wengine::logic::kMaxSharedExtra) {
     return cli::usage_error(out, "shared net full (cap 4)", kUsage);
   }
   if (wengine::logic::has_sequential_gates(nl)) {
-  // Sequential netlist: flop Q outputs break loops, so the comb-only
-  // reachability check would false-positive on legal feedback (DFF Q ->
-  // comb -> D). Tentatively wire, validate the whole graph over comb
-  // edges only, then revert: wire_pins() below stays the single mutation
-  // path (its internal topo::reaches agrees with the validator — both are
-  // exact single-edge cycle tests). Polarity/fanout are untouched by the
-  // probe (topo::query reads drivers only), so plain revert is exact.
+    // Sequential netlist: flop Q outputs break loops, so the comb-only
+    // reachability check would false-positive on legal feedback (DFF Q ->
+    // comb -> D). Tentatively wire, validate the whole graph over comb
+    // edges only, then revert: wire_pins() below stays the single mutation
+    // path (its internal topo::reaches agrees with the validator — both are
+    // exact single-edge cycle tests). Polarity/fanout are untouched by the
+    // probe (topo::query reads drivers only), so plain revert is exact.
     if (shared_append) {
       // Shared probe: tentative extra-append through the same wire_pins
       // seam, validated, then exactly reverted (named-edge removal
@@ -139,7 +141,8 @@ int LogicWireSpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicWireSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicWireSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                             std::vector<std::string> &out) {
   if (!partial.empty() && partial.front() == '-') {
     constexpr std::string_view kOpts[] = {"--help", "-h", "--shared"};
     support::push_matches(partial, kOpts, out);

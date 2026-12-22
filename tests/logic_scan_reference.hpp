@@ -87,8 +87,8 @@ inline void ref_drain_successors(const Netlist &nl, EdgeFilter filter, Slot cur,
 
 // --- topo.hpp: topo::reaches core (pre-T012) ----------------------------------
 
-[[nodiscard]] inline bool ref_reaches(const Netlist &nl, Slot from, Slot to, EdgeFilter filter, std::span<std::uint8_t> seen,
-                                      std::span<Slot> stack) noexcept {
+[[nodiscard]] inline bool ref_reaches(const Netlist &nl, Slot from, Slot to, EdgeFilter filter,
+                                      std::span<std::uint8_t> seen, std::span<Slot> stack) noexcept {
   if (from == to) {
     return true;
   }
@@ -413,8 +413,8 @@ inline void ref_detach_slot_ties(Netlist &nl, Slot s, std::span<std::size_t> sur
   }
 }
 
-inline void ref_reindex_kept_ties(Netlist &nl, Slot s, const std::size_t *orig_leader, const bool *orig_tied, std::uint8_t n,
-                                  std::span<std::size_t> survivors) noexcept {
+inline void ref_reindex_kept_ties(Netlist &nl, Slot s, const std::size_t *orig_leader, const bool *orig_tied,
+                                  std::uint8_t n, std::span<std::size_t> survivors) noexcept {
   if (s >= slot_count(nl) || survivors.size() < slot_count(nl) * kMaxInputs) {
     return;
   }
@@ -500,8 +500,7 @@ inline void ref_rewire_users(Netlist &nl, Slot from_slot, Slot target) noexcept 
       if (user.drivers[i] == from_slot) {
         user.drivers[i] = target;
         if (target == kNoDriver) {
-          user.ignored_mask =
-              static_cast<std::uint8_t>(user.ignored_mask & static_cast<std::uint8_t>(~(1u << i)));
+          user.ignored_mask = static_cast<std::uint8_t>(user.ignored_mask & static_cast<std::uint8_t>(~(1u << i)));
         }
       }
     }

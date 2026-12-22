@@ -112,7 +112,8 @@ struct LogicHelpSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -149,7 +150,8 @@ struct LogicBackSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -168,38 +170,37 @@ struct LogicAddSpec {
    * @brief Usage text printed by `help add` and usage errors (gate
    *        kinds, pin counts, and per-kind semantics).
    */
-  static constexpr std::string_view kUsage =
-      "add <KIND> [--inputs N]\n"
-      "  add AND\n"
-      "  add OR --inputs 3\n"
-      "  add TBUF\n"
-      "  add DFF\n"
-      "  add DFF --inputs 5\n"
-      "  add JK\n"
-      "  add T\n"
-      "  add SRLATCH\n"
-      "Kinds: AND OR NAND NOR XOR XNOR NOT BUF TBUF DFF DLATCH JK T SRLATCH\n"
-      "(case-insensitive).\n"
-      "NOT/BUF take exactly 1 input; TBUF exactly 2 (pin 1 = data, pin 2 =\n"
-      "enable, active-high; released enable drives high-Z); DLATCH exactly\n"
-      "2 (pins D/EN); T exactly\n"
-      "2 (pins T/CLK); JK exactly 3 (pins J/K/CLK); SRLATCH exactly 2 (pins\n"
-      "S/R); DFF 2 (pins D/CLK, the default) or 5 (full control set\n"
-      "D/CLK/RST/SET/EN); the rest 2..8 (default 2, NOT/BUF default 1).\n"
-      "DFF priority: RST (async) > SET (async) > EN-hold (sync) > D;\n"
-      "RST+SET -> Q=0. Unconnected RST/SET read 0 (inactive), EN reads 1\n"
-      "(enabled).\n"
-      "JK: J=0,K=0 hold; J=0,K=1 reset (Q=0); J=1,K=0 set (Q=1); J=1,K=1\n"
-      "toggle. T: T=0 hold; T=1 toggle (Q=NOT Q). Evaluated at the clock\n"
-      "edge from pre-edge Q. Unconnected J/K/T read 0 (hold).\n"
-      "DLATCH: D (data) + EN (level enable, not a clock). SRLATCH: S (async\n"
-      "set) + R (async reset).\n"
-      "DLATCH: EN=1 transparent (Q follows D); EN=0 frozen (Q holds, D\n"
-      "ignored). No clock advance required.\n"
-      "SRLATCH: S=1,R=0 set (Q=1); S=0,R=1 reset (Q=0); S=0,R=0 hold.\n"
-      "S=1,R=1 is illegal and refused with state unchanged.\n"
-      "Level latches belong to no clock domain: advances never gate their\n"
-      "Q. Unconnected D/EN/S/R read 0 (hold).";
+  static constexpr std::string_view kUsage = "add <KIND> [--inputs N]\n"
+                                             "  add AND\n"
+                                             "  add OR --inputs 3\n"
+                                             "  add TBUF\n"
+                                             "  add DFF\n"
+                                             "  add DFF --inputs 5\n"
+                                             "  add JK\n"
+                                             "  add T\n"
+                                             "  add SRLATCH\n"
+                                             "Kinds: AND OR NAND NOR XOR XNOR NOT BUF TBUF DFF DLATCH JK T SRLATCH\n"
+                                             "(case-insensitive).\n"
+                                             "NOT/BUF take exactly 1 input; TBUF exactly 2 (pin 1 = data, pin 2 =\n"
+                                             "enable, active-high; released enable drives high-Z); DLATCH exactly\n"
+                                             "2 (pins D/EN); T exactly\n"
+                                             "2 (pins T/CLK); JK exactly 3 (pins J/K/CLK); SRLATCH exactly 2 (pins\n"
+                                             "S/R); DFF 2 (pins D/CLK, the default) or 5 (full control set\n"
+                                             "D/CLK/RST/SET/EN); the rest 2..8 (default 2, NOT/BUF default 1).\n"
+                                             "DFF priority: RST (async) > SET (async) > EN-hold (sync) > D;\n"
+                                             "RST+SET -> Q=0. Unconnected RST/SET read 0 (inactive), EN reads 1\n"
+                                             "(enabled).\n"
+                                             "JK: J=0,K=0 hold; J=0,K=1 reset (Q=0); J=1,K=0 set (Q=1); J=1,K=1\n"
+                                             "toggle. T: T=0 hold; T=1 toggle (Q=NOT Q). Evaluated at the clock\n"
+                                             "edge from pre-edge Q. Unconnected J/K/T read 0 (hold).\n"
+                                             "DLATCH: D (data) + EN (level enable, not a clock). SRLATCH: S (async\n"
+                                             "set) + R (async reset).\n"
+                                             "DLATCH: EN=1 transparent (Q follows D); EN=0 frozen (Q holds, D\n"
+                                             "ignored). No clock advance required.\n"
+                                             "SRLATCH: S=1,R=0 set (Q=1); S=0,R=1 reset (Q=0); S=0,R=0 hold.\n"
+                                             "S=1,R=1 is illegal and refused with state unchanged.\n"
+                                             "Level latches belong to no clock domain: advances never gate their\n"
+                                             "Q. Unconnected D/EN/S/R read 0 (hold).";
 
   /**
    * @brief Execute the `add` verb.
@@ -217,7 +218,8 @@ struct LogicAddSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -259,7 +261,8 @@ struct LogicListSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -308,7 +311,8 @@ struct LogicWireSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -349,7 +353,8 @@ struct LogicUnwireSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -387,7 +392,8 @@ struct LogicUnshareSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -405,13 +411,12 @@ struct LogicPullSpec {
   /**
    * @brief Usage text printed by `help pull` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "pull <TO.i> <up|down>\n"
-      "  pull BUS.1 up\n"
-      "Sets the pull on the destination input pin (wired or dangling, but\n"
-      "never tied, ignored, or an output): an all-floating net resolves to\n"
-      "the idle level (up -> 1, down -> 0); driven nets ignore the pull.\n"
-      "Re-setting the same level succeeds; a different level replaces it.";
+  static constexpr std::string_view kUsage = "pull <TO.i> <up|down>\n"
+                                             "  pull BUS.1 up\n"
+                                             "Sets the pull on the destination input pin (wired or dangling, but\n"
+                                             "never tied, ignored, or an output): an all-floating net resolves to\n"
+                                             "the idle level (up -> 1, down -> 0); driven nets ignore the pull.\n"
+                                             "Re-setting the same level succeeds; a different level replaces it.";
 
   /**
    * @brief Execute the `pull` verb.
@@ -427,7 +432,8 @@ struct LogicPullSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -445,11 +451,10 @@ struct LogicUnpullSpec {
   /**
    * @brief Usage text printed by `help unpull` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "unpull <TO.i>\n"
-      "  unpull BUS.1\n"
-      "Clears the pull on the destination input pin (fails loudly when no\n"
-      "pull is set — mirroring `unshare`'s lifecycle refusals).";
+  static constexpr std::string_view kUsage = "unpull <TO.i>\n"
+                                             "  unpull BUS.1\n"
+                                             "Clears the pull on the destination input pin (fails loudly when no\n"
+                                             "pull is set — mirroring `unshare`'s lifecycle refusals).";
 
   /**
    * @brief Execute the `unpull` verb.
@@ -465,7 +470,8 @@ struct LogicUnpullSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -483,16 +489,15 @@ struct LogicSetDelaySpec {
   /**
    * @brief Usage text printed by `help set-delay` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "set-delay <GATE> <VALUE>\n"
-      "  set-delay AND1 1500\n"
-      "  set-delay AND1 1.5ns\n"
-      "Annotates the gate with a propagation delay in whole picoseconds,\n"
-      "stored on the gate (bare integers mean picoseconds, suffixed forms\n"
-      "convert exactly through the owned time table: s sec ms us ns min h\n"
-      "ps). Zero is legal and equal to clearing. Stored only: evaluation\n"
-      "stays zero-delay (docs/logic.md §12; a future delay simulator reads\n"
-      "it). Re-setting replaces the value (last write wins).";
+  static constexpr std::string_view kUsage = "set-delay <GATE> <VALUE>\n"
+                                             "  set-delay AND1 1500\n"
+                                             "  set-delay AND1 1.5ns\n"
+                                             "Annotates the gate with a propagation delay in whole picoseconds,\n"
+                                             "stored on the gate (bare integers mean picoseconds, suffixed forms\n"
+                                             "convert exactly through the owned time table: s sec ms us ns min h\n"
+                                             "ps). Zero is legal and equal to clearing. Stored only: evaluation\n"
+                                             "stays zero-delay (docs/logic.md §12; a future delay simulator reads\n"
+                                             "it). Re-setting replaces the value (last write wins).";
 
   /**
    * @brief Execute the `set-delay` verb.
@@ -510,7 +515,8 @@ struct LogicSetDelaySpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -528,12 +534,11 @@ struct LogicUnsetDelaySpec {
   /**
    * @brief Usage text printed by `help unset-delay` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "unset-delay <GATE>\n"
-      "  unset-delay AND1\n"
-      "Clears the propagation delay on the gate (fails loudly when no\n"
-      "delay is set — mirroring `unpull`'s lifecycle refusals). Zero and\n"
-      "cleared are the same state: `set-delay GATE 0` is equivalent.";
+  static constexpr std::string_view kUsage = "unset-delay <GATE>\n"
+                                             "  unset-delay AND1\n"
+                                             "Clears the propagation delay on the gate (fails loudly when no\n"
+                                             "delay is set — mirroring `unpull`'s lifecycle refusals). Zero and\n"
+                                             "cleared are the same state: `set-delay GATE 0` is equivalent.";
 
   /**
    * @brief Execute the `unset-delay` verb.
@@ -550,7 +555,8 @@ struct LogicUnsetDelaySpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -588,7 +594,8 @@ struct LogicRemoveSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -627,7 +634,8 @@ struct LogicIgnoreSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -665,7 +673,8 @@ struct LogicUseSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -683,14 +692,13 @@ struct LogicTieSpec {
   /**
    * @brief Usage text printed by `help tie` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "tie <A.i> <B.j>\n"
-      "  tie NAND1.1 NAND1.2\n"
-      "Ties two dangling input pins to one block input (lowest slot/input\n"
-      "is the canonical rep; interface counts one input per class; both\n"
-      "pins share one value in solve/truth). Both pins must dangle and be\n"
-      "non-ignored; wired/ignored/output pins fail loudly. Idempotent\n"
-      "within a class. Use `untie` to split, `list` to show tie groups.";
+  static constexpr std::string_view kUsage = "tie <A.i> <B.j>\n"
+                                             "  tie NAND1.1 NAND1.2\n"
+                                             "Ties two dangling input pins to one block input (lowest slot/input\n"
+                                             "is the canonical rep; interface counts one input per class; both\n"
+                                             "pins share one value in solve/truth). Both pins must dangle and be\n"
+                                             "non-ignored; wired/ignored/output pins fail loudly. Idempotent\n"
+                                             "within a class. Use `untie` to split, `list` to show tie groups.";
 
   /**
    * @brief Execute the `tie` verb.
@@ -708,7 +716,8 @@ struct LogicTieSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -726,12 +735,11 @@ struct LogicUntieSpec {
   /**
    * @brief Usage text printed by `help untie` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "untie <PIN.i>\n"
-      "  untie NAND1.1\n"
-      "Removes one input pin from its tie class (remaining members stay\n"
-      "tied around the lowest survivor; a 2-pin group dissolves). Untied,\n"
-      "wired, ignored, or output pins fail loudly.";
+  static constexpr std::string_view kUsage = "untie <PIN.i>\n"
+                                             "  untie NAND1.1\n"
+                                             "Removes one input pin from its tie class (remaining members stay\n"
+                                             "tied around the lowest survivor; a 2-pin group dissolves). Untied,\n"
+                                             "wired, ignored, or output pins fail loudly.";
 
   /**
    * @brief Execute the `untie` verb.
@@ -748,7 +756,8 @@ struct LogicUntieSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -766,10 +775,9 @@ struct LogicResetSpec {
   /**
    * @brief Usage text printed by `help reset` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "reset [--force]\n"
-      "  reset\n"
-      "Clears every gate and wire; per-kind counters restart at 1.";
+  static constexpr std::string_view kUsage = "reset [--force]\n"
+                                             "  reset\n"
+                                             "Clears every gate and wire; per-kind counters restart at 1.";
 
   /**
    * @brief Execute the `reset` verb.
@@ -786,7 +794,8 @@ struct LogicResetSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -830,7 +839,8 @@ struct LogicSolveSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -889,7 +899,8 @@ struct LogicTruthSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -908,18 +919,17 @@ struct LogicOptimizeSpec {
   /**
    * @brief Usage text printed by `help optimize` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "optimize [--level O0|O1|O2] [--to nand|nor]\n"
-      "  optimize\n"
-      "  optimize --level O1\n"
-      "  optimize --level O2 --to nor\n"
-      "O0 folds constants + bypasses BUF/double-negation + DCE (never grows);\n"
-      "O1 adds De Morgan bubble-push fusion; O2 converts fully to --to\n"
-      "(default nand, only read at O2; --to without O2 is an error).\n"
-      "The workspace is replaced; before/after gate counts print, plus a\n"
-      "loud interface report when pins change (folding drops dead pins,\n"
-      "O2 duplicates pins for inversion: compare truth tables under pin\n"
-      "replication, not row-for-row).";
+  static constexpr std::string_view kUsage = "optimize [--level O0|O1|O2] [--to nand|nor]\n"
+                                             "  optimize\n"
+                                             "  optimize --level O1\n"
+                                             "  optimize --level O2 --to nor\n"
+                                             "O0 folds constants + bypasses BUF/double-negation + DCE (never grows);\n"
+                                             "O1 adds De Morgan bubble-push fusion; O2 converts fully to --to\n"
+                                             "(default nand, only read at O2; --to without O2 is an error).\n"
+                                             "The workspace is replaced; before/after gate counts print, plus a\n"
+                                             "loud interface report when pins change (folding drops dead pins,\n"
+                                             "O2 duplicates pins for inversion: compare truth tables under pin\n"
+                                             "replication, not row-for-row).";
 
   /**
    * @brief Execute the `optimize` verb.
@@ -936,7 +946,8 @@ struct LogicOptimizeSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -954,15 +965,14 @@ struct LogicDrawSpec {
   /**
    * @brief Usage text printed by `help draw` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "draw [--out <file.bmp>]\n"
-      "  draw\n"
-      "  draw --out schematic.bmp\n"
-      "Opens an interactive schematic canvas (Dear ImGui over SDL2:\n"
-      "wheel zooms, middle-drag pans, F fits, R resets, Esc closes;\n"
-      "ANSI gate symbols, Manhattan wires) or, with --out, writes a BMP\n"
-      "file via SDL_SaveBMP (no display needed). Needs an SDL2 build;\n"
-      "the window additionally needs the vendored imgui submodule.";
+  static constexpr std::string_view kUsage = "draw [--out <file.bmp>]\n"
+                                             "  draw\n"
+                                             "  draw --out schematic.bmp\n"
+                                             "Opens an interactive schematic canvas (Dear ImGui over SDL2:\n"
+                                             "wheel zooms, middle-drag pans, F fits, R resets, Esc closes;\n"
+                                             "ANSI gate symbols, Manhattan wires) or, with --out, writes a BMP\n"
+                                             "file via SDL_SaveBMP (no display needed). Needs an SDL2 build;\n"
+                                             "the window additionally needs the vendored imgui submodule.";
 
   /**
    * @brief Execute the `draw` verb.
@@ -980,7 +990,8 @@ struct LogicDrawSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -998,12 +1009,11 @@ struct LogicSaveSpec {
   /**
    * @brief Usage text printed by `help save` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "save <file.yaml>\n"
-      "  save work.yaml\n"
-      "Writes the versioned workspace (version: 1, with flop inits and\n"
-      "clock domains) in canonical form; round-trips byte-identically\n"
-      "through `load`.";
+  static constexpr std::string_view kUsage = "save <file.yaml>\n"
+                                             "  save work.yaml\n"
+                                             "Writes the versioned workspace (version: 1, with flop inits and\n"
+                                             "clock domains) in canonical form; round-trips byte-identically\n"
+                                             "through `load`.";
 
   /**
    * @brief Execute the `save` verb.
@@ -1020,7 +1030,8 @@ struct LogicSaveSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -1038,12 +1049,11 @@ struct LogicLoadSpec {
   /**
    * @brief Usage text printed by `help load` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "load <file.yaml>\n"
-      "  load work.yaml\n"
-      "Replaces the workspace; accepts version 1 only (retired generations are\n"
-      "refused loudly); unknown keys/sections are errors. Fails atomically\n"
-      "(workspace and pool state are kept on error).";
+  static constexpr std::string_view kUsage = "load <file.yaml>\n"
+                                             "  load work.yaml\n"
+                                             "Replaces the workspace; accepts version 1 only (retired generations are\n"
+                                             "refused loudly); unknown keys/sections are errors. Fails atomically\n"
+                                             "(workspace and pool state are kept on error).";
 
   /**
    * @brief Execute the `load` verb.
@@ -1061,7 +1071,8 @@ struct LogicLoadSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -1079,14 +1090,13 @@ struct LogicExportSpec {
   /**
    * @brief Usage text printed by `help export` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "export --truth <t.csv> --schema <s.yaml> [--bmp <b.bmp>] [--workers N]\n"
-      "  export --truth t.csv --schema s.yaml\n"
-      "One command, three artifacts: truth table CSV + workspace schema YAML\n"
-      "+ optional BMP schematic (SDL_SaveBMP, no display needed).\n"
-      "Loud per-artifact counts; the schema re-imports via `load`.\n"
-      "--workers N evaluates truth slices with a shared-memory thread team\n"
-      "and writes identical CSV bytes (default 1: single-threaded).";
+  static constexpr std::string_view kUsage = "export --truth <t.csv> --schema <s.yaml> [--bmp <b.bmp>] [--workers N]\n"
+                                             "  export --truth t.csv --schema s.yaml\n"
+                                             "One command, three artifacts: truth table CSV + workspace schema YAML\n"
+                                             "+ optional BMP schematic (SDL_SaveBMP, no display needed).\n"
+                                             "Loud per-artifact counts; the schema re-imports via `load`.\n"
+                                             "--workers N evaluates truth slices with a shared-memory thread team\n"
+                                             "and writes identical CSV bytes (default 1: single-threaded).";
 
   /**
    * @brief Execute the `export` verb.
@@ -1104,7 +1114,8 @@ struct LogicExportSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -1122,22 +1133,21 @@ struct LogicStepSpec {
   /**
    * @brief Usage text printed by `help step` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "step [DOMAIN] [N] [--cycles N] [--with-delays]\n"
-      "  step\n"
-      "  step 5\n"
-      "  step BUF1.Y 3\n"
-      "  step --cycles 100\n"
-      "  step --with-delays\n"
-      "Advances one rising edge per count: globally with no DOMAIN, else\n"
-      "only flops clocked by DOMAIN (dangling CLK pins form domain\n"
-      "`clk`). Level latches (DLATCH/SRLATCH) belong to no domain:\n"
-      "they settle outside advances and never gate on them. Reports the\n"
-      "cycle count, stepped flop transitions, and settled block outputs.\n"
-      "Zero count reports without stepping; errors change no state.\n"
-      "--with-delays adds one timing window per edge (clock-to-Q plus\n"
-      "downstream ripples) before the unchanged settled report; state\n"
-      "trajectories match zero-delay stepping step-for-step.";
+  static constexpr std::string_view kUsage = "step [DOMAIN] [N] [--cycles N] [--with-delays]\n"
+                                             "  step\n"
+                                             "  step 5\n"
+                                             "  step BUF1.Y 3\n"
+                                             "  step --cycles 100\n"
+                                             "  step --with-delays\n"
+                                             "Advances one rising edge per count: globally with no DOMAIN, else\n"
+                                             "only flops clocked by DOMAIN (dangling CLK pins form domain\n"
+                                             "`clk`). Level latches (DLATCH/SRLATCH) belong to no domain:\n"
+                                             "they settle outside advances and never gate on them. Reports the\n"
+                                             "cycle count, stepped flop transitions, and settled block outputs.\n"
+                                             "Zero count reports without stepping; errors change no state.\n"
+                                             "--with-delays adds one timing window per edge (clock-to-Q plus\n"
+                                             "downstream ripples) before the unchanged settled report; state\n"
+                                             "trajectories match zero-delay stepping step-for-step.";
 
   /**
    * @brief Execute the `step` verb.
@@ -1154,7 +1164,8 @@ struct LogicStepSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -1173,25 +1184,24 @@ struct LogicPokeSpec {
   /**
    * @brief Usage text printed by `help poke` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "poke <PIN>=<0|1> [--from <PIN>=<0|1> ...]\n"
-      "poke <PIN>=release\n"
-      "poke [--clear]\n"
-      "  poke DFF1.D=1\n"
-      "  poke --from AND1.1=1 --from AND1.2=0\n"
-      "  poke DFF1.D=release\n"
-      "Drives a dangling block input to 0/1 (sticky across steps) or\n"
-      "releases it back to wired behavior. Bare `poke` lists the map;\n"
-      "`--clear` drops every entry. Named seq pins work (DFF1.D, DFF1.RST,\n"
-      "DFF1.SET, DFF1.EN on --inputs 5 flops; DLATCH1.D, DLATCH1.EN; JK1.J,\n"
-      "JK1.K, JK1.CLK; T1.T, T1.CLK; SRLATCH1.S, SRLATCH1.R); numeric\n"
-      "aliases too (DFF1.1).\n"
-      "Poked RST/SET force Q at once (async); poked EN=0 holds Q across\n"
-      "steps. Priority: RST > SET > EN-hold > D; RST+SET -> Q=0.\n"
-      "Poked DLATCH.EN=1 tracks D at once (transparent); EN=0 freezes Q.\n"
-      "Poked SRLATCH.S/R set/reset Q at once; S=1,R=1 is illegal and\n"
-      "refused (drive reverted, Q unchanged).\n"
-      "Errors change no state.";
+  static constexpr std::string_view kUsage = "poke <PIN>=<0|1> [--from <PIN>=<0|1> ...]\n"
+                                             "poke <PIN>=release\n"
+                                             "poke [--clear]\n"
+                                             "  poke DFF1.D=1\n"
+                                             "  poke --from AND1.1=1 --from AND1.2=0\n"
+                                             "  poke DFF1.D=release\n"
+                                             "Drives a dangling block input to 0/1 (sticky across steps) or\n"
+                                             "releases it back to wired behavior. Bare `poke` lists the map;\n"
+                                             "`--clear` drops every entry. Named seq pins work (DFF1.D, DFF1.RST,\n"
+                                             "DFF1.SET, DFF1.EN on --inputs 5 flops; DLATCH1.D, DLATCH1.EN; JK1.J,\n"
+                                             "JK1.K, JK1.CLK; T1.T, T1.CLK; SRLATCH1.S, SRLATCH1.R); numeric\n"
+                                             "aliases too (DFF1.1).\n"
+                                             "Poked RST/SET force Q at once (async); poked EN=0 holds Q across\n"
+                                             "steps. Priority: RST > SET > EN-hold > D; RST+SET -> Q=0.\n"
+                                             "Poked DLATCH.EN=1 tracks D at once (transparent); EN=0 freezes Q.\n"
+                                             "Poked SRLATCH.S/R set/reset Q at once; S=1,R=1 is illegal and\n"
+                                             "refused (drive reverted, Q unchanged).\n"
+                                             "Errors change no state.";
 
   /**
    * @brief Execute the `poke` verb.
@@ -1209,7 +1219,8 @@ struct LogicPokeSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -1227,13 +1238,12 @@ struct LogicPeekSpec {
   /**
    * @brief Usage text printed by `help peek` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "peek [GATE]\n"
-      "  peek\n"
-      "  peek DFF1\n"
-      "Prints Q and NQ with the stable flop serial, in slot order: all\n"
-      "flops with no argument, one block with GATE. Empty workspace\n"
-      "reports `no flops` successfully. Read-only: never mutates state.";
+  static constexpr std::string_view kUsage = "peek [GATE]\n"
+                                             "  peek\n"
+                                             "  peek DFF1\n"
+                                             "Prints Q and NQ with the stable flop serial, in slot order: all\n"
+                                             "flops with no argument, one block with GATE. Empty workspace\n"
+                                             "reports `no flops` successfully. Read-only: never mutates state.";
 
   /**
    * @brief Execute the `peek` verb (read-only).
@@ -1251,7 +1261,8 @@ struct LogicPeekSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -1269,18 +1280,17 @@ struct LogicImportVerilogSpec {
   /**
    * @brief Usage text printed by `help import-verilog` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "import-verilog <file.v>\n"
-      "  import-verilog adder.v\n"
-      "Imports one scalar Verilog module as a validated Netlist, replacing\n"
-      "the workspace: module header with input/output ports (ANSI or\n"
-      "body-declared), wire/input/output/supply0/supply1 declarations,\n"
-      "gate primitives and/or/nand/nor/xor/xnor/not/buf, and assign with\n"
-      "& ^ | ~ ! && || parentheses and 1'b0/1'b1 constants. Input ports\n"
-      "become tied block inputs; output ports become block outputs.\n"
-      "Vectors, delays, always/initial, instantiations, parameters and\n"
-      "other constructs fail loudly with line numbers; the workspace is\n"
-      "kept on error (see docs/logic.md section 12 for the full subset).";
+  static constexpr std::string_view kUsage = "import-verilog <file.v>\n"
+                                             "  import-verilog adder.v\n"
+                                             "Imports one scalar Verilog module as a validated Netlist, replacing\n"
+                                             "the workspace: module header with input/output ports (ANSI or\n"
+                                             "body-declared), wire/input/output/supply0/supply1 declarations,\n"
+                                             "gate primitives and/or/nand/nor/xor/xnor/not/buf, and assign with\n"
+                                             "& ^ | ~ ! && || parentheses and 1'b0/1'b1 constants. Input ports\n"
+                                             "become tied block inputs; output ports become block outputs.\n"
+                                             "Vectors, delays, always/initial, instantiations, parameters and\n"
+                                             "other constructs fail loudly with line numbers; the workspace is\n"
+                                             "kept on error (see docs/logic.md section 12 for the full subset).";
 
   /**
    * @brief Execute the `import-verilog` verb.
@@ -1298,7 +1308,8 @@ struct LogicImportVerilogSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -1316,17 +1327,16 @@ struct LogicExportVerilogSpec {
   /**
    * @brief Usage text printed by `help export-verilog` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "export-verilog <file.v>\n"
-      "  export-verilog adder.v\n"
-      "Writes one simulatable Verilog module (slot order; gate names\n"
-      "stable as instance/net stems, e.g. AND1 -> and1_y) from the\n"
-      "workspace, with flop power-on Q from live state. Combinational\n"
-      "single-driver nets round-trip through `import-verilog`;\n"
-      "sequential always blocks, bufif1 (TBUF), shared multi-driver\n"
-      "wires, pulls and #-delays target external simulators and are\n"
-      "refused loudly on re-import (see docs/logic.md section 12).\n"
-      "Read-only: the workspace is never mutated.";
+  static constexpr std::string_view kUsage = "export-verilog <file.v>\n"
+                                             "  export-verilog adder.v\n"
+                                             "Writes one simulatable Verilog module (slot order; gate names\n"
+                                             "stable as instance/net stems, e.g. AND1 -> and1_y) from the\n"
+                                             "workspace, with flop power-on Q from live state. Combinational\n"
+                                             "single-driver nets round-trip through `import-verilog`;\n"
+                                             "sequential always blocks, bufif1 (TBUF), shared multi-driver\n"
+                                             "wires, pulls and #-delays target external simulators and are\n"
+                                             "refused loudly on re-import (see docs/logic.md section 12).\n"
+                                             "Read-only: the workspace is never mutated.";
 
   /**
    * @brief Execute the `export-verilog` verb.
@@ -1343,7 +1353,8 @@ struct LogicExportVerilogSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -1361,20 +1372,19 @@ struct LogicImportVhdlSpec {
   /**
    * @brief Usage text printed by `help import-vhdl` and usage errors.
    */
-  static constexpr std::string_view kUsage =
-      "import-vhdl <file.vhd>\n"
-      "  import-vhdl adder.vhd\n"
-      "Imports one scalar VHDL entity/architecture pair as a validated\n"
-      "Netlist, replacing the workspace: entity ports (in/out std_logic),\n"
-      "architecture signals, concurrent assignments with not/and/or/\n"
-      "nand/nor/xor/xnor and parentheses (one operator per chain, as in\n"
-      "VHDL), '0'/'1' literals, and structural port maps instantiating\n"
-      "primitive gate components (and_gate/or_gate/nand_gate/nor_gate/\n"
-      "xor_gate/xnor_gate/not_gate/buf_gate). Input ports become tied\n"
-      "block inputs; output ports become block outputs. Vectors, modes\n"
-      "inout/buffer, processes, generics, functions and other constructs\n"
-      "fail loudly with line numbers; the workspace is kept on error\n"
-      "(see docs/logic.md section 12 for the full subset).";
+  static constexpr std::string_view kUsage = "import-vhdl <file.vhd>\n"
+                                             "  import-vhdl adder.vhd\n"
+                                             "Imports one scalar VHDL entity/architecture pair as a validated\n"
+                                             "Netlist, replacing the workspace: entity ports (in/out std_logic),\n"
+                                             "architecture signals, concurrent assignments with not/and/or/\n"
+                                             "nand/nor/xor/xnor and parentheses (one operator per chain, as in\n"
+                                             "VHDL), '0'/'1' literals, and structural port maps instantiating\n"
+                                             "primitive gate components (and_gate/or_gate/nand_gate/nor_gate/\n"
+                                             "xor_gate/xnor_gate/not_gate/buf_gate). Input ports become tied\n"
+                                             "block inputs; output ports become block outputs. Vectors, modes\n"
+                                             "inout/buffer, processes, generics, functions and other constructs\n"
+                                             "fail loudly with line numbers; the workspace is kept on error\n"
+                                             "(see docs/logic.md section 12 for the full subset).";
 
   /**
    * @brief Execute the `import-vhdl` verb.
@@ -1392,7 +1402,8 @@ struct LogicImportVhdlSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates (no trailing spaces).
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 // Append new verb specs here; names stay unique via the compile-time validation.
@@ -1404,11 +1415,12 @@ struct LogicImportVhdlSpec {
  *       registry-size static_assert in tests/test_cli_args.cpp must be
  *       kept in sync when this list grows.
  */
-using LogicRegistry = Registry<LogicHelpSpec, LogicBackSpec, LogicAddSpec, LogicListSpec,
-                               LogicWireSpec, LogicUnwireSpec, LogicUnshareSpec, LogicPullSpec, LogicUnpullSpec,
-                               LogicSetDelaySpec, LogicUnsetDelaySpec, LogicRemoveSpec, LogicIgnoreSpec, LogicUseSpec, LogicTieSpec, LogicUntieSpec,
-                               LogicResetSpec, LogicSolveSpec, LogicTruthSpec, LogicOptimizeSpec,
-                               LogicDrawSpec, LogicSaveSpec, LogicLoadSpec,
-                               LogicExportSpec, LogicStepSpec, LogicPokeSpec, LogicPeekSpec, LogicImportVerilogSpec, LogicExportVerilogSpec, LogicImportVhdlSpec>;
+using LogicRegistry =
+    Registry<LogicHelpSpec, LogicBackSpec, LogicAddSpec, LogicListSpec, LogicWireSpec, LogicUnwireSpec,
+             LogicUnshareSpec, LogicPullSpec, LogicUnpullSpec, LogicSetDelaySpec, LogicUnsetDelaySpec, LogicRemoveSpec,
+             LogicIgnoreSpec, LogicUseSpec, LogicTieSpec, LogicUntieSpec, LogicResetSpec, LogicSolveSpec,
+             LogicTruthSpec, LogicOptimizeSpec, LogicDrawSpec, LogicSaveSpec, LogicLoadSpec, LogicExportSpec,
+             LogicStepSpec, LogicPokeSpec, LogicPeekSpec, LogicImportVerilogSpec, LogicExportVerilogSpec,
+             LogicImportVhdlSpec>;
 
 } // namespace wengine::cli::logic

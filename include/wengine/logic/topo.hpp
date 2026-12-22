@@ -93,8 +93,7 @@ namespace detail {
  * @param[in] s Gate slot to walk.
  * @param[in] fn Callable invoked as fn(driver, input, is_extra).
  */
-template <typename Fn>
-inline void for_each_driver_edge(const Netlist &nl, Slot s, Fn &&fn) noexcept {
+template <typename Fn> inline void for_each_driver_edge(const Netlist &nl, Slot s, Fn &&fn) noexcept {
   if (s >= slot_count(nl)) {
     return;
   }
@@ -192,7 +191,8 @@ inline void for_each_driver_edge(const Netlist &nl, Slot s, Fn &&fn) noexcept {
 // the zero crossing, and later same-sink edges skip on the indeg==0
 // guard exactly as before. kCombOnly skips sequential sinks (seq edges
 // cost 0 and seq gates never pop).
-inline void drain_successors(const Netlist &nl, EdgeFilter filter, Slot cur, std::uint8_t *indeg, Slot *queue, std::size_t &tail) noexcept {
+inline void drain_successors(const Netlist &nl, EdgeFilter filter, Slot cur, std::uint8_t *indeg, Slot *queue,
+                             std::size_t &tail) noexcept {
   if (cur >= nl.succ_head.size()) {
     return;
   }
@@ -360,8 +360,7 @@ inline bool kahn_core(const Netlist &nl, EdgeFilter filter, Slot *order_out, Slo
   // Keyed cache hit: clean, complete, and compiled under this filter.
   // A comb-only order must never satisfy an all-edges request (flop
   // feedback passes kCombOnly but fails kAll), nor the reverse.
-  if (!nl.dirty && nl.topo_order.size() == nl.live_count &&
-      nl.topo_comb_only == (filter == EdgeFilter::kCombOnly)) {
+  if (!nl.dirty && nl.topo_order.size() == nl.live_count && nl.topo_comb_only == (filter == EdgeFilter::kCombOnly)) {
     return core::Status::success();
   }
   if (filter == EdgeFilter::kAll) {
@@ -495,7 +494,8 @@ template <typename Fn> inline void for_each_level_range(const Slot *order, std::
  * @return The range count (the needed count when storage is short,
  *         following the standing scratch-size reporting style).
  */
-[[nodiscard]] inline std::size_t level_ranges(const Slot *order, std::size_t n, const Slot *levels, LevelRange *out, std::size_t cap) noexcept {
+[[nodiscard]] inline std::size_t level_ranges(const Slot *order, std::size_t n, const Slot *levels, LevelRange *out,
+                                              std::size_t cap) noexcept {
   std::size_t count = 0;
   detail::for_each_level_range(order, n, levels, [&](std::size_t begin, std::size_t end) noexcept {
     if (count < cap && out != nullptr) {
@@ -552,7 +552,8 @@ template <typename Fn> inline void for_each_level_range(const Slot *order, std::
  * @param[in] stack Caller-owned scratch (kCap slots: DFS stack).
  * @return True when from can reach to (including from == to).
  */
-[[nodiscard]] inline bool reaches(const Netlist &nl, Slot from, Slot to, EdgeFilter filter, std::span<std::uint8_t> seen, std::span<Slot> stack) noexcept {
+[[nodiscard]] inline bool reaches(const Netlist &nl, Slot from, Slot to, EdgeFilter filter,
+                                  std::span<std::uint8_t> seen, std::span<Slot> stack) noexcept {
   if (from == to) {
     return true;
   }
@@ -609,7 +610,8 @@ template <typename Fn> inline void for_each_level_range(const Slot *order, std::
     return from == to;
   }
   ensure_workspace(nl, n);
-  return reaches(nl, from, to, filter, std::span<std::uint8_t>(nl.ws_seen.data(), n), std::span<Slot>(nl.ws_stack.data(), n));
+  return reaches(nl, from, to, filter, std::span<std::uint8_t>(nl.ws_seen.data(), n),
+                 std::span<Slot>(nl.ws_stack.data(), n));
 }
 
 /**
@@ -636,8 +638,9 @@ template <typename Fn> inline void for_each_level_range(const Slot *order, std::
 [[nodiscard]] inline bool comb_order(Netlist &nl, Slot *order_out, std::size_t &n_out) {
   const std::size_t n = slot_count(nl);
   ensure_workspace(nl, n);
-  return detail::kahn_core(nl, EdgeFilter::kCombOnly, order_out, nullptr, n_out, std::span<std::uint8_t>(nl.ws_indeg.data(), n),
-                           std::span<Slot>(nl.ws_queue.data(), n), true);
+  return detail::kahn_core(nl, EdgeFilter::kCombOnly, order_out, nullptr, n_out,
+                           std::span<std::uint8_t>(nl.ws_indeg.data(), n), std::span<Slot>(nl.ws_queue.data(), n),
+                           true);
 }
 
 } // namespace topo

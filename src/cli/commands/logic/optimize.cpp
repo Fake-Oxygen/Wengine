@@ -16,8 +16,8 @@
 
 namespace wengine::cli::logic {
 
-using wengine::logic::PinRef;
 using wengine::logic::Netlist;
+using wengine::logic::PinRef;
 
 namespace {
 
@@ -43,8 +43,8 @@ int LogicOptimizeSpec::run(ArgCursor &args, std::ostream &out) {
   }
   std::optional<std::string_view> level_text = args.take_option({"--level"});
   std::optional<std::string_view> to_text = args.take_option({"--to"});
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   wengine::logic::OptimizeOptions opts;
   bool level_o2 = false;
@@ -125,12 +125,14 @@ int LogicOptimizeSpec::run(ArgCursor &args, std::ostream &out) {
   // and the pre-scan found >=1 annotation. Zero-annotation runs print
   // nothing extra (byte-identical).
   if (level_o2 && annotated > 0) {
-    out << "note: O2 reshaped the network; reset the propagation delay on " << annotated << " gate(s) (docs/logic.md §12)\n";
+    out << "note: O2 reshaped the network; reset the propagation delay on " << annotated
+        << " gate(s) (docs/logic.md §12)\n";
   }
   return core::kExitOk;
 }
 
-void LogicOptimizeSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicOptimizeSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                                 std::vector<std::string> &out) {
   constexpr std::string_view kLevelEq = "--level=";
   constexpr std::string_view kToEq = "--to=";
   if (support::starts_with(partial, kLevelEq)) {

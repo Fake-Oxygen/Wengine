@@ -33,9 +33,7 @@ namespace {
 constexpr logic::LogicValue kL = logic::LogicValue::kLow;
 constexpr logic::LogicValue kH = logic::LogicValue::kHigh;
 
-bool contains(const std::string &hay, const std::string &needle) {
-  return hay.find(needle) != std::string::npos;
-}
+bool contains(const std::string &hay, const std::string &needle) { return hay.find(needle) != std::string::npos; }
 
 std::string read_file(const std::string &path) {
   std::ifstream f(path, std::ios::binary);
@@ -43,9 +41,7 @@ std::string read_file(const std::string &path) {
   return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
 }
 
-std::string example(const char *name) {
-  return std::string(WENGINE_LOGIC_EXAMPLE_DIR) + "/verilog/" + name;
-}
+std::string example(const char *name) { return std::string(WENGINE_LOGIC_EXAMPLE_DIR) + "/verilog/" + name; }
 
 [[nodiscard]] logic::Netlist parse_ok(std::string_view text) {
   logic::Netlist nl{};
@@ -139,12 +135,11 @@ void test_full_adder_example() {
   logic::Netlist nl = parse_ok(read_file(example("full_adder.v")));
   assert(nl.live_count == 8);
   assert(driver_wires(nl) == 7);
-  assert(logic::block_input_count(nl) == 3); // a, b, cin
+  assert(logic::block_input_count(nl) == 3);  // a, b, cin
   assert(logic::block_output_count(nl) == 2); // sum, carry
   // Hand-derived: sum = a^b^cin, carry = majority(a,b,cin).
   const std::vector<logic::LogicValue> ins[8] = {
-      {kL, kL, kL}, {kL, kL, kH}, {kL, kH, kL}, {kL, kH, kH},
-      {kH, kL, kL}, {kH, kL, kH}, {kH, kH, kL}, {kH, kH, kH},
+      {kL, kL, kL}, {kL, kL, kH}, {kL, kH, kL}, {kL, kH, kH}, {kH, kL, kL}, {kH, kL, kH}, {kH, kH, kL}, {kH, kH, kH},
   };
   const std::vector<logic::LogicValue> want[8] = {
       {kL, kL}, {kH, kL}, {kH, kL}, {kL, kH}, {kH, kL}, {kL, kH}, {kL, kH}, {kH, kH},
@@ -165,7 +160,7 @@ void test_assign_precedence() {
   assert(logic::block_input_count(nl) == 4);
   // Derived slot order: AND pins (c, d), XOR pin (b), OR pin (a).
   const std::vector<logic::LogicValue> distinguish{kH, kL, kH, kL}; // c=1,d=0,b=1,a=0
-  const std::vector<logic::LogicValue> want1{kH};                    // 0 | (1 ^ 0) = 1
+  const std::vector<logic::LogicValue> want1{kH};                   // 0 | (1 ^ 0) = 1
   const std::vector<logic::LogicValue> masked{kH, kH, kH, kL};
   const std::vector<logic::LogicValue> want0{kL}; // 0 | (1 ^ 1) = 0
   expect_row(nl, distinguish, want1);
@@ -204,10 +199,10 @@ void test_bitwise_or_vs_logical_or() {
   assert(logic::block_input_count(nl) == 4);
   // Derived order: OR pins (b, c), AND pin (d), outer OR pin (a).
   const std::vector<logic::LogicValue> distinguish{kH, kL, kL, kL}; // b=1, c=0, d=0, a=0
-  const std::vector<logic::LogicValue> want0{kL};                    // 0 || ((1 | 0) && 0) = 0
-  const std::vector<logic::LogicValue> unmasked{kH, kL, kH, kL};     // b=1, c=0, d=1, a=0
-  const std::vector<logic::LogicValue> want1{kH};                    // 0 || ((1 | 0) && 1) = 1
-  const std::vector<logic::LogicValue> a_high{kL, kL, kL, kH};       // b=0, c=0, d=0, a=1
+  const std::vector<logic::LogicValue> want0{kL};                   // 0 || ((1 | 0) && 0) = 0
+  const std::vector<logic::LogicValue> unmasked{kH, kL, kH, kL};    // b=1, c=0, d=1, a=0
+  const std::vector<logic::LogicValue> want1{kH};                   // 0 || ((1 | 0) && 1) = 1
+  const std::vector<logic::LogicValue> a_high{kL, kL, kL, kH};      // b=0, c=0, d=0, a=1
   expect_row(nl, distinguish, want0);
   expect_row(nl, unmasked, want1);
   expect_row(nl, a_high, want1);
@@ -282,8 +277,8 @@ void test_unused_supply_hidden() {
                                 "  supply1 vdd;\n"
                                 "  assign y = a & vdd & 1'b1;\n"
                                 "endmodule\n");
-  assert(nl2.live_count == 4); // NOT(const1), AND(a, vdd), AND(prev, const), BUF
-  assert(logic::block_input_count(nl2) == 1); // constants are not block inputs
+  assert(nl2.live_count == 4);                 // NOT(const1), AND(a, vdd), AND(prev, const), BUF
+  assert(logic::block_input_count(nl2) == 1);  // constants are not block inputs
   assert(logic::block_output_count(nl2) == 1); // y only, no phantom NOT output
   const std::vector<logic::LogicValue> r0{kL}, w0{kL};
   const std::vector<logic::LogicValue> r1{kH}, w1{kH};
@@ -298,8 +293,8 @@ void test_output_tap() {
                                "  and g1 (y, a, a);\n"
                                "  assign z = y & a;\n"
                                "endmodule\n");
-  assert(nl.live_count == 4); // AND(y), AND(z expr), BUF(z), BUF(tap)
-  assert(logic::block_input_count(nl) == 1); // a tied across three pins
+  assert(nl.live_count == 4);                 // AND(y), AND(z expr), BUF(z), BUF(tap)
+  assert(logic::block_input_count(nl) == 1);  // a tied across three pins
   assert(logic::block_output_count(nl) == 2); // z BUF, tap BUF
   const std::vector<logic::LogicValue> r1{kH}, w11{kH, kH};
   const std::vector<logic::LogicValue> r0{kL}, w00{kL, kL};
@@ -340,38 +335,37 @@ void test_gate_primitive_fanin() {
 void test_refusals() {
   expect_err("hello\n", "line 1:", "expected 'module'");
   expect_err("module m(input [3:0] a, output y);\n  assign y = a;\nendmodule\n", "line 1:", "vectors");
-  expect_err("module m(input wire a, output wire y);\n  always @(a) begin\n  end\nendmodule\n", "line 2:",
-             "unsupported construct 'always'");
-  expect_err("module m(input wire a, output wire y);\n  assign y = a;\n  assign y = a;\nendmodule\n", "line 3:",
-             "already has a driver");
-  expect_err("module m(input wire a, output wire y);\n  wire w;\n  assign y = w & a;\nendmodule\n", "line 3:",
-             "read but never driven");
+  expect_err("module m(input wire a, output wire y);\n  always @(a) begin\n  end\nendmodule\n",
+             "line 2:", "unsupported construct 'always'");
+  expect_err("module m(input wire a, output wire y);\n  assign y = a;\n  assign y = a;\nendmodule\n",
+             "line 3:", "already has a driver");
+  expect_err("module m(input wire a, output wire y);\n  wire w;\n  assign y = w & a;\nendmodule\n",
+             "line 3:", "read but never driven");
   expect_err("module m(input wire a, output wire y);\n  assign y = q;\nendmodule\n", "line 2:", "undeclared net 'q'");
-  expect_err("module m(input wire a, output wire y, output wire z);\n  assign y = a;\nendmodule\n", "line 1:",
-             "output port 'z' is never driven");
-  expect_err("module m(input wire a, input wire b, output wire y);\n  assign y = a;\nendmodule\n", "line 1:",
-             "input port 'b' is never read");
-  expect_err("module m(input wire a, y);\n  assign y = a;\nendmodule\n", "line 1:",
-             "has no input/output declaration");
-  expect_err("module m(input wire a, input wire b, output wire y);\n  and g1 (y, a);\nendmodule\n", "line 2:",
-             "with 1 input(s)");
-  const std::string cycle_text =
-      "module c(output wire x, output wire y);\n  wire w;\n  assign w = x;\n  assign x = w;\n  assign y = w;\nendmodule\n";
+  expect_err("module m(input wire a, output wire y, output wire z);\n  assign y = a;\nendmodule\n",
+             "line 1:", "output port 'z' is never driven");
+  expect_err("module m(input wire a, input wire b, output wire y);\n  assign y = a;\nendmodule\n",
+             "line 1:", "input port 'b' is never read");
+  expect_err("module m(input wire a, y);\n  assign y = a;\nendmodule\n", "line 1:", "has no input/output declaration");
+  expect_err("module m(input wire a, input wire b, output wire y);\n  and g1 (y, a);\nendmodule\n",
+             "line 2:", "with 1 input(s)");
+  const std::string cycle_text = "module c(output wire x, output wire y);\n  wire w;\n  assign w = x;\n  assign x = "
+                                 "w;\n  assign y = w;\nendmodule\n";
   expect_err(cycle_text, "line 4:", "combinational cycle");
-  expect_err("module m(input wire a, output wire y);\n  assign y = a;\nendmodule\nmodule n;\nendmodule\n", "line 4:",
-             "exactly one module");
+  expect_err("module m(input wire a, output wire y);\n  assign y = a;\nendmodule\nmodule n;\nendmodule\n",
+             "line 4:", "exactly one module");
   expect_err("module m(input wire a, output wire y);\n  and g1 #1 (y, a, a);\nendmodule\n", "line 2:", "delays");
   expect_err("module m(input wire a, output wire y);\n  assign y = 4'b0001;\nendmodule\n", "line 2:", "only scalar");
   expect_err("module m(input wire a, output wire y);\n  assign y = a;\n", "line 3:", "expected 'endmodule'");
-  expect_err("module m(input wire a, output wire y); /* never closed\n  assign y = a;\nendmodule\n", "line 1:",
-             "unterminated");
+  expect_err("module m(input wire a, output wire y); /* never closed\n  assign y = a;\nendmodule\n",
+             "line 1:", "unterminated");
   expect_err("module m(input wire a, output wire y);\n  assign y = a + a;\nendmodule\n", "line 2:", "expected ';'");
   // Operators split by whitespace are not && / || (WENGI-46): the first
   // char parses bitwise and the second is refused as an operand.
-  expect_err("module m(input wire a, input wire b, output wire y);\n  assign y = a & & b;\nendmodule\n", "line 2:",
-             "expected a net name or constant");
-  expect_err("module m(input wire a, input wire b, output wire y);\n  assign y = a | | b;\nendmodule\n", "line 2:",
-             "expected a net name or constant");
+  expect_err("module m(input wire a, input wire b, output wire y);\n  assign y = a & & b;\nendmodule\n",
+             "line 2:", "expected a net name or constant");
+  expect_err("module m(input wire a, input wire b, output wire y);\n  assign y = a | | b;\nendmodule\n",
+             "line 2:", "expected a net name or constant");
 }
 
 void test_directive_refusals() {

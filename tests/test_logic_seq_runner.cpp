@@ -4,10 +4,10 @@
 #include "wengine/core/runner.hpp"
 #include "wengine/emit/logic_sink.hpp"
 #include "wengine/logic/clock_domains.hpp"
-#include "wengine/logic/topo.hpp"
 #include "wengine/logic/netlist.hpp"
 #include "wengine/logic/seq_state.hpp"
 #include "wengine/logic/seq_step.hpp"
+#include "wengine/logic/topo.hpp"
 #include "wengine/logic/types.hpp"
 #include "wengine/solvers/configured_run.hpp"
 #include "wengine/solvers/run.hpp"
@@ -257,8 +257,7 @@ void test_solver_determinism_replay() {
 
 // --- T010: driver goldens (run_headless with the logic section) ---
 
-core::RunConfig make_logic_config(const Netlist &nl, std::vector<LogicValue> stimulus,
-                                  std::uint64_t steps) {
+core::RunConfig make_logic_config(const Netlist &nl, std::vector<LogicValue> stimulus, std::uint64_t steps) {
   core::RunConfig cfg;
   cfg.loop.dt = 0.01;
   cfg.loop.emit_every = 1;
@@ -394,8 +393,7 @@ Netlist make_two_domain() {
 }
 
 core::RunConfig make_select_config(const Netlist &nl, std::vector<LogicValue> stimulus,
-                                   std::vector<logic::Slot> members, bool step_all,
-                                   std::uint64_t steps) {
+                                   std::vector<logic::Slot> members, bool step_all, std::uint64_t steps) {
   core::RunConfig cfg;
   cfg.loop.dt = 0.01;
   cfg.loop.emit_every = 1;
@@ -428,9 +426,7 @@ void test_selection_selective_advance_hold() {
   assert(snap.seq_value[0] == 1 && snap.seq_value[1] == 0);
   // Members retained into the pool for the run.
   solvers::ConfiguredRun run;
-  assert(solvers::ConfiguredRun::build(
-             cfg, std::span<core::ISolver *>{}, false, run)
-             .ok());
+  assert(solvers::ConfiguredRun::build(cfg, std::span<core::ISolver *>{}, false, run).ok());
   assert(run.state().seq_members.size() == 1 && run.state().seq_members[0] == 0);
   assert(run.run(3).ok());
   assert(run.state() == out);
@@ -471,7 +467,7 @@ void test_selection_dangling_clk_membership() {
 void test_selection_member_rejections_untouched() {
   // Every member-list violation fails before any step with state untouched.
   Netlist nl = make_two_domain();
-  const std::uint16_t buf_slot = 2; // combinational BUF gate
+  const std::uint16_t buf_slot = 2;  // combinational BUF gate
   Netlist with_latch = make_latch(); // slot 0 is a DLATCH (level, no domain)
   world::State out;
   const std::span<emit::ISink *> none{};
@@ -516,10 +512,10 @@ void test_derived_domain_selection_with_inits() {
   // value (a stepped DFF2 would have captured NOT(1)=0 instead).
   Netlist nl;
   assert(logic::add_gate(nl, GateKind::kBuf, 1).value == 0); // BUF1 @0
-  assert(logic::add_gate(nl, GateKind::kDff).value == 1);     // DFF1 @1
-  assert(logic::add_gate(nl, GateKind::kDff).value == 2);     // DFF2 @2
-  assert(logic::add_gate(nl, GateKind::kNot, 1).value == 3);  // NOT1 @3
-  assert(logic::add_gate(nl, GateKind::kNot, 1).value == 4);  // NOT2 @4
+  assert(logic::add_gate(nl, GateKind::kDff).value == 1);    // DFF1 @1
+  assert(logic::add_gate(nl, GateKind::kDff).value == 2);    // DFF2 @2
+  assert(logic::add_gate(nl, GateKind::kNot, 1).value == 3); // NOT1 @3
+  assert(logic::add_gate(nl, GateKind::kNot, 1).value == 4); // NOT2 @4
   assert(logic::wire(nl, 0, 1, 1).ok());                     // BUF1.Y -> DFF1.CLK
   assert(logic::wire(nl, 1, 3, 0).ok());                     // DFF1.Q -> NOT1.1
   assert(logic::wire(nl, 3, 1, 0).ok());                     // NOT1.Y -> DFF1.D
@@ -717,9 +713,7 @@ void test_refusal_midrun_sr_abort() {
   RecSink rec;
   core::RunConfig cfg = make_logic_config(make_midrun_illegal(), {kH, kH}, 4);
   solvers::ConfiguredRun run;
-  assert(solvers::ConfiguredRun::build(
-             cfg, std::span<core::ISolver *>{}, false, run)
-             .ok());
+  assert(solvers::ConfiguredRun::build(cfg, std::span<core::ISolver *>{}, false, run).ok());
   run.add_sink(rec);
   const core::Status st = run.run(4);
   assert(!st.ok() && st.code == core::StatusCode::kInvalidArgument);

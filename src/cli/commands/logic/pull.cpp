@@ -28,7 +28,8 @@ int LogicPullSpec::run(ArgCursor &args, std::ostream &out) {
   const std::string_view level_text = pos[1];
   Netlist &nl = workspace();
   wengine::logic::PinRef pin{};
-  if (!support::parse_input_pin(nl, pin_text_arg, pin, out, kUsage, "pull needs an input pin TO.i (outputs carry no pull)")) {
+  if (!support::parse_input_pin(nl, pin_text_arg, pin, out, kUsage,
+                                "pull needs an input pin TO.i (outputs carry no pull)")) {
     return core::kExitUsage;
   }
   std::uint8_t level = 0;
@@ -52,7 +53,8 @@ int LogicPullSpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicPullSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicPullSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                             std::vector<std::string> &out) {
   constexpr std::string_view kOpts[] = {"--help", "-h"};
   if (support::complete_opts(partial, kOpts, out)) {
     return;

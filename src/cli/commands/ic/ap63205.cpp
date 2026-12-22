@@ -16,9 +16,7 @@ namespace {
 
 using S = solvers::ic::Ap63205Solver;
 
-int usage_error(std::ostream &out, std::string_view msg) {
-  return cli::usage_error(out, msg, Ap63205Spec::kUsage);
-}
+int usage_error(std::ostream &out, std::string_view msg) { return cli::usage_error(out, msg, Ap63205Spec::kUsage); }
 
 int unexpected_error(std::ostream &out, std::string_view tok) {
   return cli::unexpected_error(out, tok, Ap63205Spec::kUsage);
@@ -101,8 +99,8 @@ int run_inductor(ArgCursor &args, std::ostream &out) {
   if (!dr.ok()) {
     return usage_error(out, dr.error);
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const auto r = S::solve_inductor(vi.value.vin_v, vi.value.iout_a, dr.value);
   out << "VIN = " << vi.value.vin_v << " V, VOUT = 5 V (fixed), fSW = 1.1 MHz\n";
@@ -110,11 +108,9 @@ int run_inductor(ArgCursor &args, std::ostream &out) {
   out << "dIL = " << r.delta_il_a << " A\n";
   out << "L = " << r.l_h * 1e6 << " uH\n";
   out << "Table 3 pick: 4.7 uH (2 x 22uF COUT, 10uF CIN, 100nF BST)\n";
-  out << "IL(peak) = " << r.peak_a << " A (HS limit min 2.5 A) "
-      << (r.peak_ok ? "OK" : "FAIL") << '\n';
+  out << "IL(peak) = " << r.peak_a << " A (HS limit min 2.5 A) " << (r.peak_ok ? "OK" : "FAIL") << '\n';
   out << "Isat rating >= 2.7 A (1.35x 2A max), DCR < 100 mOhm\n";
-  out << "tON = " << r.ton_s * 1e9 << " ns (min 80 ns) " << (r.ton_ok ? "OK" : "FAIL")
-      << '\n';
+  out << "tON = " << r.ton_s * 1e9 << " ns (min 80 ns) " << (r.ton_ok ? "OK" : "FAIL") << '\n';
   return (!r.peak_ok || !r.ton_ok) ? core::kExitRuntime : core::kExitOk;
 }
 
@@ -143,8 +139,8 @@ int run_cout(ArgCursor &args, std::ostream &out) {
     }
     overshoot = p.value;
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const double l_h = S::inductor_h(vi.value.vin_v, S::kVoutV, dr.value, S::kFswHz);
   const auto r = S::solve_cout(l_h, vi.value.iout_a, dr.value, esr.value, overshoot);
@@ -152,8 +148,7 @@ int run_cout(ArgCursor &args, std::ostream &out) {
   warn_ripple_band(out, dr.value);
   out << "dIL = " << dr.value << " A (L = " << l_h * 1e6 << " uH)\n";
   out << "VOUT ripple = " << r.ripple_v * 1e3 << " mV (dIL * ESR)\n";
-  out << "COUT(min) = " << r.cout_min_f * 1e6 << " uF (transient, dV = " << overshoot
-      << " V)\n";
+  out << "COUT(min) = " << r.cout_min_f * 1e6 << " uF (transient, dV = " << overshoot << " V)\n";
   out << "Table 3 pick: 2 x 22uF ceramic\n";
   return core::kExitOk;
 }
@@ -179,8 +174,8 @@ int run_uvlo(ArgCursor &args, std::ostream &out) {
   if (!(r.r6_ohm > 0.0)) {
     return usage_error(out, "no feasible divider (R6 <= 0)");
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   out << "VON = " << von.value << " V, VOFF = " << voff.value << " V\n";
   out << "R5 = " << r.r5_ohm / 1e3 << " kOhm\n";
@@ -200,8 +195,8 @@ int run_delay(ArgCursor &args, std::ostream &out) {
     if (!p.ok() || p.value <= 0.0) {
       return usage_error(out, "invalid --ts value (must be > 0)");
     }
-    if (args.has_remaining()) {
-      return unexpected_error(out, *args.first_remaining());
+    if (const auto stray = args.first_remaining()) {
+      return unexpected_error(out, *stray);
     }
     const double ts_ms = p.value * 1e3;
     out << "ts = " << ts_ms << " ms\n";
@@ -212,8 +207,8 @@ int run_delay(ArgCursor &args, std::ostream &out) {
   if (!p.ok() || p.value <= 0.0) {
     return usage_error(out, "invalid --cd value (must be > 0)");
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const double cd_nf = p.value * 1e9;
   out << "Cd = " << cd_nf << " nF\n";
@@ -254,21 +249,19 @@ int run_thermal(ArgCursor &args, std::ostream &out) {
   } else {
     return usage_error(out, "thermal needs --pd or --vin [--iout]");
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const auto r = S::solve_thermal(pd_w, ta_c);
-  out << "PD = " << r.pd_w << " W" << (estimated ? " (conduction estimate, no switching loss)"
-                                                : "") << '\n';
+  out << "PD = " << r.pd_w << " W" << (estimated ? " (conduction estimate, no switching loss)" : "") << '\n';
   out << "TRISE = " << r.rise_c << " C (thetaJA 89 C/W, TSOT26)\n";
-  out << "TJ = " << r.tj_c << " C at TA = " << ta_c << " C (design max +125 C) "
-      << (r.ok ? "PASS" : "FAIL") << '\n';
+  out << "TJ = " << r.tj_c << " C at TA = " << ta_c << " C (design max +125 C) " << (r.ok ? "PASS" : "FAIL") << '\n';
   return r.ok ? core::kExitOk : core::kExitRuntime;
 }
 
 int run_spec(ArgCursor &args, std::ostream &out) {
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   out << "AP63205WU-7: fixed 5V, 1.1MHz, PWM/PFM, 2A max, TSOT26\n";
   out << "VIN 3.8..32 V (internal UVLO 3.1 V), VFB 5.0 V\n";
@@ -289,12 +282,23 @@ constexpr std::array<std::string_view, 6> kAp63205Ops{{
 }};
 
 constexpr std::array<std::string_view, 14> kAp63205Options{{
-    "--vin", "--iout", "--ripple", "--delta-il", "--esr", "--overshoot", "--von", "--voff",
-    "--ts", "--cd", "--pd", "--ta", "--help", "-h",
+    "--vin",
+    "--iout",
+    "--ripple",
+    "--delta-il",
+    "--esr",
+    "--overshoot",
+    "--von",
+    "--voff",
+    "--ts",
+    "--cd",
+    "--pd",
+    "--ta",
+    "--help",
+    "-h",
 }};
 
-void push_matches(std::string_view partial, std::span<const std::string_view> options,
-                  std::vector<std::string> &out) {
+void push_matches(std::string_view partial, std::span<const std::string_view> options, std::vector<std::string> &out) {
   for (std::string_view o : options) {
     if (o.substr(0, partial.size()) == partial) {
       out.emplace_back(o);
@@ -334,7 +338,8 @@ int Ap63205Spec::run(ArgCursor &args, std::ostream &out) {
   return usage_error(out, "unknown op (inductor|cout|uvlo|delay|thermal|spec)");
 }
 
-void Ap63205Spec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void Ap63205Spec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                           std::vector<std::string> &out) {
   if (!partial.empty() && partial.front() == '-') {
     push_matches(partial, kAp63205Options, out);
     return;

@@ -37,8 +37,8 @@
 #include "wengine/logic/adjacency.hpp"
 #include "wengine/logic/eval.hpp"
 #include "wengine/logic/netlist.hpp"
-#include "wengine/logic/optimize_types.hpp"
 #include "wengine/logic/optimize_barrier.hpp"
+#include "wengine/logic/optimize_types.hpp"
 #include "wengine/logic/types.hpp"
 
 #include <cassert>
@@ -49,7 +49,6 @@
 namespace wengine::logic {
 
 namespace detail {
-
 
 /**
  * @brief Constant-ness label for one gate output: constant 0, constant
@@ -69,7 +68,7 @@ enum class Constness : std::uint8_t {
 
 // Forward declarations for exact pass (defined in optimize_passes.hpp;
 // detach_slot_ties lives in tie_set.hpp).
- inline void recount_fanout(Netlist &nl) noexcept;
+inline void recount_fanout(Netlist &nl) noexcept;
 
 inline void retag(Netlist &nl, Slot slot, GateKind kind) noexcept;
 
@@ -102,9 +101,8 @@ inline void retag(Netlist &nl, Slot slot, GateKind kind) noexcept;
  *       simplify the combinational glue around the barriers.
  */
 
-inline bool exact_simplify_pass(Netlist &nl, std::span<LogicValue> resolved,
-                                 std::span<LogicValue> gate_out,
-                                 std::span<std::size_t> tie_members) {
+inline bool exact_simplify_pass(Netlist &nl, std::span<LogicValue> resolved, std::span<LogicValue> gate_out,
+                                std::span<std::size_t> tie_members) {
   const std::size_t n = block_input_count(nl);
   const std::size_t m = block_output_count(nl);
   if (n == 0 || n > 10 || m == 0 || m > 16) {
@@ -170,7 +168,9 @@ inline bool exact_simplify_pass(Netlist &nl, std::span<LogicValue> resolved,
     for (std::size_t o = 0; o < m; ++o) {
       out_vals[o] = LogicValue::kLow;
     }
-    if (!solve(nl, std::span<const LogicValue>(in_vals, n), std::span<LogicValue>(out_vals, m), nullptr, resolved, gate_out).ok()) {
+    if (!solve(nl, std::span<const LogicValue>(in_vals, n), std::span<LogicValue>(out_vals, m), nullptr, resolved,
+               gate_out)
+             .ok()) {
       return false;
     }
     for (std::size_t o = 0; o < m; ++o) {
@@ -280,7 +280,8 @@ inline bool exact_simplify_pass(Netlist &nl, std::span<LogicValue> resolved,
         changed = true;
       }
     } else {
-      const bool canonical = g.kind == GateKind::kNand && g.input_count == 2 && g.ignored_mask == 0x03u && g.drivers[0] == kNoDriver && g.drivers[1] == kNoDriver;
+      const bool canonical = g.kind == GateKind::kNand && g.input_count == 2 && g.ignored_mask == 0x03u &&
+                             g.drivers[0] == kNoDriver && g.drivers[1] == kNoDriver;
       if (!canonical) {
         detach_slot_ties(nl, s, tie_members);
         // Adjacency (016): every driver below clears — detach first.
@@ -349,9 +350,7 @@ inline std::uint8_t qm_popcount(std::uint16_t x) noexcept {
  * @param[in] x Word to test.
  * @return True for non-zero single-bit words.
  */
-inline bool qm_is_pow2(std::uint16_t x) noexcept {
-  return x != 0 && ((x & static_cast<std::uint16_t>(x - 1u)) == 0u);
-}
+inline bool qm_is_pow2(std::uint16_t x) noexcept { return x != 0 && ((x & static_cast<std::uint16_t>(x - 1u)) == 0u); }
 
 /**
  * @brief Collect prime implicants for sorted ascending distinct
@@ -366,8 +365,8 @@ inline bool qm_is_pow2(std::uint16_t x) noexcept {
  * @return True with primes on success; false when fixed caps would
  *         overflow (caller falls back to structural).
  */
-inline bool qm_primes(const std::uint16_t *minterms, std::size_t nm, std::uint8_t n,
-                      QmCube *primes, std::size_t *nprimes) noexcept {
+inline bool qm_primes(const std::uint16_t *minterms, std::size_t nm, std::uint8_t n, QmCube *primes,
+                      std::size_t *nprimes) noexcept {
   if (nm == 0 || n == 0 || n > 8) {
     return false;
   }
@@ -394,8 +393,7 @@ inline bool qm_primes(const std::uint16_t *minterms, std::size_t nm, std::uint8_
         if (cur[i].mask != cur[j].mask) {
           continue;
         }
-        const std::uint16_t diff =
-            static_cast<std::uint16_t>(cur[i].bits ^ cur[j].bits);
+        const std::uint16_t diff = static_cast<std::uint16_t>(cur[i].bits ^ cur[j].bits);
         if (!qm_is_pow2(diff)) {
           continue;
         }
@@ -468,9 +466,8 @@ inline bool qm_primes(const std::uint16_t *minterms, std::size_t nm, std::uint8_
  *         or the cover would exceed 8 products (needs splitting; caller
  *         falls back to structural).
  */
-inline bool qm_greedy_cover(const std::uint16_t *minterms, std::size_t nm,
-                           const QmCube *primes, std::size_t np,
-                           QmCube *cover, std::size_t *ncover) noexcept {
+inline bool qm_greedy_cover(const std::uint16_t *minterms, std::size_t nm, const QmCube *primes, std::size_t np,
+                            QmCube *cover, std::size_t *ncover) noexcept {
   if (nm == 0 || np == 0 || nm > 256) {
     return false;
   }

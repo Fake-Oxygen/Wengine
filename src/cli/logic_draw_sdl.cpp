@@ -197,8 +197,8 @@ void draw_gate_body(SDL_Renderer *ren, const wengine::logic::Gate &g, int x, int
     (void)SDL_SetRenderDrawColor(ren, 20, 20, 20, 255);
     gfx::hline(ren, cx + kR, x + w, mid, 3);
   };
-  const bool inverted = (kind == GateKind::kNot || kind == GateKind::kNand || kind == GateKind::kNor ||
-                         kind == GateKind::kXnor);
+  const bool inverted =
+      (kind == GateKind::kNot || kind == GateKind::kNand || kind == GateKind::kNor || kind == GateKind::kXnor);
   const int tip_x = inverted ? (x + w - kLead - 4) : (x + w - 2);
   const bool is_or_family =
       (kind == GateKind::kOr || kind == GateKind::kNor || kind == GateKind::kXor || kind == GateKind::kXnor);
@@ -258,10 +258,9 @@ void draw_gate_body(SDL_Renderer *ren, const wengine::logic::Gate &g, int x, int
     poly.push_back(Pt{ax, y + kPad});
     for (int d = -90; d <= 90; d += 3) {
       const double rad = static_cast<double>(d) * 3.141592653589793 / 180.0;
-      poly.push_back(Pt{static_cast<int>(std::lround(static_cast<double>(ax) +
-                                                     static_cast<double>(rh) * std::cos(rad))),
-                        static_cast<int>(std::lround(static_cast<double>(mid) +
-                                                     static_cast<double>(rh) * std::sin(rad)))});
+      poly.push_back(
+          Pt{static_cast<int>(std::lround(static_cast<double>(ax) + static_cast<double>(rh) * std::cos(rad))),
+             static_cast<int>(std::lround(static_cast<double>(mid) + static_cast<double>(rh) * std::sin(rad)))});
     }
     poly.push_back(Pt{ax, y + h - kPad});
     poly.push_back(Pt{lx, y + h - kPad});
@@ -329,8 +328,7 @@ void draw_gate_body(SDL_Renderer *ren, const wengine::logic::Gate &g, int x, int
   }
 }
 
-void draw_scene(SDL_Renderer *ren, const wengine::logic::Netlist &nl,
-                const wengine::logic::Schematic &sc) noexcept {
+void draw_scene(SDL_Renderer *ren, const wengine::logic::Netlist &nl, const wengine::logic::Schematic &sc) noexcept {
   using wengine::logic::kLayoutBoxH;
   using wengine::logic::kLayoutBoxW;
   // Paper background.
@@ -360,8 +358,8 @@ void draw_scene(SDL_Renderer *ren, const wengine::logic::Netlist &nl,
     char buf[16];
     for (int lvl = 0; lvl < sc.levels; ++lvl) {
       (void)std::snprintf(buf, sizeof buf, "L%d", lvl);
-      const int cx = wengine::logic::kLayoutMargin + lvl * wengine::logic::kLayoutColW +
-                     wengine::logic::kLayoutColW / 2;
+      const int cx =
+          wengine::logic::kLayoutMargin + lvl * wengine::logic::kLayoutColW + wengine::logic::kLayoutColW / 2;
       gfx::draw_text(ren, buf, cx - gfx::text_width(buf, 2) / 2, 6, 2, 110, 110, 110);
     }
   }
@@ -402,7 +400,7 @@ void draw_scene(SDL_Renderer *ren, const wengine::logic::Netlist &nl,
   for (const auto &p : sc.gates) {
     const std::string name = gate_label(nl, p.slot);
     gfx::draw_text(ren, name.c_str(), p.x + kLayoutBoxW / 2 - gfx::text_width(name.c_str(), 2) / 2,
-                        p.y + kLayoutBoxH + 4, 2, 20, 20, 20);
+                   p.y + kLayoutBoxH + 4, 2, 20, 20, 20);
   }
 }
 
@@ -438,8 +436,8 @@ bool show_schematic(const wengine::logic::Netlist &nl, const wengine::logic::Sch
 }
 #endif
 
-bool write_bmp(const std::string &path, const wengine::logic::Netlist &nl,
-               const wengine::logic::Schematic &sc, int &w_out, int &h_out, std::string &err) {
+bool write_bmp(const std::string &path, const wengine::logic::Netlist &nl, const wengine::logic::Schematic &sc,
+               int &w_out, int &h_out, std::string &err) {
 #ifdef WENGINE_HAVE_SDL2
   const int w = ((sc.width <= 0) ? 480 : sc.width) * kRenderScale;
   const int h = ((sc.height <= 0) ? 320 : sc.height) * kRenderScale;

@@ -25,7 +25,8 @@ int LogicUnpullSpec::run(ArgCursor &args, std::ostream &out) {
   }
   Netlist &nl = workspace();
   wengine::logic::PinRef pin{};
-  if (!support::parse_input_pin(nl, pos[0], pin, out, kUsage, "unpull needs an input pin TO.i (outputs carry no pull)")) {
+  if (!support::parse_input_pin(nl, pos[0], pin, out, kUsage,
+                                "unpull needs an input pin TO.i (outputs carry no pull)")) {
     return core::kExitUsage;
   }
   // Engine owns the lifecycle: unpulled clear refuses loudly (exit 2),
@@ -38,7 +39,8 @@ int LogicUnpullSpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicUnpullSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicUnpullSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                               std::vector<std::string> &out) {
   constexpr std::string_view kOpts[] = {"--help", "-h"};
   if (support::complete_opts(partial, kOpts, out)) {
     return;

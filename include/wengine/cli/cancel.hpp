@@ -46,23 +46,17 @@ inline std::atomic<bool> g_tui_cancel_requested{false};
  * @brief Poll the cancel flag (step boundaries only, never mid-step).
  * @return True once request_cancel() ran and clear_cancel() has not.
  */
-[[nodiscard]] inline bool cancel_requested() noexcept {
-  return g_tui_cancel_requested.load(std::memory_order_relaxed);
-}
+[[nodiscard]] inline bool cancel_requested() noexcept { return g_tui_cancel_requested.load(std::memory_order_relaxed); }
 
 /**
  * @brief Request cancellation (the worker stops at the next boundary).
  */
-inline void request_cancel() noexcept {
-  g_tui_cancel_requested.store(true, std::memory_order_relaxed);
-}
+inline void request_cancel() noexcept { g_tui_cancel_requested.store(true, std::memory_order_relaxed); }
 
 /**
  * @brief Clear the cancel flag (arms the next run).
  */
-inline void clear_cancel() noexcept {
-  g_tui_cancel_requested.store(false, std::memory_order_relaxed);
-}
+inline void clear_cancel() noexcept { g_tui_cancel_requested.store(false, std::memory_order_relaxed); }
 
 // --- progress ---------------------------------------------------------------
 // `progress_begin(total)` arms the display, `progress_update(done)`
@@ -96,32 +90,24 @@ inline void progress_begin(std::uint64_t total) noexcept {
  * @brief Advance the displayed step count.
  * @param[in] done Completed steps so far.
  */
-inline void progress_update(std::uint64_t done) noexcept {
-  g_progress_done.store(done, std::memory_order_relaxed);
-}
+inline void progress_update(std::uint64_t done) noexcept { g_progress_done.store(done, std::memory_order_relaxed); }
 
 /**
  * @brief Disarm the progress display (end of run).
  */
-inline void progress_end() noexcept {
-  g_progress_active.store(false, std::memory_order_relaxed);
-}
+inline void progress_end() noexcept { g_progress_active.store(false, std::memory_order_relaxed); }
 
 /**
  * @brief Whether the progress display is armed.
  * @return True between progress_begin and progress_end.
  */
-[[nodiscard]] inline bool progress_active() noexcept {
-  return g_progress_active.load(std::memory_order_relaxed);
-}
+[[nodiscard]] inline bool progress_active() noexcept { return g_progress_active.load(std::memory_order_relaxed); }
 
 /**
  * @brief Displayed completed-step count.
  * @return Steps reported by the latest progress_update.
  */
-[[nodiscard]] inline std::uint64_t progress_done() noexcept {
-  return g_progress_done.load(std::memory_order_relaxed);
-}
+[[nodiscard]] inline std::uint64_t progress_done() noexcept { return g_progress_done.load(std::memory_order_relaxed); }
 
 /**
  * @brief Displayed step budget.

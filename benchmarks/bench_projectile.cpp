@@ -48,22 +48,17 @@ int main(int argc, char **argv) {
     }
   }
 
-  std::uint32_t rng = 0x85EBCA6Bu ^ (static_cast<std::uint32_t>(argc) * 0x9E3779B9u +
-                                     0xC2B2AE35u);
+  std::uint32_t rng = 0x85EBCA6Bu ^ (static_cast<std::uint32_t>(argc) * 0x9E3779B9u + 0xC2B2AE35u);
   wengine::core::Runner runner{{.dt = 0.01}};
   wengine::solvers::ProjectileSolver solver;
   runner.add_solver(solver);
   for (std::size_t k = 0; k < particles; ++k) {
     wengine::world::Entity e = runner.state().spawn_entity();
     runner.state().particles.attach(e.index);
-    runner.state().particles.pos_x[e.index] =
-        -10.0 + (xorshift(rng) % 20000) / 1000.0;
-    runner.state().particles.pos_y[e.index] =
-        -10.0 + (xorshift(rng) % 20000) / 1000.0;
-    runner.state().particles.vel_x[e.index] =
-        -10.0 + (xorshift(rng) % 20000) / 1000.0;
-    runner.state().particles.vel_y[e.index] =
-        -10.0 + (xorshift(rng) % 20000) / 1000.0;
+    runner.state().particles.pos_x[e.index] = -10.0 + (xorshift(rng) % 20000) / 1000.0;
+    runner.state().particles.pos_y[e.index] = -10.0 + (xorshift(rng) % 20000) / 1000.0;
+    runner.state().particles.vel_x[e.index] = -10.0 + (xorshift(rng) % 20000) / 1000.0;
+    runner.state().particles.vel_y[e.index] = -10.0 + (xorshift(rng) % 20000) / 1000.0;
   }
 
   auto t0 = std::chrono::high_resolution_clock::now();
@@ -81,11 +76,9 @@ int main(int argc, char **argv) {
   }
   do_not_optimize(checksum);
 
-  const auto ns =
-      std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+  const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
   const double psteps = static_cast<double>(particles) * static_cast<double>(steps);
   std::cout << "bench_projectile: " << particles << " particles x " << steps << " steps, "
-            << static_cast<double>(ns) / psteps << " ns/particle-step (checksum=" << checksum
-            << ")\n";
+            << static_cast<double>(ns) / psteps << " ns/particle-step (checksum=" << checksum << ")\n";
   return 0;
 }

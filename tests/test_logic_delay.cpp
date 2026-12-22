@@ -42,9 +42,7 @@ namespace {
 
 constexpr std::uint64_t kU64Max = 0xFFFFFFFFFFFFFFFFULL;
 
-bool contains(std::string_view hay, std::string_view needle) {
-  return hay.find(needle) != std::string_view::npos;
-}
+bool contains(std::string_view hay, std::string_view needle) { return hay.find(needle) != std::string_view::npos; }
 
 // Run one session line through the process-wide workspace Shell.
 int run_line(const std::string &line, std::string &text) {
@@ -87,12 +85,12 @@ void test_parse_time_ps_goldens() {
   assert(!parse_time_ps("6000h").ok()); // 2.16e19 > u64 max
   assert(contains(parse_time_ps("6000h").error, "exceeds the 64-bit picosecond field"));
   assert(!parse_time_ps("18446744073709551616").ok()); // bare u64 max + 1
-  assert(!parse_time_ps("1.5").ok()); // bare form is integer ps
+  assert(!parse_time_ps("1.5").ok());                  // bare form is integer ps
   assert(contains(parse_time_ps("1.5").error, "bare form is integer picoseconds"));
   assert(!parse_time_ps("1500V").ok()); // cross-dimension suffix
   assert(contains(parse_time_ps("1500V").error, "unknown time suffix"));
   assert(!parse_time_ps("5fortnights").ok());
-  assert(!parse_time_ps("1NS").ok()); // case-sensitive spellings
+  assert(!parse_time_ps("1NS").ok());   // case-sensitive spellings
   assert(!parse_time_ps("1e3ns").ok()); // exponent grammar
   assert(contains(parse_time_ps("1e3ns").error, "bad delay value"));
   assert(!parse_time_ps("").ok());
@@ -167,8 +165,8 @@ void test_set_delay_verb_lifecycle() {
   assert(!contains(text, "AND1 AND inputs=2 fanout=1 delay="));
   assert(contains(text, "NOT1 NOT inputs=1 fanout=0 delay=250ps"));
   // Loud usage refusals, workspace untouched (exit 2 throughout).
-  assert(run_line("logic set-delay AND9 5ns", text) == 2); // unknown gate
-  assert(run_line("logic set-delay AND1", text) == 2); // missing operand
+  assert(run_line("logic set-delay AND9 5ns", text) == 2);       // unknown gate
+  assert(run_line("logic set-delay AND1", text) == 2);           // missing operand
   assert(run_line("logic set-delay AND1 5ns extra", text) == 2); // stray
   assert(run_line("logic set-delay AND1 -1", text) == 2);
   assert(contains(text, "non-negative"));
@@ -247,7 +245,8 @@ void test_annotation_inert() {
   const std::string step1_a = text;
   assert(run_line("logic step", text) == 0);
   const std::string step2_a = text;
-  assert(run_line("logic export --truth /tmp/wengine_delay_inert_a.csv --schema /tmp/wengine_delay_inert_a.yaml", text) == 0);
+  assert(run_line("logic export --truth /tmp/wengine_delay_inert_a.csv --schema /tmp/wengine_delay_inert_a.yaml",
+                  text) == 0);
 
   // Phase B: identical build, every gate heavily annotated.
   assert(run_line("logic reset", text) == 0);
@@ -268,7 +267,8 @@ void test_annotation_inert() {
   assert(text == step1_a);
   assert(run_line("logic step", text) == 0);
   assert(text == step2_a);
-  assert(run_line("logic export --truth /tmp/wengine_delay_inert_b.csv --schema /tmp/wengine_delay_inert_b.yaml", text) == 0);
+  assert(run_line("logic export --truth /tmp/wengine_delay_inert_b.csv --schema /tmp/wengine_delay_inert_b.yaml",
+                  text) == 0);
   // Evaluation artifact identical; storage artifact carries the values.
   assert(read_file("/tmp/wengine_delay_inert_b.csv") == read_file("/tmp/wengine_delay_inert_a.csv"));
   const std::string schema_a = read_file("/tmp/wengine_delay_inert_a.yaml");

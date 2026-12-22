@@ -63,10 +63,8 @@ namespace wengine::solvers {
  *       run exactly — validation, spawn order, seeds, and step sequencing
  *       all live in the shared ConfiguredRun builder.
  */
-[[nodiscard]] inline core::Status run_headless(const core::RunConfig &cfg,
-                                               std::span<emit::ISink *> sinks,
-                                               world::State &out_state,
-                                               std::span<core::ISolver *> extra = {},
+[[nodiscard]] inline core::Status run_headless(const core::RunConfig &cfg, std::span<emit::ISink *> sinks,
+                                               world::State &out_state, std::span<core::ISolver *> extra = {},
                                                bool (*stop_requested)() noexcept = nullptr) {
   ConfiguredRun run;
   // The Lua runtime flag is derived explicitly from the provided extras:

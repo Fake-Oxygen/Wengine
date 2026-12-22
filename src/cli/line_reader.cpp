@@ -12,9 +12,9 @@
 
 #if defined(__unix__) || defined(__APPLE__)
 #include <cerrno>
+#include <sys/select.h>
 #include <termios.h>
 #include <unistd.h>
-#include <sys/select.h>
 #endif
 
 namespace wengine::cli {
@@ -118,8 +118,7 @@ void LineReader::ensure_history_loaded() {
   }
   history_loaded_ = true;
   std::error_code ec;
-  std::filesystem::create_directories(
-      std::filesystem::path{history_path_}.parent_path(), ec);
+  std::filesystem::create_directories(std::filesystem::path{history_path_}.parent_path(), ec);
   history_.load(history_path_);
 }
 

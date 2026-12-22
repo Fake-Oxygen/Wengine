@@ -32,8 +32,7 @@ void complete_names(std::string_view partial, std::span<const CommandDef> cmds, 
 
 } // namespace
 
-std::vector<std::string> complete_line(std::string_view buf, std::size_t cursor,
-                                       std::span<const CommandDef> cmds) {
+std::vector<std::string> complete_line(std::string_view buf, std::size_t cursor, std::span<const CommandDef> cmds) {
   if (cursor > buf.size()) {
     cursor = buf.size();
   }
@@ -55,8 +54,7 @@ std::vector<std::string> complete_line(std::string_view buf, std::size_t cursor,
     }
     toks.push_back(head.substr(start, i - start));
   }
-  const bool trailing_space =
-      !head.empty() && (head.back() == ' ' || head.back() == '\t');
+  const bool trailing_space = !head.empty() && (head.back() == ' ' || head.back() == '\t');
 
   std::vector<std::string> out;
   if (toks.empty()) {
@@ -104,8 +102,7 @@ std::string common_prefix(std::span<const std::string> candidates) {
   std::string prefix = candidates.front();
   for (std::size_t k = 1; k < candidates.size(); ++k) {
     std::size_t n = 0;
-    while (n < prefix.size() && n < candidates[k].size() &&
-           prefix[n] == candidates[k][n]) {
+    while (n < prefix.size() && n < candidates[k].size() && prefix[n] == candidates[k][n]) {
       ++n;
     }
     prefix.resize(n);

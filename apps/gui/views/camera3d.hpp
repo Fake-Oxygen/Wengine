@@ -27,35 +27,28 @@ struct Camera3d {
   double target_x = 0.0;
   double target_y = 2.0;
   double target_z = 0.0;
-  double yaw = 0.7;   // orbit around Y, radians
-  double pitch = 0.45; // elevation, radians, clamped to (-1.55, 1.55)
+  double yaw = 0.7;       // orbit around Y, radians
+  double pitch = 0.45;    // elevation, radians, clamped to (-1.55, 1.55)
   double distance = 30.0; // clamped to [1, 500]
   double fov_y_deg = 45.0;
   bool track = true; // follow the primary item each frame; manual pan
                      // releases (orbit/zoom stay compatible with tracking)
 
-  [[nodiscard]] glm::dvec3 target() const noexcept {
-    return {target_x, target_y, target_z};
-  }
+  [[nodiscard]] glm::dvec3 target() const noexcept { return {target_x, target_y, target_z}; }
 
   [[nodiscard]] glm::dvec3 eye() const noexcept {
     const double cp = std::cos(pitch);
-    return {target_x + distance * cp * std::sin(yaw),
-            target_y + distance * std::sin(pitch),
+    return {target_x + distance * cp * std::sin(yaw), target_y + distance * std::sin(pitch),
             target_z + distance * cp * std::cos(yaw)};
   }
 
-  [[nodiscard]] glm::dvec3 forward() const noexcept {
-    return glm::normalize(target() - eye());
-  }
+  [[nodiscard]] glm::dvec3 forward() const noexcept { return glm::normalize(target() - eye()); }
 
   [[nodiscard]] glm::dvec3 right() const noexcept {
     return glm::normalize(glm::cross(forward(), glm::dvec3{0.0, 1.0, 0.0}));
   }
 
-  [[nodiscard]] glm::dvec3 up() const noexcept {
-    return glm::cross(right(), forward());
-  }
+  [[nodiscard]] glm::dvec3 up() const noexcept { return glm::cross(right(), forward()); }
 
   // Follow mode: point the orbit target at (x, y, z) — the panel calls
   // this with the primary item while track holds, so entities stay framed
@@ -67,9 +60,7 @@ struct Camera3d {
     target_z = z;
   }
 
-  [[nodiscard]] glm::dmat4 view_matrix() const {
-    return glm::lookAt(eye(), target(), up());
-  }
+  [[nodiscard]] glm::dmat4 view_matrix() const { return glm::lookAt(eye(), target(), up()); }
 
   [[nodiscard]] glm::dmat4 proj_matrix(double aspect) const {
     return glm::perspective(glm::radians(fov_y_deg), aspect, 0.1, 2000.0);
@@ -135,21 +126,17 @@ struct Camera3d {
 };
 
 // Floor grid on y = 0: (2*n + 1) lines per direction, n = round(half/step).
-[[nodiscard]] inline std::vector<std::pair<glm::dvec3, glm::dvec3>>
-grid_segments(double half_extent, double step) {
+[[nodiscard]] inline std::vector<std::pair<glm::dvec3, glm::dvec3>> grid_segments(double half_extent, double step) {
   std::vector<std::pair<glm::dvec3, glm::dvec3>> segs;
   if (!(half_extent > 0.0) || !(step > 0.0)) {
     return segs;
   }
-  const auto n =
-      static_cast<std::size_t>(std::llround(half_extent / step));
+  const auto n = static_cast<std::size_t>(std::llround(half_extent / step));
   segs.reserve(4 * n + 2);
   for (std::size_t k = 0; k <= 2 * n; ++k) {
     const double c = -half_extent + static_cast<double>(k) * step;
-    segs.emplace_back(glm::dvec3{-half_extent, 0.0, c},
-                      glm::dvec3{half_extent, 0.0, c});
-    segs.emplace_back(glm::dvec3{c, 0.0, -half_extent},
-                      glm::dvec3{c, 0.0, half_extent});
+    segs.emplace_back(glm::dvec3{-half_extent, 0.0, c}, glm::dvec3{half_extent, 0.0, c});
+    segs.emplace_back(glm::dvec3{c, 0.0, -half_extent}, glm::dvec3{c, 0.0, half_extent});
   }
   return segs;
 }

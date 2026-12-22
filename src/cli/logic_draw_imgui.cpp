@@ -35,10 +35,10 @@
 #endif
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cfloat>
 #include <cstdio>
 #include <string>
 #include <string_view>
@@ -135,7 +135,8 @@ void draw_gate_body(Scene &s, const wengine::logic::Gate &g, float x, float y, f
   constexpr float kPad = 4.0f;
   const float mid = y + h * 0.5f;
   const float lx = x + kLead;
-  const bool inverted = (g.kind == GateKind::kNot || g.kind == GateKind::kNand || g.kind == GateKind::kNor || g.kind == GateKind::kXnor);
+  const bool inverted =
+      (g.kind == GateKind::kNot || g.kind == GateKind::kNand || g.kind == GateKind::kNor || g.kind == GateKind::kXnor);
   const float tip_x = inverted ? (x + w - kLead - 4.0f) : (x + w - 2.0f);
   const bool xor_extra = (g.kind == GateKind::kXor || g.kind == GateKind::kXnor);
   const float shift = xor_extra ? 7.0f : 0.0f;
@@ -194,18 +195,18 @@ void draw_gate_body(Scene &s, const wengine::logic::Gate &g, float x, float y, f
   case GateKind::kXnor: {
     constexpr int kSeg = 32;
     std::vector<ImVec2> poly;
-    poly.reserve(static_cast<std::size_t>(3 * kSeg + 1));
+    poly.reserve(static_cast<std::size_t>(kSeg) * 3 + 1);
     for (int k = 0; k <= kSeg; ++k) {
       poly.push_back(TW(qbez_pt(ImVec2{bx, y + kPad}, ImVec2{bx + 12.0f, mid}, ImVec2{bx, y + h - kPad},
-                               static_cast<float>(k) / static_cast<float>(kSeg))));
+                                static_cast<float>(k) / static_cast<float>(kSeg))));
     }
     for (int k = 1; k <= kSeg; ++k) {
       poly.push_back(TW(qbez_pt(ImVec2{bx, y + h - kPad}, ImVec2{(bx + tip_x) * 0.5f + 8.0f, y + h - kPad},
-                               ImVec2{tip_x, mid}, static_cast<float>(k) / static_cast<float>(kSeg))));
+                                ImVec2{tip_x, mid}, static_cast<float>(k) / static_cast<float>(kSeg))));
     }
     for (int k = 1; k <= kSeg; ++k) {
       poly.push_back(TW(qbez_pt(ImVec2{tip_x, mid}, ImVec2{(bx + tip_x) * 0.5f + 8.0f, y + kPad}, ImVec2{bx, y + kPad},
-                               static_cast<float>(k) / static_cast<float>(kSeg))));
+                                static_cast<float>(k) / static_cast<float>(kSeg))));
     }
     for (const ImVec2 &p : poly) {
       s.dl->PathLineTo(p);
@@ -214,10 +215,10 @@ void draw_gate_body(Scene &s, const wengine::logic::Gate &g, float x, float y, f
     stroke_smooth(s.dl, poly.data(), static_cast<int>(poly.size()), true, ink, s.out_w);
     if (xor_extra) {
       std::vector<ImVec2> extra;
-      extra.reserve(static_cast<std::size_t>(kSeg + 1));
+      extra.reserve(static_cast<std::size_t>(kSeg) + 1);
       for (int k = 0; k <= kSeg; ++k) {
         extra.push_back(TW(qbez_pt(ImVec2{bx - 7.0f, y + kPad}, ImVec2{bx - 7.0f + 12.0f, mid},
-                                  ImVec2{bx - 7.0f, y + h - kPad}, static_cast<float>(k) / static_cast<float>(kSeg))));
+                                   ImVec2{bx - 7.0f, y + h - kPad}, static_cast<float>(k) / static_cast<float>(kSeg))));
       }
       stroke_smooth(s.dl, extra.data(), static_cast<int>(extra.size()), false, ink, s.out_w);
     }
@@ -303,10 +304,10 @@ void draw_gate_body(Scene &s, const wengine::logic::Gate &g, float x, float y, f
     float x_end = lx + 1.0f;
     if (g.kind == GateKind::kOr || g.kind == GateKind::kNor || g.kind == GateKind::kXor || g.kind == GateKind::kXnor) {
       const float ex = xor_extra ? bx - 7.0f : bx;
-      const int xi = gfx::qbez_x_at_y(gfx::Pt{static_cast<int>(ex), static_cast<int>(y + kPad)},
-                                      gfx::Pt{static_cast<int>(ex + 12.0f), static_cast<int>(mid)},
-                                      gfx::Pt{static_cast<int>(ex), static_cast<int>(y + h - kPad)},
-                                      static_cast<int>(yi));
+      const int xi =
+          gfx::qbez_x_at_y(gfx::Pt{static_cast<int>(ex), static_cast<int>(y + kPad)},
+                           gfx::Pt{static_cast<int>(ex + 12.0f), static_cast<int>(mid)},
+                           gfx::Pt{static_cast<int>(ex), static_cast<int>(y + h - kPad)}, static_cast<int>(yi));
       x_end = static_cast<float>(xi) + 1.0f;
       if (x_end < x) {
         x_end = x;
@@ -335,8 +336,10 @@ void draw_scene(Scene &s, const wengine::logic::Netlist &nl, const wengine::logi
   // Faint dotted grid.
   {
     const float r = (s.view.zoom < 1.0f) ? 1.0f : s.view.zoom;
-    for (float gy = kGridStep; gy < static_cast<float>(sc.height); gy += kGridStep) {
-      for (float gx = kGridStep; gx < static_cast<float>(sc.width); gx += kGridStep) {
+    for (int gy_step = 1; static_cast<float>(gy_step) * kGridStep < static_cast<float>(sc.height); ++gy_step) {
+      const float gy = static_cast<float>(gy_step) * kGridStep;
+      for (int gx_step = 1; static_cast<float>(gx_step) * kGridStep < static_cast<float>(sc.width); ++gx_step) {
+        const float gx = static_cast<float>(gx_step) * kGridStep;
         s.dl->AddCircleFilled(T(gx, gy), r, grid);
       }
     }
@@ -394,11 +397,11 @@ void draw_scene(Scene &s, const wengine::logic::Netlist &nl, const wengine::logi
     const std::string name = gate_label(nl, p.slot);
     const float size = kLabelPx * s.view.zoom;
     const ImVec2 ts = s.font->CalcTextSizeA(size, FLT_MAX, 0.0f, name.c_str());
-    s.dl->AddText(s.font, size,
-                  ImVec2(T(static_cast<float>(p.x), 0.0f).x +
-                             (static_cast<float>(kLayoutBoxW) * s.view.zoom - ts.x) * 0.5f,
-                         T(0.0f, static_cast<float>(p.y + kLayoutBoxH) + 4.0f).y),
-                  ink, name.c_str());
+    s.dl->AddText(
+        s.font, size,
+        ImVec2(T(static_cast<float>(p.x), 0.0f).x + (static_cast<float>(kLayoutBoxW) * s.view.zoom - ts.x) * 0.5f,
+               T(0.0f, static_cast<float>(p.y + kLayoutBoxH) + 4.0f).y),
+        ink, name.c_str());
   }
 }
 
@@ -436,8 +439,8 @@ bool show_schematic(const wengine::logic::Netlist &nl, const wengine::logic::Sch
       return false;
     }
     char title[64];
-    (void)std::snprintf(title, sizeof title, "logic draw (%u gates, %d levels)",
-                        static_cast<unsigned>(nl.live_count), sc.levels);
+    (void)std::snprintf(title, sizeof title, "logic draw (%u gates, %d levels)", static_cast<unsigned>(nl.live_count),
+                        sc.levels);
     cv.win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 800,
                               SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     if (cv.win == nullptr) {
@@ -479,8 +482,8 @@ bool show_schematic(const wengine::logic::Netlist &nl, const wengine::logic::Sch
     }
     ImFontConfig font_cfg;
     font_cfg.FontDataOwnedByAtlas = false;
-    ImFont *font = io.Fonts->AddFontFromMemoryTTF(font_bytes.data(), static_cast<int>(font_bytes.size()), 18.0f,
-                                                  &font_cfg);
+    ImFont *font =
+        io.Fonts->AddFontFromMemoryTTF(font_bytes.data(), static_cast<int>(font_bytes.size()), 18.0f, &font_cfg);
     if (font == nullptr) {
       err = "cannot load schematic font";
       return false;
@@ -494,10 +497,8 @@ bool show_schematic(const wengine::logic::Netlist &nl, const wengine::logic::Sch
       SDL_Event ev;
       while (SDL_PollEvent(&ev) != 0) {
         (void)ImGui_ImplSDL2_ProcessEvent(&ev);
-        if (ev.type == SDL_QUIT) {
-          quit = true;
-        } else if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_CLOSE &&
-                   ev.window.windowID == SDL_GetWindowID(cv.win)) {
+        if (ev.type == SDL_QUIT || (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_CLOSE &&
+                                    ev.window.windowID == SDL_GetWindowID(cv.win))) {
           quit = true;
         }
       }
@@ -517,10 +518,10 @@ bool show_schematic(const wengine::logic::Netlist &nl, const wengine::logic::Sch
       const ImGuiViewport *vp = ImGui::GetMainViewport();
       ImGui::SetNextWindowPos(vp->WorkPos);
       ImGui::SetNextWindowSize(vp->WorkSize);
-      constexpr ImGuiWindowFlags kHostFlags =
-          ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoSavedSettings |
-          ImGuiWindowFlags_NoBackground;
+      constexpr ImGuiWindowFlags kHostFlags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                                              ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
+                                              ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoSavedSettings |
+                                              ImGuiWindowFlags_NoBackground;
       (void)ImGui::Begin("schematic", nullptr, kHostFlags);
       // Interactions: wheel zooms at the cursor, middle-drag pans,
       // F fits, R resets to 100 %, Esc closes.
@@ -563,9 +564,8 @@ bool show_schematic(const wengine::logic::Netlist &nl, const wengine::logic::Sch
       // Overlay: zoom readout + hints.
       {
         char zoom_txt[32];
-        (void)std::snprintf(zoom_txt, sizeof zoom_txt, "%d%%", static_cast<int>(scene.view.zoom * 100.0f + 0.5f));
-        scene.dl->AddText(font, kHintPx, ImVec2(vp->WorkSize.x - 64.0f, 8.0f), IM_COL32(110, 110, 110, 255),
-                          zoom_txt);
+        (void)std::snprintf(zoom_txt, sizeof zoom_txt, "%d%%", static_cast<int>(std::lround(scene.view.zoom * 100.0f)));
+        scene.dl->AddText(font, kHintPx, ImVec2(vp->WorkSize.x - 64.0f, 8.0f), IM_COL32(110, 110, 110, 255), zoom_txt);
         scene.dl->AddText(font, kHintPx, ImVec2(8.0f, vp->WorkSize.y - 22.0f), IM_COL32(110, 110, 110, 255),
                           "wheel: zoom | middle-drag: pan | F: fit | R: 1:1 | Esc: close");
       }

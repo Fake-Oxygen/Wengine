@@ -27,7 +27,8 @@ void draw_forms_pane(State &s) {
     if (idx >= s.form_defs.size()) {
       break;
     }
-    const std::string row = "  " + std::string(s.form_defs[idx].command) + " - " + std::string(s.form_defs[idx].description);
+    const std::string row =
+        "  " + std::string(s.form_defs[idx].command) + " - " + std::string(s.form_defs[idx].description);
     if (idx == s.forms_sel) {
       (void)attron(A_REVERSE);
     }
@@ -44,7 +45,8 @@ void reset_form_argument_cursor(State &s, std::size_t form, const forms::Argumen
   const forms::FormDef &def = s.form_defs[form];
   s.form_arg_sel = 0;
   while (s.form_arg_sel < def.arguments.size() &&
-         forms::argument_state(def.arguments[s.form_arg_sel], s.form_arg_selected[form], profile) == forms::ArgumentState::kInactive) {
+         forms::argument_state(def.arguments[s.form_arg_sel], s.form_arg_selected[form], profile) ==
+             forms::ArgumentState::kInactive) {
     ++s.form_arg_sel;
   }
 }
@@ -63,7 +65,8 @@ const forms::ArgumentProfile *sync_form_profile(State &s, std::size_t form) {
   return &def.profiles[index];
 }
 
-bool form_field_visible(const forms::FormDef &def, const forms::ArgumentProfile &profile, std::size_t field, const ArgSet &selected) {
+bool form_field_visible(const forms::FormDef &def, const forms::ArgumentProfile &profile, std::size_t field,
+                        const ArgSet &selected) {
   for (const forms::ArgumentDef &argument : def.arguments) {
     if (argument.user_input && argument.field_index == field) {
       return forms::argument_state(argument, selected, profile) == forms::ArgumentState::kSelected;
@@ -72,8 +75,8 @@ bool form_field_visible(const forms::FormDef &def, const forms::ArgumentProfile 
   return true;
 }
 
-std::size_t step_form_argument(const forms::FormDef &def, const forms::ArgumentProfile &profile, const ArgSet &selected, std::size_t current,
-                               int direction) {
+std::size_t step_form_argument(const forms::FormDef &def, const forms::ArgumentProfile &profile, const ArgSet &selected,
+                               std::size_t current, int direction) {
   std::size_t candidate = current;
   for (std::size_t n = 0; n < def.arguments.size(); ++n) {
     if (direction < 0) {
@@ -111,8 +114,8 @@ void draw_dynamic_form(State &s, std::size_t sfi) {
 
   const std::string left_head = s.form_active_pane == 0 ? "Command builder [active]" : "Command builder (Ctrl+B, Left)";
   const std::string right_head = s.form_active_pane == 1
-      ? "Arguments [active]: " + std::string(profile->name)
-      : "Arguments: " + std::string(profile->name) + " (Ctrl+B, Right)";
+                                     ? "Arguments [active]: " + std::string(profile->name)
+                                     : "Arguments: " + std::string(profile->name) + " (Ctrl+B, Right)";
   (void)mvaddnstr(1, 0, left_head.c_str(), value_width);
   (void)mvaddnstr(1, right_x, right_head.c_str(), right_width - 1);
   (void)mvaddnstr(2, 0, ("argv: " + forms::compose_line(def, vals, selected)).c_str(), value_width);
@@ -129,7 +132,15 @@ void draw_dynamic_form(State &s, std::size_t sfi) {
     const std::string value = i < vals.size() ? vals[i] : std::string{};
     const bool has_choice = forms::form_field_has_choices(def, i, vals);
     const std::string marker = has_choice ? " [choice]" : std::string{};
-    const std::string text = "  " + std::string(field.label) + " " + key + ": " + value + marker + "  # " + std::string(field.hint);
+    std::string text = "  ";
+    text.append(field.label)
+        .append(" ")
+        .append(key)
+        .append(": ")
+        .append(value)
+        .append(marker)
+        .append("  # ")
+        .append(field.hint);
     if (s.form_active_pane == 0 && i == s.form_field) {
       (void)attron(A_REVERSE);
     }
@@ -177,8 +188,10 @@ void draw_dynamic_form(State &s, std::size_t sfi) {
     }
   }
   if (row < 1 + out_rows) {
-    const std::string divider = running_here ? "--- running (Ctrl-C cancels) ---"
-        : (s.form_has[sfi] ? "--- result rc=" + std::to_string(s.form_res[sfi].rc) + " ---" : "--- result (Enter to run) ---");
+    const std::string divider = running_here
+                                    ? "--- running (Ctrl-C cancels) ---"
+                                    : (s.form_has[sfi] ? "--- result rc=" + std::to_string(s.form_res[sfi].rc) + " ---"
+                                                       : "--- result (Enter to run) ---");
     (void)mvaddnstr(row, 0, divider.c_str(), value_width);
     (void)move(row, left_width);
     (void)addch('|');
@@ -195,7 +208,8 @@ void draw_dynamic_form(State &s, std::size_t sfi) {
   s.form_res_first[sfi] = first;
   for (std::size_t i = first; i < wrapped.rows.size() && row < 1 + out_rows; ++i) {
     const std::size_t logical = wrapped.logical_for_row[i];
-    const views::LineKind kind = logical < result_lines.size() ? views::classify_line(result_lines[logical]) : views::LineKind::kNormal;
+    const views::LineKind kind =
+        logical < result_lines.size() ? views::classify_line(result_lines[logical]) : views::LineKind::kNormal;
     const int pair = views::color_pair_for(kind);
     if (s.use_color && pair != 0) {
       (void)attron(COLOR_PAIR(pair));
@@ -254,13 +268,15 @@ void draw_dynamic_form(State &s, std::size_t sfi) {
     }
     if (s.form_active_pane == 1 && i == s.form_arg_sel) {
       (void)attron(A_REVERSE);
-    } else if (state == forms::ArgumentState::kBlocked || state == forms::ArgumentState::kComputed || state == forms::ArgumentState::kDerived) {
+    } else if (state == forms::ArgumentState::kBlocked || state == forms::ArgumentState::kComputed ||
+               state == forms::ArgumentState::kDerived) {
       (void)attron(A_DIM);
     }
     (void)mvaddnstr(arg_row, right_x, text.c_str(), right_width - 1);
     if (s.form_active_pane == 1 && i == s.form_arg_sel) {
       (void)attroff(A_REVERSE);
-    } else if (state == forms::ArgumentState::kBlocked || state == forms::ArgumentState::kComputed || state == forms::ArgumentState::kDerived) {
+    } else if (state == forms::ArgumentState::kBlocked || state == forms::ArgumentState::kComputed ||
+               state == forms::ArgumentState::kDerived) {
       (void)attroff(A_DIM);
     }
     (void)move(arg_row, left_width);
@@ -269,8 +285,7 @@ void draw_dynamic_form(State &s, std::size_t sfi) {
     ++shown_arguments;
   }
   if (shown_arguments == 0 && arg_row < 1 + out_rows) {
-    (void)mvaddnstr(arg_row, right_x, "No argument inputs for this operation.",
-                    right_width - 1);
+    (void)mvaddnstr(arg_row, right_x, "No argument inputs for this operation.", right_width - 1);
     (void)move(arg_row, left_width);
     (void)addch('|');
   }
@@ -294,7 +309,8 @@ void draw_form_pane(State &s) {
     return;
   }
   const std::vector<std::string> &vals = s.form_vals[sfi];
-  const std::string head = std::string(def.command) + " form  (Up/Down/Tab: field, Enter: run, PgUp/PgDn: result, Esc: back)";
+  const std::string head =
+      std::string(def.command) + " form  (Up/Down/Tab: field, Enter: run, PgUp/PgDn: result, Esc: back)";
   (void)mvaddnstr(1, 0, head.c_str(), cols - 1);
   (void)wclrtoeol(stdscr);
   const std::string argv = forms::compose_line(def, vals);
@@ -306,7 +322,8 @@ void draw_form_pane(State &s) {
     const auto &f = def.fields[i];
     const std::string key_disp = f.key.empty() ? "(pos)" : std::string(f.key);
     const std::string val = i < vals.size() ? vals[i] : std::string{};
-    const std::string frow = "  " + std::string(f.label) + " " + key_disp + ": " + val + "  # " + std::string(f.hint);
+    std::string frow = "  ";
+    frow.append(f.label).append(" ").append(key_disp).append(": ").append(val).append("  # ").append(f.hint);
     if (i == s.form_field) {
       (void)attron(A_REVERSE);
     }
@@ -331,8 +348,10 @@ void draw_form_pane(State &s) {
   }
   const bool running_here = s.async.busy() && s.async_origin == AsyncOrigin::kForm && s.async_index == sfi;
   if (row < 1 + out_rows) {
-    const std::string sep = running_here ? "--- running (Ctrl-C cancels) ---"
-                                         : (s.form_has[sfi] ? ("--- result rc=" + std::to_string(s.form_res[sfi].rc) + " ---") : "--- result (Enter to run) ---");
+    const std::string sep = running_here
+                                ? "--- running (Ctrl-C cancels) ---"
+                                : (s.form_has[sfi] ? ("--- result rc=" + std::to_string(s.form_res[sfi].rc) + " ---")
+                                                   : "--- result (Enter to run) ---");
     (void)mvaddnstr(row, 0, sep.c_str(), cols - 1);
     (void)wclrtoeol(stdscr);
     ++row;
@@ -348,7 +367,8 @@ void draw_form_pane(State &s) {
     std::size_t dropped = 0;
     split_capped(res_lines, s.form_res[sfi].text, kMaxOutputLines, dropped);
     if (dropped > 0) {
-      res_lines.push_back("[... " + std::to_string(dropped) + " lines truncated -- rerun with --emit-csv for the full log]");
+      res_lines.push_back("[... " + std::to_string(dropped) +
+                          " lines truncated -- rerun with --emit-csv for the full log]");
     }
     if (res_lines.empty()) {
       res_lines.push_back("(no output)");
@@ -368,7 +388,8 @@ void draw_form_pane(State &s) {
   s.form_res_first[sfi] = first_res;
   for (std::size_t i = first_res; i < res_total && row < 1 + out_rows; ++i) {
     const std::size_t logical = res_wrapped.logical_for_row[i];
-    const views::LineKind kind = logical < res_lines.size() ? views::classify_line(res_lines[logical]) : views::LineKind::kNormal;
+    const views::LineKind kind =
+        logical < res_lines.size() ? views::classify_line(res_lines[logical]) : views::LineKind::kNormal;
     const int pair = views::color_pair_for(kind);
     if (s.use_color && pair != 0) {
       (void)attron(COLOR_PAIR(pair));
@@ -436,8 +457,7 @@ void forms_key(State &s, int ch) {
       }
       if (!def.arguments.empty() && profile != nullptr) {
         while (s.form_field < def.fields.size() &&
-               !form_field_visible(def, *profile, s.form_field,
-                                   s.form_arg_selected[s.forms_sel])) {
+               !form_field_visible(def, *profile, s.form_field, s.form_arg_selected[s.forms_sel])) {
           ++s.form_field;
         }
       }
@@ -531,28 +551,21 @@ void form_key(State &s, int ch) {
   if (dynamic && s.form_active_pane == 1) {
     const forms::FormDef &def = s.form_defs[sfi];
     if (ch == KEY_UP) {
-      s.form_arg_sel = step_form_argument(def, *profile, s.form_arg_selected[sfi],
-                                          s.form_arg_sel, -1);
+      s.form_arg_sel = step_form_argument(def, *profile, s.form_arg_selected[sfi], s.form_arg_sel, -1);
       return;
     }
     if (ch == KEY_DOWN) {
-      s.form_arg_sel = step_form_argument(def, *profile, s.form_arg_selected[sfi],
-                                          s.form_arg_sel, 1);
+      s.form_arg_sel = step_form_argument(def, *profile, s.form_arg_selected[sfi], s.form_arg_sel, 1);
       return;
     }
     if (ch == ' ' && s.form_arg_sel < def.arguments.size()) {
       const forms::ArgumentDef &argument = def.arguments[s.form_arg_sel];
-      const forms::ArgumentState state = forms::argument_state(
-          argument, s.form_arg_selected[sfi], *profile);
+      const forms::ArgumentState state = forms::argument_state(argument, s.form_arg_selected[sfi], *profile);
       if (state == forms::ArgumentState::kSelected) {
         s.form_arg_selected[sfi] -= argument.bit;
-        if (s.form_field < nfields &&
-            !form_field_visible(def, *profile, s.form_field,
-                                s.form_arg_selected[sfi])) {
+        if (s.form_field < nfields && !form_field_visible(def, *profile, s.form_field, s.form_arg_selected[sfi])) {
           s.form_field = 0;
-          while (s.form_field < nfields &&
-                 !form_field_visible(def, *profile, s.form_field,
-                                     s.form_arg_selected[sfi])) {
+          while (s.form_field < nfields && !form_field_visible(def, *profile, s.form_field, s.form_arg_selected[sfi])) {
             ++s.form_field;
           }
           if (s.form_field == nfields) {
@@ -576,9 +589,8 @@ void form_key(State &s, int ch) {
       }
       return;
     }
-    if (ch != kEsc && ch != KEY_F(1) && ch != KEY_F(2) && ch != KEY_F(3) &&
-        ch != KEY_F(4) && ch != KEY_PPAGE && ch != KEY_NPAGE &&
-        ch != '\n' && ch != '\r' && ch != KEY_ENTER) {
+    if (ch != kEsc && ch != KEY_F(1) && ch != KEY_F(2) && ch != KEY_F(3) && ch != KEY_F(4) && ch != KEY_PPAGE &&
+        ch != KEY_NPAGE && ch != '\n' && ch != '\r' && ch != KEY_ENTER) {
       return;
     }
   }
@@ -627,13 +639,11 @@ void form_key(State &s, int ch) {
         do {
           --s.form_field;
         } while (s.form_field > 0 && s.form_field < nfields &&
-                 !form_field_visible(s.form_defs[sfi], *profile, s.form_field,
-                                     s.form_arg_selected[sfi]));
+                 !form_field_visible(s.form_defs[sfi], *profile, s.form_field, s.form_arg_selected[sfi]));
       } else {
         --s.form_field;
       }
-      if (s.form_field < nfields && sfi < s.form_vals.size() &&
-          s.form_field < s.form_vals[sfi].size()) {
+      if (s.form_field < nfields && sfi < s.form_vals.size() && s.form_field < s.form_vals[sfi].size()) {
         s.form_col = s.form_vals[sfi][s.form_field].size();
       } else {
         s.form_col = 0;
@@ -645,8 +655,7 @@ void form_key(State &s, int ch) {
         do {
           ++s.form_field;
         } while (s.form_field < nfields &&
-                 !form_field_visible(s.form_defs[sfi], *profile, s.form_field,
-                                     s.form_arg_selected[sfi]));
+                 !form_field_visible(s.form_defs[sfi], *profile, s.form_field, s.form_arg_selected[sfi]));
       } else {
         ++s.form_field;
         if (s.form_field > nfields) {
@@ -664,8 +673,7 @@ void form_key(State &s, int ch) {
       --s.form_col;
     }
   } else if (ch == KEY_RIGHT) {
-    if (s.form_field < nfields && sfi < s.form_vals.size() &&
-        s.form_field < s.form_vals[sfi].size() &&
+    if (s.form_field < nfields && sfi < s.form_vals.size() && s.form_field < s.form_vals[sfi].size() &&
         s.form_col < s.form_vals[sfi][s.form_field].size()) {
       ++s.form_col;
     }
@@ -676,8 +684,8 @@ void form_key(State &s, int ch) {
       s.form_col = s.form_vals[sfi][s.form_field].size();
     }
   } else if (ch == KEY_BACKSPACE || ch == kBackspaceAscii || ch == 8) {
-    if (s.form_field < nfields && sfi < s.form_vals.size() &&
-        s.form_field < s.form_vals[sfi].size() && s.form_col > 0 && s.form_col <= s.form_vals[sfi][s.form_field].size()) {
+    if (s.form_field < nfields && sfi < s.form_vals.size() && s.form_field < s.form_vals[sfi].size() &&
+        s.form_col > 0 && s.form_col <= s.form_vals[sfi][s.form_field].size()) {
       s.form_vals[sfi][s.form_field].erase(s.form_col - 1, 1);
       --s.form_col;
     }
@@ -695,7 +703,8 @@ void form_key(State &s, int ch) {
     submit_form(s);
     // Stay in the form so the CLI-identical result sits beside the
     // fields; Esc lists, F3 closes.
-  } else if (ch == ' ' && s.form_active_pane == 0 && s.form_field < nfields && sfi < s.form_defs.size() && sfi < s.form_vals.size()) {
+  } else if (ch == ' ' && s.form_active_pane == 0 && s.form_field < nfields && sfi < s.form_defs.size() &&
+             sfi < s.form_vals.size()) {
     // Space on an enum field opens the choice dialog instead of typing a
     // space (enum values never contain spaces). Free-text fields keep the
     // typing meaning by falling through below.

@@ -22,9 +22,7 @@ using namespace wengine;
 
 namespace {
 
-bool contains(const std::string &hay, const std::string &needle) {
-  return hay.find(needle) != std::string::npos;
-}
+bool contains(const std::string &hay, const std::string &needle) { return hay.find(needle) != std::string::npos; }
 
 void no_history(cli::Shell &sh) { sh.set_history_file(""); }
 
@@ -98,8 +96,8 @@ void test_selective_domains() {
   no_history(sh);
   std::ostringstream out;
   assert(sh.execute("logic reset", out) == 0);
-  assert(sh.execute("logic add DFF", out) == 0);   // DFF1: implicit clk
-  assert(sh.execute("logic add DFF", out) == 0);   // DFF2: driven clock
+  assert(sh.execute("logic add DFF", out) == 0); // DFF1: implicit clk
+  assert(sh.execute("logic add DFF", out) == 0); // DFF2: driven clock
   assert(sh.execute("logic add BUF", out) == 0);
   assert(sh.execute("logic ignore DFF1.CLK", out) == 0);
   assert(sh.execute("logic wire BUF1.Y DFF2.CLK", out) == 0);
@@ -645,8 +643,7 @@ void test_sr_illegal_file_load_keeps_workspace() {
   out.clear();
   assert(sh.execute("logic peek", out) == 0);
   assert(contains(out.str(), "DFF1.Q=1 NQ=0"));
-  const std::string tmp =
-      (std::filesystem::temp_directory_path() / "wengine_sr_illegal.yaml").string();
+  const std::string tmp = (std::filesystem::temp_directory_path() / "wengine_sr_illegal.yaml").string();
   {
     std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
     assert(f.good());
@@ -721,7 +718,7 @@ void test_mixed_edge_level_session() {
   assert(sh.execute("logic peek", out) == 0);
   assert(contains(out.str(), "DFF1.Q=0"));
   assert(contains(out.str(), "SRLATCH1.Q=1 NQ=0")); // held, not stepped
-  assert(contains(out.str(), "DLATCH1.Q=1 NQ=0")); // frozen, not stepped
+  assert(contains(out.str(), "DLATCH1.Q=1 NQ=0"));  // frozen, not stepped
   // Identical rebuild + sequence reads back byte-identically.
   assert(sh.execute("logic reset", out) == 0);
   assert(sh.execute("logic add DFF", out) == 0);
@@ -746,8 +743,7 @@ void test_reload_run_determinism() {
   cli::Shell sh;
   no_history(sh);
   std::ostringstream out;
-  const std::string tmp =
-      (std::filesystem::temp_directory_path() / "wengine_reload_det.yaml").string();
+  const std::string tmp = (std::filesystem::temp_directory_path() / "wengine_reload_det.yaml").string();
   {
     std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
     assert(f.good());
@@ -791,8 +787,7 @@ void test_selective_step_after_reload() {
   cli::Shell sh;
   no_history(sh);
   std::ostringstream out;
-  const std::string tmp =
-      (std::filesystem::temp_directory_path() / "wengine_two_domain.yaml").string();
+  const std::string tmp = (std::filesystem::temp_directory_path() / "wengine_two_domain.yaml").string();
   {
     std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
     assert(f.good());

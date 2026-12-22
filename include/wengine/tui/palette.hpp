@@ -68,12 +68,12 @@ inline std::vector<PaletteEntry> palette_entries() {
  * @return Indices (into `entries`) of matching rows in order; all indices
  *         when `filter` is empty.
  */
-[[nodiscard]] inline std::vector<std::size_t> filter_entries(const std::vector<PaletteEntry> &entries, std::string_view filter) {
+[[nodiscard]] inline std::vector<std::size_t> filter_entries(const std::vector<PaletteEntry> &entries,
+                                                             std::string_view filter) {
   std::vector<std::size_t> idx;
   for (std::size_t i = 0; i < entries.size(); ++i) {
     const std::string_view name = entries[i].name;
-    if (filter.empty() ||
-        (name.size() >= filter.size() && name.substr(0, filter.size()) == filter)) {
+    if (filter.empty() || (name.size() >= filter.size() && name.substr(0, filter.size()) == filter)) {
       idx.push_back(i);
     }
   }

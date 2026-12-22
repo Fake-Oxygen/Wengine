@@ -36,9 +36,7 @@ namespace wengine::logic::detail::skip {
  * @param[in] s Slot to test.
  * @return True when any configured input of s carries the mark.
  */
-[[nodiscard]] inline bool marked_input(const Netlist &nl, Slot s) noexcept {
-  return has_marked_input(nl, s);
-}
+[[nodiscard]] inline bool marked_input(const Netlist &nl, Slot s) noexcept { return has_marked_input(nl, s); }
 
 /**
  * @brief True when slot s has any pulled input (012).
@@ -47,9 +45,7 @@ namespace wengine::logic::detail::skip {
  * @param[in] s Slot to test.
  * @return True when any configured input of s carries a pull.
  */
-[[nodiscard]] inline bool pulled_input(const Netlist &nl, Slot s) noexcept {
-  return has_pulled_input(nl, s);
-}
+[[nodiscard]] inline bool pulled_input(const Netlist &nl, Slot s) noexcept { return has_pulled_input(nl, s); }
 
 /**
  * @brief True when slot s drives any shared-marked input (011).
@@ -58,9 +54,7 @@ namespace wengine::logic::detail::skip {
  * @param[in] s Slot to test.
  * @return True when s feeds a shared input (any attachment).
  */
-[[nodiscard]] inline bool shared_driver(const Netlist &nl, Slot s) noexcept {
-  return drives_shared(nl, s);
-}
+[[nodiscard]] inline bool shared_driver(const Netlist &nl, Slot s) noexcept { return drives_shared(nl, s); }
 
 /**
  * @brief True when a live sequential gate reads slot s (barrier bit).
@@ -82,9 +76,7 @@ namespace wengine::logic::detail::skip {
  * @param[in] k Kind to test.
  * @return True for kTbuf.
  */
-[[nodiscard]] constexpr bool buffer_kind(GateKind k) noexcept {
-  return k == GateKind::kTbuf;
-}
+[[nodiscard]] constexpr bool buffer_kind(GateKind k) noexcept { return k == GateKind::kTbuf; }
 
 // --- Composites (one per frozen call-site shape) -----------------------------
 

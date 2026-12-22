@@ -198,10 +198,10 @@ void test_transport_no_cancellation() {
   logic::TimingTrace trace;
   assert(logic::run_timing_window(nl, seeds, trace, scratch, false).ok());
   const ExpectedEvent want[] = {
-      {0, 0, 0, true, false, L, H},  // t=0 BUF1.1: 0->1
-      {0, 2, 0, true, false, L, H},  // t=0 G.1: 0->1
-      {2, 0, 0, false, false, L, H}, // t=2 BUF1.Y: 0->1
-      {3, 1, 0, false, false, L, H}, // t=3 BUF2.Y: 0->1 (E arrives)
+      {0, 0, 0, true, false, L, H},   // t=0 BUF1.1: 0->1
+      {0, 2, 0, true, false, L, H},   // t=0 G.1: 0->1
+      {2, 0, 0, false, false, L, H},  // t=2 BUF1.Y: 0->1
+      {3, 1, 0, false, false, L, H},  // t=3 BUF2.Y: 0->1 (E arrives)
       {10, 2, 0, false, false, L, H}, // t=10 G.Y: 0->1 (direct arrival + 10)
   };
   check_trace(trace, want, 5, 10, 2);
@@ -229,7 +229,8 @@ void test_unit_floor() {
   }
   // One seed: the un-annotated gate fires at exactly t=1.
   {
-    const std::vector<logic::TimingSeed> seeds{logic::TimingSeed{.slot = n, .is_flop = false, .fire_ps = 0, .new_value = H}};
+    const std::vector<logic::TimingSeed> seeds{
+        logic::TimingSeed{.slot = n, .is_flop = false, .fire_ps = 0, .new_value = H}};
     logic::TimingTrace trace;
     assert(logic::timing_settle_initial(nl, zero, scratch, logic::EdgeFilter::kAll).ok());
     assert(logic::run_timing_window(nl, seeds, trace, scratch, false).ok());
@@ -260,8 +261,8 @@ void test_same_instant_order_and_determinism() {
   for (std::size_t i = 0; i < a.n_events; ++i) {
     const logic::TimingEvent &x = a.events[i];
     const logic::TimingEvent &y = b.events[i];
-    assert(x.t_ps == y.t_ps && x.slot == y.slot && x.input == y.input && x.is_input == y.is_input &&
-           x.nq == y.nq && x.old_value == y.old_value && x.new_value == y.new_value);
+    assert(x.t_ps == y.t_ps && x.slot == y.slot && x.input == y.input && x.is_input == y.is_input && x.nq == y.nq &&
+           x.old_value == y.old_value && x.new_value == y.new_value);
   }
   // The two t=1 events list in slot order (NOT1 @0 before AND1 @3).
   assert(a.n_events == 7);
@@ -588,8 +589,8 @@ void test_transient_and_dominant_zero() {
   const ExpectedEvent want[] = {
       {0, 1, 0, true, false, L, H},  // t=0 TBUF1.1: 0->1
       {0, 0, 0, true, false, L, H},  // t=0 NOT1.1: 0->1
-      {1, 0, 0, false, false, H, L},  // t=1 NOT1.Y: 1->0 (EN falls)
-      {1, 1, 0, false, false, L, Z},  // t=1 TBUF1.Y: 0->Z (released)
+      {1, 0, 0, false, false, H, L}, // t=1 NOT1.Y: 1->0 (EN falls)
+      {1, 1, 0, false, false, L, Z}, // t=1 TBUF1.Y: 0->Z (released)
   };
   check_trace(trace, want, 4, 1, 0);
   assert(scratch.cur[h.a] == L); // AND(0,X)=0: no pulse, no event
@@ -614,9 +615,9 @@ void test_transient_and_unknown() {
       {0, 1, 0, true, false, L, H},  // t=0 TBUF1.1: 0->1
       {0, 0, 0, true, false, L, H},  // t=0 NOT1.1: 0->1
       {0, 2, 1, true, false, L, H},  // t=0 AND1.2: 0->1
-      {1, 0, 0, false, false, H, L},  // t=1 NOT1.Y: 1->0
-      {1, 1, 0, false, false, L, Z},  // t=1 TBUF1.Y: 0->Z
-      {1, 2, 0, false, false, L, X},  // t=1 AND1.Y: 0->X (transient, visible)
+      {1, 0, 0, false, false, H, L}, // t=1 NOT1.Y: 1->0
+      {1, 1, 0, false, false, L, Z}, // t=1 TBUF1.Y: 0->Z
+      {1, 2, 0, false, false, L, X}, // t=1 AND1.Y: 0->X (transient, visible)
   };
   check_trace(trace, want, 6, 1, 0);
 }
@@ -650,10 +651,10 @@ void test_transient_sr_both_high() {
   const ExpectedEvent want[] = {
       {0, 0, 0, true, false, L, H},  // t=0 BUF1.1: 0->1
       {0, 1, 0, true, false, L, H},  // t=0 BUF2.1: 0->1
-      {1, 0, 0, false, false, L, H},  // t=1 BUF1.Y: 0->1 (S arrives)
-      {2, 2, 0, false, false, L, H},  // t=2 SRLATCH1.Q: 0->1 (set)
-      {4, 1, 0, false, false, L, H},  // t=4 BUF2.Y: 0->1 (R arrives)
-      {5, 2, 0, false, false, H, X},  // t=5 SRLATCH1.Q: 1->X (both high)
+      {1, 0, 0, false, false, L, H}, // t=1 BUF1.Y: 0->1 (S arrives)
+      {2, 2, 0, false, false, L, H}, // t=2 SRLATCH1.Q: 0->1 (set)
+      {4, 1, 0, false, false, L, H}, // t=4 BUF2.Y: 0->1 (R arrives)
+      {5, 2, 0, false, false, H, X}, // t=5 SRLATCH1.Q: 1->X (both high)
   };
   check_trace(trace, want, 6, 5, 1);
 }
@@ -955,7 +956,7 @@ void test_timing_refusal_conventions() {
   assert(text == "in: 1 (NOT1.1=1)\nNOT2.Y=1\n");
   assert(run_line("logic solve --in 1 --with-delays", text) == 1);
   assert(text.find("timing window refused") != std::string::npos);
-  assert(text.find("t=") == std::string::npos); // no partial block
+  assert(text.find("t=") == std::string::npos);      // no partial block
   assert(run_line("logic solve --in 1", text) == 0); // still fine
   assert(text == "in: 1 (NOT1.1=1)\nNOT2.Y=1\n");
   assert(run_line("logic reset", text) == 0);

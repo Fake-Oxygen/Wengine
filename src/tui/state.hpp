@@ -51,115 +51,102 @@ constexpr std::string_view kTitle =
     "F3: forms  F4: runs  F9: themes  /:search n:next F5:save  PgUp/PgDn: scroll  F10/Ctrl-Q: quit";
 constexpr std::string_view kPrompt = "> ";
 
-enum class Overlay { kNone, kPalette, kHelp, kForms, kForm, kBatches, kBatch, kSettings };
+enum class Overlay {
+  kNone,
+  kPalette,
+  kHelp,
+  kForms,
+  kForm,
+  kBatches,
+  kBatch,
+  kSettings
+};
 
-enum class AsyncOrigin { kNone, kLine, kForm, kBatch };
+enum class AsyncOrigin {
+  kNone,
+  kLine,
+  kForm,
+  kBatch
+};
 
 // All mutable state of one TUI session. The frame loop in `run.cpp` owns a
 // single instance; domain TUs only borrow it.
 struct State {
-  // Session.
-  TuiExecutor exec;
-  std::vector<PaletteEntry> pal_entries;
-  cli::History history;
-  std::string hist_path;
-  std::vector<std::string> scrollback;
-
-  // Input line (main view + pinned help pane share it).
-  std::string input;
+  // Fields grouped by alignment (largest first) to avoid padding holes.
   std::size_t cursor = 0;
-  std::string draft;
-  int hist_pos = -1; // -1: editing fresh line, else index into history
-  int scroll = 0;
-  int last_rc = 0;
-  std::string status_msg;
-  Overlay overlay = Overlay::kNone;
-
-  // Palette + help.
-  std::string pal_filter;
   std::size_t pal_sel = 0;
-  std::string help_title;
-  std::vector<std::string> help_lines;
   std::size_t help_first = 0; // first visible help line (docs read top-down)
+  std::size_t forms_sel = 0;
+  std::size_t form_field = 0; // 0..fields.size() (last row = Submit)
+  std::size_t form_col = 0;   // cursor within the active field value
+  std::size_t form_arg_sel = 0;
+  std::size_t batches_sel = 0;
+  std::size_t batch_field = 0; // 0..fields.size() (last row = Submit)
+  std::size_t batch_col = 0;   // cursor within the active field value
+  std::size_t batch_arg_sel = 0;
+  std::size_t batch_arg_top = 0;
+  std::size_t theme_index = 0;
+  std::size_t settings_selection = 0;
+  std::size_t settings_original_theme = 0;
+  std::size_t search_sel = 0;
+  std::size_t async_index = 0;
+  std::vector<PaletteEntry> pal_entries;
+  std::vector<std::string> scrollback;
+  std::vector<std::string> help_lines;
   std::vector<std::string> complete_names; // transient Tab popup (non-Tab clears)
-  bool quit = false;
-
-  // Guided forms (TUI-3): one argv-composing editor per closed-form family.
   std::vector<forms::FormDef> form_defs;
   std::vector<std::vector<std::string>> form_vals;
-  std::size_t forms_sel = 0;
-  int open_form = -1; // index into form_defs while Overlay::kForm is active
-  std::size_t form_field = 0; // 0..fields.size() (last row = Submit)
-  std::size_t form_col = 0; // cursor within the active field value
   std::vector<ArgSet> form_arg_selected;
   std::vector<int> form_active_profile;
-  std::size_t form_arg_sel = 0;
-  int form_active_pane = 0; // 0: command builder, 1: argument choices
-  bool form_pane_prefix = false; // tmux-style Ctrl-B prefix
-  int form_cursor_row = 3;
   std::vector<ExecResult> form_res;
-  std::vector<bool> form_has;
   std::vector<std::string> form_argv;
   std::vector<std::size_t> form_res_first;
-
-  // Enum-choice dialog (shared by forms + builders): Space on a field with
-  // choices opens it; Up/Down moves, Enter picks, Esc cancels. Declared
-  // per field (`choices` or the registry resolvers), so new enum arguments
-  // need no key/draw changes.
-  ChoiceDialog choice;
-
-  // Run builders (TUI-4): one argv-composing editor per batch command.
   std::vector<batches::BatchDef> batch_defs;
   std::vector<std::vector<std::string>> batch_vals;
   std::vector<ArgSet> batch_arg_selected;
   std::vector<int> batch_active_profile;
-  std::size_t batches_sel = 0;
-  int open_batch = -1; // index into batch_defs while Overlay::kBatch is active
-  std::size_t batch_field = 0; // 0..fields.size() (last row = Submit)
-  std::size_t batch_col = 0; // cursor within the active field value
-  std::size_t batch_arg_sel = 0;
-  std::size_t batch_arg_top = 0;
-  int batch_active_pane = 0; // 0: builder, 1: arguments
-  bool batch_pane_prefix = false; // tmux-style Ctrl+B prefix
-  int batch_cursor_row = 3;
   std::vector<ExecResult> batch_res;
-  std::vector<bool> batch_has;
   std::vector<std::string> batch_argv;
   std::vector<std::size_t> batch_res_first;
   std::vector<std::size_t> batch_top; // field viewport scroll
-
-  // Per-frame geometry (set by the loop before drawing) + terminal caps.
+  std::vector<std::size_t> search_matches;
+  cli::History history;
+  std::string hist_path;
+  std::string input;
+  std::string draft;
+  std::string status_msg;
+  std::string pal_filter;
+  std::string help_title;
+  std::string theme_preference_path;
+  std::string search_query;
+  std::string save_path;
+  std::vector<bool> form_has;
+  std::vector<bool> batch_has;
+  ChoiceDialog choice;
+  AsyncTask async;
+  TuiExecutor exec;
+  int hist_pos = -1; // -1: editing fresh line, else index into history
+  int scroll = 0;
+  int last_rc = 0;
+  Overlay overlay = Overlay::kNone;
+  int open_form = -1;       // index into form_defs while Overlay::kForm is active
+  int form_active_pane = 0; // 0: command builder, 1: argument choices
+  int form_cursor_row = 3;
+  int open_batch = -1;       // index into batch_defs while Overlay::kBatch is active
+  int batch_active_pane = 0; // 0: builder, 1: arguments
+  int batch_cursor_row = 3;
   int rows = 0;
   int cols = 0;
   int out_rows = 0;
+  Overlay settings_return_overlay = Overlay::kNone;
+  AsyncOrigin async_origin = AsyncOrigin::kNone;
+  bool quit = false;
+  bool form_pane_prefix = false;  // tmux-style Ctrl-B prefix
+  bool batch_pane_prefix = false; // tmux-style Ctrl+B prefix
   bool use_color = false;
   bool default_colors = false;
-  std::size_t theme_index = 0;
-  std::string theme_preference_path;
-  std::size_t settings_selection = 0;
-  std::size_t settings_original_theme = 0;
-  Overlay settings_return_overlay = Overlay::kNone;
-
-  // Output views (TUI-6): scrollback search + save-pane-to-file. The search
-  // runs on the captured logical lines (never on wrapped display rows), so
-  // it finds across truncation notes and paged-out history. `searching` /
-  // `saving` are transient prompt modes owned by the main-view key handler;
-  // `search_matches`/`search_sel` survive for `n`/`N` navigation until the
-  // next search or an Esc clear.
   bool searching = false;
-  std::string search_query;
-  std::vector<std::size_t> search_matches;
-  std::size_t search_sel = 0;
   bool saving = false;
-  std::string save_path;
-
-  // Async worker (TUI-5): one CLI line off the UI thread. Input stays live
-  // while it runs; Ctrl-C requests a step-boundary stop. Only the frame
-  // loop polls/takes (`poll_async`); submissions start, completions route
-  // by `async_origin`/`async_index`.
-  AsyncTask async;
-  AsyncOrigin async_origin = AsyncOrigin::kNone;
-  std::size_t async_index = 0;
 };
 
 // One-time setup: defs, value stores, demo prefills, shared history load,

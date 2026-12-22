@@ -125,7 +125,8 @@ public:
    * @return kAccepted on local DDS acceptance; kBackpressure on a
    *         transient full queue; kDead when unusable.
    */
-  TransportOutcome publish_one(std::uint64_t serial, double value, std::uint8_t quantity, std::uint64_t step, double sim_time) noexcept override;
+  TransportOutcome publish_one(std::uint64_t serial, double value, std::uint8_t quantity, std::uint64_t step,
+                               double sim_time) noexcept override;
   /**
    * @brief Publish the particle cloud frame.
    * @param[in] particles Owned particle frame copy.
@@ -162,12 +163,12 @@ private:
   rclcpp::QoS qos_;
   JointStatePub grouped_pub_; // null in per-serial mode
   using SignalBlockPub = rclcpp::Publisher<wengine_msgs::msg::SignalBlock>::SharedPtr;
-  SignalBlockPub block_pub_; // grouped exact record; null in per-serial mode
+  SignalBlockPub block_pub_;                           // grouped exact record; null in per-serial mode
   std::map<std::uint64_t, JointStatePub> serial_pubs_; // retained per serial
   CloudPub particles_pub_;
-  sensor_msgs::msg::JointState grouped_msg_; // reused staging (owned copy)
-  wengine_msgs::msg::SignalBlock block_msg_; // reused staging (owned copy)
-  sensor_msgs::msg::JointState one_msg_; // reused staging (owned copy)
+  sensor_msgs::msg::JointState grouped_msg_;    // reused staging (owned copy)
+  wengine_msgs::msg::SignalBlock block_msg_;    // reused staging (owned copy)
+  sensor_msgs::msg::JointState one_msg_;        // reused staging (owned copy)
   sensor_msgs::msg::PointCloud2 particles_msg_; // reused staging (owned copy)
 };
 

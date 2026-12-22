@@ -141,8 +141,7 @@ and tags, recursive submodule fetch, and a ccache/apt `cache:` (keyed on
 - Format (WENGI-38): `format:check` blocks merge requests and
   default-branch pushes: `clang-format-19 --dry-run --Werror` on
   files changed vs the diff base (full-tree fallback with no base).
-  `format:check:full` reports the full tree on schedules/tags
-  (`allow_failure`) until the tree is formatted file by file.
+  `format:check:full` blocks schedules/tags on the full tree.
 - Tidy/cppcheck (WENGI-38): `lint:tidy` runs `run-clang-tidy-19`
   on the `wengine_cli`/`wengine_link_shm`/`wengine_link_net`/
   `wengine_tui` TUs (dev preset `compile_commands.json`);

@@ -35,15 +35,15 @@ namespace wengine::logic {
  */
 struct SequentialRunConfig {
   /** @brief Gate topology (plain data, copied). */
-  Netlist netlist;                     // gate topology (plain data, copied)
+  Netlist netlist; // gate topology (plain data, copied)
   /** @brief Stimulus in block-interface order, Low/High only. */
-  std::vector<LogicValue> stimulus;    // block-interface order, Low/High only
+  std::vector<LogicValue> stimulus; // block-interface order, Low/High only
   /** @brief Flattened edge-flop slots to step (empty with step_all_domains). */
-  std::vector<Slot> members;  // flattened edge-flop slots to step
+  std::vector<Slot> members; // flattened edge-flop slots to step
   /** @brief True steps every live edge flop; false steps members only. */
-  bool step_all_domains = true;        // true = every live edge flop steps
+  bool step_all_domains = true; // true = every live edge flop steps
   /** @brief Explicitly provided (driver gate for non-logic solvers). */
-  bool set = false;                    // explicitly provided (driver gate)
+  bool set = false; // explicitly provided (driver gate)
   /**
    * @brief Per-slot power-on values from the workspace bundle, applied
    *        to the pool right after init_seq_state, pre-first-step.

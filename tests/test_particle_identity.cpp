@@ -150,14 +150,12 @@ void test_compact_round_trip_preserves_ids() {
   const link::Frame f = link::frame_from_snapshot(snap);
   std::array<unsigned char, link::compact::kMaxRecordBytes> buf{};
   std::size_t len = 0;
-  assert(link::compact::encode_record(f, "projectile", 99, 7, buf.data(), buf.size(), len)
-             .ok());
+  assert(link::compact::encode_record(f, "projectile", 99, 7, buf.data(), buf.size(), len).ok());
   link::Frame back;
   std::uint64_t run_id = 0;
   std::uint64_t seq = 0;
   link::compact::RecordKind kind{};
-  assert(link::compact::decode_record(buf.data(), len, "projectile", back, run_id, seq, kind)
-             .ok());
+  assert(link::compact::decode_record(buf.data(), len, "projectile", back, run_id, seq, kind).ok());
   assert(back == f && run_id == 99 && seq == 7);
   assert(back.items[2].has_identity && back.items[2].entity_generation == 0);
   assert(link::snapshot_from_frame(back) == snap);
@@ -186,14 +184,12 @@ void test_legacy_frames_have_no_identity() {
   assert(!shm_back.items[0].has_identity);
   std::array<unsigned char, 4096> buf{};
   std::size_t len = 0;
-  assert(link::compact::encode_record(f, "projectile", 0, 1, buf.data(), buf.size(), len)
-             .ok());
+  assert(link::compact::encode_record(f, "projectile", 0, 1, buf.data(), buf.size(), len).ok());
   link::Frame sock_back;
   std::uint64_t run_id = 0;
   std::uint64_t seq = 0;
   link::compact::RecordKind kind{};
-  assert(link::compact::decode_record(buf.data(), len, "", sock_back, run_id, seq, kind)
-             .ok());
+  assert(link::compact::decode_record(buf.data(), len, "", sock_back, run_id, seq, kind).ok());
   assert(!sock_back.items[0].has_identity);
   const world::Snapshot back = link::snapshot_from_frame(shm_back);
   assert(!back.has_particle_identity());

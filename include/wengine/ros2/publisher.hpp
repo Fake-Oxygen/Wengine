@@ -136,9 +136,7 @@ inline constexpr std::size_t kMaxRosSerialTopics = 1024;
  * @return True for kSampleStream (reliable), false for kLatestState
  *         (best-effort).
  */
-[[nodiscard]] inline constexpr bool qos_is_reliable(QosClass q) noexcept {
-  return q == QosClass::kSampleStream;
-}
+[[nodiscard]] inline constexpr bool qos_is_reliable(QosClass q) noexcept { return q == QosClass::kSampleStream; }
 
 /**
  * @brief Keep-last history depth for a QoS class.
@@ -262,7 +260,8 @@ struct RosStamp {
     frac = 0.0;
   }
   constexpr double kMaxSec = 2147483647.0;
-  const std::int32_t sec = whole >= kMaxSec ? std::numeric_limits<std::int32_t>::max() : static_cast<std::int32_t>(whole);
+  const std::int32_t sec =
+      whole >= kMaxSec ? std::numeric_limits<std::int32_t>::max() : static_cast<std::int32_t>(whole);
   std::uint32_t nanosec = static_cast<std::uint32_t>(frac * 1000000000.0);
   if (nanosec >= 1000000000u) {
     nanosec = 999999999u;
@@ -281,7 +280,11 @@ struct RosStamp {
  *        unusable, e.g. a throwing impl: treated as a dead peer -
  *        sticky kInternal at the publisher).
  */
-enum class TransportOutcome : std::uint8_t { kAccepted, kBackpressure, kDead };
+enum class TransportOutcome : std::uint8_t {
+  kAccepted,
+  kBackpressure,
+  kDead
+};
 
 // rmw seam. Implementations (rclcpp TU, test fakes) copy what they need
 // out of the referenced payloads before returning: the publisher reuses
@@ -324,7 +327,8 @@ public:
    *                     message stamp, never wall time.
    * @return TransportOutcome for this call.
    */
-  virtual TransportOutcome publish_one(std::uint64_t serial, double value, std::uint8_t quantity, std::uint64_t step, double sim_time) noexcept = 0;
+  virtual TransportOutcome publish_one(std::uint64_t serial, double value, std::uint8_t quantity, std::uint64_t step,
+                                       double sim_time) noexcept = 0;
   /**
    * @brief Publish the particle cloud frame.
    * @param[in] particles Owned Frame copy (x/y/vx/vy items).
@@ -429,8 +433,8 @@ private:
   RosTransport *transport_; // caller-owned (outlives this publisher)
   link::PublisherStats stats_{};
   core::Status status_{};
-  SignalBlock staging_block_; // owned copies: valid only during the call
-  link::Frame staging_signals_; // frame_from_signal_snapshot staging
+  SignalBlock staging_block_;     // owned copies: valid only during the call
+  link::Frame staging_signals_;   // frame_from_signal_snapshot staging
   link::Frame staging_particles_; // frame_from_snapshot staging
   std::uint64_t max_serial_seen_ = 0;
   bool have_serial_ = false;

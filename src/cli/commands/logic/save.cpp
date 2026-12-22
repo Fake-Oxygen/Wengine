@@ -25,8 +25,8 @@ int LogicSaveSpec::run(ArgCursor &args, std::ostream &out) {
   if (!path) {
     return cli::usage_error(out, "save needs a file path (e.g. save work.yaml)", kUsage);
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   const Netlist &nl = workspace();
   std::ofstream f(std::string(*path), std::ios::binary | std::ios::trunc);
@@ -42,7 +42,8 @@ int LogicSaveSpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicSaveSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicSaveSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                             std::vector<std::string> &out) {
   (void)prior_args;
   if (partial.empty() || partial.front() != '-') {
     return; // file path: nothing to complete

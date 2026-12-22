@@ -54,39 +54,39 @@ namespace wengine::signal {
  * v4 state blob, so code bytes stay stable; kCount is a sentinel, never emitted.
  */
 enum class ExprOp : std::uint8_t {
-/** @brief Push node.value. */
+  /** @brief Push node.value. */
   kConst = 0, // push node.value
-/** @brief Push source time t. */
-  kT = 1, // push t
-/** @brief Pop b,a; push a + b. */
+              /** @brief Push source time t. */
+  kT = 1,     // push t
+              /** @brief Pop b,a; push a + b. */
   kAdd = 2,
-/** @brief Pop b,a; push a - b. */
+  /** @brief Pop b,a; push a - b. */
   kSub = 3,
-/** @brief Pop b,a; push a * b. */
+  /** @brief Pop b,a; push a * b. */
   kMul = 4,
-/** @brief Pop b,a; push a / b (exactly-zero denominator fails loudly). */
+  /** @brief Pop b,a; push a / b (exactly-zero denominator fails loudly). */
   kDiv = 5,
-/** @brief Pop b,a; push pow(a, b) (right-associative in the grammar). */
+  /** @brief Pop b,a; push pow(a, b) (right-associative in the grammar). */
   kPow = 6,
-/** @brief Negate the top of stack. */
+  /** @brief Negate the top of stack. */
   kNeg = 7,
-/** @brief Push sin(x). */
+  /** @brief Push sin(x). */
   kSin = 8,
-/** @brief Push cos(x). */
+  /** @brief Push cos(x). */
   kCos = 9,
-/** @brief Push exp(x). */
+  /** @brief Push exp(x). */
   kExp = 10,
-/** @brief Push log(x); x <= 0 fails loudly. */
+  /** @brief Push log(x); x <= 0 fails loudly. */
   kLog = 11,
-/** @brief Push sqrt(x); x < 0 fails loudly. */
+  /** @brief Push sqrt(x); x < 0 fails loudly. */
   kSqrt = 12,
-/** @brief Push fabs(x). */
+  /** @brief Push fabs(x). */
   kAbs = 13,
-/** @brief Pop b,a; push min(a, b). */
+  /** @brief Pop b,a; push min(a, b). */
   kMin = 14,
-/** @brief Pop b,a; push max(a, b). */
+  /** @brief Pop b,a; push max(a, b). */
   kMax = 15,
-/** @brief Sentinel: valid codes are < kCount, never emitted. */
+  /** @brief Sentinel: valid codes are < kCount, never emitted. */
   kCount = 16, // sentinel: valid codes are < kCount, never emitted
 };
 
@@ -100,15 +100,15 @@ inline constexpr std::size_t kMaxExprDepth = 32;
  * @note Fixed size, so per-step program copies stay memcpy.
  */
 struct ExprNode {
-/** @brief Opcode. */
+  /** @brief Opcode. */
   ExprOp op = ExprOp::kConst;
-/** @brief Literal payload for kConst only. */
+  /** @brief Literal payload for kConst only. */
   double value = 0.0; // kConst payload only
 
-/**
- * @brief Field-wise equality.
- * @return true when opcode and payload compare equal.
- */
+  /**
+   * @brief Field-wise equality.
+   * @return true when opcode and payload compare equal.
+   */
   bool operator==(const ExprNode &) const noexcept = default;
 };
 
@@ -118,15 +118,15 @@ struct ExprNode {
  * are exactly reproducible for fixed inputs.
  */
 struct ExprProgram {
-/** @brief RPN nodes in evaluation order. */
+  /** @brief RPN nodes in evaluation order. */
   std::array<ExprNode, kMaxExprNodes> nodes{};
-/** @brief Number of live nodes in nodes. */
+  /** @brief Number of live nodes in nodes. */
   std::uint8_t size = 0;
 
-/**
- * @brief Field-wise equality.
- * @return true when every live node compares equal.
- */
+  /**
+   * @brief Field-wise equality.
+   * @return true when every live node compares equal.
+   */
   bool operator==(const ExprProgram &) const noexcept = default;
 };
 
@@ -142,32 +142,31 @@ inline constexpr double kE = 2.718281828459045;
  * @note Config edge only: the hot path never parses (see parse_expression).
  */
 struct Parser {
-/** @brief Borrowed expression text being parsed. */
+  /** @brief Borrowed expression text being parsed. */
   std::string_view in;
-/** @brief Current scan position in in. */
+  /** @brief Current scan position in in. */
   std::size_t pos = 0;
-/** @brief Program under construction. */
+  /** @brief Program under construction. */
   ExprProgram prog;
-/** @brief Current nesting depth (bounded by kMaxExprDepth). */
+  /** @brief Current nesting depth (bounded by kMaxExprDepth). */
   std::size_t depth = 0;
 
-/**
- * @brief Advance pos past ASCII whitespace.
- * @note Whitespace is ignored everywhere in the language.
- */
+  /**
+   * @brief Advance pos past ASCII whitespace.
+   * @note Whitespace is ignored everywhere in the language.
+   */
   void skip_ws() noexcept {
-    while (pos < in.size() &&
-           (in[pos] == ' ' || in[pos] == '\t' || in[pos] == '\n' || in[pos] == '\r')) {
+    while (pos < in.size() && (in[pos] == ' ' || in[pos] == '\t' || in[pos] == '\n' || in[pos] == '\r')) {
       ++pos;
     }
   }
 
-/**
- * @brief Append one node to prog.
- * @param[in] op opcode to emit.
- * @param[in] value literal payload for kConst.
- * @return true on success, false when the program would exceed kMaxExprNodes.
- */
+  /**
+   * @brief Append one node to prog.
+   * @param[in] op opcode to emit.
+   * @param[in] value literal payload for kConst.
+   * @return true on success, false when the program would exceed kMaxExprNodes.
+   */
   [[nodiscard]] bool emit(ExprOp op, double value = 0.0) noexcept {
     if (prog.size >= kMaxExprNodes) {
       return false;
@@ -179,10 +178,10 @@ struct Parser {
 
   // Recursive descent with precedence climbing; emits RPN directly.
   // expr := term (('+'|'-') term)*
-/**
- * @brief Parse expr := term (('+'|'-') term)*.
- * @return nullptr on success, or a literal diagnostic on failure.
- */
+  /**
+   * @brief Parse expr := term (('+'|'-') term)*.
+   * @return nullptr on success, or a literal diagnostic on failure.
+   */
   [[nodiscard]] const char *parse_expr() {
     if (const char *e = parse_term()) {
       return e;
@@ -204,10 +203,10 @@ struct Parser {
   }
 
   // term := unary (('*'|'/') unary)*
-/**
- * @brief Parse term := unary (('*'|'/') unary)*.
- * @return nullptr on success, or a literal diagnostic on failure.
- */
+  /**
+   * @brief Parse term := unary (('*'|'/') unary)*.
+   * @return nullptr on success, or a literal diagnostic on failure.
+   */
   [[nodiscard]] const char *parse_term() {
     if (const char *e = parse_unary()) {
       return e;
@@ -229,10 +228,10 @@ struct Parser {
   }
 
   // unary := '-' unary | power   (unary plus rejected: write the literal)
-/**
- * @brief Parse unary := '-' unary | power (unary plus is rejected: write the literal).
- * @return nullptr on success, or a literal diagnostic on failure.
- */
+  /**
+   * @brief Parse unary := '-' unary | power (unary plus is rejected: write the literal).
+   * @return nullptr on success, or a literal diagnostic on failure.
+   */
   [[nodiscard]] const char *parse_unary() {
     skip_ws();
     if (pos < in.size() && in[pos] == '-') {
@@ -249,10 +248,10 @@ struct Parser {
   }
 
   // power := primary ('^' unary)?   (right-associative, exponent binds unary)
-/**
- * @brief Parse power := primary ('^' unary)? (right-associative, exponent binds unary).
- * @return nullptr on success, or a literal diagnostic on failure.
- */
+  /**
+   * @brief Parse power := primary ('^' unary)? (right-associative, exponent binds unary).
+   * @return nullptr on success, or a literal diagnostic on failure.
+   */
   [[nodiscard]] const char *parse_power() {
     if (const char *e = parse_primary()) {
       return e;
@@ -270,10 +269,10 @@ struct Parser {
     return nullptr;
   }
 
-/**
- * @brief Parse a parenthesized group, number, or name.
- * @return nullptr on success, or a literal diagnostic on failure.
- */
+  /**
+   * @brief Parse a parenthesized group, number, or name.
+   * @return nullptr on success, or a literal diagnostic on failure.
+   */
   [[nodiscard]] const char *parse_primary() {
     skip_ws();
     if (depth >= kMaxExprDepth) {
@@ -306,10 +305,10 @@ struct Parser {
     return "unexpected character in expression";
   }
 
-/**
- * @brief Parse a decimal/scientific literal via from_chars (no hex, no suffixes, no implicit multiplication).
- * @return nullptr on success, or a literal diagnostic on failure.
- */
+  /**
+   * @brief Parse a decimal/scientific literal via from_chars (no hex, no suffixes, no implicit multiplication).
+   * @return nullptr on success, or a literal diagnostic on failure.
+   */
   [[nodiscard]] const char *parse_number() {
     const char *beg = in.data() + pos;
     const char *end = in.data() + in.size();
@@ -320,8 +319,8 @@ struct Parser {
     }
     pos = static_cast<std::size_t>(res.ptr - in.data());
     // No implicit multiplication: "2t" and "2foo" are errors, not 2*t.
-    if (pos < in.size() && ((in[pos] >= 'a' && in[pos] <= 'z') ||
-                            (in[pos] >= 'A' && in[pos] <= 'Z') || in[pos] == '_')) {
+    if (pos < in.size() &&
+        ((in[pos] >= 'a' && in[pos] <= 'z') || (in[pos] >= 'A' && in[pos] <= 'Z') || in[pos] == '_')) {
       return "unexpected name after number (write '*' explicitly)";
     }
     if (!std::isfinite(v)) {
@@ -333,10 +332,10 @@ struct Parser {
     return nullptr;
   }
 
-/**
- * @brief Parse t, pi, e, or a function call (1-arg math, 2-arg min/max).
- * @return nullptr on success, or a literal diagnostic on failure.
- */
+  /**
+   * @brief Parse t, pi, e, or a function call (1-arg math, 2-arg min/max).
+   * @return nullptr on success, or a literal diagnostic on failure.
+   */
   [[nodiscard]] const char *parse_named() {
     std::size_t beg = pos;
     while (pos < in.size() && in[pos] >= 'a' && in[pos] <= 'z') {
@@ -424,14 +423,15 @@ struct Parser {
 
 // Compile expression text to an RPN program (config edge only; hot path
 // never parses). Empty/whitespace-only text is an error.
-[[nodiscard]] inline core::Result<ExprProgram>
-/**
- * @brief Compile expression text to a fixed RPN program (config edge only).
- * @param[in] text expression source; empty/whitespace-only text is an error.
- * @return Success with the compiled program, or kInvalidArgument with a literal reason.
- * @note Identical text always yields the identical program.
- */
-parse_expression(std::string_view text) noexcept {
+[[nodiscard]] inline core::
+    Result<ExprProgram>
+    /**
+     * @brief Compile expression text to a fixed RPN program (config edge only).
+     * @param[in] text expression source; empty/whitespace-only text is an error.
+     * @return Success with the compiled program, or kInvalidArgument with a literal reason.
+     * @note Identical text always yields the identical program.
+     */
+    parse_expression(std::string_view text) noexcept {
   expr_detail::Parser p;
   p.in = text;
   p.skip_ws();
@@ -522,8 +522,7 @@ parse_expression(std::string_view text) noexcept {
  * never a NaN/inf sample.
  * @note Failure maps to a failed step (time/index frozen, nothing emitted), like a dangling sum operand.
  */
-[[nodiscard]] inline core::Result<double> eval_expression(const ExprProgram &prog,
-                                                         double t) noexcept {
+[[nodiscard]] inline core::Result<double> eval_expression(const ExprProgram &prog, double t) noexcept {
   double stack[kMaxExprNodes];
   std::size_t sp = 0;
   auto push = [&](double v) -> bool {

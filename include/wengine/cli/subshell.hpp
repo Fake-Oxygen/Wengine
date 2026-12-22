@@ -98,7 +98,7 @@ struct SubShellConfig {
   /**
    * @brief Module name, e.g. `logic` (used in diagnostics).
    */
-  std::string_view name;   // e.g. "logic" (used in diagnostics)
+  std::string_view name; // e.g. "logic" (used in diagnostics)
   /**
    * @brief Session prompt, e.g. `[logic]> `.
    */
@@ -133,7 +133,8 @@ struct SubShellConfig {
  * @return The matching CommandDef, or nullptr when words is empty or
  *         the verb is unknown.
  */
-[[nodiscard]] inline constexpr const CommandDef *resolve_subcommand(std::span<const std::string_view> words, std::span<const CommandDef> commands) noexcept {
+[[nodiscard]] inline constexpr const CommandDef *resolve_subcommand(std::span<const std::string_view> words,
+                                                                    std::span<const CommandDef> commands) noexcept {
   if (words.empty()) {
     return nullptr;
   }
@@ -165,7 +166,8 @@ struct SubShellConfig {
  *       instead of growing per-module plumbing.
  */
 template <typename R>
-void complete_verbs(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void complete_verbs(std::span<const std::string_view> prior_args, std::string_view partial,
+                    std::vector<std::string> &out) {
   if (prior_args.empty()) {
     if (!partial.empty() && partial.front() == '-') {
       constexpr std::string_view kHelp = "--help";

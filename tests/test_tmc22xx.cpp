@@ -12,8 +12,8 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
-#include <sstream>
 #include <span>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -24,9 +24,7 @@ using S = wengine::solvers::ic::Tmc22xxSolver;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 void test_current_eqs() {
   // Eq.1 golden (Ch.9 standalone): 0.325/(0.22+0.03)/sqrt(2) = 0.9192A.
@@ -38,8 +36,7 @@ void test_current_eqs() {
   assert(near(S::irms_standalone_a(0.22, 2.5, 1), 0.5091168825, 1e-9));
   // Eq.2 golden: CS=16 of 31 scales run current by 17/32.
   assert(near(S::irms_cs_a(16, 0.22, 0.325, 2.5), 0.4883456208, 1e-9));
-  assert(near(S::irms_cs_a(31, 0.22, 0.325, 2.5), S::irms_standalone_a(0.22, 2.5, 0),
-              1e-12));
+  assert(near(S::irms_cs_a(31, 0.22, 0.325, 2.5), S::irms_standalone_a(0.22, 2.5, 0), 1e-12));
   // Inverse (Eq.1): 0.9192A needs 0.22 Ohm.
   assert(near(S::rsense_for_irms_ohm(0.9192388155, 2.5, 0), 0.22, 1e-9));
   assert(S::rsense_for_irms_ohm(0.0, 2.5, 0) < 0.0);
@@ -119,8 +116,7 @@ void test_velocity_eqs() {
 void test_stealth_eqs() {
   // Eq.8 golden (Sec. 6.3.1): 24clk, fPWM=2/1024 fCLK, 24V, 5Ohm -> 225mA.
   const double tblank = 24.0 / 12e6;
-  assert(near(S::stealth_lower_limit_a(tblank, 12e6 * 2.0 / 1024.0, 24.0, 5.0), 0.225,
-              1e-9));
+  assert(near(S::stealth_lower_limit_a(tblank, 12e6 * 2.0 / 1024.0, 24.0, 5.0), 0.225, 1e-9));
   // Eq.9 golden (Sec. 6.4): 374*5*0.5/24 = 38.958.
   assert(near(S::pwm_ampl_seed(5.0, 0.5, 24.0), 38.9583333, 1e-9));
   // Eq.10: 36*(31+1)/32 + 18*256/16777.2 = 36.2747.
@@ -489,10 +485,9 @@ void test_cli_complete_shell() {
     std::vector<std::string> out;
     const std::array<std::string_view, 1> prior{"tmc22xx"};
     ic::complete<IcRegistry>(prior, "", out);
-    const std::vector<std::string> want{"current", "rsense",  "rdson",  "chop",
-                                        "hyst",    "pwmfreq", "velocity", "stealth",
-                                        "grad",    "standby", "thermal", "mres",
-                                        "otp",     "uart",    "crc",     "spec"};
+    const std::vector<std::string> want{"current",  "rsense",  "rdson", "chop",    "hyst",    "pwmfreq",
+                                        "velocity", "stealth", "grad",  "standby", "thermal", "mres",
+                                        "otp",      "uart",    "crc",   "spec"};
     assert(out == want);
   }
   {

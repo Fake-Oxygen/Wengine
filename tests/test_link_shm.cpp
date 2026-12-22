@@ -42,8 +42,7 @@ struct ReaderMapping {
   const link::Slot *slots = nullptr;
 
   explicit ReaderMapping(const std::string &name) {
-    size = sizeof(link::SegmentHeader) +
-           link::kSlotCount * sizeof(link::Slot);
+    size = sizeof(link::SegmentHeader) + link::kSlotCount * sizeof(link::Slot);
     fd = ::shm_open(name.c_str(), O_RDONLY, 0600);
     if (fd < 0) {
       return;
@@ -55,10 +54,8 @@ struct ReaderMapping {
       fd = -1;
       return;
     }
-    header =
-        static_cast<const link::SegmentHeader *>(base);
-    slots = reinterpret_cast<const link::Slot *>(
-        static_cast<const char *>(base) + sizeof(link::SegmentHeader));
+    header = static_cast<const link::SegmentHeader *>(base);
+    slots = reinterpret_cast<const link::Slot *>(static_cast<const char *>(base) + sizeof(link::SegmentHeader));
   }
 
   ~ReaderMapping() {
@@ -129,8 +126,7 @@ void test_headless_publishes_every_emit() {
   assert(wire.frame_seq == 5);
   link::Frame got;
   assert(link::decode_frame(wire, got).ok());
-  const link::Frame want =
-      link::frame_from_snapshot(world::take_snapshot(final_state));
+  const link::Frame want = link::frame_from_snapshot(world::take_snapshot(final_state));
   assert(got == want); // bus content == engine truth, exactly
 }
 
@@ -222,7 +218,8 @@ void test_over_bound_frame_dropped_loudly() {
   assert(pub.stats().published == 1);
 }
 
-void test_move_transfers_ownership() {  const std::string name = seg_name("move");
+void test_move_transfers_ownership() {
+  const std::string name = seg_name("move");
   link::ShmPublisher moved(name, "projectile");
   assert(moved.ok());
   world::Snapshot s;
@@ -309,8 +306,7 @@ struct CraftedSegment {
   std::string name;
   int fd = -1;
   void *base = nullptr;
-  std::size_t size = sizeof(link::SegmentHeader) +
-                     link::kSlotCount * sizeof(link::Slot);
+  std::size_t size = sizeof(link::SegmentHeader) + link::kSlotCount * sizeof(link::Slot);
   link::SegmentHeader *header = nullptr;
 
   explicit CraftedSegment(const std::string &n) : name(n) {
@@ -424,7 +420,8 @@ void test_version_negotiation() {
   }
 }
 
-void test_reader_move() {  const std::string name = seg_name("rmove");
+void test_reader_move() {
+  const std::string name = seg_name("rmove");
   link::ShmPublisher pub(name, "projectile");
   assert(pub.ok());
   world::State unused;
@@ -594,8 +591,7 @@ void test_ordered_drains_small_burst_lossless() {
     for (std::uint64_t want = 1; want <= kSteps; ++want) {
       link::Frame frame;
       std::uint64_t skipped = 999;
-      assert(reader.poll_next_frame(cursor, frame, skipped) ==
-             link::ShmReader::OrderedOutcome::kOk);
+      assert(reader.poll_next_frame(cursor, frame, skipped) == link::ShmReader::OrderedOutcome::kOk);
       assert(cursor == want && frame.step == want && skipped == 0);
     }
   }
@@ -685,8 +681,7 @@ void test_ordered_vs_latest_only_accounting() {
   std::uint64_t ordered_cursor = 0;
   link::LinkFrame first{};
   std::uint64_t skipped = 0;
-  assert(reader.poll_next(ordered_cursor, first, skipped) ==
-         link::ShmReader::OrderedOutcome::kOk);
+  assert(reader.poll_next(ordered_cursor, first, skipped) == link::ShmReader::OrderedOutcome::kOk);
   assert(first.frame_seq == oldest && skipped == oldest - 1); // real loss only
   assert(skipped < link::reader_missed(0, latest_cursor));
 }

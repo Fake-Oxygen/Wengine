@@ -80,18 +80,14 @@ public:
    * @param[in] c meter constant, in imp/kWh.
    * @return c / 1000, in imp/Wh.
    */
-  [[nodiscard]] static constexpr double imp_per_kwh_to_imp_per_wh(double c) noexcept {
-    return c / 1000.0;
-  }
+  [[nodiscard]] static constexpr double imp_per_kwh_to_imp_per_wh(double c) noexcept { return c / 1000.0; }
   // C in imp/kWh -> impulses per joule (== impulses per Ws).
   /**
    * @brief Scale a meter constant to impulses per joule.
    * @param[in] c meter constant, in imp/kWh.
    * @return c / 3.6e6, in imp/J (== imp/Ws).
    */
-  [[nodiscard]] static constexpr double imp_per_kwh_to_imp_per_j(double c) noexcept {
-    return c / kJoulesPerKwh;
-  }
+  [[nodiscard]] static constexpr double imp_per_kwh_to_imp_per_j(double c) noexcept { return c / kJoulesPerKwh; }
   /**
    * @brief Scale a meter constant to impulses per watt-second.
    * @param[in] c meter constant, in imp/kWh.
@@ -132,50 +128,38 @@ public:
    * @param[in] j energy, in joules.
    * @return j / 3600, in Wh.
    */
-  [[nodiscard]] static constexpr double joules_to_wh(double j) noexcept {
-    return j / kJoulesPerWh;
-  }
+  [[nodiscard]] static constexpr double joules_to_wh(double j) noexcept { return j / kJoulesPerWh; }
   /**
    * @brief Convert watt-hours to joules.
    * @param[in] wh energy, in watt-hours.
    * @return wh * 3600, in joules.
    */
-  [[nodiscard]] static constexpr double wh_to_joules(double wh) noexcept {
-    return wh * kJoulesPerWh;
-  }
+  [[nodiscard]] static constexpr double wh_to_joules(double wh) noexcept { return wh * kJoulesPerWh; }
   /**
    * @brief Convert joules to kilowatt-hours.
    * @param[in] j energy, in joules.
    * @return j / 3.6e6, in kWh.
    */
-  [[nodiscard]] static constexpr double joules_to_kwh(double j) noexcept {
-    return j / kJoulesPerKwh;
-  }
+  [[nodiscard]] static constexpr double joules_to_kwh(double j) noexcept { return j / kJoulesPerKwh; }
   /**
    * @brief Convert kilowatt-hours to joules.
    * @param[in] kwh energy, in kilowatt-hours.
    * @return kwh * 3.6e6, in joules.
    */
-  [[nodiscard]] static constexpr double kwh_to_joules(double kwh) noexcept {
-    return kwh * kJoulesPerKwh;
-  }
+  [[nodiscard]] static constexpr double kwh_to_joules(double kwh) noexcept { return kwh * kJoulesPerKwh; }
   // 1 Wh/s == 3600 W.
   /**
    * @brief Convert a Wh/s rate to watts.
    * @param[in] wh_per_s rate, in watt-hours per second.
    * @return wh_per_s * 3600, in watts.
    */
-  [[nodiscard]] static constexpr double wh_per_s_to_w(double wh_per_s) noexcept {
-    return wh_per_s * kJoulesPerWh;
-  }
+  [[nodiscard]] static constexpr double wh_per_s_to_w(double wh_per_s) noexcept { return wh_per_s * kJoulesPerWh; }
   /**
    * @brief Convert watts to a Wh/s rate.
    * @param[in] w power, in watts.
    * @return w / 3600, in watt-hours per second.
    */
-  [[nodiscard]] static constexpr double w_to_wh_per_s(double w) noexcept {
-    return w / kJoulesPerWh;
-  }
+  [[nodiscard]] static constexpr double w_to_wh_per_s(double w) noexcept { return w / kJoulesPerWh; }
 
   // ------------------------------------------------ forward: load -> pulses
   /**
@@ -185,8 +169,7 @@ public:
    * @param[in] power_factor dimensionless ratio (default 1.0).
    * @return U * I * PF, in watts.
    */
-  [[nodiscard]] static constexpr double power_w_from_ui(double u_v, double i_a,
-                                                        double power_factor = 1.0) noexcept {
+  [[nodiscard]] static constexpr double power_w_from_ui(double u_v, double i_a, double power_factor = 1.0) noexcept {
     return u_v * i_a * power_factor;
   }
 
@@ -197,8 +180,7 @@ public:
    * @param[in] imp_per_kwh meter constant, in imp/kWh.
    * @return f = P * C / 3.6e6, in hertz (impulses per second).
    */
-  [[nodiscard]] static constexpr double frequency_hz(double power_w,
-                                                     double imp_per_kwh) noexcept {
+  [[nodiscard]] static constexpr double frequency_hz(double power_w, double imp_per_kwh) noexcept {
     return power_w * imp_per_kwh / kJoulesPerKwh;
   }
   /**
@@ -207,8 +189,7 @@ public:
    * @param[in] imp_per_kwh meter constant, in imp/kWh.
    * @return 1 / f, in seconds; infinity at zero load.
    */
-  [[nodiscard]] static constexpr double period_s(double power_w,
-                                                 double imp_per_kwh) noexcept {
+  [[nodiscard]] static constexpr double period_s(double power_w, double imp_per_kwh) noexcept {
     const double f = frequency_hz(power_w, imp_per_kwh);
     return f == 0.0 ? std::numeric_limits<double>::infinity() : 1.0 / f;
   }
@@ -229,8 +210,7 @@ public:
    * @param[in] imp_per_kwh meter constant, in imp/kWh.
    * @return E * C, dimensionless impulse count.
    */
-  [[nodiscard]] static constexpr double pulses_from_energy_kwh(double energy_kwh,
-                                                               double imp_per_kwh) noexcept {
+  [[nodiscard]] static constexpr double pulses_from_energy_kwh(double energy_kwh, double imp_per_kwh) noexcept {
     return energy_kwh * imp_per_kwh;
   }
   /**
@@ -239,8 +219,7 @@ public:
    * @param[in] imp_per_kwh meter constant, in imp/kWh.
    * @return E * C / 3.6e6, dimensionless impulse count.
    */
-  [[nodiscard]] static constexpr double pulses_from_energy_j(double energy_j,
-                                                             double imp_per_kwh) noexcept {
+  [[nodiscard]] static constexpr double pulses_from_energy_j(double energy_j, double imp_per_kwh) noexcept {
     return energy_j * imp_per_kwh / kJoulesPerKwh;
   }
 
@@ -251,10 +230,8 @@ public:
    * @param[in] imp_per_kwh meter constant, in imp/kWh.
    * @return f * 3.6e6 / C, in watts; infinity when C is 0.
    */
-  [[nodiscard]] static constexpr double power_w_from_frequency(double freq_hz,
-                                                               double imp_per_kwh) noexcept {
-    return imp_per_kwh == 0.0 ? std::numeric_limits<double>::infinity()
-                              : freq_hz * kJoulesPerKwh / imp_per_kwh;
+  [[nodiscard]] static constexpr double power_w_from_frequency(double freq_hz, double imp_per_kwh) noexcept {
+    return imp_per_kwh == 0.0 ? std::numeric_limits<double>::infinity() : freq_hz * kJoulesPerKwh / imp_per_kwh;
   }
   /**
    * @brief Energy in kWh from an impulse count.
@@ -262,10 +239,8 @@ public:
    * @param[in] imp_per_kwh meter constant, in imp/kWh.
    * @return N / C, in kWh; infinity when C is 0.
    */
-  [[nodiscard]] static constexpr double energy_kwh_from_pulses(double pulses,
-                                                               double imp_per_kwh) noexcept {
-    return imp_per_kwh == 0.0 ? std::numeric_limits<double>::infinity()
-                              : pulses / imp_per_kwh;
+  [[nodiscard]] static constexpr double energy_kwh_from_pulses(double pulses, double imp_per_kwh) noexcept {
+    return imp_per_kwh == 0.0 ? std::numeric_limits<double>::infinity() : pulses / imp_per_kwh;
   }
   /**
    * @brief Energy in joules from an impulse count.
@@ -273,8 +248,7 @@ public:
    * @param[in] imp_per_kwh meter constant, in imp/kWh.
    * @return (N / C) * 3.6e6, in joules; infinity when C is 0.
    */
-  [[nodiscard]] static constexpr double energy_j_from_pulses(double pulses,
-                                                             double imp_per_kwh) noexcept {
+  [[nodiscard]] static constexpr double energy_j_from_pulses(double pulses, double imp_per_kwh) noexcept {
     return kwh_to_joules(energy_kwh_from_pulses(pulses, imp_per_kwh));
   }
   /**
@@ -284,8 +258,7 @@ public:
    * @param[in] imp_per_kwh meter constant, in imp/kWh.
    * @return N / f, in seconds; infinity at zero load.
    */
-  [[nodiscard]] static constexpr double time_s_for_pulses(double pulses, double power_w,
-                                                          double imp_per_kwh) noexcept {
+  [[nodiscard]] static constexpr double time_s_for_pulses(double pulses, double power_w, double imp_per_kwh) noexcept {
     const double f = frequency_hz(power_w, imp_per_kwh);
     return f == 0.0 ? std::numeric_limits<double>::infinity() : pulses / f;
   }
@@ -299,8 +272,7 @@ public:
    * @return Power, energy (J and kWh), pulse rate and period, impulse
    *         count, and the per-impulse energy scales.
    */
-  [[nodiscard]] static constexpr S0FullResult solve_full(double power_w, double time_s,
-                                                         double imp_per_kwh) noexcept {
+  [[nodiscard]] static constexpr S0FullResult solve_full(double power_w, double time_s, double imp_per_kwh) noexcept {
     const double energy_j = power_w * time_s;
     S0FullResult r{};
     r.power_w = power_w;
@@ -324,9 +296,8 @@ public:
    * @param[in] imp_per_kwh meter constant, in imp/kWh.
    * @return The full picture for power U*I*PF over the span.
    */
-  [[nodiscard]] static constexpr S0FullResult
-  solve_full_from_ui(double u_v, double i_a, double power_factor, double time_s,
-                     double imp_per_kwh) noexcept {
+  [[nodiscard]] static constexpr S0FullResult solve_full_from_ui(double u_v, double i_a, double power_factor,
+                                                                 double time_s, double imp_per_kwh) noexcept {
     return solve_full(power_w_from_ui(u_v, i_a, power_factor), time_s, imp_per_kwh);
   }
 
@@ -337,8 +308,8 @@ public:
    * @param[in] imp_per_kwh meter constant, in imp/kWh.
    * @return Pulse rate as a frequency quantity (SI hertz).
    */
-  [[nodiscard]] static constexpr units::Value<units::Frequency>
-  frequency(units::Value<units::Power> power, double imp_per_kwh) noexcept {
+  [[nodiscard]] static constexpr units::Value<units::Frequency> frequency(units::Value<units::Power> power,
+                                                                          double imp_per_kwh) noexcept {
     return units::Value<units::Frequency>(frequency_hz(power.get(), imp_per_kwh));
   }
   /**
@@ -348,8 +319,8 @@ public:
    * @return Load power as a power quantity (SI watts); infinite when
    *         the meter constant is 0.
    */
-  [[nodiscard]] static constexpr units::Value<units::Power>
-  power(units::Value<units::Frequency> freq, double imp_per_kwh) noexcept {
+  [[nodiscard]] static constexpr units::Value<units::Power> power(units::Value<units::Frequency> freq,
+                                                                  double imp_per_kwh) noexcept {
     return units::Value<units::Power>(power_w_from_frequency(freq.get(), imp_per_kwh));
   }
   // Energy [J] stored in N pulses.
@@ -360,8 +331,8 @@ public:
    * @return Energy as an energy quantity (SI joules); infinite when
    *         the meter constant is 0.
    */
-  [[nodiscard]] static constexpr units::Value<units::Energy>
-  energy(units::Value<units::Count> pulses, double imp_per_kwh) noexcept {
+  [[nodiscard]] static constexpr units::Value<units::Energy> energy(units::Value<units::Count> pulses,
+                                                                    double imp_per_kwh) noexcept {
     return units::Value<units::Energy>(energy_j_from_pulses(pulses.get(), imp_per_kwh));
   }
   // Pulse count for an energy batch [J].
@@ -371,8 +342,8 @@ public:
    * @param[in] imp_per_kwh meter constant, in imp/kWh.
    * @return Impulse count as a count quantity.
    */
-  [[nodiscard]] static constexpr units::Value<units::Count>
-  pulses(units::Value<units::Energy> energy, double imp_per_kwh) noexcept {
+  [[nodiscard]] static constexpr units::Value<units::Count> pulses(units::Value<units::Energy> energy,
+                                                                   double imp_per_kwh) noexcept {
     return units::Value<units::Count>(pulses_from_energy_j(energy.get(), imp_per_kwh));
   }
   // Pulse count for a constant load over a time span.
@@ -384,10 +355,8 @@ public:
    * @return Impulse count as a count quantity.
    */
   [[nodiscard]] static constexpr units::Value<units::Count>
-  pulses(units::Value<units::Power> power, units::Value<units::Time> time,
-         double imp_per_kwh) noexcept {
-    return units::Value<units::Count>(
-        pulses_from_power_time(power.get(), time.get(), imp_per_kwh));
+  pulses(units::Value<units::Power> power, units::Value<units::Time> time, double imp_per_kwh) noexcept {
+    return units::Value<units::Count>(pulses_from_power_time(power.get(), time.get(), imp_per_kwh));
   }
 };
 

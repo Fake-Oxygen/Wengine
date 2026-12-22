@@ -3,7 +3,8 @@
 // disabled assert (clean exit 0) is reported as an unexpected pass
 // instead of silently succeeding.
 #ifdef NDEBUG
-#error "WEngine test policy: NDEBUG must not be defined for test targets (would disable assert). Ensure the target links wengine_test_assert."
+#error                                                                                                                 \
+    "WEngine test policy: NDEBUG must not be defined for test targets (would disable assert). Ensure the target links wengine_test_assert."
 #endif
 
 #include <cassert>

@@ -23,8 +23,8 @@
 #include "wengine/signal/lua.hpp"
 #include "wengine/world/state.hpp"
 
-#include "lua.h"
 #include "lauxlib.h"
+#include "lua.h"
 #include "lualib.h"
 
 #include <algorithm>
@@ -50,19 +50,15 @@ static_assert(std::string_view(LUA_RELEASE) == kPinnedRelease,
 constexpr int kHookGranularity = 1024; // count-hook check interval
 
 // Base globals visible to scripts (pure/deterministic only — see header).
-constexpr const char *kEnvBase[] = {"assert", "error",   "ipairs", "next",
-                                    "pairs",  "pcall",   "select", "tonumber",
-                                    "type",   "xpcall",  "_VERSION"};
+constexpr const char *kEnvBase[] = {"assert", "error",    "ipairs", "next",   "pairs",   "pcall",
+                                    "select", "tonumber", "type",   "xpcall", "_VERSION"};
 // Base globals removed after luaopen_base (I/O, loading, GC control,
 // metatables, and address-exposure channels).
-constexpr const char *kDropBase[] = {
-    "dofile",         "load",           "loadfile", "print",        "warn",
-    "collectgarbage", "getmetatable",   "setmetatable", "tostring", "rawequal",
-    "rawget",         "rawlen",         "rawset"};
+constexpr const char *kDropBase[] = {"dofile",         "load",         "loadfile",     "print",    "warn",
+                                     "collectgarbage", "getmetatable", "setmetatable", "tostring", "rawequal",
+                                     "rawget",         "rawlen",       "rawset"};
 
-int readonly_newindex(lua_State *l) {
-  return luaL_error(l, "read-only library");
-}
+int readonly_newindex(lua_State *l) { return luaL_error(l, "read-only library"); }
 
 // Deterministic iteration (determinism contract — see signal/lua.hpp):
 // PUC Lua randomizes string hashing per lua_State (luai_makeseed in
@@ -277,11 +273,11 @@ int det_next(lua_State *l) {
     return 0; // end of iteration, like stock next
   }
   push_sort_key(l, keys[pos]); // key
-  lua_pushvalue(l, 1); // table
-  lua_pushvalue(l, -2); // key copy
-  lua_rawget(l, -2); // live value (raw: iteration semantics, no __index)
-  lua_remove(l, -2); // drop table -> [key, value]
-  return 2; // original args sit below; only the top 2 return
+  lua_pushvalue(l, 1);         // table
+  lua_pushvalue(l, -2);        // key copy
+  lua_rawget(l, -2);           // live value (raw: iteration semantics, no __index)
+  lua_remove(l, -2);           // drop table -> [key, value]
+  return 2;                    // original args sit below; only the top 2 return
 }
 
 // pairs() snapshot iterator: upvalue 1 = table, 2 = sorted key array,
@@ -295,9 +291,9 @@ int det_pairs_iter(lua_State *l) {
   lua_replace(l, lua_upvalueindex(3));
   lua_geti(l, lua_upvalueindex(2), pos); // key
   lua_pushvalue(l, lua_upvalueindex(1)); // table
-  lua_pushvalue(l, -2); // key copy
-  lua_rawget(l, -2); // live value (nil when removed mid-loop)
-  lua_remove(l, -2); // drop table -> [key, value]
+  lua_pushvalue(l, -2);                  // key copy
+  lua_rawget(l, -2);                     // live value (nil when removed mid-loop)
+  lua_remove(l, -2);                     // drop table -> [key, value]
   return 2;
 }
 
@@ -307,25 +303,25 @@ int det_pairs(lua_State *l) {
   // proxies) wins; otherwise snapshot the sorted key set.
   if (luaL_getmetafield(l, 1, "__pairs") != LUA_TNIL) {
     lua_pushvalue(l, 1); // self for the metamethod
-    lua_call(l, 1, 3); // (iter, state, init)
+    lua_call(l, 1, 3);   // (iter, state, init)
     return 3;
   }
   validate_iter_keys(l, 1);
   std::vector<SortKey> keys;
   collect_sorted_keys(l, 1, keys); // snapshot: later mutations don't reseat
-  lua_newtable(l); // key array
+  lua_newtable(l);                 // key array
   for (std::size_t i = 0; i < keys.size(); ++i) {
     push_sort_key(l, keys[i]);
     lua_rawseti(l, -2, static_cast<lua_Integer>(i + 1));
   }
   // Closure over (table, array, 0); results are (iter, table, nil) like
   // stock pairs. Stack slots below the top 3 are discarded on C return.
-  lua_pushvalue(l, 1); // table
-  lua_pushvalue(l, -2); // array
+  lua_pushvalue(l, 1);   // table
+  lua_pushvalue(l, -2);  // array
   lua_pushinteger(l, 0); // position
   lua_pushcclosure(l, det_pairs_iter, 3);
   lua_pushvalue(l, 1); // state = table
-  lua_pushnil(l); // initial key
+  lua_pushnil(l);      // initial key
   return 3;
 }
 
@@ -351,19 +347,19 @@ int proxy_pairs(lua_State *l) {
 // is why a bare metatable is insufficient) hits the error, reads forward
 // to the real table, and pairs() iterates the real contents.
 void proxy_library(lua_State *l, const char *libname) {
-  lua_getglobal(l, libname); // real
-  lua_newtable(l); // proxy
-  lua_newtable(l); // metatable
-  lua_pushvalue(l, -3); // real
+  lua_getglobal(l, libname);      // real
+  lua_newtable(l);                // proxy
+  lua_newtable(l);                // metatable
+  lua_pushvalue(l, -3);           // real
   lua_setfield(l, -2, "__index"); // mt.__index = real
   lua_pushcfunction(l, readonly_newindex);
   lua_setfield(l, -2, "__newindex"); // mt.__newindex = error
-  lua_pushvalue(l, -3); // real
+  lua_pushvalue(l, -3);              // real
   lua_pushcclosure(l, proxy_pairs, 1);
   lua_setfield(l, -2, "__pairs"); // mt.__pairs forwards iteration
-  lua_setmetatable(l, -2); // pop mt, attach to proxy
-  lua_setglobal(l, libname); // global = proxy, pop proxy
-  lua_pop(l, 1); // pop real
+  lua_setmetatable(l, -2);        // pop mt, attach to proxy
+  lua_setglobal(l, libname);      // global = proxy, pop proxy
+  lua_pop(l, 1);                  // pop real
 }
 
 void strip_globals(lua_State *l) {
@@ -480,8 +476,7 @@ struct LuaSignalSolver::Impl {
   // registry ref, or LUA_REFNIL with `error` set.
   int compile(std::string_view text, std::string &error) {
     const StackGuard guard(l);
-    const int rc =
-        luaL_loadbufferx(l, text.data(), text.size(), "luasrc", "t");
+    const int rc = luaL_loadbufferx(l, text.data(), text.size(), "luasrc", "t");
     if (rc != LUA_OK) {
       error = stack_message(l);
       return LUA_REFNIL;
@@ -490,11 +485,10 @@ struct LuaSignalSolver::Impl {
   }
 
   // Evaluate a compiled chunk with a fresh _ENV (sandbox + inputs only).
-  bool eval(int ref, double t, std::uint64_t seed, std::uint64_t step, double dt,
-            double &value, std::string &error) {
+  bool eval(int ref, double t, std::uint64_t seed, std::uint64_t step, double dt, double &value, std::string &error) {
     const StackGuard guard(l);
     lua_rawgeti(l, LUA_REGISTRYINDEX, ref); // function
-    lua_newtable(l); // fresh _ENV
+    lua_newtable(l);                        // fresh _ENV
     lua_pushnumber(l, t);
     lua_setfield(l, -2, "t");
     lua_pushinteger(l, static_cast<lua_Integer>(seed));
@@ -513,9 +507,7 @@ struct LuaSignalSolver::Impl {
     }
     lua_setupvalue(l, -2, 1); // pop env, attach as _ENV
     hook.used = 0;
-    hook.max = (cfg.max_instructions == 0)
-                   ? 0
-                   : static_cast<std::uint64_t>(cfg.max_instructions);
+    hook.max = (cfg.max_instructions == 0) ? 0 : static_cast<std::uint64_t>(cfg.max_instructions);
     lua_sethook(l, count_hook, LUA_MASKCOUNT, kHookGranularity);
     const int rc = lua_pcall(l, 0, 1, 0);
     lua_sethook(l, nullptr, 0, 0);
@@ -558,14 +550,13 @@ struct LuaSignalSolver::Impl {
       }
       const std::uint64_t len = pool.lua_len[i];
       const std::uint64_t off = pool.lua_off[i];
-      if (len == 0 || len > signal::kMaxLuaScriptBytes ||
-          off > pool.lua_text.size() || len > pool.lua_text.size() - off) {
+      if (len == 0 || len > signal::kMaxLuaScriptBytes || off > pool.lua_text.size() ||
+          len > pool.lua_text.size() - off) {
         last_error = "corrupt Lua range";
         ++failures;
         return {core::StatusCode::kInvalidArgument};
       }
-      const std::string_view text(pool.lua_text.data() + off,
-                                  static_cast<std::size_t>(len));
+      const std::string_view text(pool.lua_text.data() + off, static_cast<std::size_t>(len));
       const std::uint64_t serial = pool.serial[i];
       if (cfg.max_instructions == 0) {
         last_error = "zero instruction budget";
@@ -591,8 +582,7 @@ struct LuaSignalSolver::Impl {
       }
       double value = 0.0;
       std::string error;
-      if (!eval(it->second.ref, t_end - pool.t0[i], serial, step_number, dt, value,
-                error)) {
+      if (!eval(it->second.ref, t_end - pool.t0[i], serial, step_number, dt, value, error)) {
         last_error = error;
         ++failures;
         return {core::StatusCode::kInvalidArgument};
@@ -617,8 +607,7 @@ struct LuaSignalSolver::Impl {
   }
 };
 
-LuaSignalSolver::LuaSignalSolver(LuaConfig cfg)
-    : impl_(std::make_unique<Impl>(cfg)) {}
+LuaSignalSolver::LuaSignalSolver(LuaConfig cfg) : impl_(std::make_unique<Impl>(cfg)) {}
 
 LuaSignalSolver::~LuaSignalSolver() = default;
 
@@ -632,23 +621,16 @@ core::Status LuaSignalSolver::step(world::State &s, double dt) noexcept {
   }
 }
 
-const std::string &LuaSignalSolver::last_error() const noexcept {
-  return impl_->last_error;
-}
+const std::string &LuaSignalSolver::last_error() const noexcept { return impl_->last_error; }
 
-std::uint64_t LuaSignalSolver::evals() const noexcept {
-  return impl_->evals;
-}
+std::uint64_t LuaSignalSolver::evals() const noexcept { return impl_->evals; }
 
-std::uint64_t LuaSignalSolver::failures() const noexcept {
-  return impl_->failures;
-}
+std::uint64_t LuaSignalSolver::failures() const noexcept { return impl_->failures; }
 
-std::string_view release() noexcept {
-  return kPinnedRelease;
-}
+std::string_view release() noexcept { return kPinnedRelease; }
 
-core::Status check_script(std::string_view text) {  if (text.empty() || text.size() > signal::kMaxLuaScriptBytes) {
+core::Status check_script(std::string_view text) {
+  if (text.empty() || text.size() > signal::kMaxLuaScriptBytes) {
     return {core::StatusCode::kInvalidArgument};
   }
   lua_State *l = luaL_newstate();
@@ -669,8 +651,7 @@ core::Status check_script(std::string_view text) {  if (text.empty() || text.siz
   return st;
 }
 
-core::Status configure_lua_source(world::Entity e, world::Signals &pool,
-                                  std::string_view script,
+core::Status configure_lua_source(world::Entity e, world::Signals &pool, std::string_view script,
                                   signal::QuantityId quantity, double t_now) {
   if (script.empty() || script.size() > signal::kMaxLuaScriptBytes) {
     return {core::StatusCode::kInvalidArgument};
@@ -682,9 +663,7 @@ core::Status configure_lua_source(world::Entity e, world::Signals &pool,
   if (!world::append_lua_script(pool, script, off).ok()) {
     return {core::StatusCode::kInvalidArgument};
   }
-  return world::attach_lua_source(e, pool, off,
-                                  static_cast<std::uint64_t>(script.size()), quantity,
-                                  t_now);
+  return world::attach_lua_source(e, pool, off, static_cast<std::uint64_t>(script.size()), quantity, t_now);
 }
 
 } // namespace wengine::lua

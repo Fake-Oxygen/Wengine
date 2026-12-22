@@ -105,9 +105,7 @@ struct Status {
    *
    * @return true when code is kOk.
    */
-  [[nodiscard]] constexpr bool ok() const noexcept {
-    return code == StatusCode::kOk;
-  }
+  [[nodiscard]] constexpr bool ok() const noexcept { return code == StatusCode::kOk; }
   /**
    * @brief Factory for the success value.
    *
@@ -120,9 +118,7 @@ struct Status {
    * @param[in] c failure code to carry.
    * @return Status carrying c.
    */
-  [[nodiscard]] static constexpr Status failure(StatusCode c) noexcept {
-    return {c};
-  }
+  [[nodiscard]] static constexpr Status failure(StatusCode c) noexcept { return {c}; }
 };
 
 /**
@@ -137,8 +133,7 @@ struct Status {
 // a string literal (zero-copy view, no allocation) — safe in constexpr and
 // noexcept contexts. Default code on failure is `kInvalidArgument` (parsing
 // and CLI validation); pass another code for I/O (`kInternal`) etc.
-template <typename T>
-struct Result {
+template <typename T> struct Result {
   /**
    * @brief Carried status; kOk by default.
    */
@@ -174,7 +169,8 @@ struct Result {
    * @param[in] code failure code; defaults to kInvalidArgument (parsing/CLI validation) — pass kInternal for I/O etc.
    * @return Result carrying code and msg with a default-constructed value.
    */
-  [[nodiscard]] static constexpr Result failure(std::string_view msg, StatusCode code = StatusCode::kInvalidArgument) noexcept {
+  [[nodiscard]] static constexpr Result failure(std::string_view msg,
+                                                StatusCode code = StatusCode::kInvalidArgument) noexcept {
     return {{code}, T{}, msg};
   }
 };

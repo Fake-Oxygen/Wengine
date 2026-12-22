@@ -24,9 +24,7 @@ using namespace wengine;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 void test_pin() {
   // Pinned interpreter: a submodule bump fails here until goldens are
@@ -49,8 +47,7 @@ struct LuaRun {
   core::Runner runner;
   solvers::SignalSolver signal;
   std::unique_ptr<lua::LuaSignalSolver> lua;
-  LuaRun(double dt, lua::LuaConfig cfg = {})
-      : runner({.dt = dt}), lua(lua::create_lua_solver(cfg)) {
+  LuaRun(double dt, lua::LuaConfig cfg = {}) : runner({.dt = dt}), lua(lua::create_lua_solver(cfg)) {
     runner.add_solver(*lua); // extras step first (custom-source contract)
     runner.add_solver(signal);
   }
@@ -59,9 +56,7 @@ struct LuaRun {
 world::Entity spawn_lua(core::Runner &runner, std::string_view script,
                         signal::QuantityId qty = signal::QuantityId::kVoltage) {
   world::Entity e = runner.state().spawn_entity();
-  assert(lua::configure_lua_source(e, runner.state().signals, script, qty,
-                                   runner.state().sim_time)
-             .ok());
+  assert(lua::configure_lua_source(e, runner.state().signals, script, qty, runner.state().sim_time).ok());
   return e;
 }
 
@@ -219,8 +214,7 @@ void test_save_load_continue() {
   assert(r.runner.run(2).ok());
   assert(r2.runner.run(2).ok());
   assert(r2.runner.state() == r.runner.state());
-  assert(world::take_snapshot(r2.runner.state()) ==
-         world::take_snapshot(r.runner.state()));
+  assert(world::take_snapshot(r2.runner.state()) == world::take_snapshot(r.runner.state()));
 }
 
 void test_headless_extras() {
@@ -236,9 +230,7 @@ void test_headless_extras() {
   auto extra = lua::create_lua_solver();
   std::array<core::ISolver *, 1> extras{extra.get()};
   world::State out;
-  assert(solvers::run_headless(cfg, std::span<emit::ISink *>{}, out,
-                               std::span(extras.data(), extras.size()))
-             .ok());
+  assert(solvers::run_headless(cfg, std::span<emit::ISink *>{}, out, std::span(extras.data(), extras.size())).ok());
   assert(out.signals.live_count == 1);
   assert(near(out.signals.value[0], 1.4, 1e-9));
 
@@ -246,24 +238,20 @@ void test_headless_extras() {
   world::State sink_state;
   core::RunConfig bad = cfg;
   bad.signal.lua.clear();
-  assert(!solvers::run_headless(bad, std::span<emit::ISink *>{}, sink_state,
-                                std::span(extras.data(), extras.size()))
+  assert(!solvers::run_headless(bad, std::span<emit::ISink *>{}, sink_state, std::span(extras.data(), extras.size()))
               .ok());
   assert(!solvers::run_headless(cfg, std::span<emit::ISink *>{}, sink_state).ok());
   bad = cfg;
   bad.signal.params.kind = signal::SignalKind::kSine;
-  assert(!solvers::run_headless(bad, std::span<emit::ISink *>{}, sink_state,
-                                std::span(extras.data(), extras.size()))
+  assert(!solvers::run_headless(bad, std::span<emit::ISink *>{}, sink_state, std::span(extras.data(), extras.size()))
               .ok());
   bad = cfg;
   bad.signal.table = {{0.0, 1.0}, {1.0, 2.0}};
-  assert(!solvers::run_headless(bad, std::span<emit::ISink *>{}, sink_state,
-                                std::span(extras.data(), extras.size()))
+  assert(!solvers::run_headless(bad, std::span<emit::ISink *>{}, sink_state, std::span(extras.data(), extras.size()))
               .ok());
   bad = cfg;
   bad.signal.params.expr = signal::parse_expression("t").value;
-  assert(!solvers::run_headless(bad, std::span<emit::ISink *>{}, sink_state,
-                                std::span(extras.data(), extras.size()))
+  assert(!solvers::run_headless(bad, std::span<emit::ISink *>{}, sink_state, std::span(extras.data(), extras.size()))
               .ok());
   // Null extra entries are rejected, never dereferenced.
   std::array<core::ISolver *, 1> null_extra{nullptr};
@@ -297,15 +285,10 @@ void test_configure_rejections() {
   LuaRun r(0.01);
   const std::size_t live_before = r.runner.state().signals.live_count;
   world::Entity e = r.runner.state().spawn_entity();
-  assert(!lua::configure_lua_source(e, r.runner.state().signals, "",
-                                    signal::QuantityId::kVoltage, 0.0)
-              .ok());
-  assert(!lua::configure_lua_source(e, r.runner.state().signals, "return 1+",
-                                    signal::QuantityId::kVoltage, 0.0)
-              .ok());
+  assert(!lua::configure_lua_source(e, r.runner.state().signals, "", signal::QuantityId::kVoltage, 0.0).ok());
+  assert(!lua::configure_lua_source(e, r.runner.state().signals, "return 1+", signal::QuantityId::kVoltage, 0.0).ok());
   const std::string big(signal::kMaxLuaScriptBytes + 1, ' ');
-  assert(!lua::configure_lua_source(e, r.runner.state().signals,
-                                    std::string_view(big.data(), big.size()),
+  assert(!lua::configure_lua_source(e, r.runner.state().signals, std::string_view(big.data(), big.size()),
                                     signal::QuantityId::kVoltage, 0.0)
               .ok());
   assert(r.runner.state().signals.live_count == live_before);
@@ -394,25 +377,25 @@ void test_serialize_v5() {
   world::detail::put_u32_le(v4, 4);
   world::detail::put_f64_le(v4, 0.5);
   world::detail::put_u64_le(v4, 7);
-  world::detail::put_u32_le(v4, 0); // entities
-  world::detail::put_u32_le(v4, 0); // freelist
-  world::detail::put_u32_le(v4, 0); // particles
-  world::detail::put_u32_le(v4, 1); // one signal slot
-  world::detail::put_u8(v4, 1); // present
-  world::detail::put_u8(v4, 0); // kind sine
-  world::detail::put_u8(v4, 0); // quantity U
-  world::detail::put_u8(v4, 1); // running
-  world::detail::put_u8(v4, 0); // op_count
-  world::detail::put_f64_le(v4, 1.0); // freq
-  world::detail::put_f64_le(v4, 2.0); // amp
-  world::detail::put_f64_le(v4, 0.0); // offset
-  world::detail::put_f64_le(v4, 0.0); // phase
-  world::detail::put_f64_le(v4, 0.5); // duty
-  world::detail::put_f64_le(v4, 0.0); // t0
+  world::detail::put_u32_le(v4, 0);    // entities
+  world::detail::put_u32_le(v4, 0);    // freelist
+  world::detail::put_u32_le(v4, 0);    // particles
+  world::detail::put_u32_le(v4, 1);    // one signal slot
+  world::detail::put_u8(v4, 1);        // present
+  world::detail::put_u8(v4, 0);        // kind sine
+  world::detail::put_u8(v4, 0);        // quantity U
+  world::detail::put_u8(v4, 1);        // running
+  world::detail::put_u8(v4, 0);        // op_count
+  world::detail::put_f64_le(v4, 1.0);  // freq
+  world::detail::put_f64_le(v4, 2.0);  // amp
+  world::detail::put_f64_le(v4, 0.0);  // offset
+  world::detail::put_f64_le(v4, 0.0);  // phase
+  world::detail::put_f64_le(v4, 0.5);  // duty
+  world::detail::put_f64_le(v4, 0.0);  // t0
   world::detail::put_f64_le(v4, 0.25); // value
-  world::detail::put_u64_le(v4, 1); // seed
-  world::detail::put_u64_le(v4, 9); // rng
-  world::detail::put_u64_le(v4, 5); // serial
+  world::detail::put_u64_le(v4, 1);    // seed
+  world::detail::put_u64_le(v4, 9);    // rng
+  world::detail::put_u64_le(v4, 5);    // serial
   for (int k = 0; k < 8; ++k) {
     world::detail::put_u64_le(v4, 0); // ops
   }
@@ -477,8 +460,7 @@ void test_save_load_dead_lua() {
   // Corrupt dead script range behind configure's back: load must reject.
   {
     world::State tampered = r.runner.state();
-    tampered.signals.lua_off[e.index] =
-        static_cast<std::uint64_t>(tampered.signals.lua_text.size() + 64);
+    tampered.signals.lua_off[e.index] = static_cast<std::uint64_t>(tampered.signals.lua_text.size() + 64);
     std::ostringstream bad;
     assert(world::save_state(tampered, bad).ok());
     world::State rej;
@@ -510,11 +492,10 @@ void test_pairs_deterministic_across_states() {
   // visits string keys in per-state hash order (13x 0, 11x 1 over 24 fresh
   // CLI processes); sandbox order (byte order: a, b, c) sums to exactly 1
   // every time: 1e16 + -1e16 is exact, then +1.
-  constexpr std::string_view kScript =
-      "local t = {a=1e16, b=-1e16, c=1}\n"
-      "local s = 0\n"
-      "for _, v in pairs(t) do s = s + v end\n"
-      "return s";
+  constexpr std::string_view kScript = "local t = {a=1e16, b=-1e16, c=1}\n"
+                                       "local s = 0\n"
+                                       "for _, v in pairs(t) do s = s + v end\n"
+                                       "return s";
   for (int k = 0; k < 16; ++k) {
     // Fresh interpreter per iteration (fresh lua_State, fresh hash seed).
     assert(run_lua_once(kScript) == 1.0);
@@ -524,34 +505,30 @@ void test_pairs_deterministic_across_states() {
 void test_iteration_key_order() {
   // Total key order: booleans (false < true), numbers (ascending), strings
   // (byte order). The accumulator spells the visit order as decimal digits.
-  constexpr std::string_view kMixed =
-      "local t = {[-2]=1, [1.5]=2, [3]=3, a=4, b=5, [false]=6, [true]=7}\n"
-      "local acc = 0\n"
-      "for _, v in pairs(t) do acc = acc * 10 + v end\n"
-      "return acc";
+  constexpr std::string_view kMixed = "local t = {[-2]=1, [1.5]=2, [3]=3, a=4, b=5, [false]=6, [true]=7}\n"
+                                      "local acc = 0\n"
+                                      "for _, v in pairs(t) do acc = acc * 10 + v end\n"
+                                      "return acc";
   assert(run_lua_once(kMixed) == 6712345.0); // 6,7,1,2,3,4,5
 
   // Byte order is case-sensitive with prefix handling: "B" < "a" < "b" < "bb".
-  constexpr std::string_view kStrings =
-      "local t = {b=1, a=2, bb=3, B=4}\n"
-      "local acc = 0\n"
-      "for _, v in pairs(t) do acc = acc * 10 + v end\n"
-      "return acc";
+  constexpr std::string_view kStrings = "local t = {b=1, a=2, bb=3, B=4}\n"
+                                        "local acc = 0\n"
+                                        "for _, v in pairs(t) do acc = acc * 10 + v end\n"
+                                        "return acc";
   assert(run_lua_once(kStrings) == 4213.0);
 
   // Direct next() follows the same order, ends with nil, and pins the
   // stock tail protocol.
-  constexpr std::string_view kNext =
-      "local t = {[10]=1, [2]=2, [1]=3}\n"
-      "local k1 = next(t)\n"
-      "local k2 = next(t, k1)\n"
-      "local k3 = next(t, k2)\n"
-      "if next(t, k3) ~= nil then error('tail') end\n"
-      "return k1 * 100 + k2 * 10 + k3";
+  constexpr std::string_view kNext = "local t = {[10]=1, [2]=2, [1]=3}\n"
+                                     "local k1 = next(t)\n"
+                                     "local k2 = next(t, k1)\n"
+                                     "local k3 = next(t, k2)\n"
+                                     "if next(t, k3) ~= nil then error('tail') end\n"
+                                     "return k1 * 100 + k2 * 10 + k3";
   assert(run_lua_once(kNext) == 130.0); // 1, 2, 10
-  constexpr std::string_view kNextEmpty =
-      "if next({}) ~= nil then error('empty') end\n"
-      "return 42";
+  constexpr std::string_view kNextEmpty = "if next({}) ~= nil then error('empty') end\n"
+                                          "return 42";
   assert(run_lua_once(kNextEmpty) == 42.0);
   // Unknown keys fail like stock next (never a silent nil walk).
   expect_lua_step_failure("local t = {a=1}\nlocal k = next(t, 'b')\nreturn 1");
@@ -561,53 +538,47 @@ void test_iteration_rejects_identity_keys() {
   // Identity-based keys have no deterministic order: loud step failure
   // (time/index frozen), never hash-order iteration.
   expect_lua_step_failure("local t = {}\nt[{}] = 1\nfor _ in pairs(t) do end\nreturn 1");
-  expect_lua_step_failure(
-      "local t = {}\nt[function() end] = 1\nfor _ in pairs(t) do end\nreturn 1");
+  expect_lua_step_failure("local t = {}\nt[function() end] = 1\nfor _ in pairs(t) do end\nreturn 1");
   expect_lua_step_failure("local t = {}\nt[{}] = 1\nlocal k = next(t)\nreturn 1");
-  expect_lua_step_failure(
-      "local t = {a=1}\nt[{}] = 2\nlocal s = 0\nfor _, v in pairs(t) do s = s + v end\nreturn s");
+  expect_lua_step_failure("local t = {a=1}\nt[{}] = 2\nlocal s = 0\nfor _, v in pairs(t) do s = s + v end\nreturn s");
   expect_lua_step_failure("local t = {a=1}\nlocal k = next(t, {})\nreturn 1");
   // NaN is unorderable (NaN ~= NaN, so even lookup is meaningless).
-  expect_lua_step_failure(
-      "local z = 0/0\nlocal t = {}\nt[z] = 1\nfor _ in pairs(t) do end\nreturn 1");
+  expect_lua_step_failure("local z = 0/0\nlocal t = {}\nt[z] = 1\nfor _ in pairs(t) do end\nreturn 1");
 }
 
 void test_pairs_snapshot_mutation() {
   // pairs() snapshots keys at call time: added keys are never visited,
   // removed keys yield nil values. Both outcomes are exact here because
   // byte order visits "a" first deterministically.
-  constexpr std::string_view kAdd =
-      "local t = {a=1, b=2, c=3}\n"
-      "local visits = 0\n"
-      "local sum = 0\n"
-      "for k, v in pairs(t) do\n"
-      "  visits = visits + 1\n"
-      "  if v ~= nil then sum = sum + v end\n"
-      "  if k == 'a' then t.d = 100 end\n"
-      "end\n"
-      "return visits * 1000 + sum";
+  constexpr std::string_view kAdd = "local t = {a=1, b=2, c=3}\n"
+                                    "local visits = 0\n"
+                                    "local sum = 0\n"
+                                    "for k, v in pairs(t) do\n"
+                                    "  visits = visits + 1\n"
+                                    "  if v ~= nil then sum = sum + v end\n"
+                                    "  if k == 'a' then t.d = 100 end\n"
+                                    "end\n"
+                                    "return visits * 1000 + sum";
   assert(run_lua_once(kAdd) == 3006.0); // 3 visits, d unseen, 1+2+3
-  constexpr std::string_view kRemove =
-      "local t = {a=1, b=2, c=3}\n"
-      "local visits = 0\n"
-      "local nils = 0\n"
-      "for k, v in pairs(t) do\n"
-      "  visits = visits + 1\n"
-      "  if v == nil then nils = nils + 1 end\n"
-      "  if k == 'a' then t.b = nil end\n"
-      "end\n"
-      "return visits * 100 + nils";
+  constexpr std::string_view kRemove = "local t = {a=1, b=2, c=3}\n"
+                                       "local visits = 0\n"
+                                       "local nils = 0\n"
+                                       "for k, v in pairs(t) do\n"
+                                       "  visits = visits + 1\n"
+                                       "  if v == nil then nils = nils + 1 end\n"
+                                       "  if k == 'a' then t.b = nil end\n"
+                                       "end\n"
+                                       "return visits * 100 + nils";
   assert(run_lua_once(kRemove) == 301.0); // 3 visits, b reads nil
 }
 
 void test_iteration_save_load_continue() {
   // An iterating script is still a pure function of its inputs:
   // save/load/continue matches an uninterrupted run exactly.
-  constexpr std::string_view kScript =
-      "local t = {a=1e16, b=-1e16, c=1}\n"
-      "local s = seed\n"
-      "for _, v in pairs(t) do s = s + v end\n"
-      "return s + step";
+  constexpr std::string_view kScript = "local t = {a=1e16, b=-1e16, c=1}\n"
+                                       "local s = seed\n"
+                                       "for _, v in pairs(t) do s = s + v end\n"
+                                       "return s + step";
   LuaRun r(0.1);
   spawn_lua(r.runner, kScript);
   assert(r.runner.run(2).ok());

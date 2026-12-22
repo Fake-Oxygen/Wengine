@@ -13,8 +13,8 @@
 #include <cassert>
 #include <iostream>
 #include <optional>
-#include <sstream>
 #include <span>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -29,10 +29,9 @@ namespace {
 struct DemoOpsSpec {
   static constexpr std::string_view kName = "demo";
   static constexpr std::string_view kDescription = "demo chip (test only)";
-  static constexpr std::string_view kUsage =
-      "ic demo <op> [options]\n"
-      "  ic demo info\n"
-      "  ic demo double --x N\n";
+  static constexpr std::string_view kUsage = "ic demo <op> [options]\n"
+                                             "  ic demo info\n"
+                                             "  ic demo double --x N\n";
 
   static int run(ArgCursor &args, std::ostream &out) {
     if (args.take_flag({"--help", "-h"})) {

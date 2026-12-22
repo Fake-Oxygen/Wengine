@@ -174,9 +174,7 @@ public:
    * @note Deterministic: identical config and steps produce identical
    *       state trajectories and snapshots; no wall-clock input.
    */
-  Status run(std::uint64_t steps) {
-    return run_until(steps, nullptr);
-  }
+  Status run(std::uint64_t steps) { return run_until(steps, nullptr); }
 
   /**
    * @brief Run until `steps` are complete or the optional callback
@@ -306,7 +304,7 @@ private:
 
   RunnerConfig config_{};
   world::State state_{};
-  Status failure_{}; // latched solver-step failure (kOk until the first one)
+  Status failure_{};          // latched solver-step failure (kOk until the first one)
   world::Snapshot emit_snap_; // reused emission buffer (see header comment)
   std::vector<ISolver *> solvers_;
   std::vector<emit::ISink *> sinks_;

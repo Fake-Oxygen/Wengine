@@ -157,8 +157,7 @@ int main(int argc, char **argv) {
   // Callbacks enqueue only; the driver drains at the step boundary in
   // slot order, then steps exactly once — service timing never perturbs
   // dt/order (same path as the TCP/UART control servers).
-  const std::uint64_t run_id =
-      static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+  const std::uint64_t run_id = static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
   wengine::solvers::ControlBus bus(run_id);
   wengine::ros2::control::CensusCache census;
   wengine::ros2::RosControlService control(*node, "wengine", bus, &census);
@@ -221,17 +220,14 @@ int main(int argc, char **argv) {
   std::printf("ros2_bridge: attempted=%llu published=%llu over_bound=%llu backpressure=%llu "
               "disabled=%llu bytes=%llu serial_pubs=%zu services=%zu enqueued=%llu refused=%llu "
               "bus applied=%llu readonly=%llu rejected=%llu\n",
-              static_cast<unsigned long long>(stats.attempted),
-              static_cast<unsigned long long>(stats.published),
+              static_cast<unsigned long long>(stats.attempted), static_cast<unsigned long long>(stats.published),
               static_cast<unsigned long long>(stats.dropped_over_bound),
               static_cast<unsigned long long>(stats.dropped_send),
               static_cast<unsigned long long>(stats.disabled_after_error),
-              static_cast<unsigned long long>(stats.bytes_accepted),
-              transport.serial_publisher_count(), control.service_count(),
-              static_cast<unsigned long long>(control.enqueued()),
+              static_cast<unsigned long long>(stats.bytes_accepted), transport.serial_publisher_count(),
+              control.service_count(), static_cast<unsigned long long>(control.enqueued()),
               static_cast<unsigned long long>(control.refused()), static_cast<unsigned long long>(bus_applied),
-              static_cast<unsigned long long>(bus_readonly),
-              static_cast<unsigned long long>(bus_rejected));
+              static_cast<unsigned long long>(bus_readonly), static_cast<unsigned long long>(bus_rejected));
   rclcpp::shutdown();
   return 0;
 }

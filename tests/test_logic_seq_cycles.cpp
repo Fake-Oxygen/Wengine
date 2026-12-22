@@ -3,8 +3,8 @@
 // are allowed. Guards the comb-vs-sequential cycle distinction.
 #include "wengine/logic/adjacency.hpp"
 #include "wengine/logic/netlist.hpp"
-#include "wengine/logic/topo.hpp"
 #include "wengine/logic/seq_state.hpp"
+#include "wengine/logic/topo.hpp"
 #include "wengine/logic/types.hpp"
 
 #include <cassert>

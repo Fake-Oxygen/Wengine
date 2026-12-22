@@ -56,7 +56,7 @@ inline bool wait_connected(int fd, int timeout_ms) noexcept {
   FD_SET(fd, &wfds);
   timeval tv{};
   tv.tv_sec = timeout_ms / 1000;
-  tv.tv_usec = (timeout_ms % 1000) * 1000;
+  tv.tv_usec = static_cast<suseconds_t>(timeout_ms % 1000) * 1000;
   const int rc = ::select(fd + 1, nullptr, &wfds, nullptr, &tv);
   if (rc == 0) {
     errno = ETIMEDOUT;
@@ -77,17 +77,19 @@ inline bool wait_connected(int fd, int timeout_ms) noexcept {
   return true;
 }
 
-enum class SendResult : std::uint8_t { kComplete, kBackpressure, kDead };
+enum class SendResult : std::uint8_t {
+  kComplete,
+  kBackpressure,
+  kDead
+};
 
 // Non-blocking send-all: loops while the kernel accepts bytes (partial
 // writes included), stops at the first EAGAIN (transient backpressure) or
 // hard error (dead peer). err carries errno on kBackpressure/kDead.
-inline SendResult send_all(int fd, const unsigned char *buf, std::size_t len,
-                           std::size_t &sent, int &err) noexcept {
+inline SendResult send_all(int fd, const unsigned char *buf, std::size_t len, std::size_t &sent, int &err) noexcept {
   sent = 0;
   while (sent < len) {
-    const ssize_t n =
-        ::send(fd, buf + sent, len - sent, MSG_NOSIGNAL); // no SIGPIPE: sticky Status instead
+    const ssize_t n = ::send(fd, buf + sent, len - sent, MSG_NOSIGNAL); // no SIGPIPE: sticky Status instead
     if (n < 0) {
       err = errno;
       if (err == EINTR) {
@@ -110,8 +112,7 @@ inline SendResult send_all(int fd, const unsigned char *buf, std::size_t len,
 
 // Datagram sends are atomic: a partial result is a transport failure, never
 // a second datagram containing the remainder of the frame.
-inline SendResult send_datagram(int fd, const unsigned char *buf, std::size_t len,
-                                int &err) noexcept {
+inline SendResult send_datagram(int fd, const unsigned char *buf, std::size_t len, int &err) noexcept {
   for (;;) {
     const ssize_t n = ::send(fd, buf, len, MSG_NOSIGNAL);
     if (n < 0) {
@@ -136,15 +137,13 @@ inline SendResult send_datagram(int fd, const unsigned char *buf, std::size_t le
 // Resolve + non-blocking connect (TCP: waits up to timeout_ms; UDP: connect
 // only fixes the peer, returns immediately). Tries every addrinfo result in
 // order; -1 with err_out set when nothing connects.
-inline int open_connected(const HostPort &hp, int kind, int timeout_ms,
-                          int &err_out) noexcept {
+inline int open_connected(const HostPort &hp, int kind, int timeout_ms, int &err_out) noexcept {
   const std::string port = std::to_string(hp.port);
   addrinfo hints{};
   hints.ai_family = AF_UNSPEC;
   hints.ai_socktype = kind;
   addrinfo *list = nullptr;
-  if (::getaddrinfo(hp.host.c_str(), port.c_str(), &hints, &list) != 0 ||
-      list == nullptr) {
+  if (::getaddrinfo(hp.host.c_str(), port.c_str(), &hints, &list) != 0 || list == nullptr) {
     err_out = 0; // resolution failure: no syscall errno (kInternal class)
     return -1;
   }
@@ -202,8 +201,7 @@ inline std::uint64_t make_run_id() noexcept {
   timespec now{};
   (void)::clock_gettime(CLOCK_MONOTONIC, &now);
   std::uint64_t z = static_cast<std::uint64_t>(::getpid()) * 0x9E3779B97F4A7C15ULL +
-                    static_cast<std::uint64_t>(now.tv_sec) * 1000000000ULL +
-                    static_cast<std::uint64_t>(now.tv_nsec);
+                    static_cast<std::uint64_t>(now.tv_sec) * 1000000000ULL + static_cast<std::uint64_t>(now.tv_nsec);
   z += 0x9E3779B97F4A7C15ULL;
   z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
   z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;

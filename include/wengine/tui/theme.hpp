@@ -94,8 +94,16 @@ struct Theme {
  *        pair everywhere, xterm colors 2/1 for pass/fail highlights).
  */
 inline constexpr Theme kTerminal{
-    "terminal", "Terminal", "Use your terminal's colors",
-    {kDefaultColor, kDefaultColor}, {7, 4}, {0, 2}, {7, 1}, {2, kDefaultColor}, {1, kDefaultColor}, {6, kDefaultColor},
+    "terminal",
+    "Terminal",
+    "Use your terminal's colors",
+    {kDefaultColor, kDefaultColor},
+    {7, 4},
+    {0, 2},
+    {7, 1},
+    {2, kDefaultColor},
+    {1, kDefaultColor},
+    {6, kDefaultColor},
 };
 
 /**
@@ -104,23 +112,29 @@ inline constexpr Theme kTerminal{
  */
 inline constexpr Theme kCatppuccinMocha{
     "catppuccin-mocha", "Catppuccin Mocha", "Mocha background with mauve and blue accents",
-    {189, 235}, {189, 236}, {151, 236}, {210, 236}, {151, 235}, {210, 235}, {111, 235},
+    {189, 235},         {189, 236},         {151, 236},
+    {210, 236},         {151, 235},         {210, 235},
+    {111, 235},
 };
 
 /**
  * @brief "Dracula" theme: dark purple with vivid pink and cyan accents.
  */
 inline constexpr Theme kDracula{
-    "dracula", "Dracula", "Dark purple with vivid pink and cyan accents",
-    {253, 236}, {141, 236}, {84, 236}, {203, 236}, {84, 236}, {203, 236}, {117, 236},
+    "dracula",  "Dracula",  "Dark purple with vivid pink and cyan accents",
+    {253, 236}, {141, 236}, {84, 236},
+    {203, 236}, {84, 236},  {203, 236},
+    {117, 236},
 };
 
 /**
  * @brief "Nord" theme: cool arctic blues with muted contrast.
  */
 inline constexpr Theme kNord{
-    "nord", "Nord", "Cool arctic blues with muted contrast",
-    {110, 235}, {110, 235}, {108, 235}, {174, 235}, {108, 235}, {174, 235}, {109, 235},
+    "nord",     "Nord",     "Cool arctic blues with muted contrast",
+    {110, 235}, {110, 235}, {108, 235},
+    {174, 235}, {108, 235}, {174, 235},
+    {109, 235},
 };
 
 /**
@@ -128,7 +142,9 @@ inline constexpr Theme kNord{
  */
 inline constexpr Theme kGruvboxDark{
     "gruvbox-dark", "Gruvbox Dark", "Warm dark background with earthy accents",
-    {223, 235}, {214, 235}, {142, 235}, {167, 235}, {142, 235}, {167, 235}, {109, 235},
+    {223, 235},     {214, 235},     {142, 235},
+    {167, 235},     {142, 235},     {167, 235},
+    {109, 235},
 };
 
 /**
@@ -136,15 +152,19 @@ inline constexpr Theme kGruvboxDark{
  */
 inline constexpr Theme kTokyoNight{
     "tokyo-night", "Tokyo Night", "Deep blue with neon lavender accents",
-    {189, 234}, {111, 234}, {150, 234}, {203, 234}, {150, 234}, {203, 234}, {117, 234},
+    {189, 234},    {111, 234},    {150, 234},
+    {203, 234},    {150, 234},    {203, 234},
+    {117, 234},
 };
 
 /**
  * @brief "Light" theme: light background with high-contrast text.
  */
 inline constexpr Theme kLight{
-    "light", "Light", "Light background with high-contrast text",
-    {239, 254}, {25, 254}, {28, 254}, {160, 254}, {28, 254}, {160, 254}, {25, 254},
+    "light",    "Light",   "Light background with high-contrast text",
+    {239, 254}, {25, 254}, {28, 254},
+    {160, 254}, {28, 254}, {160, 254},
+    {25, 254},
 };
 
 /**
@@ -215,4 +235,4 @@ inline constexpr std::array<Theme, 7> kThemes{
   return false;
 }
 
-}  // namespace wengine::tui::themes
+} // namespace wengine::tui::themes

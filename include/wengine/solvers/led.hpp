@@ -46,21 +46,22 @@ namespace wengine::solvers {
 struct LedResult {
   /** @brief Supply-to-forward headroom VS - VF, in volts. */
   double headroom_v{0.0};
-  double rs_ohm{0.0}; /**< @brief Exact series resistor headroom/IF, in ohms (<= 0 when infeasible). */
-  double rs_e12_ohm{0.0}; /**< @brief Nearest E12 to the exact value, in ohms (0 when infeasible). */
+  double rs_ohm{0.0};      /**< @brief Exact series resistor headroom/IF, in ohms (<= 0 when infeasible). */
+  double rs_e12_ohm{0.0};  /**< @brief Nearest E12 to the exact value, in ohms (0 when infeasible). */
   double rs_used_ohm{0.0}; /**< @brief Evaluated value: explicit choice or the E12 pick, in ohms. */
   /** @brief Requested forward current, in amperes. */
   double if_target_a{0.0};
   double if_actual_a{0.0}; /**< @brief Actual forward current at rs_used, in amperes. */
-  double p_res_w{0.0}; /**< @brief Resistor dissipation at the actual current, in watts. */
+  double p_res_w{0.0};     /**< @brief Resistor dissipation at the actual current, in watts. */
   /** @brief LED power VF * IF', in watts. */
   double p_led_w{0.0};
   /** @brief Supply power VS * IF', in watts. */
   double p_total_w{0.0};
-  double eff{0.0}; /**< @brief Efficiency Pled/Ptot as a fraction (1.0 when Ptot == Pled == 0, inf when Ptot == 0 < Pled). */
+  double eff{
+      0.0}; /**< @brief Efficiency Pled/Ptot as a fraction (1.0 when Ptot == Pled == 0, inf when Ptot == 0 < Pled). */
   bool feasible{false}; /**< @brief Headroom > 0 (regulation possible). */
   bool rating_ok{true}; /**< @brief p_res <= prating (+inf rating means no limit). */
-  bool pass{false}; /**< @brief feasible && rating_ok (design verdict). */
+  bool pass{false};     /**< @brief feasible && rating_ok (design verdict). */
 };
 
 /**
@@ -85,9 +86,7 @@ public:
    * @param[in] vf_v LED forward voltage, in volts.
    * @return VS - VF, in volts; must stay > 0 for regulation.
    */
-  [[nodiscard]] static constexpr double headroom_v(double vs_v, double vf_v) noexcept {
-    return vs_v - vf_v;
-  }
+  [[nodiscard]] static constexpr double headroom_v(double vs_v, double vf_v) noexcept { return vs_v - vf_v; }
 
   /**
    * @brief Exact series resistor for the target current.
@@ -128,9 +127,7 @@ public:
    * @param[in] if_a forward current, in amperes.
    * @return VF * IF, in watts.
    */
-  [[nodiscard]] static constexpr double led_power_w(double vf_v, double if_a) noexcept {
-    return vf_v * if_a;
-  }
+  [[nodiscard]] static constexpr double led_power_w(double vf_v, double if_a) noexcept { return vf_v * if_a; }
 
   /**
    * @brief Total supply draw.
@@ -138,9 +135,7 @@ public:
    * @param[in] if_a forward current, in amperes.
    * @return VS * IF, in watts.
    */
-  [[nodiscard]] static constexpr double total_power_w(double vs_v, double if_a) noexcept {
-    return vs_v * if_a;
-  }
+  [[nodiscard]] static constexpr double total_power_w(double vs_v, double if_a) noexcept { return vs_v * if_a; }
 
   /**
    * @brief DC steady-state efficiency.
@@ -176,8 +171,8 @@ public:
    *         current, power flows, efficiency, and the
    *         feasible/rating_ok/pass verdicts.
    */
-  [[nodiscard]] static constexpr LedResult
-  solve(double vs_v, double vf_v, double if_a, double rs_choice_ohm = 0.0, double prating_w = std::numeric_limits<double>::infinity()) noexcept {
+  [[nodiscard]] static constexpr LedResult solve(double vs_v, double vf_v, double if_a, double rs_choice_ohm = 0.0,
+                                                 double prating_w = std::numeric_limits<double>::infinity()) noexcept {
     LedResult r{};
     r.if_target_a = if_a;
     r.headroom_v = headroom_v(vs_v, vf_v);
@@ -219,7 +214,8 @@ public:
    * @return (VS - VF) / IF as an electric-resistance quantity.
    */
   [[nodiscard]] static constexpr units::Value<units::ElectricResistance>
-  series_resistance(units::Value<units::ElectricPotential> vs, units::Value<units::ElectricPotential> vf, units::Value<units::ElectricCurrent> i) noexcept {
+  series_resistance(units::Value<units::ElectricPotential> vs, units::Value<units::ElectricPotential> vf,
+                    units::Value<units::ElectricCurrent> i) noexcept {
     return units::Value<units::ElectricResistance>(series_resistance_ohm(vs.get(), vf.get(), i.get()));
   }
 
@@ -231,7 +227,8 @@ public:
    * @return (VS - VF) / Rs as an electric-current quantity.
    */
   [[nodiscard]] static constexpr units::Value<units::ElectricCurrent>
-  actual_current(units::Value<units::ElectricPotential> vs, units::Value<units::ElectricPotential> vf, units::Value<units::ElectricResistance> rs) noexcept {
+  actual_current(units::Value<units::ElectricPotential> vs, units::Value<units::ElectricPotential> vf,
+                 units::Value<units::ElectricResistance> rs) noexcept {
     return units::Value<units::ElectricCurrent>(actual_current_a(vs.get(), vf.get(), rs.get()));
   }
 
@@ -243,7 +240,8 @@ public:
    * @return (VS - VF) * IF as a power quantity (SI watts).
    */
   [[nodiscard]] static constexpr units::Value<units::Power>
-  resistor_power(units::Value<units::ElectricPotential> vs, units::Value<units::ElectricPotential> vf, units::Value<units::ElectricCurrent> i) noexcept {
+  resistor_power(units::Value<units::ElectricPotential> vs, units::Value<units::ElectricPotential> vf,
+                 units::Value<units::ElectricCurrent> i) noexcept {
     return units::Value<units::Power>(resistor_power_w(vs.get(), vf.get(), i.get()));
   }
 };

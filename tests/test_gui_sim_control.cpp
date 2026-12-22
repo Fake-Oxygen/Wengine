@@ -13,9 +13,7 @@
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 // Independently derived goldens for the defaults (v0 = (10, 10), g = 9.81,
 // dt = 0.01, n = 100, semi-implicit Euler; same derivation as test_sim):
@@ -50,9 +48,7 @@ void test_headless_parity_and_goldens() {
 
   // Bit-identical to the CLI headless path for the same config.
   wengine::world::State ref;
-  assert(wengine::solvers::run_headless(cfg, std::span<wengine::emit::ISink *>{},
-                                        ref)
-             .ok());
+  assert(wengine::solvers::run_headless(cfg, std::span<wengine::emit::ISink *>{}, ref).ok());
   assert(sim.snapshot() == wengine::world::take_snapshot(ref));
 
   // And matching the independently derived closed form.

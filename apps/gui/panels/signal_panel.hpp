@@ -36,8 +36,8 @@
 // would otherwise collide and misbehave); per-row buttons additionally
 // carry the stable source serial.
 
-#include "imgui.h"
 #include "controllers/sim_controller.hpp"
+#include "imgui.h"
 #include "models/signal_model.hpp"
 #include "wengine/cli/args.hpp"
 #include "wengine/signal/types.hpp"
@@ -55,8 +55,7 @@ namespace detail {
 
 [[nodiscard]] inline const char *signal_kind_getter(void *data, int idx) {
   (void)data;
-  if (idx < 0 ||
-      static_cast<std::size_t>(idx) >= signal::kKindNames.size()) {
+  if (idx < 0 || static_cast<std::size_t>(idx) >= signal::kKindNames.size()) {
     return "";
   }
   // Kind names are static string literals: NUL-terminated and stable.
@@ -65,9 +64,7 @@ namespace detail {
 
 [[nodiscard]] inline const char *signal_param_getter(void *data, int idx) {
   (void)data;
-  static constexpr const char *kParams[7] = {"FREQ", "AMP", "OFFSET",
-                                             "PHASE", "DUTY", "SEED",
-                                             "QUANTITY"};
+  static constexpr const char *kParams[7] = {"FREQ", "AMP", "OFFSET", "PHASE", "DUTY", "SEED", "QUANTITY"};
   if (idx < 0 || idx >= 7) {
     return "";
   }
@@ -87,8 +84,7 @@ namespace detail {
 }
 
 // Read a whole file into text (GUI owns file I/O; the model parses).
-[[nodiscard]] inline bool signal_load_text(const char *path, std::string &out,
-                                           std::string &error) {
+[[nodiscard]] inline bool signal_load_text(const char *path, std::string &out, std::string &error) {
   std::ifstream in(path);
   if (!in) {
     error = std::string("cannot open file '") + path + "'";
@@ -119,14 +115,14 @@ struct SignalPanel {
   char steps[kFieldSize] = "100";
   char emit_every[kFieldSize] = "1";
   int kind_idx = 0; // index into signal::kKindNames (sine default)
-  int qty_idx = 0; // 0 = U, 1 = I
+  int qty_idx = 0;  // 0 = U, 1 = I
   static constexpr std::size_t kExprSize = 256;
   char expr[kExprSize] = "";
   char table_path[256] = "";
   char lua_path[256] = "";
-  std::string table_csv; // loaded table document (kind=table only)
+  std::string table_csv;  // loaded table document (kind=table only)
   std::string lua_script; // loaded script text (kind=lua only)
-  std::string error; // last Apply rejection (frontend-owned, may allocate)
+  std::string error;      // last Apply rejection (frontend-owned, may allocate)
   std::string load_error; // last file-load failure
   // Per-source ADD form (empty option fields are omitted from the line,
   // exactly like missing CLI options — the engine fills its defaults).
@@ -163,12 +159,10 @@ struct SignalPanel {
     std::snprintf(phase, kFieldSize, "%g", p.phase_rad);
     std::snprintf(duty, kFieldSize, "%g", p.duty);
     std::snprintf(seed, kFieldSize, "%llu", static_cast<unsigned long long>(p.seed));
-    std::snprintf(count, kFieldSize, "%llu",
-                  static_cast<unsigned long long>(cfg.signal.count));
+    std::snprintf(count, kFieldSize, "%llu", static_cast<unsigned long long>(cfg.signal.count));
     std::snprintf(dt, kFieldSize, "%g", cfg.loop.dt);
     std::snprintf(steps, kFieldSize, "%llu", static_cast<unsigned long long>(cfg.steps));
-    std::snprintf(emit_every, kFieldSize, "%llu",
-                  static_cast<unsigned long long>(cfg.loop.emit_every));
+    std::snprintf(emit_every, kFieldSize, "%llu", static_cast<unsigned long long>(cfg.loop.emit_every));
     // Expression text, table documents, and script text are panel-owned
     // payloads with no unparser/file round-trip: left untouched so a
     // controller-driven rebuild never wipes what the user loaded.
@@ -265,8 +259,7 @@ struct SignalPanel {
         error.clear();
         // Forward the stored runtime so batch tweaks never silently drop
         // the scripting solver (panels must preserve what they don't own).
-        const core::Status st =
-            sim.set_config(built.cfg, sim.extras(), sim.has_lua_runtime());
+        const core::Status st = sim.set_config(built.cfg, sim.extras(), sim.has_lua_runtime());
         if (!st.ok()) {
           error = sim.error();
         }
@@ -306,20 +299,15 @@ struct SignalPanel {
       const std::uint64_t serial = pool.serial[i];
       const std::size_t kind_idx_local = pool.kind[i];
       const std::string_view kind_name =
-          (kind_idx_local < signal::kKindNames.size())
-              ? signal::kKindNames[kind_idx_local]
-              : "?";
+          (kind_idx_local < signal::kKindNames.size()) ? signal::kKindNames[kind_idx_local] : "?";
       const auto qty = static_cast<signal::QuantityId>(pool.quantity[i]);
       const bool running = pool.running[i] != 0;
-      ImGui::Text("s%llu %.*s %.*s f=%g a=%g %s",
-                  static_cast<unsigned long long>(serial),
+      ImGui::Text("s%llu %.*s %.*s f=%g a=%g %s", static_cast<unsigned long long>(serial),
                   static_cast<int>(kind_name.size()), kind_name.data(),
-                  static_cast<int>(signal::quantity_suffix(qty).size()),
-                  signal::quantity_suffix(qty).data(), pool.freq[i],
-                  pool.amp[i], running ? "(running)" : "(stopped)");
+                  static_cast<int>(signal::quantity_suffix(qty).size()), signal::quantity_suffix(qty).data(),
+                  pool.freq[i], pool.amp[i], running ? "(running)" : "(stopped)");
       ImGui::SameLine();
-      const std::string start_id =
-          "Start##signal" + std::to_string(serial);
+      const std::string start_id = "Start##signal" + std::to_string(serial);
       if (ImGui::Button(start_id.c_str())) {
         run_verb(sim, "START " + std::to_string(serial));
       }
@@ -339,8 +327,7 @@ struct SignalPanel {
     }
     // ADD form: same keys as `sig add` (only non-empty fields join the
     // line); table/lua need bulk payloads and ride batch rebuilds.
-    ImGui::Combo("add kind##signal", &add_kind_idx,
-                 &detail::signal_kind_getter, nullptr,
+    ImGui::Combo("add kind##signal", &add_kind_idx, &detail::signal_kind_getter, nullptr,
                  static_cast<int>(signal::kKindNames.size()));
     const char *add_qty_items[2] = {"U", "I"};
     ImGui::Combo("add quantity##signal", &add_qty_idx, add_qty_items, 2);
@@ -358,15 +345,13 @@ struct SignalPanel {
     // SET form: one param on one serial (unit suffixes accepted for
     // FREQ/AMP/OFFSET, resolved against the target's own quantity).
     ImGui::InputText("set serial##signal", set_serial, kFieldSize);
-    ImGui::Combo("set param##signal", &set_param_idx,
-                 &detail::signal_param_getter, nullptr, 7);
+    ImGui::Combo("set param##signal", &set_param_idx, &detail::signal_param_getter, nullptr, 7);
     ImGui::InputText("set value##signal", set_value, kFieldSize);
     if (ImGui::Button("Set param##signal")) {
       set_param(sim);
     }
     if (!verb_status.empty()) {
-      const bool ok = verb_status.size() >= 2 && verb_status[0] == 'O' &&
-                      verb_status[1] == 'K';
+      const bool ok = verb_status.size() >= 2 && verb_status[0] == 'O' && verb_status[1] == 'K';
       if (!ok) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0F, 0.4F, 0.4F, 1.0F));
       }
@@ -382,22 +367,19 @@ struct SignalPanel {
     draw_sources(sim);
   }
 
- private:
+private:
   // Dimensional firewall at the panel edge (mirrors the CLI family):
   // quantity-aware amp/offset, frequency for FREQ, plain doubles else.
   // Returns false with verb_status set when the text is invalid (nothing
   // is sent); SI values land in `out`.
-  bool parse_add_fields(signal::QuantityId qty, double &freq_out, double &amp_out,
-                        double &offset_out, double &phase_out, double &duty_out,
-                        std::uint64_t &seed_out, bool &have_freq, bool &have_amp,
-                        bool &have_offset, bool &have_phase, bool &have_duty,
-                        bool &have_seed) {
+  bool parse_add_fields(signal::QuantityId qty, double &freq_out, double &amp_out, double &offset_out,
+                        double &phase_out, double &duty_out, std::uint64_t &seed_out, bool &have_freq, bool &have_amp,
+                        bool &have_offset, bool &have_phase, bool &have_duty, bool &have_seed) {
     auto fail = [&](const std::string &msg) {
       verb_status = msg;
       return false;
     };
-    have_freq = have_amp = have_offset = have_phase = have_duty = have_seed =
-        false;
+    have_freq = have_amp = have_offset = have_phase = have_duty = have_seed = false;
     const std::string_view freq_t = signal_detail::trim(add_freq);
     if (!freq_t.empty()) {
       const auto r = cli::parse_frequency(freq_t);
@@ -456,15 +438,12 @@ struct SignalPanel {
   }
 
   void add_source(SimController &sim) {
-    const auto kind =
-        static_cast<signal::SignalKind>(static_cast<std::size_t>(add_kind_idx));
+    const auto kind = static_cast<signal::SignalKind>(static_cast<std::size_t>(add_kind_idx));
     if (kind == signal::SignalKind::kTable || kind == signal::SignalKind::kLua) {
       verb_status = "ERR not_implemented table/lua need bulk payloads (use batch Apply)";
       return;
     }
-    const signal::QuantityId qty =
-        (add_qty_idx == 1) ? signal::QuantityId::kCurrent
-                           : signal::QuantityId::kVoltage;
+    const signal::QuantityId qty = (add_qty_idx == 1) ? signal::QuantityId::kCurrent : signal::QuantityId::kVoltage;
     double freq_v = 1.0;
     double amp_v = 1.0;
     double offset_v = 0.0;
@@ -477,14 +456,12 @@ struct SignalPanel {
     bool have_phase = false;
     bool have_duty = false;
     bool have_seed = false;
-    if (!parse_add_fields(qty, freq_v, amp_v, offset_v, phase_v, duty_v, seed_v,
-                          have_freq, have_amp, have_offset, have_phase,
-                          have_duty, have_seed)) {
+    if (!parse_add_fields(qty, freq_v, amp_v, offset_v, phase_v, duty_v, seed_v, have_freq, have_amp, have_offset,
+                          have_phase, have_duty, have_seed)) {
       return;
     }
-    std::string line =
-        "ADD " + std::string(signal::kKindNames[static_cast<std::size_t>(add_kind_idx)]) +
-        " " + std::string(signal::quantity_suffix(qty));
+    std::string line = "ADD " + std::string(signal::kKindNames[static_cast<std::size_t>(add_kind_idx)]) + " " +
+                       std::string(signal::quantity_suffix(qty));
     if (have_freq) {
       line += " FREQ " + detail::signal_wire_f64(freq_v);
     }
@@ -531,16 +508,12 @@ struct SignalPanel {
   void set_param(SimController &sim) {
     const auto serial_r = cli::parse_i64(signal_detail::trim(set_serial));
     if (!serial_r.ok() || serial_r.value < 0) {
-      verb_status =
-          "ERR invalid_argument bad serial '" + std::string(signal_detail::trim(set_serial)) + "'";
+      verb_status = "ERR invalid_argument bad serial '" + std::string(signal_detail::trim(set_serial)) + "'";
       return;
     }
     const std::uint64_t serial = static_cast<std::uint64_t>(serial_r.value);
-    static constexpr const char *kNames[7] = {"FREQ", "AMP",   "OFFSET", "PHASE",
-                                              "DUTY", "SEED", "QUANTITY"};
-    const char *param = kNames[set_param_idx < 0 || set_param_idx >= 7
-                                   ? 0
-                                   : set_param_idx];
+    static constexpr const char *kNames[7] = {"FREQ", "AMP", "OFFSET", "PHASE", "DUTY", "SEED", "QUANTITY"};
+    const char *param = kNames[set_param_idx < 0 || set_param_idx >= 7 ? 0 : set_param_idx];
     const std::string_view val_t = signal_detail::trim(set_value);
     if (val_t.empty()) {
       verb_status = "ERR invalid_argument set needs a value";
@@ -550,8 +523,7 @@ struct SignalPanel {
     const std::string pname(param);
     if (pname == "QUANTITY") {
       if (!signal::parse_quantity(val_t).ok()) {
-        verb_status =
-            "ERR invalid_argument unknown quantity (want U|I)";
+        verb_status = "ERR invalid_argument unknown quantity (want U|I)";
         return;
       }
       run_verb(sim, "SET " + id + " QUANTITY " + std::string(val_t));
@@ -569,8 +541,7 @@ struct SignalPanel {
     if (pname == "FREQ") {
       const auto r = cli::parse_frequency(val_t);
       if (!r.ok()) {
-        verb_status =
-            "ERR invalid_argument bad value '" + std::string(val_t) + "'";
+        verb_status = "ERR invalid_argument bad value '" + std::string(val_t) + "'";
         return;
       }
       run_verb(sim, "SET " + id + " FREQ " + detail::signal_wire_f64(r.value));
@@ -579,21 +550,16 @@ struct SignalPanel {
     if (pname == "AMP" || pname == "OFFSET") {
       // Resolve the target's own quantity for the firewall (volts text on
       // a current source fails here, exactly like the CLI).
-      const auto slot =
-          world::find_serial(sim.state().signals, serial);
-      const signal::QuantityId qty =
-          slot.has_value()
-              ? static_cast<signal::QuantityId>(
-                    sim.state().signals.quantity[*slot])
-              : signal::QuantityId::kVoltage;
+      const auto slot = world::find_serial(sim.state().signals, serial);
+      const signal::QuantityId qty = slot.has_value()
+                                         ? static_cast<signal::QuantityId>(sim.state().signals.quantity[*slot])
+                                         : signal::QuantityId::kVoltage;
       const auto r = cli::parse_quantity_value(qty, val_t);
       if (!r.ok()) {
-        verb_status =
-            "ERR invalid_argument bad value '" + std::string(val_t) + "'";
+        verb_status = "ERR invalid_argument bad value '" + std::string(val_t) + "'";
         return;
       }
-      run_verb(sim,
-               "SET " + id + " " + pname + " " + detail::signal_wire_f64(r.value));
+      run_verb(sim, "SET " + id + " " + pname + " " + detail::signal_wire_f64(r.value));
       return;
     }
     const auto r = cli::parse_double(val_t);

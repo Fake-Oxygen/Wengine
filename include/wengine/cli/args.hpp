@@ -85,8 +85,7 @@ namespace wengine::cli {
     // Quoted: scan to matching quote.
     std::size_t i = 1;
     while (i < rest.size() && rest[i] != q) {
-      if (rest[i] == '\\' && i + 1 < rest.size() &&
-          (rest[i + 1] == q || rest[i + 1] == '\\')) {
+      if (rest[i] == '\\' && i + 1 < rest.size() && (rest[i + 1] == q || rest[i + 1] == '\\')) {
         i += 2;
       } else {
         ++i;
@@ -97,8 +96,7 @@ namespace wengine::cli {
     return tok;
   }
   std::size_t i = 0;
-  while (i < rest.size() && rest[i] != ' ' && rest[i] != '\t' && rest[i] != '\n' &&
-         rest[i] != '\r') {
+  while (i < rest.size() && rest[i] != ' ' && rest[i] != '\t' && rest[i] != '\n' && rest[i] != '\r') {
     ++i;
   }
   std::string_view tok = rest.substr(0, i);
@@ -115,8 +113,7 @@ namespace wengine::cli {
  * @return Token count, possibly exceeding out.size() (extra tokens are
  *         counted, not stored).
  */
-inline std::size_t tokenize_into(std::string_view line,
-                                 std::span<std::string_view> out) noexcept {
+inline std::size_t tokenize_into(std::string_view line, std::span<std::string_view> out) noexcept {
   std::size_t n = 0;
   std::string_view rest = line;
   while (true) {
@@ -237,11 +234,10 @@ inline core::Result<bool> parse_bool_impl(std::string_view s) noexcept {
  *            sign/digit/dot/exponent characters).
  * @return Pair of numeric text and suffix text (either may be empty).
  */
-inline std::pair<std::string_view, std::string_view> split_number_suffix(
-    std::string_view s) noexcept {
+inline std::pair<std::string_view, std::string_view> split_number_suffix(std::string_view s) noexcept {
   std::size_t i = 0;
-  while (i < s.size() && ((s[i] >= '0' && s[i] <= '9') || s[i] == '+' || s[i] == '-' ||
-                          s[i] == '.' || s[i] == 'e' || s[i] == 'E')) {
+  while (i < s.size() &&
+         ((s[i] >= '0' && s[i] <= '9') || s[i] == '+' || s[i] == '-' || s[i] == '.' || s[i] == 'e' || s[i] == 'E')) {
     ++i;
   }
   return {s.substr(0, i), s.substr(i)};
@@ -308,9 +304,7 @@ inline core::Result<double> parse_scaled_impl(std::string_view s, const Table &t
  * @return Success with the value; failure (kInvalidArgument) on any
  *         other word.
  */
-[[nodiscard]] inline core::Result<bool> parse_bool(std::string_view s) noexcept {
-  return detail::parse_bool_impl(s);
-}
+[[nodiscard]] inline core::Result<bool> parse_bool(std::string_view s) noexcept { return detail::parse_bool_impl(s); }
 
 // Per-quantity forwarders onto the units-owned suffix tables
 // (units::scales_for — the single source of truth).
@@ -390,8 +384,7 @@ inline core::Result<double> parse_scaled_impl(std::string_view s, const Table &t
  * @note The only quantity-aware parser commands need - no voltage/current
  *       switches at call sites.
  */
-[[nodiscard]] inline core::Result<double>
-parse_quantity_value(signal::QuantityId q, std::string_view s) noexcept {
+[[nodiscard]] inline core::Result<double> parse_quantity_value(signal::QuantityId q, std::string_view s) noexcept {
   const signal::QuantityDesc *d = nullptr;
   for (const signal::QuantityDesc &row : signal::kQuantities) {
     if (row.id == q) {
@@ -403,7 +396,12 @@ parse_quantity_value(signal::QuantityId q, std::string_view s) noexcept {
     return core::Result<double>::failure("unknown quantity");
   }
   return detail::parse_scaled_impl(s, d->scales);
-}[[nodiscard]] inline core::Result<double> parse_time(std::string_view s) noexcept/**< @brief Parse time text with the units-owned time table. @param[in] s Text such as `10ms` (spellings owned by units/). @return SI seconds; failure (kInvalidArgument) on a bad number or an unknown suffix. @note Thin forwarder into units/scales.hpp; no suffix knowledge here. */ {
+}
+[[nodiscard]] inline core::Result<double> parse_time(std::string_view s) noexcept
+/**< @brief Parse time text with the units-owned time table. @param[in] s Text such as `10ms` (spellings owned by
+   units/). @return SI seconds; failure (kInvalidArgument) on a bad number or an unknown suffix. @note Thin forwarder
+   into units/scales.hpp; no suffix knowledge here. */
+{
   return detail::parse_scaled_impl(s, units::scales_for<units::Time>::value);
 }
 /**
@@ -456,8 +454,7 @@ public:
    * @brief Cursor over caller-owned token views.
    * @param[in] tokens Token span to walk (must outlive the cursor).
    */
-  explicit ArgCursor(std::span<const std::string_view> tokens) noexcept
-      : tokens_(tokens), consumed_(0) {}
+  explicit ArgCursor(std::span<const std::string_view> tokens) noexcept : tokens_(tokens), consumed_(0) {}
 
   /**
    * @brief Token count in the walked span.
@@ -483,8 +480,7 @@ public:
    *         returns the suffix after `=`); nullopt when absent, or when a
    *         `--key` form has no following value.
    */
-  std::optional<std::string_view> take_option(
-      std::initializer_list<std::string_view> names) noexcept {
+  std::optional<std::string_view> take_option(std::initializer_list<std::string_view> names) noexcept {
     for (std::size_t i = 0; i < tokens_.size(); ++i) {
       if (is_consumed(i)) {
         continue;
@@ -522,8 +518,7 @@ public:
    *         when absent or explicitly negated (a negation still consumes
    *         its token, so it never leaks into positionals).
    */
-  bool take_flag(std::initializer_list<std::string_view> names,
-                 bool allow_negation = true) noexcept {
+  bool take_flag(std::initializer_list<std::string_view> names, bool allow_negation = true) noexcept {
     for (std::size_t i = 0; i < tokens_.size(); ++i) {
       if (is_consumed(i)) {
         continue;
@@ -536,8 +531,7 @@ public:
         }
         if (allow_negation && n.size() > 2 && n.substr(0, 2) == "--") {
           std::string_view bare = n.substr(2);
-          if (t.size() == bare.size() + 5 && t.substr(0, 5) == "--no-" &&
-              t.substr(5) == bare) {
+          if (t.size() == bare.size() + 5 && t.substr(0, 5) == "--no-" && t.substr(5) == bare) {
             mark_consumed(i);
             return false; // explicitly negated; treat as absent
           }
@@ -611,8 +605,7 @@ public:
    * @return Success with the value; failure (kInvalidArgument) when the
    *         option is absent or its text is not a number.
    */
-  core::Result<double> take_double_option(
-      std::initializer_list<std::string_view> names) noexcept {
+  core::Result<double> take_double_option(std::initializer_list<std::string_view> names) noexcept {
     auto o = take_option(names);
     if (!o) {
       return core::Result<double>::failure("option not provided");

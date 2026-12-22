@@ -33,9 +33,7 @@ namespace {
 constexpr logic::LogicValue kL = logic::LogicValue::kLow;
 constexpr logic::LogicValue kH = logic::LogicValue::kHigh;
 
-bool contains(const std::string &hay, const std::string &needle) {
-  return hay.find(needle) != std::string::npos;
-}
+bool contains(const std::string &hay, const std::string &needle) { return hay.find(needle) != std::string::npos; }
 
 std::string read_file(const std::string &path) {
   std::ifstream f(path, std::ios::binary);
@@ -43,9 +41,7 @@ std::string read_file(const std::string &path) {
   return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
 }
 
-std::string example(const char *name) {
-  return std::string(WENGINE_LOGIC_EXAMPLE_DIR) + "/verilog/" + name;
-}
+std::string example(const char *name) { return std::string(WENGINE_LOGIC_EXAMPLE_DIR) + "/verilog/" + name; }
 
 [[nodiscard]] logic::Netlist parse_ok(std::string_view text) {
   logic::Netlist nl{};
@@ -120,8 +116,9 @@ void test_half_adder_text() {
   const std::string text = export_ok(nl, st);
   // Stable display-name stems: instance and port names derive from
   // XOR1/AND1, inputs named by their leader pins (XOR1.1/XOR1.2).
-  assert(contains(text,
-                  "module wengine_logic (input wire xor1_in1, input wire xor1_in2, output wire xor1_y, output wire and1_y);"));
+  assert(contains(
+      text,
+      "module wengine_logic (input wire xor1_in1, input wire xor1_in2, output wire xor1_y, output wire and1_y);"));
   assert(contains(text, "xor xor1 (xor1_y, xor1_in1, xor1_in2);"));
   assert(contains(text, "and and1 (and1_y, xor1_in1, xor1_in2);"));
   // Determinism: a second export is byte-identical.
@@ -155,8 +152,7 @@ void test_handbuilt_roundtrip_and_names() {
   wire_ok(nl, buf1, xor1, 1);
   // Tie AND3.2 = OR1.2 (one block input); ignore OR1.1 (ties off to 0);
   // pull XOR1.1 up (terminates at constant 1, never a port).
-  assert(logic::tie_pins(nl,
-                         logic::PinRef{.slot = and3, .is_output = false, .input = 1},
+  assert(logic::tie_pins(nl, logic::PinRef{.slot = and3, .is_output = false, .input = 1},
                          logic::PinRef{.slot = or1, .is_output = false, .input = 1})
              .ok());
   logic::PinRef or_in1{};
@@ -175,9 +171,9 @@ void test_handbuilt_roundtrip_and_names() {
   assert(!contains(text, "and and1 ("));
   assert(contains(text, "input wire not1_in1"));
   assert(contains(text, "input wire and3_in2"));
-  assert(!contains(text, "or1_in1")); // ignored: constant, not a port
+  assert(!contains(text, "or1_in1"));  // ignored: constant, not a port
   assert(!contains(text, "xor1_in1")); // pulled: constant, not a port
-  assert(contains(text, "1'b1"));     // the pull-up idle
+  assert(contains(text, "1'b1"));      // the pull-up idle
   roundtrip_equiv(nl);
 }
 
@@ -317,14 +313,14 @@ void test_tbuf_shared_released_assign_text() {
     logic::LogicValue y = kL;
     const std::vector<logic::LogicValue> drive1_released{kH, kH, kL, kL}; // 1100: the original fixture
     const std::vector<logic::LogicValue> released_drive1{kL, kL, kH, kH}; // 0011
-    const std::vector<logic::LogicValue> both_low{kL, kH, kL, kH};         // 0101: both drive 0
-    const std::vector<logic::LogicValue> conflict{kH, kH, kL, kH};         // 1101: 1 vs 0
-    const std::vector<logic::LogicValue> both_released{kL, kL, kL, kL};    // 0000: floating, unpulled
+    const std::vector<logic::LogicValue> both_low{kL, kH, kL, kH};        // 0101: both drive 0
+    const std::vector<logic::LogicValue> conflict{kH, kH, kL, kH};        // 1101: 1 vs 0
+    const std::vector<logic::LogicValue> both_released{kL, kL, kL, kL};   // 0000: floating, unpulled
     assert(solve_inputs(r.nl, drive1_released, y) && y == kH);
     assert(solve_inputs(r.nl, released_drive1, y) && y == kH);
     assert(solve_inputs(r.nl, both_low, y) && y == kL);
-    assert(!solve_inputs(r.nl, conflict, y));       // contention: X downstream in Verilog
-    assert(!solve_inputs(r.nl, both_released, y));  // unpulled Z: loud in the engine
+    assert(!solve_inputs(r.nl, conflict, y));      // contention: X downstream in Verilog
+    assert(!solve_inputs(r.nl, both_released, y)); // unpulled Z: loud in the engine
 
     logic::SeqState st{};
     const std::string text = export_ok(r.nl, st);
@@ -530,8 +526,13 @@ void test_export_refusals() {
   assert(contains(err, "module name is empty"));
   // Unrepresentable names (whitespace/control/non-ASCII): refused,
   // out untouched — never emitted as invalid escaped identifiers.
-  const std::string bad_names[] = {"odd name", std::string("a\tb"), std::string("a\nb"), std::string("a\rb"),
-                                   std::string("a\x01") + "b", std::string("a\x7F") + "b", std::string("caf\xC3\xA9")};
+  const std::string bad_names[] = {"odd name",
+                                   std::string("a\tb"),
+                                   std::string("a\nb"),
+                                   std::string("a\rb"),
+                                   std::string("a\x01") + "b",
+                                   std::string("a\x7F") + "b",
+                                   std::string("caf\xC3\xA9")};
   for (const std::string &bad : bad_names) {
     assert(!logic::verilog::export_verilog(nl, st, bad, out, err));
     assert(out == "keep");

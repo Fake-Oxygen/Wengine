@@ -64,8 +64,7 @@ struct Canvas2dPanel {
     }
     if (hovered) {
       if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-        view.pan(static_cast<double>(io.MouseDelta.x),
-                 static_cast<double>(io.MouseDelta.y));
+        view.pan(static_cast<double>(io.MouseDelta.x), static_cast<double>(io.MouseDelta.y));
       }
       if (io.MouseWheel != 0.0F) {
         view.zoom(static_cast<double>(io.MouseWheel));
@@ -74,16 +73,11 @@ struct Canvas2dPanel {
 
     ImDrawList *dl = ImGui::GetWindowDrawList();
     dl->PushClipRect(origin, ImVec2(origin.x + size.x, origin.y + size.y), true);
-    dl->AddRectFilled(origin, ImVec2(origin.x + size.x, origin.y + size.y),
-                      IM_COL32(8, 10, 14, 255));
+    dl->AddRectFilled(origin, ImVec2(origin.x + size.x, origin.y + size.y), IM_COL32(8, 10, 14, 255));
     const float ox = origin.x;
     const float oy = origin.y;
-    auto px = [&](double wx) {
-      return ox + static_cast<float>(view.world_to_sx(wx, 0.0, vp_w));
-    };
-    auto py = [&](double wy) {
-      return oy + static_cast<float>(view.world_to_sy(wy, 0.0, vp_h));
-    };
+    auto px = [&](double wx) { return ox + static_cast<float>(view.world_to_sx(wx, 0.0, vp_w)); };
+    auto py = [&](double wy) { return oy + static_cast<float>(view.world_to_sy(wy, 0.0, vp_h)); };
 
     // World-unit grid + axes through the origin.
     const double step = nice_step(80.0 / view.scale);
@@ -96,16 +90,14 @@ struct Canvas2dPanel {
       // Vertical line x = const: the Y axis when gx == 0 (green).
       const bool axis = std::fabs(gx) < step * 0.5;
       dl->AddLine(ImVec2(sx, oy), ImVec2(sx, oy + static_cast<float>(vp_h)),
-                  axis ? IM_COL32(90, 190, 90, 255) : IM_COL32(40, 48, 62, 255),
-                  axis ? 1.5F : 1.0F);
+                  axis ? IM_COL32(90, 190, 90, 255) : IM_COL32(40, 48, 62, 255), axis ? 1.5F : 1.0F);
     }
     for (double gy = std::floor(gy0 / step) * step; gy <= gy1; gy += step) {
       const float sy = py(gy);
       // Horizontal line y = const: the X axis when gy == 0 (red).
       const bool axis = std::fabs(gy) < step * 0.5;
       dl->AddLine(ImVec2(ox, sy), ImVec2(ox + static_cast<float>(vp_w), sy),
-                  axis ? IM_COL32(200, 90, 90, 255) : IM_COL32(40, 48, 62, 255),
-                  axis ? 1.5F : 1.0F);
+                  axis ? IM_COL32(200, 90, 90, 255) : IM_COL32(40, 48, 62, 255), axis ? 1.5F : 1.0F);
     }
 
     // Trails from the shared history (past positions, faint).
@@ -123,8 +115,8 @@ struct Canvas2dPanel {
         }
       }
       if (trail.size() >= 2) {
-        dl->AddPolyline(trail.data(), static_cast<int>(trail.size()),
-                        IM_COL32(110, 150, 210, 110), ImDrawFlags_None, 1.0F);
+        dl->AddPolyline(trail.data(), static_cast<int>(trail.size()), IM_COL32(110, 150, 210, 110), ImDrawFlags_None,
+                        1.0F);
       }
     }
 
@@ -132,11 +124,9 @@ struct Canvas2dPanel {
     for (std::size_t k = 0; k < frame.items.size(); ++k) {
       const link::FrameItem &it = frame.items[k];
       const ImVec2 c(px(it.x), py(it.y));
-      dl->AddCircleFilled(c, static_cast<float>(2.5 + it.size * 2.5),
-                          item_color(k, it.color));
+      dl->AddCircleFilled(c, static_cast<float>(2.5 + it.size * 2.5), item_color(k, it.color));
       if (it.has_velocity) {
-        dl->AddLine(c, ImVec2(px(it.x + it.vx * 0.5), py(it.y + it.vy * 0.5)),
-                    IM_COL32(120, 220, 130, 255), 1.5F);
+        dl->AddLine(c, ImVec2(px(it.x + it.vx * 0.5), py(it.y + it.vy * 0.5)), IM_COL32(120, 220, 130, 255), 1.5F);
       }
     }
     dl->PopClipRect();
@@ -144,8 +134,7 @@ struct Canvas2dPanel {
     if (frame.items.empty()) {
       ImGui::TextDisabled("No items — grid only.");
     } else {
-      ImGui::TextDisabled("%llu items | %.1f px/unit%s",
-                          static_cast<unsigned long long>(frame.items.size()),
+      ImGui::TextDisabled("%llu items | %.1f px/unit%s", static_cast<unsigned long long>(frame.items.size()),
                           view.scale, view.auto_fit ? " | tracking" : "");
     }
     ImGui::End();

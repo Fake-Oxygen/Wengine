@@ -140,8 +140,7 @@ static_assert(kGpuBulkCutoffWords > 0, "the cutoff must leave a CPU regime");
   const std::size_t n_inputs = block_input_count(nl);
   if (n_inputs < 31 && word_count > 0) {
     const std::size_t need = bit_words_for_inputs(n_inputs);
-    if (word_first >= static_cast<std::uint64_t>(need) ||
-        word_count > static_cast<std::uint64_t>(need) - word_first) {
+    if (word_first >= static_cast<std::uint64_t>(need) || word_count > static_cast<std::uint64_t>(need) - word_first) {
       note(DeviceAnswer::kCpu);
       return core::Status::failure(core::StatusCode::kInvalidArgument);
     }
@@ -171,8 +170,8 @@ static_assert(kGpuBulkCutoffWords > 0, "the cutoff must leave a CPU regime");
   // Frozen CPU walk: one eval_block_word per slice in ascending order
   // into slice-major out (the detail loop the sharded entries
   // share), reusing the pool wordblock as the per-slice scratch.
-  const core::Status cpu = detail::eval_slice_range_serial(
-      nl, word_first, word_count, block_outputs, std::span<std::uint64_t>(nl.ws_wordblock.data(), n));
+  const core::Status cpu = detail::eval_slice_range_serial(nl, word_first, word_count, block_outputs,
+                                                           std::span<std::uint64_t>(nl.ws_wordblock.data(), n));
   note(DeviceAnswer::kCpu);
   return cpu;
 }

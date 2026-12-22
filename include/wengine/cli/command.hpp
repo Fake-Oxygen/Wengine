@@ -69,8 +69,8 @@ using Handler = int (*)(ArgCursor &, std::ostream &);
  *       under the cursor, and an output vector taking candidates without
  *       trailing space (common-prefix folding happens in complete.hpp).
  */
-using CompleteFn = void (*)(std::span<const std::string_view> prior_args,
-                            std::string_view partial, std::vector<std::string> &out);
+using CompleteFn = void (*)(std::span<const std::string_view> prior_args, std::string_view partial,
+                            std::vector<std::string> &out);
 
 /**
  * @brief One registered command: identity, help text, and entry points.
@@ -136,22 +136,18 @@ namespace detail {
  * @note kUsage defaults to empty when the spec omits it; complete
  *       defaults to null when the spec omits it.
  */
-template <CommandSpec S>
-[[nodiscard]] consteval CommandDef make_def() {
+template <CommandSpec S> [[nodiscard]] consteval CommandDef make_def() {
   std::string_view usage{};
   if constexpr (requires { S::kUsage; }) {
     usage = S::kUsage;
   }
   CompleteFn complete = nullptr;
-  if constexpr (requires(std::span<const std::string_view> a, std::string_view p,
-                         std::vector<std::string> &o) { S::complete(a, p, o); }) {
+  if constexpr (requires(std::span<const std::string_view> a, std::string_view p, std::vector<std::string> &o) {
+                  S::complete(a, p, o);
+                }) {
     complete = &S::complete;
   }
-  return {.name = S::kName,
-          .description = S::kDescription,
-          .usage = usage,
-          .run = &S::run,
-          .complete = complete};
+  return {.name = S::kName, .description = S::kDescription, .usage = usage, .run = &S::run, .complete = complete};
 }
 
 /**
@@ -160,8 +156,7 @@ template <CommandSpec S>
  * @return False on an empty/whitespace name, a null handler, or a
  *         duplicate name; true otherwise (fed to static_assert).
  */
-template <std::size_t N>
-[[nodiscard]] consteval bool validate_defs(const std::array<CommandDef, N> &defs) {
+template <std::size_t N> [[nodiscard]] consteval bool validate_defs(const std::array<CommandDef, N> &defs) {
   for (std::size_t i = 0; i < N; ++i) {
     if (defs[i].name.empty() || has_whitespace(defs[i].name)) {
       return false;
@@ -187,13 +182,11 @@ template <std::size_t N>
  *       The registry-size static_assert in tests/test_cli_args.cpp must
  *       stay in sync when commands are added.
  */
-template <CommandSpec... Specs>
-struct Registry {
+template <CommandSpec... Specs> struct Registry {
   /**
    * @brief Validated command table (static_asserted at compile time).
    */
-  static constexpr std::array<CommandDef, sizeof...(Specs)> kCommands = {
-      detail::make_def<Specs>()...};
+  static constexpr std::array<CommandDef, sizeof...(Specs)> kCommands = {detail::make_def<Specs>()...};
 
   static_assert(detail::validate_defs(kCommands),
                 "CLI registry invalid: empty/whitespace/duplicate name or null handler");

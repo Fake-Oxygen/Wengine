@@ -79,16 +79,15 @@
  * lowering, and the logic optimizer tests.
  */
 
-
 #include "wengine/core/status.hpp"
 #include "wengine/logic/adjacency.hpp"
 #include "wengine/logic/eval.hpp"
 #include "wengine/logic/netlist.hpp"
 #include "wengine/logic/optimize_barrier.hpp"
 #include "wengine/logic/optimize_exact.hpp"
+#include "wengine/logic/optimize_o2_build.hpp"
 #include "wengine/logic/optimize_o2_dedup.hpp"
 #include "wengine/logic/optimize_o2_emit.hpp"
-#include "wengine/logic/optimize_o2_build.hpp"
 #include "wengine/logic/optimize_pass.hpp"
 #include "wengine/logic/optimize_passes.hpp"
 #include "wengine/logic/optimize_types.hpp"
@@ -214,7 +213,8 @@ struct OptimizeScratch {
  *       caller reports before/after counts.
  */
 
-[[nodiscard]] inline core::Result<Netlist *> optimize(const Netlist &in, OptimizeOptions opts, OptimizeScratch &scr, Netlist &out) {
+[[nodiscard]] inline core::Result<Netlist *> optimize(const Netlist &in, OptimizeOptions opts, OptimizeScratch &scr,
+                                                      Netlist &out) {
   if (!scr.validate(slot_count(in)).ok()) {
     return core::Result<Netlist *>::failure("optimize: scratch too small", core::StatusCode::kInternal);
   }
@@ -227,14 +227,16 @@ struct OptimizeScratch {
   // untouched, O0/O1 remain available. A verbatim-carry O2 emitter is
   // the named follow-on.
   if (opts.level == OptLevel::kO2 && any_shared_mark(in)) {
-    return core::Result<Netlist *>::failure("optimize: shared nets unsupported at O2 (use O0/O1)", core::StatusCode::kInvalidArgument);
+    return core::Result<Netlist *>::failure("optimize: shared nets unsupported at O2 (use O0/O1)",
+                                            core::StatusCode::kInvalidArgument);
   }
   // 012: O2's emitter has no buffer/pull vocabulary either (no Z in the
   // universal-gate rebuild, no flat-keyed pull_cfg in the fresh pool).
   // Refuse loudly, input untouched, O0/O1 remain available; a
   // verbatim-carry O2 emitter is the named follow-on.
   if (opts.level == OptLevel::kO2 && (has_buffer_gates(in) || any_pull(in))) {
-    return core::Result<Netlist *>::failure("optimize: buffers/pulls unsupported at O2 (use O0/O1)", core::StatusCode::kInvalidArgument);
+    return core::Result<Netlist *>::failure("optimize: buffers/pulls unsupported at O2 (use O0/O1)",
+                                            core::StatusCode::kInvalidArgument);
   }
   Netlist &nl = *scr.work;
   nl = in;
@@ -332,10 +334,10 @@ struct OptimizeScratch {
     std::vector<Slot> tie_first(m * kMaxInputs, kNoDriver);
     std::vector<std::uint8_t> tie_first_in(m * kMaxInputs, 0);
     const bool structural_tie_duplicates = has_sequential_gates(nl);
-      const detail::BuildError werr = detail::wire_pending(
-          fresh, ctx, pend, scr.emit_map.data(), structural_tie_duplicates,
-        std::span<Slot>(tie_first.data(), tie_first.size()),
-        std::span<std::uint8_t>(tie_first_in.data(), tie_first_in.size()));
+    const detail::BuildError werr =
+        detail::wire_pending(fresh, ctx, pend, scr.emit_map.data(), structural_tie_duplicates,
+                             std::span<Slot>(tie_first.data(), tie_first.size()),
+                             std::span<std::uint8_t>(tie_first_in.data(), tie_first_in.size()));
     if (werr != detail::BuildError::kNone) {
       return core::Result<Netlist *>::failure(detail::build_error_message(werr), core::StatusCode::kInternal);
     }
@@ -359,8 +361,11 @@ struct OptimizeScratch {
     auto pbhead = std::make_unique<Slot[]>(m);
     auto pbnext = std::make_unique<Slot[]>(m);
     ensure_workspace(fresh, m);
-    const detail::BuildError perr = detail::post_cleanup(fresh, nl, scr.reach.data(), scr.emit_map.data(), opts.target, std::span<bool>(proots.get(), m),
-        std::span<bool>(pfeeds.get(), m), std::span<bool>(pkeep.get(), m), std::span<Slot>(pstack.data(), m), std::span<std::size_t>(ptie.data(), ptie.size()), std::span<std::uint64_t>(pbuckets.get(), m), std::span<Slot>(pbhead.get(), m), std::span<Slot>(pbnext.get(), m));
+    const detail::BuildError perr = detail::post_cleanup(
+        fresh, nl, scr.reach.data(), scr.emit_map.data(), opts.target, std::span<bool>(proots.get(), m),
+        std::span<bool>(pfeeds.get(), m), std::span<bool>(pkeep.get(), m), std::span<Slot>(pstack.data(), m),
+        std::span<std::size_t>(ptie.data(), ptie.size()), std::span<std::uint64_t>(pbuckets.get(), m),
+        std::span<Slot>(pbhead.get(), m), std::span<Slot>(pbnext.get(), m));
     if (perr != detail::BuildError::kNone) {
       return core::Result<Netlist *>::failure(detail::build_error_message(perr), core::StatusCode::kInternal);
     }
@@ -370,7 +375,8 @@ struct OptimizeScratch {
     std::vector<LogicValue> mresolved(m * kMaxInputs);
     std::vector<LogicValue> mgate_out(m);
     ensure_workspace(fresh, m);
-    const detail::BuildError ferr = detail::finish_o2(fresh, nl, opts.target, *scr.min_buf, std::span<LogicValue>(mresolved.data(), mresolved.size()),
+    const detail::BuildError ferr = detail::finish_o2(fresh, nl, opts.target, *scr.min_buf,
+                                                      std::span<LogicValue>(mresolved.data(), mresolved.size()),
                                                       std::span<LogicValue>(mgate_out.data(), mgate_out.size()));
     if (ferr != detail::BuildError::kNone) {
       return core::Result<Netlist *>::failure(detail::build_error_message(ferr), core::StatusCode::kInternal);
@@ -420,7 +426,9 @@ struct OptimizeScratch {
   std::vector<std::size_t> tie_scratch(nflat);
   std::vector<LogicValue> resolved(nflat);
   std::vector<LogicValue> gate_out(n);
-  OptimizeScratch scr{&work, &fresh, &min_buf,
+  OptimizeScratch scr{&work,
+                      &fresh,
+                      &min_buf,
                       std::span<detail::Constness>(labels.data(), n),
                       std::span<bool>(roots.get(), n),
                       std::span<bool>(feeds.get(), n),

@@ -1,28 +1,27 @@
 // test_logic: combinational logic core — kinds/counters/slots, pins, wire
 // rules, cycle rejection, eval/solve goldens, bit-columns, and optimize
 // passes. Links wengine_core alone to prove the engine-header seam.
-#include "wengine/logic/eval.hpp"
-#include "wengine/logic/topo.hpp"
-#include "wengine/logic/netlist.hpp"
+#include "test_logic_barrier_fixture.hpp"
 #include "wengine/logic/adjacency.hpp"
+#include "wengine/logic/eval.hpp"
+#include "wengine/logic/netlist.hpp"
 #include "wengine/logic/optimize.hpp"
 #include "wengine/logic/seq_state.hpp"
 #include "wengine/logic/seq_step.hpp"
-#include "test_logic_barrier_fixture.hpp"
+#include "wengine/logic/topo.hpp"
 #include "wengine/logic/types.hpp"
 
 #include <array>
 #include <cassert>
-#include <memory>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <memory>
 #include <span>
 #include <string_view>
 #include <vector>
 
 using namespace wengine;
-using wengine::logic::PinRef;
 using wengine::logic::GateKind;
 using wengine::logic::LogicValue;
 using wengine::logic::Netlist;
@@ -78,13 +77,13 @@ void test_counters_and_slots() {
   assert(logic::remove_gate(nl, 0).ok());
   assert(nl.live_count == 2);
   auto o = logic::add_gate(nl, GateKind::kOr, 2);
-  assert(o.ok() && o.value == 0); // lowest free slot
+  assert(o.ok() && o.value == 0);                                        // lowest free slot
   assert(nl.slots[0].kind == GateKind::kOr && nl.slots[0].counter == 1); // OR1
   auto a3 = logic::add_gate(nl, GateKind::kAnd, 2);
   assert(a3.ok() && nl.slots[a3.value].counter == 3); // AND3, never AND1 again
   assert(!logic::remove_gate(nl, 9999).ok());
   assert(!logic::remove_gate(nl, a3.value).ok() == false); // live: ok
-  assert(!logic::remove_gate(nl, a3.value).ok()); // now dead: error
+  assert(!logic::remove_gate(nl, a3.value).ok());          // now dead: error
 
   // By-name removal.
   Netlist nl2;
@@ -113,7 +112,7 @@ void test_pins() {
   auto ni = logic::parse_pin(nl, "NOT1.1");
   assert(ni.ok() && ni.value.slot == 2);
 
-  assert(!logic::parse_pin(nl, "AND1").ok()); // no dot
+  assert(!logic::parse_pin(nl, "AND1").ok());     // no dot
   assert(!logic::parse_pin(nl, "AND1.Y.1").ok()); // two dots
   assert(!logic::parse_pin(nl, ".Y").ok());
   assert(!logic::parse_pin(nl, "AND1.").ok());
@@ -168,7 +167,7 @@ void test_wire_rules() {
 void test_cycles() {
   Netlist nl;
   assert(logic::add_gate(nl, GateKind::kAnd, 2).ok()); // @0
-  assert(logic::add_gate(nl, GateKind::kOr, 2).ok()); // @1
+  assert(logic::add_gate(nl, GateKind::kOr, 2).ok());  // @1
   assert(logic::add_gate(nl, GateKind::kNot, 1).ok()); // @2
 
   // Self-loop is a cycle.
@@ -266,7 +265,7 @@ void test_eval_gate_goldens() {
   LogicValue sunk = kL;
   assert(logic::resolve_net(&one, 1, sunk) && sunk == kH); // v1 passthrough
   one = kL;
-  assert(logic::resolve_net(&one, 1, sunk) && sunk == kL); // v1 passthrough
+  assert(logic::resolve_net(&one, 1, sunk) && sunk == kL);                 // v1 passthrough
   assert(logic::resolve_net(&one, 0, sunk) && sunk == LogicValue::kHighZ); // empty → Z (was: refused)
   LogicValue two[2] = {kH, kH};
   assert(logic::resolve_net(two, 2, sunk) && sunk == kH); // consensus (was: refused)
@@ -318,38 +317,38 @@ void test_eval_gate_goldens() {
   };
   static constexpr MultisetCase kRest[] = {
       // Missing pairs.
-      {{1, 0, 1, 0}, kL}, // {L,Z}
+      {{1, 0, 1, 0}, kL},                   // {L,Z}
       {{1, 0, 0, 1}, LogicValue::kUnknown}, // {L,X}: X dominant
       {{0, 0, 1, 1}, LogicValue::kUnknown}, // {Z,X}: X dominant
       {{0, 0, 0, 2}, LogicValue::kUnknown}, // {X,X}
       // Missing triples.
-      {{2, 0, 1, 0}, kL}, // {L,L,Z}
+      {{2, 0, 1, 0}, kL},                   // {L,L,Z}
       {{2, 0, 0, 1}, LogicValue::kUnknown}, // {L,L,X}
       {{1, 0, 1, 1}, LogicValue::kUnknown}, // {L,Z,X}
       {{1, 0, 0, 2}, LogicValue::kUnknown}, // {L,X,X}
       {{1, 1, 0, 1}, LogicValue::kUnknown}, // {L,H,X}
       {{1, 2, 0, 0}, LogicValue::kUnknown}, // {L,H,H}: conflict → X
-      {{0, 3, 0, 0}, kH}, // {H,H,H}
+      {{0, 3, 0, 0}, kH},                   // {H,H,H}
       {{0, 2, 0, 1}, LogicValue::kUnknown}, // {H,H,X}
-      {{0, 1, 2, 0}, kH}, // {H,Z,Z}
+      {{0, 1, 2, 0}, kH},                   // {H,Z,Z}
       {{0, 1, 1, 1}, LogicValue::kUnknown}, // {H,Z,X}
       {{0, 1, 0, 2}, LogicValue::kUnknown}, // {H,X,X}
-      {{0, 0, 3, 0}, LogicValue::kHighZ}, // {Z,Z,Z}
+      {{0, 0, 3, 0}, LogicValue::kHighZ},   // {Z,Z,Z}
       {{0, 0, 2, 1}, LogicValue::kUnknown}, // {Z,Z,X}
       {{0, 0, 1, 2}, LogicValue::kUnknown}, // {Z,X,X}
       {{0, 0, 0, 3}, LogicValue::kUnknown}, // {X,X,X}
       // Quads.
-      {{4, 0, 0, 0}, kL}, // {L,L,L,L}
-      {{3, 0, 1, 0}, kL}, // {L,L,L,Z}
+      {{4, 0, 0, 0}, kL},                   // {L,L,L,L}
+      {{3, 0, 1, 0}, kL},                   // {L,L,L,Z}
       {{3, 0, 0, 1}, LogicValue::kUnknown}, // {L,L,L,X}
       {{3, 1, 0, 0}, LogicValue::kUnknown}, // {L,L,L,H}: conflict → X
-      {{2, 0, 2, 0}, kL}, // {L,L,Z,Z}
+      {{2, 0, 2, 0}, kL},                   // {L,L,Z,Z}
       {{2, 0, 1, 1}, LogicValue::kUnknown}, // {L,L,Z,X}
       {{2, 0, 0, 2}, LogicValue::kUnknown}, // {L,L,X,X}
       {{2, 1, 1, 0}, LogicValue::kUnknown}, // {L,L,H,Z}: conflict → X
       {{2, 1, 0, 1}, LogicValue::kUnknown}, // {L,L,H,X}
       {{2, 2, 0, 0}, LogicValue::kUnknown}, // {L,L,H,H}: conflict → X
-      {{1, 0, 3, 0}, kL}, // {L,Z,Z,Z}
+      {{1, 0, 3, 0}, kL},                   // {L,Z,Z,Z}
       {{1, 0, 2, 1}, LogicValue::kUnknown}, // {L,Z,Z,X}
       {{1, 0, 1, 2}, LogicValue::kUnknown}, // {L,Z,X,X}
       {{1, 0, 0, 3}, LogicValue::kUnknown}, // {L,X,X,X}
@@ -359,17 +358,17 @@ void test_eval_gate_goldens() {
       {{1, 2, 1, 0}, LogicValue::kUnknown}, // {L,H,H,Z}: conflict → X
       {{1, 2, 0, 1}, LogicValue::kUnknown}, // {L,H,H,X}
       {{1, 3, 0, 0}, LogicValue::kUnknown}, // {L,H,H,H}: conflict → X
-      {{0, 4, 0, 0}, kH}, // {H,H,H,H}
-      {{0, 3, 1, 0}, kH}, // {H,H,H,Z}
+      {{0, 4, 0, 0}, kH},                   // {H,H,H,H}
+      {{0, 3, 1, 0}, kH},                   // {H,H,H,Z}
       {{0, 3, 0, 1}, LogicValue::kUnknown}, // {H,H,H,X}
-      {{0, 2, 2, 0}, kH}, // {H,H,Z,Z}
+      {{0, 2, 2, 0}, kH},                   // {H,H,Z,Z}
       {{0, 2, 1, 1}, LogicValue::kUnknown}, // {H,H,Z,X}
       {{0, 2, 0, 2}, LogicValue::kUnknown}, // {H,H,X,X}
-      {{0, 1, 3, 0}, kH}, // {H,Z,Z,Z}
+      {{0, 1, 3, 0}, kH},                   // {H,Z,Z,Z}
       {{0, 1, 2, 1}, LogicValue::kUnknown}, // {H,Z,Z,X}
       {{0, 1, 1, 2}, LogicValue::kUnknown}, // {H,Z,X,X}
       {{0, 1, 0, 3}, LogicValue::kUnknown}, // {H,X,X,X}
-      {{0, 0, 4, 0}, LogicValue::kHighZ}, // {Z,Z,Z,Z}
+      {{0, 0, 4, 0}, LogicValue::kHighZ},   // {Z,Z,Z,Z}
       {{0, 0, 3, 1}, LogicValue::kUnknown}, // {Z,Z,Z,X}
       {{0, 0, 2, 2}, LogicValue::kUnknown}, // {Z,Z,X,X}
       {{0, 0, 1, 3}, LogicValue::kUnknown}, // {Z,X,X,X}
@@ -377,8 +376,7 @@ void test_eval_gate_goldens() {
   };
   const LogicValue kinds[4] = {kL, kH, LogicValue::kHighZ, LogicValue::kUnknown};
   for (const MultisetCase c : kRest) {
-    const std::uint8_t n =
-        static_cast<std::uint8_t>(c.counts[0] + c.counts[1] + c.counts[2] + c.counts[3]);
+    const std::uint8_t n = static_cast<std::uint8_t>(c.counts[0] + c.counts[1] + c.counts[2] + c.counts[3]);
     LogicValue span[4] = {kL, kL, kL, kL};
     std::uint8_t k = 0;
     for (std::uint8_t j = 0; j < 4; ++j) {
@@ -581,9 +579,7 @@ void test_solve_nand_chain() {
   const std::array<LogicValue, 4> want{kH, kH, kH, kL}; // NOT(AND)
   for (std::size_t r = 0; r < 4; ++r) {
     std::array<LogicValue, 1> out{kL};
-    assert(logic::solve(nl, std::span<const LogicValue>(vecs[r].data(), 2),
-                        std::span<LogicValue>(out.data(), 1))
-               .ok());
+    assert(logic::solve(nl, std::span<const LogicValue>(vecs[r].data(), 2), std::span<LogicValue>(out.data(), 1)).ok());
     assert(out[0] == want[r]);
   }
 
@@ -592,9 +588,7 @@ void test_solve_nand_chain() {
   for (int rep = 0; rep < 50; ++rep) {
     std::array<LogicValue, 1> out{kL};
     assert(!nl.dirty);
-    assert(logic::solve(nl, std::span<const LogicValue>(in.data(), 2),
-                        std::span<LogicValue>(out.data(), 1))
-               .ok());
+    assert(logic::solve(nl, std::span<const LogicValue>(in.data(), 2), std::span<LogicValue>(out.data(), 1)).ok());
     assert(out[0] == kL);
   }
 }
@@ -611,9 +605,7 @@ void test_solve_fanout_two_outputs() {
   assert(logic::block_output_count(nl) == 2);
   std::array<LogicValue, 2> in{kH, kH}; // AND = 1
   std::array<LogicValue, 2> out{kL, kL};
-  assert(logic::solve(nl, std::span<const LogicValue>(in.data(), 2),
-                      std::span<LogicValue>(out.data(), 2))
-             .ok());
+  assert(logic::solve(nl, std::span<const LogicValue>(in.data(), 2), std::span<LogicValue>(out.data(), 2)).ok());
   assert(out[0] == kL); // NOT(1)
   assert(out[1] == kH); // BUF(1)
 }
@@ -624,26 +616,18 @@ void test_solve_fanin8_and_or() {
   std::array<LogicValue, 8> all_h{kH, kH, kH, kH, kH, kH, kH, kH};
   std::array<LogicValue, 8> one_l{kH, kH, kH, kL, kH, kH, kH, kH};
   std::array<LogicValue, 1> out{kL};
-  assert(logic::solve(nl, std::span<const LogicValue>(all_h.data(), 8),
-                      std::span<LogicValue>(out.data(), 1))
-             .ok());
+  assert(logic::solve(nl, std::span<const LogicValue>(all_h.data(), 8), std::span<LogicValue>(out.data(), 1)).ok());
   assert(out[0] == kH);
-  assert(logic::solve(nl, std::span<const LogicValue>(one_l.data(), 8),
-                      std::span<LogicValue>(out.data(), 1))
-             .ok());
+  assert(logic::solve(nl, std::span<const LogicValue>(one_l.data(), 8), std::span<LogicValue>(out.data(), 1)).ok());
   assert(out[0] == kL);
 
   Netlist no;
   assert(logic::add_gate(no, GateKind::kOr, 8).ok());
   std::array<LogicValue, 8> all_l{kL, kL, kL, kL, kL, kL, kL, kL};
   std::array<LogicValue, 8> one_h{kL, kL, kL, kH, kL, kL, kL, kL};
-  assert(logic::solve(no, std::span<const LogicValue>(all_l.data(), 8),
-                      std::span<LogicValue>(out.data(), 1))
-             .ok());
+  assert(logic::solve(no, std::span<const LogicValue>(all_l.data(), 8), std::span<LogicValue>(out.data(), 1)).ok());
   assert(out[0] == kL);
-  assert(logic::solve(no, std::span<const LogicValue>(one_h.data(), 8),
-                      std::span<LogicValue>(out.data(), 1))
-             .ok());
+  assert(logic::solve(no, std::span<const LogicValue>(one_h.data(), 8), std::span<LogicValue>(out.data(), 1)).ok());
   assert(out[0] == kH);
 }
 
@@ -669,9 +653,7 @@ void test_solve_xnor_chain_parity() {
     const LogicValue c = ((row & 1) != 0) ? kH : kL;
     const std::array<LogicValue, 3> in{a, b, c};
     std::array<LogicValue, 1> out{kL};
-    assert(logic::solve(nl, std::span<const LogicValue>(in.data(), 3),
-                        std::span<LogicValue>(out.data(), 1))
-               .ok());
+    assert(logic::solve(nl, std::span<const LogicValue>(in.data(), 3), std::span<LogicValue>(out.data(), 1)).ok());
     const int pop = ((a == kH) ? 1 : 0) + ((b == kH) ? 1 : 0) + ((c == kH) ? 1 : 0);
     const LogicValue want = ((pop % 2) == 1) ? kH : kL;
     assert(out[0] == want);
@@ -686,37 +668,25 @@ void test_dangling_and_value_errors() {
   std::array<LogicValue, 3> three{kH, kH, kH};
   std::array<LogicValue, 1> out{kL};
   // Too few / too many block inputs fail loudly (dangling contract).
-  assert(!logic::solve(nl, std::span<const LogicValue>(one.data(), 1),
-                       std::span<LogicValue>(out.data(), 1))
-              .ok());
-  assert(!logic::solve(nl, std::span<const LogicValue>(three.data(), 3),
-                       std::span<LogicValue>(out.data(), 1))
-              .ok());
+  assert(!logic::solve(nl, std::span<const LogicValue>(one.data(), 1), std::span<LogicValue>(out.data(), 1)).ok());
+  assert(!logic::solve(nl, std::span<const LogicValue>(three.data(), 3), std::span<LogicValue>(out.data(), 1)).ok());
   // Wrong output arity fails too.
   std::array<LogicValue, 2> out2{kL, kL};
-  assert(!logic::solve(nl, std::span<const LogicValue>(two.data(), 2),
-                       std::span<LogicValue>(out2.data(), 2))
-              .ok());
+  assert(!logic::solve(nl, std::span<const LogicValue>(two.data(), 2), std::span<LogicValue>(out2.data(), 2)).ok());
   std::array<LogicValue, 0> no_out{};
-  assert(!logic::solve(nl, std::span<const LogicValue>(two.data(), 2),
-                       std::span<LogicValue>(no_out.data(), 0))
-              .ok());
+  assert(!logic::solve(nl, std::span<const LogicValue>(two.data(), 2), std::span<LogicValue>(no_out.data(), 0)).ok());
   // Z/X block inputs are rejected (V2 tri-state slot, never silent).
   std::array<LogicValue, 2> with_z{kH, LogicValue::kHighZ};
-  assert(!logic::solve(nl, std::span<const LogicValue>(with_z.data(), 2),
-                       std::span<LogicValue>(out.data(), 1))
-              .ok());
+  assert(!logic::solve(nl, std::span<const LogicValue>(with_z.data(), 2), std::span<LogicValue>(out.data(), 1)).ok());
   std::array<LogicValue, 2> with_x{kH, LogicValue::kUnknown};
-  assert(!logic::solve(nl, std::span<const LogicValue>(with_x.data(), 2),
-                       std::span<LogicValue>(out.data(), 1))
-              .ok());
+  assert(!logic::solve(nl, std::span<const LogicValue>(with_x.data(), 2), std::span<LogicValue>(out.data(), 1)).ok());
 }
 
 void test_ignore_use_iface() {
   Netlist nl;
   assert(logic::add_gate(nl, GateKind::kAnd, 3).ok()); // AND1 @0
   assert(logic::add_gate(nl, GateKind::kBuf, 1).ok()); // BUF1 @1
-  assert(logic::block_input_count(nl) == 4); // 3 + 1
+  assert(logic::block_input_count(nl) == 4);           // 3 + 1
   assert(logic::block_output_count(nl) == 2);
 
   auto p2 = logic::parse_pin(nl, "AND1.2");
@@ -725,13 +695,11 @@ void test_ignore_use_iface() {
   assert(logic::ignore_pin(nl, p2.value).ok());
   assert(logic::ignore_pin(nl, p3.value).ok());
   assert(logic::ignore_pin(nl, p3.value).ok()); // idempotent
-  assert(logic::block_input_count(nl) == 2); // AND1.1 + BUF1.1
+  assert(logic::block_input_count(nl) == 2);    // AND1.1 + BUF1.1
   // Ignored dangling inputs tie LOW: AND(1,0,0) = 0.
   std::array<LogicValue, 2> in{kH, kH};
   std::array<LogicValue, 2> out{kL, kL};
-  assert(logic::solve(nl, std::span<const LogicValue>(in.data(), 2),
-                      std::span<LogicValue>(out.data(), 2))
-             .ok());
+  assert(logic::solve(nl, std::span<const LogicValue>(in.data(), 2), std::span<LogicValue>(out.data(), 2)).ok());
   assert(out[0] == kL);
   assert(out[1] == kH);
   // use restores the interface.
@@ -760,9 +728,7 @@ void test_ignore_use_iface() {
   std::array<PinRef, 1> tiny{};
   std::size_t need_in = 0;
   std::size_t need_out = 0;
-  assert(!logic::block_interface(nl, tiny.data(), tiny.size(), &need_in, tiny.data(), tiny.size(),
-                                 &need_out)
-              .ok());
+  assert(!logic::block_interface(nl, tiny.data(), tiny.size(), &need_in, tiny.data(), tiny.size(), &need_out).ok());
   assert(need_in == 3 && need_out == 2);
 }
 
@@ -784,9 +750,7 @@ void test_reset() {
   std::array<LogicValue, 0> no_in{};
   std::array<LogicValue, 0> no_out{};
   logic::reset_netlist(nl);
-  assert(logic::solve(nl, std::span<const LogicValue>(no_in.data(), 0),
-                      std::span<LogicValue>(no_out.data(), 0))
-             .ok());
+  assert(logic::solve(nl, std::span<const LogicValue>(no_in.data(), 0), std::span<LogicValue>(no_out.data(), 0)).ok());
 }
 
 void test_noexcept_pins() {
@@ -804,7 +768,8 @@ void test_noexcept_pins() {
   // its internal map/scratch rides the pool workspace (may allocate).
   std::vector<std::uint64_t> scratch(logic::slot_count(nl), 0);
   assert(logic::eval_block_word(nl, 0, std::span<std::uint64_t>(scratch.data(), scratch.size()),
-                                                std::span<std::uint64_t>()).ok());
+                                std::span<std::uint64_t>())
+             .ok());
   assert(logic::topo::compile(nl, logic::EdgeFilter::kAll).ok());
 }
 
@@ -828,8 +793,7 @@ void check_bit_matches_scalar(Netlist &nl) {
   for (std::size_t w = 0; w < need; ++w) {
     std::span<std::uint64_t> out_span(words.data(), nout);
     assert(logic::eval_block_word(nl, static_cast<std::uint64_t>(w),
-                                  std::span<std::uint64_t>(scratch.data(), scratch.size()),
-                                  out_span)
+                                  std::span<std::uint64_t>(scratch.data(), scratch.size()), out_span)
                .ok());
     for (std::uint64_t b = 0; b < 64; ++b) {
       const std::uint64_t row = static_cast<std::uint64_t>(w) * 64 + b;
@@ -925,7 +889,7 @@ void test_bit_matches_scalar_goldens() {
   // All 8 combinational kinds at fan-in 8 (256 rows, 4 words) plus
   // NOT/BUF single-input slices. Exhaustive here, not sampled.
   {
-    const GateKind kinds[6] = {GateKind::kAnd, GateKind::kOr, GateKind::kNand,
+    const GateKind kinds[6] = {GateKind::kAnd, GateKind::kOr,  GateKind::kNand,
                                GateKind::kNor, GateKind::kXor, GateKind::kXnor};
     for (std::size_t k = 0; k < 6; ++k) {
       Netlist nl;
@@ -957,9 +921,7 @@ void test_bit_matches_scalar_goldens() {
     Netlist nl;
     std::vector<std::uint64_t> scratch(logic::slot_count(nl), 0);
     std::span<std::uint64_t> empty_out;
-    assert(logic::eval_block_word(nl, 0, std::span<std::uint64_t>(scratch.data(), scratch.size()),
-                                  empty_out)
-               .ok());
+    assert(logic::eval_block_word(nl, 0, std::span<std::uint64_t>(scratch.data(), scratch.size()), empty_out).ok());
   }
 }
 
@@ -971,14 +933,11 @@ void test_bit_arg_errors() {
   // Bad scratch / output arity fails loudly.
   {
     std::span<std::uint64_t> tiny(scratch.data(), 8);
-    assert(!logic::eval_block_word(nl, 0, tiny, std::span<std::uint64_t>(out.data(), out.size()))
-                .ok());
+    assert(!logic::eval_block_word(nl, 0, tiny, std::span<std::uint64_t>(out.data(), out.size())).ok());
   }
   {
     std::span<std::uint64_t> no_out;
-    assert(!logic::eval_block_word(nl, 0, std::span<std::uint64_t>(scratch.data(), scratch.size()),
-                                   no_out)
-                .ok());
+    assert(!logic::eval_block_word(nl, 0, std::span<std::uint64_t>(scratch.data(), scratch.size()), no_out).ok());
   }
   // Slice past the truth (2 inputs = 4 rows = word 0 only) is loud.
   assert(!logic::eval_block_word(nl, 1, std::span<std::uint64_t>(scratch.data(), scratch.size()),
@@ -988,10 +947,7 @@ void test_bit_arg_errors() {
   {
     Netlist empty;
     std::span<std::uint64_t> one_out(out.data(), 1);
-    assert(!logic::eval_block_word(empty, 0,
-                                   std::span<std::uint64_t>(scratch.data(), scratch.size()),
-                                   one_out)
-                .ok());
+    assert(!logic::eval_block_word(empty, 0, std::span<std::uint64_t>(scratch.data(), scratch.size()), one_out).ok());
   }
 }
 
@@ -1021,9 +977,8 @@ bool netlists_equal(const Netlist &a, const Netlist &b) {
   for (logic::Slot s = 0; s < a.slots.size(); ++s) {
     const logic::Gate &x = a.slots[s];
     const logic::Gate &y = b.slots[s];
-    if (x.live != y.live || x.kind != y.kind || x.counter != y.counter ||
-        x.input_count != y.input_count || x.ignored_mask != y.ignored_mask ||
-        x.ignore_output != y.ignore_output || x.output_fanout != y.output_fanout ||
+    if (x.live != y.live || x.kind != y.kind || x.counter != y.counter || x.input_count != y.input_count ||
+        x.ignored_mask != y.ignored_mask || x.ignore_output != y.ignore_output || x.output_fanout != y.output_fanout ||
         x.propagation_delay_ps != y.propagation_delay_ps) {
       return false;
     }
@@ -1068,12 +1023,10 @@ void check_equiv_proj(Netlist &orig, Netlist &opt, const std::vector<std::size_t
     for (std::size_t j = 0; j < nin_p; ++j) {
       in_p[j] = in_o[proj[j]];
     }
-    assert(logic::solve(orig, std::span<const LogicValue>(in_o.data(), nin_o),
-                         std::span<LogicValue>(oo.data(), nout_o))
-                .ok());
-    assert(logic::solve(opt, std::span<const LogicValue>(in_p.data(), nin_p),
-                        std::span<LogicValue>(pp.data(), nout_p))
-                .ok());
+    assert(logic::solve(orig, std::span<const LogicValue>(in_o.data(), nin_o), std::span<LogicValue>(oo.data(), nout_o))
+               .ok());
+    assert(logic::solve(opt, std::span<const LogicValue>(in_p.data(), nin_p), std::span<LogicValue>(pp.data(), nout_p))
+               .ok());
     for (std::size_t o = 0; o < nout_o; ++o) {
       assert(oo[o] == pp[o]);
     }
@@ -1163,8 +1116,7 @@ void test_optimize_purity() {
   assert(logic::wire(nl, 0, 2, 0).ok());
   assert(logic::wire(nl, 1, 3, 0).ok());
   const Netlist snapshot = nl;
-  const logic::OptLevel levels[3] = {logic::OptLevel::kO0, logic::OptLevel::kO1,
-                                     logic::OptLevel::kO2};
+  const logic::OptLevel levels[3] = {logic::OptLevel::kO0, logic::OptLevel::kO1, logic::OptLevel::kO2};
   for (int li = 0; li < 3; ++li) {
     for (int ti = 0; ti < 2; ++ti) {
       logic::OptimizeOptions opts;
@@ -1688,10 +1640,9 @@ void test_optimize_report() {
   o2r.target = logic::OptTarget::kNor;
   auto r2r = logic::optimize(nl, o2r);
   assert(r2r.ok() && r2r.value.live_count == 3);
-  std::cout << "optimize report: O0: " << before << " -> " << r0.value.live_count << "; O1: " << before
-            << " -> " << r1.value.live_count << "; O2(nand): " << before << " -> "
-            << r2n.value.live_count << "; O2(nor): " << before << " -> " << r2r.value.live_count
-            << '\n';
+  std::cout << "optimize report: O0: " << before << " -> " << r0.value.live_count << "; O1: " << before << " -> "
+            << r1.value.live_count << "; O2(nand): " << before << " -> " << r2n.value.live_count
+            << "; O2(nor): " << before << " -> " << r2r.value.live_count << '\n';
   Netlist o0n = r0.value;
   check_equiv(nl, o0n);
 }
@@ -1746,14 +1697,10 @@ void test_tie_nand_is_not() {
     std::array<LogicValue, 1> in{v};
     std::array<LogicValue, 1> got{kL};
     std::array<LogicValue, 1> want_out{want};
-    assert(logic::solve(tied, std::span<const LogicValue>(in.data(), 1),
-                        std::span<LogicValue>(got.data(), 1))
-                .ok());
+    assert(logic::solve(tied, std::span<const LogicValue>(in.data(), 1), std::span<LogicValue>(got.data(), 1)).ok());
     assert(got[0] == want);
     std::array<LogicValue, 1> ref_out{kL};
-    assert(logic::solve(ref, std::span<const LogicValue>(in.data(), 1),
-                        std::span<LogicValue>(ref_out.data(), 1))
-                .ok());
+    assert(logic::solve(ref, std::span<const LogicValue>(in.data(), 1), std::span<LogicValue>(ref_out.data(), 1)).ok());
     assert(got[0] == ref_out[0]);
   }
 }
@@ -1770,14 +1717,12 @@ void test_tie_replicated_truth() {
     const LogicValue v = (b != 0) ? kH : kL;
     std::array<LogicValue, 1> in_t{v};
     std::array<LogicValue, 1> out_t{kL};
-    assert(logic::solve(tied, std::span<const LogicValue>(in_t.data(), 1),
-                        std::span<LogicValue>(out_t.data(), 1))
-                .ok());
+    assert(
+        logic::solve(tied, std::span<const LogicValue>(in_t.data(), 1), std::span<LogicValue>(out_t.data(), 1)).ok());
     std::array<LogicValue, 2> in_p{v, v};
     std::array<LogicValue, 1> out_p{kL};
-    assert(logic::solve(plain, std::span<const LogicValue>(in_p.data(), 2),
-                        std::span<LogicValue>(out_p.data(), 1))
-                .ok());
+    assert(
+        logic::solve(plain, std::span<const LogicValue>(in_p.data(), 2), std::span<LogicValue>(out_p.data(), 1)).ok());
     assert(out_t[0] == out_p[0]);
     assert(out_t[0] == v); // AND(a,a) == a
   }
@@ -1801,7 +1746,7 @@ void test_tie_validation() {
   // Wired pins refuse tie/untie.
   assert(logic::wire(nl, 0, 1, 0).ok());
   assert(logic::tie_text(nl, "AND1.1", "AND1.2").ok()); // dangling pair still ties
-  assert(logic::block_input_count(nl) == 1); // AND1.1+AND1.2 share one column (NOT1.1 wired)
+  assert(logic::block_input_count(nl) == 1);            // AND1.1+AND1.2 share one column (NOT1.1 wired)
   // NOT1.1 is wired: tie/untie involving it fails.
   assert(!logic::tie_text(nl, "NOT1.1", "AND1.1").ok());
   assert(!logic::untie_text(nl, "NOT1.1").ok());
@@ -1813,7 +1758,7 @@ void test_tie_validation() {
   assert(logic::untie_pin(nl, p.value).ok()); // dissolve AND1.1=AND1.2 first
   assert(logic::ignore_pin(nl, p.value).ok());
   assert(!logic::tie_text(nl, "AND1.1", "AND1.2").ok()); // ignored
-  assert(!logic::untie_text(nl, "AND1.2").ok()); // ignored
+  assert(!logic::untie_text(nl, "AND1.2").ok());         // ignored
   auto q = logic::parse_pin(nl, "AND1.1");
   assert(q.ok());
   assert(logic::use_pin(nl, p.value).ok());
@@ -1824,7 +1769,7 @@ void test_tie_validation() {
 void test_tie_transitive_and_remove() {
   Netlist nl;
   assert(logic::add_gate(nl, GateKind::kAnd, 2).ok()); // AND1 @0
-  assert(logic::add_gate(nl, GateKind::kOr, 2).ok()); // OR1 @1
+  assert(logic::add_gate(nl, GateKind::kOr, 2).ok());  // OR1 @1
   assert(logic::add_gate(nl, GateKind::kNot, 1).ok()); // NOT1 @2
   // Transitive merge: {AND1.1, OR1.1} + {OR1.1, NOT1.1} = 3-member class.
   assert(logic::tie_text(nl, "AND1.1", "OR1.1").ok());
@@ -2019,25 +1964,25 @@ void test_barrier_o0_report_counts() {
   // glue (a redundant double negation over block inputs), while the
   // sequential census stays flat at 3 (2 DFF + 1 DLATCH).
   Netlist nl;
-  barrier_place_seq(nl, 0, GateKind::kDff, 1);   // DFF1 = Q0
-  barrier_place_seq(nl, 1, GateKind::kDff, 2);   // DFF2 = Q1
+  barrier_place_seq(nl, 0, GateKind::kDff, 1); // DFF1 = Q0
+  barrier_place_seq(nl, 1, GateKind::kDff, 2); // DFF2 = Q1
   const logic::Slot n = logic::add_gate(nl, GateKind::kNot, 1).value;
   const logic::Slot x = logic::add_gate(nl, GateKind::kXor, 2).value;
   const logic::Slot na = logic::add_gate(nl, GateKind::kNot, 1).value;
   const logic::Slot nb = logic::add_gate(nl, GateKind::kNot, 1).value;
   const logic::Slot a = logic::add_gate(nl, GateKind::kAnd, 4).value;
   barrier_place_seq(nl, 7, GateKind::kDlatch, 1); // DLATCH1
-  assert(logic::wire(nl, n, 0, 0).ok());   // NOT.Y -> DFF1.D
-  assert(logic::wire(nl, 0, n, 0).ok());   // Q0 -> NOT.1
-  assert(logic::wire(nl, x, 1, 0).ok());   // XOR.Y -> DFF2.D
-  assert(logic::wire(nl, 0, x, 0).ok());   // Q0 -> XOR.1
-  assert(logic::wire(nl, 1, x, 1).ok());   // Q1 -> XOR.2
-  assert(logic::wire(nl, na, nb, 0).ok()); // NOT_a.Y -> NOT_b.1 (EXT2 -> NOT_a.1)
-  assert(logic::wire(nl, nb, a, 3).ok());  // NOT_b.Y -> AND.4
-  assert(logic::wire(nl, 0, a, 0).ok());   // Q0 -> AND.1
-  assert(logic::wire(nl, 1, a, 1).ok());   // Q1 -> AND.2 (AND.3 = EXT)
-  assert(logic::wire(nl, 0, 7, 0).ok());   // Q0 -> DLATCH1.D
-  barrier_ignore(nl, 0, 1);                // CLKs ignored
+  assert(logic::wire(nl, n, 0, 0).ok());          // NOT.Y -> DFF1.D
+  assert(logic::wire(nl, 0, n, 0).ok());          // Q0 -> NOT.1
+  assert(logic::wire(nl, x, 1, 0).ok());          // XOR.Y -> DFF2.D
+  assert(logic::wire(nl, 0, x, 0).ok());          // Q0 -> XOR.1
+  assert(logic::wire(nl, 1, x, 1).ok());          // Q1 -> XOR.2
+  assert(logic::wire(nl, na, nb, 0).ok());        // NOT_a.Y -> NOT_b.1 (EXT2 -> NOT_a.1)
+  assert(logic::wire(nl, nb, a, 3).ok());         // NOT_b.Y -> AND.4
+  assert(logic::wire(nl, 0, a, 0).ok());          // Q0 -> AND.1
+  assert(logic::wire(nl, 1, a, 1).ok());          // Q1 -> AND.2 (AND.3 = EXT)
+  assert(logic::wire(nl, 0, 7, 0).ok());          // Q0 -> DLATCH1.D
+  barrier_ignore(nl, 0, 1);                       // CLKs ignored
   barrier_ignore(nl, 1, 1);
   barrier_ignore(nl, 7, 1); // DLATCH1.EN ignored: frozen
   assert(logic::topo::query(nl, logic::EdgeFilter::kCombOnly).ok());
@@ -2067,8 +2012,7 @@ void test_barrier_o1_not_through_flop() {
   assert(n.ok());
   assert(opt.slots[n.value].kind == GateKind::kNot);
   assert_seq_run_parity(orig, opt, 10,
-                        {kL, kL, kH, kL, kL, kH, kH, kH, kL, kL,
-                         kH, kL, kL, kH, kH, kH, kL, kL, kH, kL});
+                        {kL, kL, kH, kL, kL, kH, kH, kH, kL, kL, kH, kL, kL, kH, kH, kH, kL, kL, kH, kL});
 }
 
 void test_barrier_o1_buf_feeding_flop() {
@@ -2097,8 +2041,7 @@ void test_barrier_o2_pipeline_carry() {
   assert(r.ok());
   Netlist opt = r.value;
   assert_seq_shape_equal(orig, opt);
-  assert_seq_run_parity_proj(orig, opt, 10, {kH, kL, kH, kL, kH, kH, kL, kL, kH, kL},
-                             barrier_proj_all_zero(opt));
+  assert_seq_run_parity_proj(orig, opt, 10, {kH, kL, kH, kL, kH, kH, kL, kL, kH, kL}, barrier_proj_all_zero(opt));
 }
 
 void test_barrier_o2_glue_nor_carry() {
@@ -2112,8 +2055,7 @@ void test_barrier_o2_glue_nor_carry() {
   assert(r.ok());
   Netlist opt = r.value;
   assert_seq_shape_equal(orig, opt);
-  assert_seq_run_parity_proj(orig, opt, 10, {kL, kH, kL, kH, kH, kL, kL, kH, kL, kH},
-                             barrier_proj_all_zero(opt));
+  assert_seq_run_parity_proj(orig, opt, 10, {kL, kH, kL, kH, kH, kL, kL, kH, kL, kH}, barrier_proj_all_zero(opt));
 }
 
 void test_barrier_o2_closed_cluster() {
@@ -2141,7 +2083,7 @@ void test_barrier_o2_toggle_converges() {
   Netlist nl;
   assert(logic::add_gate(nl, GateKind::kAnd, 2).ok()); // AND1 @0 (a, b dangle)
   barrier_place_seq(nl, 1, GateKind::kDff, 1);         // DFF1 @1 (D dangles)
-  barrier_ignore(nl, 1, 1);                           // CLK ignored
+  barrier_ignore(nl, 1, 1);                            // CLK ignored
   assert(logic::topo::query(nl, logic::EdgeFilter::kCombOnly).ok());
   std::uint16_t gates[6] = {};
   std::size_t nins[6] = {};
@@ -2190,7 +2132,7 @@ void test_o2_reachable() {
     Netlist nl;
     assert(logic::add_gate(nl, GateKind::kAnd, 2).ok()); // AND1 @0 (a, b dangle)
     barrier_place_seq(nl, 1, GateKind::kDff, 1);         // DFF1 @1 (D dangles)
-    barrier_ignore(nl, 1, 1);                           // CLK ignored
+    barrier_ignore(nl, 1, 1);                            // CLK ignored
     assert(nl.live_count == 2);
     auto reach = std::make_unique<bool[]>(logic::slot_count(nl));
     logic::detail::collect_reachable(nl, reach.get());
@@ -2211,8 +2153,7 @@ void test_barrier_o2_full_dff_nq_polarity() {
   assert(rj.ok());
   Netlist optj = rj.value;
   assert_seq_shape_equal(jk, optj);
-  assert_seq_run_parity(jk, optj, 8,
-                        {kL, kL, kH, kL, kL, kH, kH, kH, kH, kL, kL, kH, kL, kL, kH, kH});
+  assert_seq_run_parity(jk, optj, 8, {kL, kL, kH, kL, kL, kH, kH, kH, kH, kL, kL, kH, kL, kL, kH, kH});
 
   Netlist fd = barrier_full_dff();
   auto rf = logic::optimize(fd, o2);

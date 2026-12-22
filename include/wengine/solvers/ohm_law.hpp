@@ -49,9 +49,8 @@ public:
    * @note Closed-form exact; i = 0 yields an infinite resistance per
    *       IEEE-754 (domain value, never an exception or Status).
    */
-  [[nodiscard]] static constexpr ResistorState solve_from_ui(
-      units::Value<units::ElectricPotential> u,
-      units::Value<units::ElectricCurrent> i) noexcept {
+  [[nodiscard]] static constexpr ResistorState solve_from_ui(units::Value<units::ElectricPotential> u,
+                                                             units::Value<units::ElectricCurrent> i) noexcept {
     return {u, i, u / i, u * i};
   }
 
@@ -63,9 +62,8 @@ public:
    * @return Filled state with voltage I*R and power U*I.
    * @note Closed-form exact for all finite inputs.
    */
-  [[nodiscard]] static constexpr ResistorState solve_from_ir(
-      units::Value<units::ElectricCurrent> i,
-      units::Value<units::ElectricResistance> r) noexcept {
+  [[nodiscard]] static constexpr ResistorState solve_from_ir(units::Value<units::ElectricCurrent> i,
+                                                             units::Value<units::ElectricResistance> r) noexcept {
     const units::Value<units::ElectricPotential> u = i * r;
     return {u, i, r, u * i};
   }
@@ -79,9 +77,8 @@ public:
    * @note Closed-form exact; r = 0 yields an infinite current per
    *       IEEE-754 (domain value, never an exception or Status).
    */
-  [[nodiscard]] static constexpr ResistorState solve_from_ur(
-      units::Value<units::ElectricPotential> u,
-      units::Value<units::ElectricResistance> r) noexcept {
+  [[nodiscard]] static constexpr ResistorState solve_from_ur(units::Value<units::ElectricPotential> u,
+                                                             units::Value<units::ElectricResistance> r) noexcept {
     const units::Value<units::ElectricCurrent> i = u / r;
     return {u, i, r, u * i};
   }

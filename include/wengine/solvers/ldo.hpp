@@ -57,12 +57,13 @@ struct LdoResult {
   double p_q_w{0.0};
   /** @brief Total device dissipation Ppass + Pq, in watts. */
   double p_total_w{0.0};
-  double eff{0.0}; /**< @brief Efficiency POUT/PIN as a fraction 0..1 (1.0 when PIN == POUT == 0, inf when PIN == 0 < POUT). */
+  double eff{
+      0.0}; /**< @brief Efficiency POUT/PIN as a fraction 0..1 (1.0 when PIN == POUT == 0, inf when PIN == 0 < POUT). */
   bool dropout_ok{false}; /**< @brief Headroom >= Vdo (regulation verdict). */
   /** @brief Junction temperature TA + Ptotal * RthJA, in degrees C. */
   double tj_c{0.0};
   bool thermal_ok{true}; /**< @brief tj <= tjmax (tjmax = +inf means no limit). */
-  bool pass{false}; /**< @brief dropout_ok && thermal_ok (design verdict). */
+  bool pass{false};      /**< @brief dropout_ok && thermal_ok (design verdict). */
 };
 
 /**
@@ -87,9 +88,7 @@ public:
    * @param[in] vout_v regulated output voltage, in volts.
    * @return VIN - VOUT, in volts; must stay >= Vdo for regulation.
    */
-  [[nodiscard]] static constexpr double headroom_v(double vin_v, double vout_v) noexcept {
-    return vin_v - vout_v;
-  }
+  [[nodiscard]] static constexpr double headroom_v(double vin_v, double vout_v) noexcept { return vin_v - vout_v; }
 
   /**
    * @brief Lowest input that still regulates.
@@ -97,9 +96,7 @@ public:
    * @param[in] vdo_v dropout voltage at the load current, in volts.
    * @return VOUT + Vdo, in volts.
    */
-  [[nodiscard]] static constexpr double vin_min_v(double vout_v, double vdo_v) noexcept {
-    return vout_v + vdo_v;
-  }
+  [[nodiscard]] static constexpr double vin_min_v(double vout_v, double vdo_v) noexcept { return vout_v + vdo_v; }
 
   /**
    * @brief Ground-pin input current.
@@ -107,9 +104,7 @@ public:
    * @param[in] iq_a quiescent (ground-pin) current, in amperes.
    * @return IOUT + Iq, in amperes.
    */
-  [[nodiscard]] static constexpr double input_current_a(double iout_a, double iq_a) noexcept {
-    return iout_a + iq_a;
-  }
+  [[nodiscard]] static constexpr double input_current_a(double iout_a, double iq_a) noexcept { return iout_a + iq_a; }
 
   /**
    * @brief Pass-element dissipation.
@@ -128,9 +123,7 @@ public:
    * @param[in] iq_a quiescent current, in amperes.
    * @return VIN * Iq, in watts.
    */
-  [[nodiscard]] static constexpr double quiescent_power_w(double vin_v, double iq_a) noexcept {
-    return vin_v * iq_a;
-  }
+  [[nodiscard]] static constexpr double quiescent_power_w(double vin_v, double iq_a) noexcept { return vin_v * iq_a; }
 
   /**
    * @brief Total device dissipation.
@@ -140,7 +133,8 @@ public:
    * @param[in] iq_a quiescent current, in amperes.
    * @return Ppass + Pq, in watts.
    */
-  [[nodiscard]] static constexpr double total_power_w(double vin_v, double vout_v, double iout_a, double iq_a) noexcept {
+  [[nodiscard]] static constexpr double total_power_w(double vin_v, double vout_v, double iout_a,
+                                                      double iq_a) noexcept {
     return pass_power_w(vin_v, vout_v, iout_a) + quiescent_power_w(vin_v, iq_a);
   }
 
@@ -211,9 +205,9 @@ public:
    * @return The complete corner, with dropout_ok, thermal_ok, and the
    *         combined pass verdict.
    */
-  [[nodiscard]] static constexpr LdoResult
-  solve(double vin_v, double vout_v, double iout_a, double iq_a = 0.0, double vdo_v = 0.0, double ta_c = 25.0, double rth_cpw = 0.0,
-        double tjmax_c = std::numeric_limits<double>::infinity()) noexcept {
+  [[nodiscard]] static constexpr LdoResult solve(double vin_v, double vout_v, double iout_a, double iq_a = 0.0,
+                                                 double vdo_v = 0.0, double ta_c = 25.0, double rth_cpw = 0.0,
+                                                 double tjmax_c = std::numeric_limits<double>::infinity()) noexcept {
     LdoResult r{};
     r.headroom_v = headroom_v(vin_v, vout_v);
     r.vin_min_v = vin_min_v(vout_v, vdo_v);
@@ -273,7 +267,8 @@ public:
    * @return (VIN - VOUT) * IOUT as a power quantity (SI watts).
    */
   [[nodiscard]] static constexpr units::Value<units::Power>
-  pass_power(units::Value<units::ElectricPotential> vin, units::Value<units::ElectricPotential> vout, units::Value<units::ElectricCurrent> iout) noexcept {
+  pass_power(units::Value<units::ElectricPotential> vin, units::Value<units::ElectricPotential> vout,
+             units::Value<units::ElectricCurrent> iout) noexcept {
     return units::Value<units::Power>(pass_power_w(vin.get(), vout.get(), iout.get()));
   }
 

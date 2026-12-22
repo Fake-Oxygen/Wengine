@@ -189,9 +189,7 @@ struct ServiceOutcome {
  * @note Execution still happens at the next step-boundary drain; this
  *       verdict only confirms the line reached the bus.
  */
-[[nodiscard]] inline ServiceOutcome outcome_enqueued() {
-  return {true, "OK queued", 0};
-}
+[[nodiscard]] inline ServiceOutcome outcome_enqueued() { return {true, "OK queued", 0}; }
 
 /**
  * @brief Refusal verdict for a rejected service call.
@@ -249,7 +247,8 @@ struct ServiceOutcome {
  * @note Transports carry SI doubles; unit suffixes parse at the CLI/GUI
  *       edge, never here.
  */
-[[nodiscard]] inline core::Status validate_service_line(std::string_view service, std::string_view args, std::string &line) {
+[[nodiscard]] inline core::Status validate_service_line(std::string_view service, std::string_view args,
+                                                        std::string &line) {
   namespace sc = signal::control;
   if (service == kServiceList && !args.empty()) {
     return {core::StatusCode::kInvalidArgument};
@@ -265,7 +264,8 @@ struct ServiceOutcome {
   if (parsed.value.verb != verb_for(service)) {
     return {core::StatusCode::kInvalidArgument};
   }
-  if (parsed.value.verb == sc::Verb::kAdd && (parsed.value.kind == signal::SignalKind::kTable || parsed.value.kind == signal::SignalKind::kLua)) {
+  if (parsed.value.verb == sc::Verb::kAdd &&
+      (parsed.value.kind == signal::SignalKind::kTable || parsed.value.kind == signal::SignalKind::kLua)) {
     return {core::StatusCode::kNotImplemented};
   }
   return core::Status::success();
@@ -324,9 +324,8 @@ inline void refresh_census(const world::State &s, std::uint64_t step, CensusCach
     const std::string_view kind_name = (kind_idx < signal::kKindNames.size()) ? signal::kKindNames[kind_idx] : "?";
     const auto qty = static_cast<signal::QuantityId>(s.signals.quantity[i]);
     cache.lines.push_back(sc::format_src_row(
-        s.signals.serial[i], kind_name, signal::quantity_suffix(qty), s.signals.freq[i],
-        s.signals.amp[i], s.signals.offset[i], s.signals.phase[i], s.signals.duty[i],
-        s.signals.seed[i], s.signals.running[i] != 0));
+        s.signals.serial[i], kind_name, signal::quantity_suffix(qty), s.signals.freq[i], s.signals.amp[i],
+        s.signals.offset[i], s.signals.phase[i], s.signals.duty[i], s.signals.seed[i], s.signals.running[i] != 0));
   }
 }
 

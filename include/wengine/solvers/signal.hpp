@@ -74,9 +74,7 @@ public:
       "(stamped U/I)";
 
   /** @brief Registry factory. @return A default-configured instance. */
-  static std::unique_ptr<core::ISolver> create() {
-    return std::make_unique<SignalSolver>();
-  }
+  static std::unique_ptr<core::ISolver> create() { return std::make_unique<SignalSolver>(); }
 
   /** @brief Registry identity. @return kName. */
   [[nodiscard]] std::string_view name() const noexcept override { return kName; }
@@ -118,8 +116,7 @@ public:
         continue;
       }
       const double t_local = t_end - s.signals.t0[i];
-      if (s.signals.kind[i] ==
-          static_cast<std::uint8_t>(signal::SignalKind::kExpression)) {
+      if (s.signals.kind[i] == static_cast<std::uint8_t>(signal::SignalKind::kExpression)) {
         signal::SignalParams p = params_at(s, i);
         const auto r = signal::eval_expression(p.expr, t_local);
         if (!r.ok()) {
@@ -132,14 +129,11 @@ public:
         const std::uint64_t len = s.signals.table_len[i];
         const std::uint64_t off = s.signals.table_off[i];
         if (len == 0 || len > signal::kMaxTablePoints || off > s.signals.table_times.size() ||
-            len > s.signals.table_times.size() - off ||
-            s.signals.table_values.size() < s.signals.table_times.size()) {
+            len > s.signals.table_times.size() - off || s.signals.table_values.size() < s.signals.table_times.size()) {
           return {core::StatusCode::kInvalidArgument}; // corrupt range: loud
         }
-        const std::span<const double> times(s.signals.table_times.data() + off,
-                                            static_cast<std::size_t>(len));
-        const std::span<const double> values(s.signals.table_values.data() + off,
-                                             static_cast<std::size_t>(len));
+        const std::span<const double> times(s.signals.table_times.data() + off, static_cast<std::size_t>(len));
+        const std::span<const double> values(s.signals.table_values.data() + off, static_cast<std::size_t>(len));
         s.signals.value[i] = signal::eval_table(times, values, t_local);
         continue;
       }
@@ -161,8 +155,7 @@ public:
       }
       double acc = s.signals.offset[i];
       for (std::uint8_t k = 0; k < s.signals.op_count[i]; ++k) {
-        const std::uint64_t want =
-            s.signals.ops[i * signal::SignalParams::kMaxOps + k];
+        const std::uint64_t want = s.signals.ops[i * signal::SignalParams::kMaxOps + k];
         const auto slot = world::find_serial(s.signals, want);
         if (!slot.has_value()) {
           return {core::StatusCode::kInvalidArgument}; // dangling operand
@@ -194,8 +187,7 @@ private:
     if (p.kind == signal::SignalKind::kExpression) {
       p.expr.size = s.signals.expr_len[i];
       for (std::size_t k = 0; k < signal::kMaxExprNodes; ++k) {
-        p.expr.nodes[k].op =
-            static_cast<signal::ExprOp>(s.signals.expr_op[i * signal::kMaxExprNodes + k]);
+        p.expr.nodes[k].op = static_cast<signal::ExprOp>(s.signals.expr_op[i * signal::kMaxExprNodes + k]);
         p.expr.nodes[k].value = s.signals.expr_arg[i * signal::kMaxExprNodes + k];
       }
     }

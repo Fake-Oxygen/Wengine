@@ -28,25 +28,25 @@ namespace {
 // channels ("sig.count", 1.0) + ("sig.0.U", 2.5). Total 118 bytes:
 // 84 header + (1+9+8) + (1+7+8).
 constexpr std::array<unsigned char, 118> kGolden{{
-    0x57, 0x4C, 0x56, 0x32, // magic "WLV2"
-    0x03, 0x00, 0x00, 0x00, // schema 3
-    0x01, // kind = frame
-    0x00, 0x00, 0x00, // reserved
+    0x57, 0x4C, 0x56, 0x32,                         // magic "WLV2"
+    0x03, 0x00, 0x00, 0x00,                         // schema 3
+    0x01,                                           // kind = frame
+    0x00, 0x00, 0x00,                               // reserved
     0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, // run_id
     0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // frame_seq 7
     0x2A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // step 42
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xE0, 0x3F, // time 0.5
-    0x73, 0x69, 0x67, 0x6E, 0x61, 0x6C, 0x00, // "signal\0"
+    0x73, 0x69, 0x67, 0x6E, 0x61, 0x6C, 0x00,       // "signal\0"
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // pad to 32
-    0x00, 0x00, 0x00, 0x00, // item_count 0
-    0x02, 0x00, 0x00, 0x00, // channel_count 2
-    0x09, // name_len 9
-    0x73, 0x69, 0x67, 0x2E, 0x63, 0x6F, 0x75, 0x6E, 0x74, // "sig.count"
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF0, 0x3F, // 1.0
-    0x07, // name_len 7
-    0x73, 0x69, 0x67, 0x2E, 0x30, 0x2E, 0x55, // "sig.0.U"
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x40, // 2.5
+    0x00, 0x00, 0x00, 0x00,                                                 // item_count 0
+    0x02, 0x00, 0x00, 0x00,                                                 // channel_count 2
+    0x09,                                                                   // name_len 9
+    0x73, 0x69, 0x67, 0x2E, 0x63, 0x6F, 0x75, 0x6E, 0x74,                   // "sig.count"
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF0, 0x3F,                         // 1.0
+    0x07,                                                                   // name_len 7
+    0x73, 0x69, 0x67, 0x2E, 0x30, 0x2E, 0x55,                               // "sig.0.U"
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x40,                         // 2.5
 }};
 
 link::Frame golden_frame() {
@@ -62,8 +62,7 @@ void test_golden_fixture() {
   // Encoder output matches the hand-written bytes exactly.
   std::array<unsigned char, 256> buf{};
   std::size_t len = 0;
-  assert(link::compact::encode_record(golden_frame(), "signal", 0x0102030405060708ULL, 7,
-                                      buf.data(), buf.size(), len)
+  assert(link::compact::encode_record(golden_frame(), "signal", 0x0102030405060708ULL, 7, buf.data(), buf.size(), len)
              .ok());
   assert(len == kGolden.size());
   assert(link::compact::encoded_size(golden_frame()) == kGolden.size());
@@ -76,9 +75,7 @@ void test_golden_fixture() {
   std::uint64_t run_id = 0;
   std::uint64_t seq = 0;
   link::compact::RecordKind kind{};
-  assert(link::compact::decode_record(kGolden.data(), kGolden.size(), "signal", out,
-                                      run_id, seq, kind)
-             .ok());
+  assert(link::compact::decode_record(kGolden.data(), kGolden.size(), "signal", out, run_id, seq, kind).ok());
   assert(out == golden_frame());
   assert(run_id == 0x0102030405060708ULL);
   assert(seq == 7);
@@ -94,8 +91,7 @@ void test_empty_record() {
   assert(link::compact::encoded_size(f) == link::compact::kHeaderSize);
   std::array<unsigned char, link::compact::kHeaderSize> buf{};
   std::size_t len = 0;
-  assert(link::compact::encode_record(f, "projectile", 1, 2, buf.data(), buf.size(), len)
-             .ok());
+  assert(link::compact::encode_record(f, "projectile", 1, 2, buf.data(), buf.size(), len).ok());
   assert(len == link::compact::kHeaderSize);
   link::Frame out;
   std::uint64_t run_id = 0;
@@ -150,14 +146,12 @@ void test_round_trip_sweep() {
   std::array<unsigned char, 4096> buf{};
   std::size_t len = 0;
   const std::uint64_t kRun = 0xFEDCBA9876543210ULL;
-  assert(link::compact::encode_record(f, "signal", kRun, 123, buf.data(), buf.size(), len)
-             .ok());
+  assert(link::compact::encode_record(f, "signal", kRun, 123, buf.data(), buf.size(), len).ok());
   link::Frame out;
   std::uint64_t run_id = 0;
   std::uint64_t seq = 0;
   link::compact::RecordKind kind{};
-  assert(link::compact::decode_record(buf.data(), len, "signal", out, run_id, seq, kind)
-             .ok());
+  assert(link::compact::decode_record(buf.data(), len, "signal", out, run_id, seq, kind).ok());
   assert(out == f && run_id == kRun && seq == 123);
   // NaN payload bits survive untouched (never canonicalized).
   link::Frame nan_frame;
@@ -166,11 +160,9 @@ void test_round_trip_sweep() {
   std::memcpy(&nan_value, &kNanBits, sizeof(nan_value));
   assert(std::isnan(nan_value));
   nan_frame.channels.push_back({"q", nan_value});
-  assert(link::compact::encode_record(nan_frame, "signal", 0, 0, buf.data(), buf.size(), len)
-             .ok());
+  assert(link::compact::encode_record(nan_frame, "signal", 0, 0, buf.data(), buf.size(), len).ok());
   link::Frame nan_out;
-  assert(link::compact::decode_record(buf.data(), len, "", nan_out, run_id, seq, kind)
-             .ok());
+  assert(link::compact::decode_record(buf.data(), len, "", nan_out, run_id, seq, kind).ok());
   std::uint64_t got_bits = 0;
   std::memcpy(&got_bits, &nan_out.channels[0].value, sizeof(got_bits));
   assert(got_bits == kNanBits);
@@ -188,14 +180,12 @@ void test_max_shape() {
     f.items.push_back(it);
   }
   for (std::uint64_t k = 0; k < link::kMaxChannels; ++k) {
-    f.channels.push_back({std::string(31, static_cast<char>('a' + (k % 26))),
-                          static_cast<double>(k)});
+    f.channels.push_back({std::string(31, static_cast<char>('a' + (k % 26))), static_cast<double>(k)});
   }
   assert(link::compact::encoded_size(f) == 0); // over datagram: not encodable
   std::vector<unsigned char> buf(link::compact::kMaxRecordBytes);
   std::size_t len = 0xDEADBEEF;
-  assert(!link::compact::encode_record(f, "signal", 9, 10, buf.data(), buf.size(), len)
-             .ok());
+  assert(!link::compact::encode_record(f, "signal", 9, 10, buf.data(), buf.size(), len).ok());
   assert(len == 0xDEADBEEF);
   link::Frame g;
   for (std::uint64_t k = 0; k < 890; ++k) {
@@ -207,21 +197,18 @@ void test_max_shape() {
     g.items.push_back(it);
   }
   for (std::uint64_t k = 0; k < link::kMaxChannels; ++k) {
-    g.channels.push_back({std::string(31, static_cast<char>('a' + (k % 26))),
-                          static_cast<double>(k)});
+    g.channels.push_back({std::string(31, static_cast<char>('a' + (k % 26))), static_cast<double>(k)});
   }
   const std::size_t need = link::compact::encoded_size(g);
   assert(need != 0 && need <= link::compact::kMaxRecordBytes);
   std::size_t glen = 0;
-  assert(link::compact::encode_record(g, "signal", 9, 10, buf.data(), buf.size(), glen)
-             .ok());
+  assert(link::compact::encode_record(g, "signal", 9, 10, buf.data(), buf.size(), glen).ok());
   assert(glen == need);
   link::Frame out;
   std::uint64_t run_id = 0;
   std::uint64_t seq = 0;
   link::compact::RecordKind kind{};
-  assert(link::compact::decode_record(buf.data(), glen, "signal", out, run_id, seq, kind)
-             .ok());
+  assert(link::compact::decode_record(buf.data(), glen, "signal", out, run_id, seq, kind).ok());
   assert(out == g && run_id == 9 && seq == 10);
 }
 
@@ -248,8 +235,7 @@ void test_over_bound() {
       f.items.push_back(link::FrameItem{});
     }
     assert(link::compact::encoded_size(f) == 0);
-    assert(!link::compact::encode_record(f, "signal", 0, 0, buf.data(), buf.size(), len)
-                .ok());
+    assert(!link::compact::encode_record(f, "signal", 0, 0, buf.data(), buf.size(), len).ok());
     assert(untouched());
   }
   {
@@ -258,30 +244,22 @@ void test_over_bound() {
       f.channels.push_back({"c", 0.0});
     }
     assert(link::compact::encoded_size(f) == 0);
-    assert(!link::compact::encode_record(f, "signal", 0, 0, buf.data(), buf.size(), len)
-                .ok());
+    assert(!link::compact::encode_record(f, "signal", 0, 0, buf.data(), buf.size(), len).ok());
     assert(untouched());
   }
   {
     link::Frame f;
     f.channels.push_back({std::string(32, 'x'), 0.0}); // 32 > 31
     assert(link::compact::encoded_size(f) == 0);
-    assert(!link::compact::encode_record(f, "signal", 0, 0, buf.data(), buf.size(), len)
-                .ok());
+    assert(!link::compact::encode_record(f, "signal", 0, 0, buf.data(), buf.size(), len).ok());
     assert(untouched());
   }
   // Capacity too small, empty domain, null buffer.
-  assert(!link::compact::encode_record(golden_frame(), "signal", 0, 0, buf.data(),
-                                       kGolden.size() - 1, len)
-              .ok());
+  assert(!link::compact::encode_record(golden_frame(), "signal", 0, 0, buf.data(), kGolden.size() - 1, len).ok());
   assert(untouched());
-  assert(!link::compact::encode_record(golden_frame(), "", 0, 0, buf.data(), buf.size(), len)
-              .ok());
-  assert(!link::compact::encode_record(golden_frame(), std::string(32, 'd'), 0, 0,
-                                       buf.data(), buf.size(), len)
-              .ok());
-  assert(!link::compact::encode_record(golden_frame(), "signal", 0, 0, nullptr, 999, len)
-              .ok());
+  assert(!link::compact::encode_record(golden_frame(), "", 0, 0, buf.data(), buf.size(), len).ok());
+  assert(!link::compact::encode_record(golden_frame(), std::string(32, 'd'), 0, 0, buf.data(), buf.size(), len).ok());
+  assert(!link::compact::encode_record(golden_frame(), "signal", 0, 0, nullptr, 999, len).ok());
   assert(untouched());
 }
 
@@ -298,16 +276,14 @@ void test_malformed() {
     std::uint64_t run_id = 0xBEEF;
     std::uint64_t seq = 0xBEEF;
     link::compact::RecordKind kind{};
-    const bool ok = link::compact::decode_record(bytes.data(), bytes.size(), domain, out,
-                                                 run_id, seq, kind)
-                        .ok();
+    const bool ok = link::compact::decode_record(bytes.data(), bytes.size(), domain, out, run_id, seq, kind).ok();
     assert(!ok);
     assert(out == sentinel);
     assert(run_id == 0xBEEF && seq == 0xBEEF);
   };
   const std::vector<unsigned char> good(kGolden.begin(), kGolden.end());
-  refuses({}); // empty
-  refuses(std::vector<unsigned char>(good.begin(), good.begin() + 83)); // truncated header
+  refuses({});                                                           // empty
+  refuses(std::vector<unsigned char>(good.begin(), good.begin() + 83));  // truncated header
   refuses(std::vector<unsigned char>(good.begin(), good.begin() + 117)); // truncated tail
   {
     auto b = good;
@@ -377,8 +353,7 @@ void test_malformed() {
     it.has_velocity = true;
     f.items.push_back(it);
     f.channels.push_back({"c", 1.0});
-    assert(link::compact::encode_record(f, "signal", 0, 0, buf.data(), buf.size(), len)
-               .ok());
+    assert(link::compact::encode_record(f, "signal", 0, 0, buf.data(), buf.size(), len).ok());
     std::vector<unsigned char> bad(buf.begin(), buf.begin() + static_cast<std::ptrdiff_t>(len));
     bad[link::compact::kHeaderSize + 60] = 7;
     refuses(bad);
@@ -393,8 +368,7 @@ void test_malformed() {
     it.entity_index = 5;
     it.entity_generation = 2;
     f.items.push_back(it);
-    assert(link::compact::encode_record(f, "signal", 0, 0, buf.data(), buf.size(), len)
-               .ok());
+    assert(link::compact::encode_record(f, "signal", 0, 0, buf.data(), buf.size(), len).ok());
     std::vector<unsigned char> bad(buf.begin(), buf.begin() + static_cast<std::ptrdiff_t>(len));
     bad[link::compact::kHeaderSize + 61] = 7;
     refuses(bad);
@@ -414,8 +388,7 @@ void test_malformed() {
     std::uint64_t run_id = 0;
     std::uint64_t seq = 0;
     link::compact::RecordKind kind{};
-    assert(!link::compact::decode_record(b.data(), b.size(), "signal", out, run_id, seq, kind)
-                .ok());
+    assert(!link::compact::decode_record(b.data(), b.size(), "signal", out, run_id, seq, kind).ok());
     assert(static_cast<std::uint8_t>(kind) == 0x02);
     assert(out == sentinel);
   }
@@ -429,27 +402,21 @@ void test_v1_v2_refusal() {
   // any stale peer) and is refused by the v3 gate and decoder. v2 records
   // (schema 2) are refused the same way: legacy identity unavailable.
   const unsigned char v1_prefix[8] = {0x57, 0x4C, 0x55, 0x31, 0x01, 0x00, 0x00, 0x00};
-  assert(link::compact::classify_record(v1_prefix, sizeof(v1_prefix)) ==
-         link::compact::SocketSchema::kV1);
+  assert(link::compact::classify_record(v1_prefix, sizeof(v1_prefix)) == link::compact::SocketSchema::kV1);
   assert(!link::compact::check_v2_schema(v1_prefix, sizeof(v1_prefix)).ok());
   link::Frame out;
   std::uint64_t run_id = 0;
   std::uint64_t seq = 0;
   link::compact::RecordKind kind{};
-  assert(!link::compact::decode_record(v1_prefix, sizeof(v1_prefix), "signal", out,
-                                       run_id, seq, kind)
-              .ok());
+  assert(!link::compact::decode_record(v1_prefix, sizeof(v1_prefix), "signal", out, run_id, seq, kind).ok());
 
-  assert(link::compact::classify_record(kGolden.data(), kGolden.size()) ==
-         link::compact::SocketSchema::kV2);
+  assert(link::compact::classify_record(kGolden.data(), kGolden.size()) == link::compact::SocketSchema::kV2);
   assert(link::compact::check_v2_schema(kGolden.data(), kGolden.size()).ok());
 
   const unsigned char garbage[8] = {'n', 'o', 'p', 'e', 0, 0, 0, 0};
-  assert(link::compact::classify_record(garbage, sizeof(garbage)) ==
-         link::compact::SocketSchema::kUnknown);
+  assert(link::compact::classify_record(garbage, sizeof(garbage)) == link::compact::SocketSchema::kUnknown);
   assert(link::compact::classify_record(nullptr, 0) == link::compact::SocketSchema::kUnknown);
-  assert(link::compact::classify_record(kGolden.data(), 3) ==
-         link::compact::SocketSchema::kUnknown); // short prefix
+  assert(link::compact::classify_record(kGolden.data(), 3) == link::compact::SocketSchema::kUnknown); // short prefix
   assert(!link::compact::check_v2_schema(nullptr, 0).ok());
   {
     // "WLV2" magic with a future schema refuses as unknown, never guessed.
@@ -459,15 +426,13 @@ void test_v1_v2_refusal() {
     b[2] = 0x56;
     b[3] = 0x32;
     b[4] = 0x04;
-    assert(link::compact::classify_record(b.data(), b.size()) ==
-           link::compact::SocketSchema::kUnknown);
+    assert(link::compact::classify_record(b.data(), b.size()) == link::compact::SocketSchema::kUnknown);
     assert(!link::compact::check_v2_schema(b.data(), b.size()).ok());
   }
   {
     // v1 TCP hello magic is not a record of either schema.
     const unsigned char hello[4] = {0x57, 0x4C, 0x54, 0x31}; // "WLT1"
-    assert(link::compact::classify_record(hello, sizeof(hello)) ==
-           link::compact::SocketSchema::kUnknown);
+    assert(link::compact::classify_record(hello, sizeof(hello)) == link::compact::SocketSchema::kUnknown);
   }
 }
 

@@ -18,9 +18,7 @@ using namespace wengine;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-12) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-12) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 // Spawns one particle per step, stamped with its slot index.
 struct Spawner : core::ISolver {
@@ -56,9 +54,12 @@ std::vector<std::string> split_csv(const std::string &line) {
 }
 
 void test_console_format() {
-  const world::Snapshot snap{
-      .sim_time = 0.03, .step_index = 3, .pos_x = {1.0, 2.0}, .pos_y = {0.0, 0.0},
-      .vel_x = {0.0, 0.0}, .vel_y = {0.0, 0.0}};
+  const world::Snapshot snap{.sim_time = 0.03,
+                             .step_index = 3,
+                             .pos_x = {1.0, 2.0},
+                             .pos_y = {0.0, 0.0},
+                             .vel_x = {0.0, 0.0},
+                             .vel_y = {0.0, 0.0}};
   std::ostringstream out;
   emit::ConsoleSink sink(out);
   sink.on_snapshot(snap);
@@ -94,7 +95,7 @@ void test_csv_content() {
   assert(r0.size() == 9 && r1.size() == 9);
   assert(std::stoull(r0[0]) == 7 && std::stoull(r0[2]) == 0);
   assert(std::stoull(r0[3]) == 0 && std::stoull(r0[4]) == 0); // stable identity
-  assert(std::stod(r0[1]) == 0.07); // exact round-trip via max_digits10
+  assert(std::stod(r0[1]) == 0.07);                           // exact round-trip via max_digits10
   assert(std::stod(r0[5]) == 0.1 + 0.2);
   assert(std::stod(r0[8]) == 1.5);
   assert(std::stoull(r1[2]) == 1 && std::stod(r1[5]) == -4.0);

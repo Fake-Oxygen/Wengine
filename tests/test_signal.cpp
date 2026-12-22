@@ -2,6 +2,7 @@
 // determinism, solver golden + snapshot serials, Frame adapter, CSV and
 // serialization round-trips, expression/table/custom sources, and the quantity
 // table. Guards signal-generation regressions.
+#include "wengine/cli/args.hpp"
 #include "wengine/core/runner.hpp"
 #include "wengine/emit/routing.hpp"
 #include "wengine/emit/signal_sink.hpp"
@@ -12,7 +13,6 @@
 #include "wengine/solvers/signal.hpp"
 #include "wengine/solvers/solver_registry.hpp"
 #include "wengine/world/serialize.hpp"
-#include "wengine/cli/args.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -36,21 +36,16 @@ using namespace wengine;
 // declared at namespace scope enclosing wengine::units).
 namespace scaling_proof {
 using TestTemp = units::Dimension<0, 0, 0, 0, 1, 0, 0>;
-constexpr units::Value<TestTemp> operator""_tC(long double v) {
-  return units::Value<TestTemp>(static_cast<double>(v));
-}
+constexpr units::Value<TestTemp> operator""_tC(long double v) { return units::Value<TestTemp>(static_cast<double>(v)); }
 } // namespace scaling_proof
 
-template <>
-struct units::scales_for<scaling_proof::TestTemp> {
+template <> struct units::scales_for<scaling_proof::TestTemp> {
   static constexpr std::array<units::SuffixScale, 2> value{{{"tC", 1.0}, {"mtC", 1e-3}}};
 };
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 signal::SignalParams sine2v() {
   signal::SignalParams p;
@@ -64,10 +59,10 @@ void test_eval_goldens() {
   // Independent references: hand-derived closed forms (noise u01 verified
   // against a separate Python splitmix64 implementation 2026-09-23).
   const signal::SignalParams s = sine2v();
-  assert(near(signal::eval_signal(s, 0.0, 0.0), 0.0, 1e-12)); // sin(0)
+  assert(near(signal::eval_signal(s, 0.0, 0.0), 0.0, 1e-12));  // sin(0)
   assert(near(signal::eval_signal(s, 0.25, 0.0), 2.0, 1e-12)); // quarter period
-  assert(near(signal::eval_signal(s, 0.5, 0.0), 0.0, 1e-12)); // half period
-  assert(near(signal::eval_signal(s, 1.0, 0.0), 0.0, 1e-9)); // full period (libm)
+  assert(near(signal::eval_signal(s, 0.5, 0.0), 0.0, 1e-12));  // half period
+  assert(near(signal::eval_signal(s, 1.0, 0.0), 0.0, 1e-9));   // full period (libm)
 
   signal::SignalParams sq;
   sq.kind = signal::SignalKind::kSquare;
@@ -220,13 +215,10 @@ void test_validate_finite_and_unknown() {
   assert(signal::parse_table_csv(good, pts, error).ok());
   world::State t;
   std::uint64_t off = 0;
-  assert(world::append_table_points(t.signals, std::span(pts.data(), pts.size()), off)
-             .ok());
+  assert(world::append_table_points(t.signals, std::span(pts.data(), pts.size()), off).ok());
   const std::uint64_t npts = static_cast<std::uint64_t>(pts.size());
   const world::Entity t0 = t.spawn_entity();
-  assert(world::attach_table_source(t0, t.signals, off, npts,
-                                    signal::QuantityId::kVoltage, 0.0)
-             .ok());
+  assert(world::attach_table_source(t0, t.signals, off, npts, signal::QuantityId::kVoltage, 0.0).ok());
   const world::Entity t1 = t.spawn_entity();
   const auto bad_qty = static_cast<signal::QuantityId>(9);
   assert(!world::attach_table_source(t1, t.signals, off, npts, bad_qty, 0.0).ok());
@@ -236,9 +228,7 @@ void test_validate_finite_and_unknown() {
   assert(world::append_lua_script(t.signals, script, loff).ok());
   const std::uint64_t nbytes = static_cast<std::uint64_t>(script.size());
   const world::Entity l0 = t.spawn_entity();
-  assert(world::attach_lua_source(l0, t.signals, loff, nbytes,
-                                  signal::QuantityId::kCurrent, 0.0)
-             .ok());
+  assert(world::attach_lua_source(l0, t.signals, loff, nbytes, signal::QuantityId::kCurrent, 0.0).ok());
   const world::Entity l1 = t.spawn_entity();
   assert(!world::attach_lua_source(l1, t.signals, loff, nbytes, bad_qty, 0.0).ok());
   assert(t.signals.live_count == 2);
@@ -366,8 +356,7 @@ void test_frame_adapter() {
   p.quantity = signal::QuantityId::kCurrent;
   spawn(runner, p);
   assert(runner.run(3).ok());
-  const link::Frame f =
-      link::frame_from_signal_snapshot(world::take_snapshot(runner.state()));
+  const link::Frame f = link::frame_from_signal_snapshot(world::take_snapshot(runner.state()));
   assert(f.step == 3 && near(f.time, 0.03, 1e-12));
   assert(f.channels.size() == 2);
   assert(f.channels[0].name == "sig.count" && f.channels[0].value == 1.0);
@@ -414,9 +403,8 @@ void test_signals_csv_round_trip() {
   std::remove(path.c_str());
 
   // Malformed logs rejected loudly.
-  for (const std::string &bad :
-       {"", "step,time,slot,x\n", "step,time,sig_id,value,quantity\n1,0.01,0,abc,U\n",
-        "step,time,sig_id,value,quantity\n1,0.01,0,0.5,X\n"}) {
+  for (const std::string &bad : {"", "step,time,slot,x\n", "step,time,sig_id,value,quantity\n1,0.01,0,abc,U\n",
+                                 "step,time,sig_id,value,quantity\n1,0.01,0,0.5,X\n"}) {
     std::istringstream bin(bad);
     assert(!emit::parse_signals_log(bin, snaps, error).ok());
     assert(!error.empty() && snaps.empty());
@@ -488,8 +476,8 @@ void test_quantity_table() {
   // Quantity-aware value parsing through the units-owned tables (the only
   // parser commands need): voltage suffixes work for U, current suffixes
   // for I, and cross-dimension text is rejected — the dimensional firewall.
-  using wengine::cli::parse_quantity_value;
   using signal::QuantityId;
+  using wengine::cli::parse_quantity_value;
   auto u = parse_quantity_value(QuantityId::kVoltage, "3.3kV");
   assert(u.ok() && u.value == 3300.0);
   assert(parse_quantity_value(QuantityId::kVoltage, "12V").value == 12.0);
@@ -527,8 +515,7 @@ void test_stamped_values() {
   assert(runner.run(2).ok());
   const world::Snapshot snap = world::take_snapshot(runner.state());
   assert(snap.signal_count() == 1);
-  const signal::StampedValue s =
-      signal::stamp(static_cast<QuantityId>(snap.sig_quantity[0]), snap.sig_value[0]);
+  const signal::StampedValue s = signal::stamp(static_cast<QuantityId>(snap.sig_quantity[0]), snap.sig_value[0]);
   assert(std::holds_alternative<units::Value<ElectricCurrent>>(s));
   assert(std::get<units::Value<ElectricCurrent>>(s).get() == 0.5);
   // std::visit dispatches on the stamped dimension (the control-plane
@@ -566,7 +553,7 @@ void test_expression_parse_and_eval() {
   assert(eval_ok("10-2-3", 0.0) == 5.0); // left-assoc
   assert(eval_ok("2^3", 0.0) == 8.0);
   assert(eval_ok("2^3^2", 0.0) == 512.0); // right-assoc
-  assert(eval_ok("-2^2", 0.0) == -4.0); // -(2^2)
+  assert(eval_ok("-2^2", 0.0) == -4.0);   // -(2^2)
   assert(eval_ok("2^-3", 0.0) == 0.125);
   assert(eval_ok("-t", 3.0) == -3.0);
   assert(eval_ok("min(2,3)", 0.0) == 2.0);
@@ -583,28 +570,8 @@ void test_expression_parse_and_eval() {
   assert(near(eval_ok("  sin ( t ) ", 0.0), 0.0, 1e-15)); // whitespace
 
   // Malformed text is rejected loudly (never a partial program).
-  const char *bad[] = {"",
-                       "   ",
-                       "2+",
-                       "2*",
-                       "(1",
-                       "1)",
-                       "sin(",
-                       "sin(1",
-                       "min(1)",
-                       "min(1,2,3)",
-                       "foo",
-                       "2t",
-                       "2foo",
-                       "+t",
-                       "()",
-                       "2 2",
-                       "log",
-                       "2^",
-                       "^2",
-                       "min(,)",
-                       "3 + ",
-                       "2..3"};
+  const char *bad[] = {"",   "   ",  "2+", "2*", "(1",  "1)",  "sin(", "sin(1", "min(1)", "min(1,2,3)", "foo",
+                       "2t", "2foo", "+t", "()", "2 2", "log", "2^",   "^2",    "min(,)", "3 + ",       "2..3"};
   for (const char *text : bad) {
     assert(!signal::parse_expression(text).ok());
   }
@@ -642,8 +609,7 @@ world::Entity spawn_expr(core::Runner &runner, std::string_view text) {
   assert(pr.ok());
   p.expr = pr.value;
   world::Entity e = runner.state().spawn_entity();
-  assert(world::configure_source(e, runner.state().signals, p, runner.state().sim_time)
-             .ok());
+  assert(world::configure_source(e, runner.state().signals, p, runner.state().sim_time).ok());
   return e;
 }
 
@@ -733,8 +699,7 @@ void test_table_csv_and_interp() {
   const std::vector<double> ts{0.0, 1.0, 2.0};
   const std::vector<double> vs{0.0, 10.0, 20.0};
   auto ev = [&](double t) {
-    return signal::eval_table(std::span(ts.data(), ts.size()),
-                              std::span(vs.data(), vs.size()), t);
+    return signal::eval_table(std::span(ts.data(), ts.size()), std::span(vs.data(), vs.size()), t);
   };
   assert(ev(-5.0) == 0.0);
   assert(ev(0.0) == 0.0);
@@ -747,14 +712,12 @@ void test_table_csv_and_interp() {
 
 void test_table_solver_and_replay() {
   // Byte-exact replay: exact-hit times return stored values bit-identically.
-  const std::vector<signal::TablePoint> pts{
-      {0.0, 0.0}, {0.1, 0.5877852522924731}, {0.2, 0.9510565162951535}};
+  const std::vector<signal::TablePoint> pts{{0.0, 0.0}, {0.1, 0.5877852522924731}, {0.2, 0.9510565162951535}};
   core::Runner runner{{.dt = 0.1}};
   solvers::SignalSolver solver;
   runner.add_solver(solver);
   world::Entity e = runner.state().spawn_entity();
-  assert(world::configure_table_source(e, runner.state().signals,
-                                       std::span(pts.data(), pts.size()),
+  assert(world::configure_table_source(e, runner.state().signals, std::span(pts.data(), pts.size()),
                                        signal::QuantityId::kVoltage, 0.0)
              .ok());
   assert(runner.state().signals.value[e.index] == 0.0); // table(0), clamped
@@ -770,8 +733,7 @@ void test_table_solver_and_replay() {
   solvers::SignalSolver solver2;
   runner2.add_solver(solver2);
   world::Entity e2 = runner2.state().spawn_entity();
-  assert(world::configure_table_source(e2, runner2.state().signals,
-                                       std::span(pts.data(), pts.size()),
+  assert(world::configure_table_source(e2, runner2.state().signals, std::span(pts.data(), pts.size()),
                                        signal::QuantityId::kVoltage, 0.0)
              .ok());
   assert(runner2.run(3).ok());
@@ -780,13 +742,11 @@ void test_table_solver_and_replay() {
   // Validation: empty and non-increasing spans rejected, pool untouched.
   const std::size_t live_before = runner.state().signals.live_count;
   world::Entity e3 = runner.state().spawn_entity();
-  assert(!world::configure_table_source(e3, runner.state().signals,
-                                        std::span<const signal::TablePoint>{},
+  assert(!world::configure_table_source(e3, runner.state().signals, std::span<const signal::TablePoint>{},
                                         signal::QuantityId::kVoltage, 0.0)
               .ok());
   const std::vector<signal::TablePoint> rev{{1.0, 0.0}, {0.0, 1.0}};
-  assert(!world::configure_table_source(e3, runner.state().signals,
-                                        std::span(rev.data(), rev.size()),
+  assert(!world::configure_table_source(e3, runner.state().signals, std::span(rev.data(), rev.size()),
                                         signal::QuantityId::kVoltage, 0.0)
               .ok());
   assert(runner.state().signals.live_count == live_before);
@@ -848,8 +808,7 @@ void test_serialize_v4_custom() {
   spawn_expr(runner, "2*t+1");
   const std::vector<signal::TablePoint> pts{{0.0, 1.0}, {1.0, 3.0}};
   world::Entity e = runner.state().spawn_entity();
-  assert(world::configure_table_source(e, runner.state().signals,
-                                       std::span(pts.data(), pts.size()),
+  assert(world::configure_table_source(e, runner.state().signals, std::span(pts.data(), pts.size()),
                                        signal::QuantityId::kCurrent, 0.0)
              .ok());
   assert(runner.run(3).ok());
@@ -878,25 +837,25 @@ void test_serialize_v4_custom() {
   world::detail::put_u32_le(v3, 3);
   world::detail::put_f64_le(v3, 0.5);
   world::detail::put_u64_le(v3, 7);
-  world::detail::put_u32_le(v3, 0); // entities
-  world::detail::put_u32_le(v3, 0); // freelist
-  world::detail::put_u32_le(v3, 0); // particles
-  world::detail::put_u32_le(v3, 1); // one signal slot
-  world::detail::put_u8(v3, 1); // present
-  world::detail::put_u8(v3, 0); // kind sine
-  world::detail::put_u8(v3, 0); // quantity U
-  world::detail::put_u8(v3, 1); // running
-  world::detail::put_u8(v3, 0); // op_count
-  world::detail::put_f64_le(v3, 1.0); // freq
-  world::detail::put_f64_le(v3, 2.0); // amp
-  world::detail::put_f64_le(v3, 0.0); // offset
-  world::detail::put_f64_le(v3, 0.0); // phase
-  world::detail::put_f64_le(v3, 0.5); // duty
-  world::detail::put_f64_le(v3, 0.0); // t0
+  world::detail::put_u32_le(v3, 0);    // entities
+  world::detail::put_u32_le(v3, 0);    // freelist
+  world::detail::put_u32_le(v3, 0);    // particles
+  world::detail::put_u32_le(v3, 1);    // one signal slot
+  world::detail::put_u8(v3, 1);        // present
+  world::detail::put_u8(v3, 0);        // kind sine
+  world::detail::put_u8(v3, 0);        // quantity U
+  world::detail::put_u8(v3, 1);        // running
+  world::detail::put_u8(v3, 0);        // op_count
+  world::detail::put_f64_le(v3, 1.0);  // freq
+  world::detail::put_f64_le(v3, 2.0);  // amp
+  world::detail::put_f64_le(v3, 0.0);  // offset
+  world::detail::put_f64_le(v3, 0.0);  // phase
+  world::detail::put_f64_le(v3, 0.5);  // duty
+  world::detail::put_f64_le(v3, 0.0);  // t0
   world::detail::put_f64_le(v3, 0.25); // value
-  world::detail::put_u64_le(v3, 1); // seed
-  world::detail::put_u64_le(v3, 9); // rng
-  world::detail::put_u64_le(v3, 5); // serial
+  world::detail::put_u64_le(v3, 1);    // seed
+  world::detail::put_u64_le(v3, 9);    // rng
+  world::detail::put_u64_le(v3, 5);    // serial
   for (int k = 0; k < 8; ++k) {
     world::detail::put_u64_le(v3, 0); // ops
   }
@@ -923,10 +882,9 @@ void test_serialize_dead_custom_round_trip() {
   const world::Entity xe = spawn_expr(runner, "2*t+1"); // serial 0
   const std::vector<signal::TablePoint> pts{{0.0, 1.0}, {1.0, 3.0}};
   const world::Entity te = runner.state().spawn_entity(); // serial 1
-  assert(world::configure_table_source(te, runner.state().signals,
-                                       std::span(pts.data(), pts.size()),
+  assert(world::configure_table_source(te, runner.state().signals, std::span(pts.data(), pts.size()),
                                        signal::QuantityId::kVoltage, 0.0)
-              .ok());
+             .ok());
   assert(runner.run(2).ok());
   assert(runner.state().despawn_entity(xe));
   assert(runner.state().despawn_entity(te));
@@ -959,10 +917,9 @@ void test_serialize_dead_custom_round_trip() {
   for (world::State *sp : {&fork, &dfork}) {
     const world::Entity ne = sp->spawn_entity();
     const std::vector<signal::TablePoint> pts2{{0.0, 9.0}, {2.0, 1.0}};
-    assert(world::configure_table_source(ne, sp->signals,
-                                         std::span(pts2.data(), pts2.size()),
+    assert(world::configure_table_source(ne, sp->signals, std::span(pts2.data(), pts2.size()),
                                          signal::QuantityId::kCurrent, sp->sim_time)
-                .ok());
+               .ok());
     const world::Entity ee = sp->spawn_entity();
     signal::SignalParams xp;
     xp.kind = signal::SignalKind::kExpression;
@@ -991,8 +948,7 @@ void test_serialize_dead_custom_round_trip() {
   // configure's back, save the tampered pool, and the load must reject it.
   {
     world::State tampered = runner.state();
-    tampered.signals.table_off[te.index] =
-        static_cast<std::uint64_t>(tampered.signals.table_times.size() + 100);
+    tampered.signals.table_off[te.index] = static_cast<std::uint64_t>(tampered.signals.table_times.size() + 100);
     std::ostringstream bad;
     assert(world::save_state(tampered, bad).ok());
     world::State rej;
@@ -1001,8 +957,7 @@ void test_serialize_dead_custom_round_trip() {
   }
   {
     world::State tampered = runner.state();
-    tampered.signals.expr_len[xe.index] =
-        static_cast<std::uint8_t>(signal::kMaxExprNodes + 1);
+    tampered.signals.expr_len[xe.index] = static_cast<std::uint8_t>(signal::kMaxExprNodes + 1);
     std::ostringstream bad;
     assert(world::save_state(tampered, bad).ok());
     world::State rej;
@@ -1014,7 +969,8 @@ void test_serialize_dead_custom_round_trip() {
 // Scaling-path proof: a test-only dimension (no production change) plugs
 // into the generic units machinery — Dimension + literal + one scales row
 // is the whole recipe. This is the "one-entry change" SIG-3 requires.
-void test_dimension_scaling() {  using scaling_proof::TestTemp;
+void test_dimension_scaling() {
+  using scaling_proof::TestTemp;
   using wengine::cli::detail::parse_scaled_impl;
   // Generic suffix-scale parsing accepts the new dimension untouched.
   const auto a = parse_scaled_impl("12mtC", units::scales_for<TestTemp>::value);
@@ -1138,11 +1094,10 @@ void test_signals_csv_slot_recycle_round_trip() {
   }
   // Duplicates (adjacent or not), inconsistent times, and non-increasing
   // steps still fail loudly with the output cleared.
-  for (const std::string &bad :
-       {"step,time,sig_id,value,quantity\n1,0.01,2,3,U\n1,0.01,2,4,U\n",
-        "step,time,sig_id,value,quantity\n1,0.01,2,3,U\n1,0.01,1,2,U\n1,0.01,2,5,U\n",
-        "step,time,sig_id,value,quantity\n1,0.01,2,3,U\n1,0.02,1,2,U\n",
-        "step,time,sig_id,value,quantity\n2,0.02,2,3,U\n1,0.01,1,2,U\n"}) {
+  for (const std::string &bad : {"step,time,sig_id,value,quantity\n1,0.01,2,3,U\n1,0.01,2,4,U\n",
+                                 "step,time,sig_id,value,quantity\n1,0.01,2,3,U\n1,0.01,1,2,U\n1,0.01,2,5,U\n",
+                                 "step,time,sig_id,value,quantity\n1,0.01,2,3,U\n1,0.02,1,2,U\n",
+                                 "step,time,sig_id,value,quantity\n2,0.02,2,3,U\n1,0.01,1,2,U\n"}) {
     std::istringstream bin(bad);
     assert(!emit::parse_signals_log(bin, snaps, error).ok());
     assert(!error.empty() && snaps.empty());

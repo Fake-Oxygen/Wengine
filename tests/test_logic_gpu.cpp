@@ -41,26 +41,20 @@ Slot add_ok(Netlist &nl, GateKind kind, std::uint8_t fanin) {
   return added.value;
 }
 
-void wire_ok(Netlist &nl, Slot drv, Slot sink, std::uint8_t input) {
-  assert(logic::wire(nl, drv, sink, input).ok());
-}
+void wire_ok(Netlist &nl, Slot drv, Slot sink, std::uint8_t input) { assert(logic::wire(nl, drv, sink, input).ok()); }
 
-PinRef pin(Slot s, std::uint8_t i) {
-  return PinRef{.slot = s, .is_output = false, .input = i};
-}
+PinRef pin(Slot s, std::uint8_t i) { return PinRef{.slot = s, .is_output = false, .input = i}; }
 
 // Frozen reference: one eval_block_word per slice in ascending order
 // into slice-major out (the same loop the sharded entries share).
-void reference_slices(Netlist &nl, std::uint64_t first, std::uint64_t count,
-                      std::vector<std::uint64_t> &out) {
+void reference_slices(Netlist &nl, std::uint64_t first, std::uint64_t count, std::vector<std::uint64_t> &out) {
   const std::size_t n = logic::slot_count(nl);
   const std::size_t nout = logic::block_output_count(nl);
   assert(out.size() == static_cast<std::size_t>(count) * nout);
   std::vector<std::uint64_t> scratch(n == 0 ? 1 : n, 0);
   std::vector<std::uint64_t> single(nout == 0 ? 1 : nout, 0);
   for (std::uint64_t i = 0; i < count; ++i) {
-    assert(logic::eval_block_word(nl, first + i,
-                                  std::span<std::uint64_t>(scratch.data(), scratch.size()),
+    assert(logic::eval_block_word(nl, first + i, std::span<std::uint64_t>(scratch.data(), scratch.size()),
                                   std::span<std::uint64_t>(single.data(), nout))
                .ok());
     for (std::size_t o = 0; o < nout; ++o) {
@@ -79,13 +73,13 @@ void check_guard_rows(Netlist &nl, std::uint64_t first, std::uint64_t count) {
   if (full == 0) {
     // Output-free net: the empty span is exactly sized (0 == count*0),
     // so the call is a vacuous success under either policy and seam.
-    assert(logic::eval_block_bulk(nl, first, count, std::span<std::uint64_t>(out.data(), 0),
-                                  DevicePolicy::kCpu, &answered)
-                .ok());
+    assert(
+        logic::eval_block_bulk(nl, first, count, std::span<std::uint64_t>(out.data(), 0), DevicePolicy::kCpu, &answered)
+            .ok());
     assert(answered == DeviceAnswer::kCpu);
-    assert(logic::eval_block_bulk(nl, first, count, std::span<std::uint64_t>(out.data(), 0),
-                                  DevicePolicy::kDevice, &answered)
-                .ok());
+    assert(logic::eval_block_bulk(nl, first, count, std::span<std::uint64_t>(out.data(), 0), DevicePolicy::kDevice,
+                                  &answered)
+               .ok());
     assert(answered == DeviceAnswer::kCpu);
     if (logic::gpu_backend::available()) {
       assert(logic::gpu_backend::run_bulk(nl, first, count, std::span<std::uint64_t>(out.data(), 0)).ok());
@@ -93,21 +87,17 @@ void check_guard_rows(Netlist &nl, std::uint64_t first, std::uint64_t count) {
     return;
   }
   // One word short: size mismatch refuses loudly.
-  assert(!logic::eval_block_bulk(nl, first, count,
-                                 std::span<std::uint64_t>(out.data(), full - 1),
-                                 DevicePolicy::kCpu, &answered)
+  assert(!logic::eval_block_bulk(nl, first, count, std::span<std::uint64_t>(out.data(), full - 1), DevicePolicy::kCpu,
+                                 &answered)
               .ok());
   assert(answered == DeviceAnswer::kCpu);
-  assert(!logic::eval_block_bulk(nl, first, count,
-                                 std::span<std::uint64_t>(out.data(), full - 1),
+  assert(!logic::eval_block_bulk(nl, first, count, std::span<std::uint64_t>(out.data(), full - 1),
                                  DevicePolicy::kDevice, &answered)
               .ok());
   assert(answered == DeviceAnswer::kCpu);
   // Direct seam call with a short span refuses before any transfer.
   if (logic::gpu_backend::available()) {
-    assert(!logic::gpu_backend::run_bulk(nl, first, count,
-                                         std::span<std::uint64_t>(out.data(), full - 1))
-                .ok());
+    assert(!logic::gpu_backend::run_bulk(nl, first, count, std::span<std::uint64_t>(out.data(), full - 1)).ok());
   }
 }
 
@@ -122,8 +112,8 @@ void check_entry_parity(Netlist &nl, std::uint64_t first, std::uint64_t count) {
   }
   std::vector<std::uint64_t> got(want.size(), 0);
   DeviceAnswer answered = DeviceAnswer::kDevice;
-  assert(logic::eval_block_bulk(nl, first, count, std::span<std::uint64_t>(got.data(), got.size()),
-                                DevicePolicy::kCpu, &answered)
+  assert(logic::eval_block_bulk(nl, first, count, std::span<std::uint64_t>(got.data(), got.size()), DevicePolicy::kCpu,
+                                &answered)
              .ok());
   assert(answered == DeviceAnswer::kCpu); // US2: default path always CPU
   assert(got == want);
@@ -131,8 +121,7 @@ void check_entry_parity(Netlist &nl, std::uint64_t first, std::uint64_t count) {
   assert(logic::eval_block_bulk(nl, first, count, std::span<std::uint64_t>(got.data(), got.size()),
                                 DevicePolicy::kDevice, &answered)
              .ok());
-  const bool expect_device =
-      logic::gpu_backend::available() && count >= logic::kGpuBulkCutoffWords;
+  const bool expect_device = logic::gpu_backend::available() && count >= logic::kGpuBulkCutoffWords;
   assert(answered == (expect_device ? DeviceAnswer::kDevice : DeviceAnswer::kCpu));
   assert(got == want);
   // Repeat determinism (P9): the same window twice is bit-identical.
@@ -157,9 +146,7 @@ void check_backend_direct(Netlist &nl, std::uint64_t first, std::uint64_t count)
     reference_slices(nl, first, count, want);
   }
   std::vector<std::uint64_t> got(want.size(), 0);
-  assert(logic::gpu_backend::run_bulk(nl, first, count,
-                                      std::span<std::uint64_t>(got.data(), got.size()))
-             .ok());
+  assert(logic::gpu_backend::run_bulk(nl, first, count, std::span<std::uint64_t>(got.data(), got.size())).ok());
   assert(got == want);
 }
 
@@ -324,12 +311,10 @@ void test_shared_refused() {
   assert(logic::shared_word_blocked(nl));
   std::vector<std::uint64_t> out(2, 0);
   DeviceAnswer answered = DeviceAnswer::kDevice;
-  assert(!logic::eval_block_bulk(nl, 0, 1, std::span<std::uint64_t>(out.data(), 1),
-                                DevicePolicy::kCpu, &answered)
-              .ok());
+  assert(
+      !logic::eval_block_bulk(nl, 0, 1, std::span<std::uint64_t>(out.data(), 1), DevicePolicy::kCpu, &answered).ok());
   assert(answered == DeviceAnswer::kCpu);
-  assert(!logic::eval_block_bulk(nl, 0, 1, std::span<std::uint64_t>(out.data(), 1),
-                                DevicePolicy::kDevice, &answered)
+  assert(!logic::eval_block_bulk(nl, 0, 1, std::span<std::uint64_t>(out.data(), 1), DevicePolicy::kDevice, &answered)
               .ok());
   assert(answered == DeviceAnswer::kCpu);
 }
@@ -343,12 +328,10 @@ void test_tbuf_refused() {
   assert(logic::block_output_count(nl) == 1);
   std::vector<std::uint64_t> out(1, 0);
   DeviceAnswer answered = DeviceAnswer::kDevice;
-  assert(!logic::eval_block_bulk(nl, 0, 1, std::span<std::uint64_t>(out.data(), 1),
-                                DevicePolicy::kCpu, &answered)
-              .ok());
+  assert(
+      !logic::eval_block_bulk(nl, 0, 1, std::span<std::uint64_t>(out.data(), 1), DevicePolicy::kCpu, &answered).ok());
   assert(answered == DeviceAnswer::kCpu);
-  assert(!logic::eval_block_bulk(nl, 0, 1, std::span<std::uint64_t>(out.data(), 1),
-                                DevicePolicy::kDevice, &answered)
+  assert(!logic::eval_block_bulk(nl, 0, 1, std::span<std::uint64_t>(out.data(), 1), DevicePolicy::kDevice, &answered)
               .ok());
   assert(answered == DeviceAnswer::kCpu);
 }
@@ -371,12 +354,10 @@ void test_topology_refused() {
     assert(!logic::topo::query(nl, logic::EdgeFilter::kAll).ok());
     std::vector<std::uint64_t> out(2, 0);
     DeviceAnswer answered = DeviceAnswer::kDevice;
-    assert(!logic::eval_block_bulk(nl, 0, 1, std::span<std::uint64_t>(out.data(), 2),
-                                  DevicePolicy::kCpu, &answered)
-                .ok());
+    assert(
+        !logic::eval_block_bulk(nl, 0, 1, std::span<std::uint64_t>(out.data(), 2), DevicePolicy::kCpu, &answered).ok());
     assert(answered == DeviceAnswer::kCpu);
-    assert(!logic::eval_block_bulk(nl, 0, 1, std::span<std::uint64_t>(out.data(), 2),
-                                  DevicePolicy::kDevice, &answered)
+    assert(!logic::eval_block_bulk(nl, 0, 1, std::span<std::uint64_t>(out.data(), 2), DevicePolicy::kDevice, &answered)
                 .ok());
     assert(answered == DeviceAnswer::kCpu);
   }
@@ -386,16 +367,13 @@ void test_topology_refused() {
     add_ok(nl, GateKind::kAnd, 2);
     std::vector<std::uint64_t> out(1, 0);
     DeviceAnswer answered = DeviceAnswer::kDevice;
-    assert(!logic::eval_block_bulk(nl, 1, 1, std::span<std::uint64_t>(out.data(), 1),
-                                  DevicePolicy::kCpu, &answered)
-                .ok());
-    assert(!logic::eval_block_bulk(nl, 1, 1, std::span<std::uint64_t>(out.data(), 1),
-                                  DevicePolicy::kDevice, &answered)
+    assert(
+        !logic::eval_block_bulk(nl, 1, 1, std::span<std::uint64_t>(out.data(), 1), DevicePolicy::kCpu, &answered).ok());
+    assert(!logic::eval_block_bulk(nl, 1, 1, std::span<std::uint64_t>(out.data(), 1), DevicePolicy::kDevice, &answered)
                 .ok());
     // Past-the-end windows refuse even when they start in range.
-    assert(!logic::eval_block_bulk(nl, 0, 2, std::span<std::uint64_t>(out.data(), 1),
-                                  DevicePolicy::kCpu, &answered)
-                .ok());
+    assert(
+        !logic::eval_block_bulk(nl, 0, 2, std::span<std::uint64_t>(out.data(), 1), DevicePolicy::kCpu, &answered).ok());
   }
 }
 

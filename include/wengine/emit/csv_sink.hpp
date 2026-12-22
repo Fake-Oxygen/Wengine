@@ -55,19 +55,19 @@ class CsvSink : public ISink {
 public:
   // Sentinel for unavailable particle identity in the CSV columns.
   // Matches world::Entity::kInvalidIndex: never a live slot.
-/**
- * @brief Sentinel for unavailable particle identity in the CSV columns.
- * @note Matches world::Entity::kInvalidIndex: never a live slot; parses back to unavailable identity.
- */
+  /**
+   * @brief Sentinel for unavailable particle identity in the CSV columns.
+   * @note Matches world::Entity::kInvalidIndex: never a live slot; parses back to unavailable identity.
+   */
   static constexpr std::uint32_t kMissingIdentity = 0xFFFFFFFFu;
 
-/**
- * @brief Open the log file and write the header.
- * @param[in] path destination file.
- * @param[in] truncate true truncates; false appends (the header is then written only when
- * starting an empty file).
- * @note A failed open is a sticky kInternal status, never a throw.
- */
+  /**
+   * @brief Open the log file and write the header.
+   * @param[in] path destination file.
+   * @param[in] truncate true truncates; false appends (the header is then written only when
+   * starting an empty file).
+   * @note A failed open is a sticky kInternal status, never a throw.
+   */
   explicit CsvSink(std::string path, bool truncate = true) : path_(std::move(path)) {
     out_.open(path_, truncate ? std::ios::trunc : std::ios::app);
     if (!out_) {
@@ -83,11 +83,11 @@ public:
     }
   }
 
-/**
- * @brief Append one row per particle for the snapshot.
- * @param[in] s emitted snapshot.
- * @note Snapshots without identity write kMissingIdentity for both columns.
- */
+  /**
+   * @brief Append one row per particle for the snapshot.
+   * @param[in] s emitted snapshot.
+   * @note Snapshots without identity write kMissingIdentity for both columns.
+   */
   void on_snapshot(const world::Snapshot &s) override {
     if (!status_.ok()) {
       return;
@@ -96,8 +96,8 @@ public:
     for (std::size_t k = 0; k < s.particle_count(); ++k) {
       const std::uint32_t idx = have_id ? s.particle_index[k] : kMissingIdentity;
       const std::uint32_t gen = have_id ? s.particle_generation[k] : kMissingIdentity;
-      out_ << s.step_index << ',' << s.sim_time << ',' << k << ',' << idx << ',' << gen
-           << ',' << s.pos_x[k] << ',' << s.pos_y[k] << ',' << s.vel_x[k] << ',' << s.vel_y[k] << '\n';
+      out_ << s.step_index << ',' << s.sim_time << ',' << k << ',' << idx << ',' << gen << ',' << s.pos_x[k] << ','
+           << s.pos_y[k] << ',' << s.vel_x[k] << ',' << s.vel_y[k] << '\n';
       if (!out_) {
         status_ = {core::StatusCode::kInternal};
         return;
@@ -106,21 +106,21 @@ public:
     }
   }
 
-/** @brief Sticky health flag. @return true while no I/O failure occurred (state query, not an error return). */
+  /** @brief Sticky health flag. @return true while no I/O failure occurred (state query, not an error return). */
   [[nodiscard]] bool ok() const noexcept { return status_.ok(); }
-/** @brief Sticky status. @return kOk, or kInternal once I/O has failed. */
+  /** @brief Sticky status. @return kOk, or kInternal once I/O has failed. */
   [[nodiscard]] core::Status status() const noexcept { return status_; }
-/** @brief Data rows appended, ever. @return Count of written particle rows. */
+  /** @brief Data rows appended, ever. @return Count of written particle rows. */
   [[nodiscard]] std::size_t rows_written() const noexcept { return rows_; }
-/** @brief Destination file. @return The path passed to the constructor. */
+  /** @brief Destination file. @return The path passed to the constructor. */
   [[nodiscard]] const std::string &path() const noexcept { return path_; }
 
   // Push buffered rows to the file (for tailing; also happens on close).
   // Returns the sticky status (kInternal once I/O has failed).
-/**
- * @brief Push buffered rows to the file (for tailing; also happens on close).
- * @return The sticky status (kInternal once I/O has failed).
- */
+  /**
+   * @brief Push buffered rows to the file (for tailing; also happens on close).
+   * @return The sticky status (kInternal once I/O has failed).
+   */
   core::Status flush() {
     if (!status_.ok()) {
       return status_;
@@ -132,7 +132,7 @@ public:
     return status_;
   }
 
- private:
+private:
   std::string path_;
   std::ofstream out_;
   core::Status status_{};
@@ -165,8 +165,7 @@ namespace csv_detail {
  * @param[out] v parsed value on true.
  * @return true on success, false otherwise.
  */
-[[nodiscard]] inline bool parse_u64_field(const std::string &text,
-                                          std::uint64_t &v) noexcept {
+[[nodiscard]] inline bool parse_u64_field(const std::string &text, std::uint64_t &v) noexcept {
   if (text.empty() || text.front() < '0' || text.front() > '9') {
     return false;
   }
@@ -186,8 +185,7 @@ namespace csv_detail {
  * @param[out] v parsed value on true.
  * @return true on success, false otherwise.
  */
-[[nodiscard]] inline bool parse_f64_field(const std::string &text,
-                                          double &v) noexcept {
+[[nodiscard]] inline bool parse_f64_field(const std::string &text, double &v) noexcept {
   if (text.empty()) {
     return false;
   }
@@ -244,7 +242,8 @@ namespace csv_detail {
  * Empty snapshots have no rows and do not survive a CSV round trip (documented limitation).
  * Doubles use max_digits10 full consumption, so logs round-trip exactly (bitwise, not approximate).
  */
-[[nodiscard]] inline core::Status parse_csv_log(std::istream &in, std::vector<world::Snapshot> &out, std::string &error) {
+[[nodiscard]] inline core::Status parse_csv_log(std::istream &in, std::vector<world::Snapshot> &out,
+                                                std::string &error) {
   out.clear();
   error.clear();
   const auto invalid = [&](const std::string &msg) {
@@ -291,17 +290,17 @@ namespace csv_detail {
     double y = 0.0;
     double vx = 0.0;
     double vy = 0.0;
-    bool ok = csv_detail::parse_u64_field(fields[0], step) && csv_detail::parse_f64_field(fields[1], time) && csv_detail::parse_u64_field(fields[2], slot);
+    bool ok = csv_detail::parse_u64_field(fields[0], step) && csv_detail::parse_f64_field(fields[1], time) &&
+              csv_detail::parse_u64_field(fields[2], slot);
     std::size_t vbase = 3;
     if (ok && is_v3) {
-      ok = csv_detail::parse_u64_field(fields[3], eidx) && csv_detail::parse_u64_field(fields[4], egen) && eidx <= 0xFFFFFFFFull && egen <= 0xFFFFFFFFull;
+      ok = csv_detail::parse_u64_field(fields[3], eidx) && csv_detail::parse_u64_field(fields[4], egen) &&
+           eidx <= 0xFFFFFFFFull && egen <= 0xFFFFFFFFull;
       vbase = 5;
     }
     if (ok) {
-      ok = csv_detail::parse_f64_field(fields[vbase + 0], x) &&
-           csv_detail::parse_f64_field(fields[vbase + 1], y) &&
-           csv_detail::parse_f64_field(fields[vbase + 2], vx) &&
-           csv_detail::parse_f64_field(fields[vbase + 3], vy);
+      ok = csv_detail::parse_f64_field(fields[vbase + 0], x) && csv_detail::parse_f64_field(fields[vbase + 1], y) &&
+           csv_detail::parse_f64_field(fields[vbase + 2], vx) && csv_detail::parse_f64_field(fields[vbase + 3], vy);
     }
     if (!ok) {
       return invalid("malformed row on line " + std::to_string(line_no));

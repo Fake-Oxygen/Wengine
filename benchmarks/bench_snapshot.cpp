@@ -148,13 +148,10 @@ int main(int argc, char **argv) {
       checksum += buf.pos_x[k] + buf.sig_value[k % buf.signal_count()];
     }
     do_not_optimize(checksum);
-    const auto ns =
-        std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
-    std::cout << "bench_snapshot capture-reuse: " << particles << " particles + "
-              << sources << " sources x " << captures << " captures, "
-              << static_cast<double>(ns) / static_cast<double>(captures)
-              << " ns/capture allocs=" << allocs << " (checksum=" << checksum
-              << ")\n";
+    const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+    std::cout << "bench_snapshot capture-reuse: " << particles << " particles + " << sources << " sources x "
+              << captures << " captures, " << static_cast<double>(ns) / static_cast<double>(captures)
+              << " ns/capture allocs=" << allocs << " (checksum=" << checksum << ")\n";
   }
 
   // --- capture-owning: take_snapshot control (fresh vectors per capture) ---
@@ -173,13 +170,10 @@ int main(int argc, char **argv) {
     g_counting = false;
     const std::size_t allocs = g_allocs;
     do_not_optimize(checksum);
-    const auto ns =
-        std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
-    std::cout << "bench_snapshot capture-owning: " << particles << " particles + "
-              << sources << " sources x " << captures << " captures, "
-              << static_cast<double>(ns) / static_cast<double>(captures)
-              << " ns/capture allocs=" << allocs << " (checksum=" << checksum
-              << ")\n";
+    const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+    std::cout << "bench_snapshot capture-owning: " << particles << " particles + " << sources << " sources x "
+              << captures << " captures, " << static_cast<double>(ns) / static_cast<double>(captures)
+              << " ns/capture allocs=" << allocs << " (checksum=" << checksum << ")\n";
   }
 
   // --- growth: cold buffer first fill (bounded) + steady fills (free) ---
@@ -203,8 +197,8 @@ int main(int argc, char **argv) {
     g_counting = false;
     const std::size_t steady_allocs = g_allocs;
     std::cout << "bench_snapshot growth: cold fill allocs=" << growth_allocs
-              << " (bound: 7 vectors), steady allocs=" << steady_allocs << " / "
-              << captures << " fills (checksum=" << checksum << ")\n";
+              << " (bound: 7 vectors), steady allocs=" << steady_allocs << " / " << captures
+              << " fills (checksum=" << checksum << ")\n";
   }
 
   // --- fanout: Runner + solver + K counting sinks over M steps ---
@@ -216,10 +210,8 @@ int main(int argc, char **argv) {
     for (std::size_t k = 0; k < particles; ++k) {
       wengine::world::Entity e = runner.state().spawn_entity();
       runner.state().particles.attach(e.index);
-      runner.state().particles.pos_x[e.index] =
-          -10.0 + (xorshift(prng) % 20000) / 1000.0;
-      runner.state().particles.vel_y[e.index] =
-          -10.0 + (xorshift(prng) % 20000) / 1000.0;
+      runner.state().particles.pos_x[e.index] = -10.0 + (xorshift(prng) % 20000) / 1000.0;
+      runner.state().particles.vel_y[e.index] = -10.0 + (xorshift(prng) % 20000) / 1000.0;
     }
     CountSink sink_storage[4];
     for (int k = 0; k < sinks; ++k) {
@@ -241,19 +233,15 @@ int main(int argc, char **argv) {
       return 1;
     }
     const std::size_t allocs = g_allocs;
-    const wengine::world::Snapshot snap =
-        wengine::world::take_snapshot(runner.state());
+    const wengine::world::Snapshot snap = wengine::world::take_snapshot(runner.state());
     double checksum = 0.0;
     for (std::size_t k = 0; k < snap.particle_count(); ++k) {
       checksum += snap.pos_x[k] + snap.pos_y[k];
     }
     do_not_optimize(checksum);
-    const auto ns =
-        std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
-    std::cout << "bench_snapshot fanout-" << sinks << ": " << particles
-              << " particles x " << steps << " steps, "
-              << static_cast<double>(ns) / static_cast<double>(steps)
-              << " ns/emit-step allocs=" << allocs
+    const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+    std::cout << "bench_snapshot fanout-" << sinks << ": " << particles << " particles x " << steps << " steps, "
+              << static_cast<double>(ns) / static_cast<double>(steps) << " ns/emit-step allocs=" << allocs
               << " (checksum=" << checksum << ")\n";
   }
 

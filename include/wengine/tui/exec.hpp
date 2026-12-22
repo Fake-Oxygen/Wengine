@@ -89,8 +89,7 @@ public:
    * @note Delegates to `cli::complete_line` over `cli::CliRegistry::all()`
    *       so completion parity is by construction, not by duplication.
    */
-  [[nodiscard]] std::vector<std::string> complete(std::string_view buf,
-                                                  std::size_t cursor) const {
+  [[nodiscard]] std::vector<std::string> complete(std::string_view buf, std::size_t cursor) const {
     return cli::complete_line(buf, cursor, cli::CliRegistry::all());
   }
 
@@ -101,9 +100,7 @@ public:
    * @note Same default path, format, and cap as `cli::Shell`, so TUI
    *       recall and REPL recall share one history.
    */
-  void set_history_file(std::string path) {
-    shell_.set_history_file(std::move(path));
-  }
+  void set_history_file(std::string path) { shell_.set_history_file(std::move(path)); }
 
 private:
   cli::Shell shell_;

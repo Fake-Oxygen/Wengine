@@ -147,9 +147,7 @@ double median_of(std::vector<double> &v) {
 // Deterministic heap footprint of one live net: the single PoolStore seam
 // (pool_store::bytes). No allocator sampling: every size is exact, so
 // identical args re-run to bit-identical footprints.
-std::size_t pool_bytes(const Netlist &nl) {
-  return wengine::logic::pool_store::bytes(nl);
-}
+std::size_t pool_bytes(const Netlist &nl) { return wengine::logic::pool_store::bytes(nl); }
 
 // Motif net construction: first kInputs gates are dangling-input NOTs
 // (block inputs); the rest follow the motif wiring. Returns false with
@@ -300,8 +298,8 @@ bool build_dedup_twin(Netlist &nl, std::size_t n, std::size_t kInputs) {
 
 void print_measured(const char *stage, std::size_t size, std::size_t ops, double median_ns, double min_ns,
                     std::size_t fp, const Checksum &c, const char *unit) {
-  std::printf("bench_logic_scale %s: %zu gates x %zu ops, %.3f ns/%s (min=%.3f, fp=%zu, checksum=%llu)\n", stage,
-              size, ops, median_ns, unit, min_ns, fp, (unsigned long long)c.fnv);
+  std::printf("bench_logic_scale %s: %zu gates x %zu ops, %.3f ns/%s (min=%.3f, fp=%zu, checksum=%llu)\n", stage, size,
+              ops, median_ns, unit, min_ns, fp, (unsigned long long)c.fnv);
   do_not_optimize(c.fnv);
 }
 
@@ -425,7 +423,7 @@ bool run_point(std::uint64_t motif, std::size_t n, std::uint64_t words, std::uin
       cc.mix(static_cast<std::uint64_t>(nl.topo_order[i]));
     }
     print_measured("compile-rebuild", n, 1, rebuild_s * 1e9 / static_cast<double>(n),
-                     rebuild_s * 1e9 / static_cast<double>(n), fp_base, cc, "gate");
+                   rebuild_s * 1e9 / static_cast<double>(n), fp_base, cc, "gate");
   } else {
     print_unmeasured("compile-rebuild", n, budget_s);
   }
@@ -447,8 +445,8 @@ bool run_point(std::uint64_t motif, std::size_t n, std::uint64_t words, std::uin
     for (std::size_t j = 0; j < n_in; ++j) {
       in_vals[j] = ((xorshift(vrng) & 1u) != 0u) ? LogicValue::kHigh : LogicValue::kLow;
     }
-    if (!solve(nl, std::span<const LogicValue>(in_vals.data(), n_in),
-               std::span<LogicValue>(out_vals.data(), n_out), nullptr)
+    if (!solve(nl, std::span<const LogicValue>(in_vals.data(), n_in), std::span<LogicValue>(out_vals.data(), n_out),
+               nullptr)
              .ok()) {
       std::cout << "bench_logic_scale: setup failed (warmup solve refused at " << n << " gates)\n";
       return false;
@@ -556,8 +554,8 @@ bool run_point(std::uint64_t motif, std::size_t n, std::uint64_t words, std::uin
     double total = 0.0;
     for (std::uint64_t r = 0; r < reps_eff; ++r) {
       const double t = time_s([&] {
-        if (!solve(nl, std::span<const LogicValue>(in_vals.data(), n_in),
-                   std::span<LogicValue>(out_vals.data(), n_out), &diag)
+        if (!solve(nl, std::span<const LogicValue>(in_vals.data(), n_in), std::span<LogicValue>(out_vals.data(), n_out),
+                   &diag)
                  .ok()) {
           why = "shared-solve refused";
         }
@@ -603,9 +601,8 @@ bool run_point(std::uint64_t motif, std::size_t n, std::uint64_t words, std::uin
       return false;
     }
     // State-pool footprint (exact sizes, post-warmup): Q + valid + serial.
-    const std::size_t fp_step =
-        fp_base + sizeof(SeqState) + st.q.size() * sizeof(LogicValue) + st.valid.size() * sizeof(std::uint8_t) +
-        st.serial.size() * sizeof(std::uint64_t);
+    const std::size_t fp_step = fp_base + sizeof(SeqState) + st.q.size() * sizeof(LogicValue) +
+                                st.valid.size() * sizeof(std::uint8_t) + st.serial.size() * sizeof(std::uint64_t);
     for (std::uint64_t r = 0; r < reps_eff; ++r) {
       const double t = time_s([&] {
         if (!seq_step_filtered(nl, st, std::span<const LogicValue>(in_vals.data(), n_in),
@@ -707,7 +704,8 @@ bool run_point(std::uint64_t motif, std::size_t n, std::uint64_t words, std::uin
       const double t = time_s([&] {
         if (!dedup_universal_pass(twin, GateKind::kNand, feeds.get(),
                                   std::span<std::size_t>(twin.ws_survivors.data(), pool_n * kMaxInputs),
-                                  std::span<std::uint64_t>(buckets.data(), pool_n), std::span<Slot>(bheads.data(), pool_n), std::span<Slot>(bnexts.data(), pool_n))) {
+                                  std::span<std::uint64_t>(buckets.data(), pool_n),
+                                  std::span<Slot>(bheads.data(), pool_n), std::span<Slot>(bnexts.data(), pool_n))) {
           dck.mix(0xC0FFEEu); // no merges: still a measured scan
         }
         for (std::size_t s = 0; s < n; ++s) {
@@ -764,8 +762,8 @@ bool run_point(std::uint64_t motif, std::size_t n, std::uint64_t words, std::uin
     Checksum zck;
     zck.mix(static_cast<std::uint64_t>(nl.live_count));
     if (rst_s <= static_cast<double>(budget_s)) {
-      print_measured("reset", n, 1, rst_s * 1e9 / static_cast<double>(n), rst_s * 1e9 / static_cast<double>(n),
-                     fp_base, zck, "gate");
+      print_measured("reset", n, 1, rst_s * 1e9 / static_cast<double>(n), rst_s * 1e9 / static_cast<double>(n), fp_base,
+                     zck, "gate");
     } else {
       print_unmeasured("reset", n, budget_s);
     }
@@ -773,8 +771,8 @@ bool run_point(std::uint64_t motif, std::size_t n, std::uint64_t words, std::uin
   return true;
 }
 
-bool run_sizes(std::uint64_t motif, const std::vector<std::size_t> &sizes, std::uint64_t words,
-               std::uint64_t budget_s, std::uint64_t reps) {
+bool run_sizes(std::uint64_t motif, const std::vector<std::size_t> &sizes, std::uint64_t words, std::uint64_t budget_s,
+               std::uint64_t reps) {
   BudgetHistory h_step, h_opt, h_dedup, h_remove;
   h_dedup.default_k = 3.0; // all-pairs dedup with merges is cubic worst-case
   for (std::size_t n : sizes) {
@@ -963,8 +961,7 @@ bool run_bulk_point(std::size_t n, std::uint64_t budget_s, std::uint64_t reps) {
         ran_device = true;
       }
       if (pi == 1 && dev_present && count >= kCut && answered != DeviceAnswer::kDevice) {
-        std::cout << "bench_logic_scale: setup failed (bulk-word answered cpu above the cutoff at " << n
-                  << " gates)\n";
+        std::cout << "bench_logic_scale: setup failed (bulk-word answered cpu above the cutoff at " << n << " gates)\n";
         return false;
       }
     }
@@ -978,8 +975,7 @@ bool run_bulk_point(std::size_t n, std::uint64_t budget_s, std::uint64_t reps) {
       std::vector<std::uint64_t> sw(slot_count(nl), 0);
       std::vector<std::uint64_t> single(n_out, 0);
       std::vector<std::uint64_t> bulk(static_cast<std::size_t>(spot) * n_out, 0);
-      if (!eval_block_bulk(nl, 0, spot,
-                           std::span<std::uint64_t>(bulk.data(), static_cast<std::size_t>(spot) * n_out),
+      if (!eval_block_bulk(nl, 0, spot, std::span<std::uint64_t>(bulk.data(), static_cast<std::size_t>(spot) * n_out),
                            DevicePolicy::kDevice, nullptr)
                .ok()) {
         std::cout << "bench_logic_scale: setup failed (bulk-word spot refused at " << n << " gates)\n";
@@ -1043,7 +1039,7 @@ int main(int argc, char **argv) {
   words = clamp_u64(words, 1, 1024, "words");
   budget_s = clamp_u64(budget_s, 1, 86400, "budget_s");
   reps = clamp_u64(reps, 1, 100, "reps");
-  std::cout << std::unitbuf; // long runs: every line lands immediately
+  std::cout << std::unitbuf;           // long runs: every line lands immediately
   setvbuf(stdout, nullptr, _IONBF, 0); // printf lines too (stage output)
   std::cout << "bench_logic_scale: motif=" << motif << " min_size=" << min_size << " max_size=" << max_size
             << " steps=" << steps << " words=" << words << " budget_s=" << budget_s << " reps=" << reps << "\n";

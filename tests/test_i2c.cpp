@@ -19,9 +19,7 @@ using wengine::cli::tokenize_into;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 void test_reference_anchors() {
   // Anchors straight from the reference documents (see i2c.hpp header).
@@ -49,8 +47,7 @@ void test_helpers() {
   assert(I2cBusSolver::e12_nearest(0.0) == 0.0);
   assert(I2cBusSolver::e12_nearest(966.667) == 1000.0);
   // Geometric-mean recommendation.
-  assert(near(I2cBusSolver::geometric_mean(966.667, 1770.34),
-              std::sqrt(966.667 * 1770.34), 1e-9));
+  assert(near(I2cBusSolver::geometric_mean(966.667, 1770.34), std::sqrt(966.667 * 1770.34), 1e-9));
   // Mode limits match UM10204 Table 10.
   {
     const auto std = i2c_mode_limits(I2cMode::Standard);
@@ -69,8 +66,7 @@ void test_helpers() {
 
 void test_pullup_solve() {
   // 3.3 V / 200 pF / fast: window [966.67, 1770.34].
-  const auto r =
-      I2cBusSolver::solve_pullup(3.3, 200e-12, 300e-9, 0.4, 3e-3);
+  const auto r = I2cBusSolver::solve_pullup(3.3, 200e-12, 300e-9, 0.4, 3e-3);
   assert(r.feasible);
   assert(near(r.rp_min_ohm, 966.6666666666666));
   assert(near(r.rp_max_ohm, 1770.34, 1e-4));
@@ -92,8 +88,7 @@ void test_pullup_solve() {
 
 void test_series_solve() {
   // 3.3 V, VOL 0.4, IOL 3 mA, Rp 1200, Cb 200 pF, tr 300 ns, tf 300 ns.
-  const auto r =
-      I2cBusSolver::solve_series(3.3, 0.4, 3e-3, 1200.0, 200e-12, 300e-9, 300e-9);
+  const auto r = I2cBusSolver::solve_series(3.3, 0.4, 3e-3, 1200.0, 200e-12, 300e-9, 300e-9);
   // LOW bound: (0.99 - 0.4) / 0.003 = 196.67 Ohm.
   assert(near(r.rs_max_low_ohm, 196.66666666666666));
   // Rise budget: 1770.34 - 1200 = 570.34 Ohm.
@@ -104,15 +99,13 @@ void test_series_solve() {
   assert(near(r.rs_used_ohm, r.rs_max_ohm));
   assert(r.low_ok && r.rise_ok);
   // Explicit Rs = 100 Ohm.
-  const auto e100 =
-      I2cBusSolver::solve_series(3.3, 0.4, 3e-3, 1200.0, 200e-12, 300e-9, 300e-9, 100.0);
+  const auto e100 = I2cBusSolver::solve_series(3.3, 0.4, 3e-3, 1200.0, 200e-12, 300e-9, 300e-9, 100.0);
   assert(near(e100.vol_at_bus_v, 0.7));
   assert(near(e100.vil_margin_v, 0.29));
   assert(e100.low_ok && e100.rise_ok && e100.fall_ok);
   // Oversize Rs violates both the LOW margin and the rise budget
   // (tr = 0.8473 * 2200 * 200pF = 372.8 ns > 300 ns).
-  const auto big =
-      I2cBusSolver::solve_series(3.3, 0.4, 3e-3, 1200.0, 200e-12, 300e-9, 300e-9, 1000.0);
+  const auto big = I2cBusSolver::solve_series(3.3, 0.4, 3e-3, 1200.0, 200e-12, 300e-9, 300e-9, 1000.0);
   assert(!big.low_ok && !big.rise_ok);
 }
 
@@ -154,8 +147,7 @@ void test_cli() {
     assert(rc == 1 && s.find("FAIL") != std::string::npos);
   }
   {
-    auto [rc, s] =
-        run_i2c("series --vdd 3.3V --cb 200pF --rp 1.2kOhm --rs 100Ohm");
+    auto [rc, s] = run_i2c("series --vdd 3.3V --cb 200pF --rp 1.2kOhm --rs 100Ohm");
     assert(rc == 0 && s.find("VOL(bus)") != std::string::npos);
   }
   {

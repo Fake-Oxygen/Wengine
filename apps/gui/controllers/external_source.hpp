@@ -49,10 +49,14 @@ namespace wengine::gui {
 
 // Frame-source selector shared by main.cpp (engine behavior) and the
 // source panel (UI). InProcess keeps today's exact behavior.
-enum class SourceMode : std::uint8_t { kInProcess, kShm, kCsv };
+enum class SourceMode : std::uint8_t {
+  kInProcess,
+  kShm,
+  kCsv
+};
 
 class ShmSource {
- public:
+public:
   ShmSource() = default;
 
   // (Re)target a segment; changing the name drops the attach, cursor,
@@ -152,9 +156,7 @@ class ShmSource {
     error_.clear();
   }
 
-  [[nodiscard]] bool attached() const noexcept {
-    return reader_.has_value() && reader_->ok();
-  }
+  [[nodiscard]] bool attached() const noexcept { return reader_.has_value() && reader_->ok(); }
   [[nodiscard]] bool has_frame() const noexcept { return has_frame_; }
   [[nodiscard]] const link::Frame &frame() const noexcept { return frame_; }
   [[nodiscard]] const link::LagStats &lag() const noexcept { return lag_; }
@@ -162,7 +164,7 @@ class ShmSource {
   [[nodiscard]] bool ok() const noexcept { return error_.empty(); }
   [[nodiscard]] const std::string &error() const noexcept { return error_; }
 
- private:
+private:
   std::string segment_;
   std::optional<link::ShmReader> reader_;
   std::uint64_t cursor_ = 0;
@@ -173,7 +175,7 @@ class ShmSource {
 };
 
 class CsvReplay {
- public:
+public:
   CsvReplay() = default;
 
   // Load from an open stream (or directly from a file: GUI owns file I/O,
@@ -248,8 +250,7 @@ class CsvReplay {
     }
     acc_ += wall_dt_seconds;
     while (cursor_ + 1 < snaps_.size()) {
-      const double delta =
-          (snaps_[cursor_ + 1].sim_time - snaps_[cursor_].sim_time) / rate_;
+      const double delta = (snaps_[cursor_ + 1].sim_time - snaps_[cursor_].sim_time) / rate_;
       if (!(delta > 0.0)) {
         ++cursor_; // degenerate log timing: step without consuming
         continue;
@@ -297,7 +298,7 @@ class CsvReplay {
   [[nodiscard]] bool ok() const noexcept { return last_.ok(); }
   [[nodiscard]] const std::string &error() const noexcept { return error_; }
 
- private:
+private:
   void clear() noexcept {
     snaps_.clear();
     cursor_ = 0;
@@ -319,7 +320,7 @@ class CsvReplay {
 
   std::vector<world::Snapshot> snaps_;
   std::size_t cursor_ = 0;
-  double acc_ = 0.0; // wall seconds banked toward the next snapshot delta
+  double acc_ = 0.0;  // wall seconds banked toward the next snapshot delta
   double rate_ = 1.0; // playback speed vs log time (must stay > 0)
   bool playing_ = false;
   link::FrameAdapter adapter_ = &link::frame_from_snapshot;

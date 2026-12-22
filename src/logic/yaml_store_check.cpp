@@ -30,14 +30,17 @@ namespace wengine::logic::yaml::detail {
       }
     }
     if (!known) {
-      err = at_line(it->first, "unknown gate key '" + key + "' (want id|kind|inputs|ignore|ignore_output|delay_ps|ignore_nq|init)");
+      err = at_line(it->first, "unknown gate key '" + key +
+                                   "' (want id|kind|inputs|ignore|ignore_output|delay_ps|ignore_nq|init)");
       return false;
     }
   }
   for (const char *w : kWant) {
     const YAML::Node v = g[w];
     if (!v || !v.IsDefined()) {
-      err = at_line(g, std::string("gate entry needs 6 fields (id, kind, inputs, ignore, ignore_output, delay_ps), missing '") + w + "'");
+      err = at_line(
+          g, std::string("gate entry needs 6 fields (id, kind, inputs, ignore, ignore_output, delay_ps), missing '") +
+                 w + "'");
       return false;
     }
   }
@@ -370,7 +373,8 @@ bool collect_clocks(const YAML::Node &sec, Collected &out, const char *row_err, 
 // clocks, meta. The root allowlist diagnostic derives from this order.
 const SectionSpec kSections[6] = {
     {"gates", false, "want 'gates:' section", "'gates:' must read a sequence",
-     "gate entry must read '{id: ..., kind: ..., inputs: ..., ignore: [...], ignore_output: ..., [ignore_nq: ...,] delay_ps: ...[, init: ...]}'",
+     "gate entry must read '{id: ..., kind: ..., inputs: ..., ignore: [...], ignore_output: ..., [ignore_nq: ...,] "
+     "delay_ps: ...[, init: ...]}'",
      collect_gates, replay_gates},
     {"wires", false, "want 'wires:' section", "'wires:' must read a sequence",
      "wire entry must read '{from: ..., to: ...}'", collect_wires, replay_wires},

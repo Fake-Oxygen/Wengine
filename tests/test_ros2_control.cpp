@@ -70,33 +70,24 @@ void test_validate_shapes() {
   assert(negbus.drain(neg, 0).rejected == 1);
   assert(negbus.take_responses(negch).at(0).rfind("ERR invalid_argument", 0) == 0);
   // Shape failures stay kInvalidArgument (same parser as TCP/UART).
-  assert(rc::validate_service_line(rc::kServiceSet, "0 AMP", line).code ==
-         StatusCode::kInvalidArgument);
-  assert(rc::validate_service_line(rc::kServiceSet, "0 AMP abc", line).code ==
-         StatusCode::kInvalidArgument);
-  assert(rc::validate_service_line(rc::kServiceSet, "0 BOGUS 1", line).code ==
-         StatusCode::kInvalidArgument);
-  assert(rc::validate_service_line(rc::kServiceList, "junk", line).code ==
-         StatusCode::kInvalidArgument);
+  assert(rc::validate_service_line(rc::kServiceSet, "0 AMP", line).code == StatusCode::kInvalidArgument);
+  assert(rc::validate_service_line(rc::kServiceSet, "0 AMP abc", line).code == StatusCode::kInvalidArgument);
+  assert(rc::validate_service_line(rc::kServiceSet, "0 BOGUS 1", line).code == StatusCode::kInvalidArgument);
+  assert(rc::validate_service_line(rc::kServiceList, "junk", line).code == StatusCode::kInvalidArgument);
   // Table/Lua ADD is refused as not_implemented (bulk paths own those).
-  assert(rc::validate_service_line(rc::kServiceAdd, "table U", line).code ==
-         StatusCode::kNotImplemented);
-  assert(rc::validate_service_line(rc::kServiceAdd, "lua U", line).code ==
-         StatusCode::kNotImplemented);
+  assert(rc::validate_service_line(rc::kServiceAdd, "table U", line).code == StatusCode::kNotImplemented);
+  assert(rc::validate_service_line(rc::kServiceAdd, "lua U", line).code == StatusCode::kNotImplemented);
   // Overlong lines never reach the bus.
   const std::string big(5000, 'x');
-  assert(rc::validate_service_line(rc::kServiceAdd, big, line).code ==
-         StatusCode::kInvalidArgument);
+  assert(rc::validate_service_line(rc::kServiceAdd, big, line).code == StatusCode::kInvalidArgument);
 }
 
 void test_outcomes() {
   const rc::ServiceOutcome q = rc::outcome_enqueued();
   assert(q.ok && q.message == "OK queued" && q.code == 0);
-  const rc::ServiceOutcome e =
-      rc::outcome_error({StatusCode::kInvalidArgument}, "bad arguments");
+  const rc::ServiceOutcome e = rc::outcome_error({StatusCode::kInvalidArgument}, "bad arguments");
   assert(!e.ok && e.message == "ERR invalid_argument bad arguments" && e.code == 1);
-  const rc::ServiceOutcome n =
-      rc::outcome_error({StatusCode::kNotImplemented}, "table/lua need bulk payloads");
+  const rc::ServiceOutcome n = rc::outcome_error({StatusCode::kNotImplemented}, "table/lua need bulk payloads");
   assert(!n.ok && n.code == 3);
   const rc::ServiceOutcome i = rc::outcome_error({StatusCode::kInternal}, "service failed");
   assert(!i.ok && i.code == 4);

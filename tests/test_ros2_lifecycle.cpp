@@ -13,12 +13,12 @@ namespace {
 namespace lc = wengine::ros2::lifecycle;
 
 void test_qos_matrix() {
-  using wengine::ros2::QosClass;
   using wengine::ros2::qos_depth;
   using wengine::ros2::qos_durability_name;
   using wengine::ros2::qos_history_name;
   using wengine::ros2::qos_is_reliable;
   using wengine::ros2::qos_reliability_name;
+  using wengine::ros2::QosClass;
   // Latest-state viewing: best-effort, keep-last, depth 1, volatile.
   assert(!qos_is_reliable(QosClass::kLatestState));
   assert(qos_depth(QosClass::kLatestState) == 1);
@@ -69,8 +69,7 @@ void test_counters_observable() {
   s.dropped_send = 1;
   s.disabled_after_error = 1;
   assert(wengine::link::output_accounting_ok(s, 0));
-  const std::string health = wengine::link::format_publisher_health(
-      s, wengine::core::Status::success(), 0, 0, 0, 0);
+  const std::string health = wengine::link::format_publisher_health(s, wengine::core::Status::success(), 0, 0, 0, 0);
   // Each cause appears exactly once with its canonical label.
   assert(health.find("attempted=10") != std::string::npos);
   assert(health.find("published_local=7") != std::string::npos);
@@ -135,7 +134,7 @@ void test_lifecycle_names_and_edges() {
   assert(!lc::can_request(lc::LifecycleState::kFinalized, lc::LifecycleTransition::kShutdown));
 }
 
-}  // namespace
+} // namespace
 
 int main() {
   test_qos_matrix();

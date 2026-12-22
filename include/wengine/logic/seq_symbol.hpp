@@ -43,7 +43,11 @@ inline constexpr int kSeqPad = 4;
  *        edge-flop CLK pins (shared row 2 of 6ths), kNotch (2) for the
  *        level-latch notch on the DLATCH enable pin.
  */
-enum class SeqMark : std::uint8_t { kNone = 0, kWedge = 1, kNotch = 2 };
+enum class SeqMark : std::uint8_t {
+  kNone = 0,
+  kWedge = 1,
+  kNotch = 2
+};
 
 /**
  * @brief Geometry of one sequential gate's schematic symbol, in layout

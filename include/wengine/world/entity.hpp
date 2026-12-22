@@ -170,9 +170,7 @@ public:
   // Serialization support: full-fidelity access (freelist order included,
   // so a round-trip preserves exact spawn-reuse behavior).
   // restore() trusts validated input; use load_state() for checked loading.
-  [[nodiscard]] const std::vector<std::uint32_t> &generations() const noexcept {
-    return generations_;
-  }
+  [[nodiscard]] const std::vector<std::uint32_t> &generations() const noexcept { return generations_; }
   /**
    * @brief Serialization support: full-fidelity view of the freelist
    *        (back() is the next slot spawn reuses).

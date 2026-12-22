@@ -27,14 +27,17 @@ void append_point_value(std::vector<std::uint8_t> &data, double v) {
 
 } // namespace
 
-RclcppTransport::RclcppTransport(rclcpp::Node &node, const BridgeConfig &cfg) : node_(&node), config_(cfg), qos_(ros_qos_for(cfg.qos)) {
+RclcppTransport::RclcppTransport(rclcpp::Node &node, const BridgeConfig &cfg)
+    : node_(&node), config_(cfg), qos_(ros_qos_for(cfg.qos)) {
   if (!is_valid_config(config_)) {
     return; // inert: every publish reports backpressure-free dead below
   }
   try {
     if (config_.grouped_signals) {
-      grouped_pub_ = node_->create_publisher<sensor_msgs::msg::JointState>(grouped_signals_topic(config_).substr(1), qos_);
-      block_pub_ = node_->create_publisher<wengine_msgs::msg::SignalBlock>(signals_block_topic(config_).substr(1), qos_);
+      grouped_pub_ =
+          node_->create_publisher<sensor_msgs::msg::JointState>(grouped_signals_topic(config_).substr(1), qos_);
+      block_pub_ =
+          node_->create_publisher<wengine_msgs::msg::SignalBlock>(signals_block_topic(config_).substr(1), qos_);
     }
     particles_pub_ = node_->create_publisher<sensor_msgs::msg::PointCloud2>(particles_topic(config_).substr(1), qos_);
   } catch (...) {
@@ -91,7 +94,8 @@ TransportOutcome RclcppTransport::ensure_serial_pub(std::uint64_t serial, JointS
     // Retained: despawn never removes one, so a respawned (new) serial
     // gets a fresh topic and a stale topic never carries another serial.
     // The publisher-side high-water gate bounds this set.
-    JointStatePub pub = node_->create_publisher<sensor_msgs::msg::JointState>(serial_topic(config_, serial).substr(1), qos_);
+    JointStatePub pub =
+        node_->create_publisher<sensor_msgs::msg::JointState>(serial_topic(config_, serial).substr(1), qos_);
     if (!pub) {
       return TransportOutcome::kDead;
     }
@@ -140,7 +144,8 @@ TransportOutcome RclcppTransport::publish_grouped(const SignalBlock &block, cons
   }
 }
 
-TransportOutcome RclcppTransport::publish_one(std::uint64_t serial, double value, std::uint8_t quantity, std::uint64_t step, double sim_time) noexcept {
+TransportOutcome RclcppTransport::publish_one(std::uint64_t serial, double value, std::uint8_t quantity,
+                                              std::uint64_t step, double sim_time) noexcept {
   (void)step;
   if (!particles_pub_) {
     return TransportOutcome::kDead;

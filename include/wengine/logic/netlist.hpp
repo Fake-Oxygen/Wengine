@@ -62,7 +62,8 @@ namespace wengine::logic {
 // named-edge removal seam defined below (promotion/compaction keep the
 // shared span dense).
 [[nodiscard]] inline core::Status unwire(Netlist &nl, Slot to_slot, std::uint8_t to_input) noexcept;
-[[nodiscard]] inline core::Status unwire_driver(Netlist &nl, Slot from_slot, Slot to_slot, std::uint8_t to_input) noexcept;
+[[nodiscard]] inline core::Status unwire_driver(Netlist &nl, Slot from_slot, Slot to_slot,
+                                                std::uint8_t to_input) noexcept;
 
 /**
  * @brief Add a gate with explicit fan-in; lowest free slot wins
@@ -71,7 +72,8 @@ namespace wengine::logic {
  * @param[out] nl Netlist receiving the gate.
  * @param[in] kind Gate kind to create.
  * @param[in] inputs Fan-in; must satisfy valid_fanin(kind, inputs).
- * @return kOk with the new slot on success; kInvalidArgument for bad fan-in, an unknown kind, or growth past kMaxGates ("netlist full").
+ * @return kOk with the new slot on success; kInvalidArgument for bad fan-in, an unknown kind, or growth past kMaxGates
+ * ("netlist full").
  */
 [[nodiscard]] inline core::Result<Slot> add_gate(Netlist &nl, GateKind kind, std::uint8_t inputs) {
   if (!valid_fanin(kind, inputs)) {
@@ -294,9 +296,7 @@ namespace detail {
  * @param[out] nl Netlist holding feeder counters.
  * @param[in] sink Sink slot being rewritten.
  */
-inline void feeds_release_sink(Netlist &nl, Slot sink) noexcept {
-  pool_store::detail::feeds_release_sink(nl, sink);
-}
+inline void feeds_release_sink(Netlist &nl, Slot sink) noexcept { pool_store::detail::feeds_release_sink(nl, sink); }
 
 /**
  * @brief Increment marked-input drivers of one sink (after its rewrite).
@@ -304,9 +304,7 @@ inline void feeds_release_sink(Netlist &nl, Slot sink) noexcept {
  * @param[out] nl Netlist holding feeder counters.
  * @param[in] sink Sink slot just rewritten.
  */
-inline void feeds_acquire_sink(Netlist &nl, Slot sink) noexcept {
-  pool_store::detail::feeds_acquire_sink(nl, sink);
-}
+inline void feeds_acquire_sink(Netlist &nl, Slot sink) noexcept { pool_store::detail::feeds_acquire_sink(nl, sink); }
 
 } // namespace detail
 
@@ -319,9 +317,7 @@ inline void feeds_acquire_sink(Netlist &nl, Slot sink) noexcept {
  *
  * @param[out] nl Netlist whose counters rebuild.
  */
-inline void feeds_recompute(Netlist &nl) noexcept {
-  pool_store::recompute_feeds(nl);
-}
+inline void feeds_recompute(Netlist &nl) noexcept { pool_store::recompute_feeds(nl); }
 
 namespace detail {
 
@@ -339,7 +335,8 @@ namespace detail {
  * @param[in] inv Per-attachment NQ polarity (1 = inverted).
  * @return kOk on append; kInvalidArgument past the cap.
  */
-[[nodiscard]] inline core::Status append_shared_extra(Netlist &nl, Slot from_slot, Slot to_slot, std::uint8_t to_input, std::uint8_t inv) noexcept {
+[[nodiscard]] inline core::Status append_shared_extra(Netlist &nl, Slot from_slot, Slot to_slot, std::uint8_t to_input,
+                                                      std::uint8_t inv) noexcept {
   const std::size_t flat = tie_flat(to_slot, to_input);
   const core::Status st = shared_push_extra(nl, flat, from_slot, inv);
   if (!st.ok()) {
@@ -365,7 +362,8 @@ namespace detail {
 } // namespace detail
 
 /**
- * @brief Mark a destination input as a shared (multi-driver) net (011): the explicit per-input opt-in lifting the single-driver rule.
+ * @brief Mark a destination input as a shared (multi-driver) net (011): the explicit per-input opt-in lifting the
+ * single-driver rule.
  *
  * Legal on unoccupied inputs (pre-marking) and idempotent on marked
  * ones. Refused on tied inputs (ties never join a driver span) and on
@@ -584,8 +582,8 @@ namespace detail {
  *         undersized scratch. The netlist is untouched on failure.
  *         Fan-out is unlimited.
  */
-[[nodiscard]] inline core::Status wire(Netlist &nl, Slot from_slot, Slot to_slot, std::uint8_t to_input, std::span<std::uint8_t> reach_seen,
-                                       std::span<Slot> reach_stack) noexcept {
+[[nodiscard]] inline core::Status wire(Netlist &nl, Slot from_slot, Slot to_slot, std::uint8_t to_input,
+                                       std::span<std::uint8_t> reach_seen, std::span<Slot> reach_stack) noexcept {
   if (from_slot >= slot_count(nl) || to_slot >= slot_count(nl)) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
@@ -611,7 +609,8 @@ namespace detail {
   // wiring order. The whole-graph validator stays authoritative for
   // combinational destinations (a live-but-uninvolved flop shields
   // nothing).
-  if (!is_sequential_kind(to.kind) && topo::reaches(nl, to_slot, from_slot, EdgeFilter::kCombOnly, reach_seen, reach_stack)) {
+  if (!is_sequential_kind(to.kind) &&
+      topo::reaches(nl, to_slot, from_slot, EdgeFilter::kCombOnly, reach_seen, reach_stack)) {
     return core::Status::failure(core::StatusCode::kInvalidArgument); // cycle
   }
   if (to.drivers[to_input] != kNoDriver) {
@@ -654,11 +653,13 @@ namespace detail {
 [[nodiscard]] inline core::Status wire(Netlist &nl, Slot from_slot, Slot to_slot, std::uint8_t to_input) {
   const std::size_t n = slot_count(nl);
   ensure_workspace(nl, n);
-  return wire(nl, from_slot, to_slot, to_input, std::span<std::uint8_t>(nl.ws_seen.data(), n), std::span<Slot>(nl.ws_stack.data(), n));
+  return wire(nl, from_slot, to_slot, to_input, std::span<std::uint8_t>(nl.ws_seen.data(), n),
+              std::span<Slot>(nl.ws_stack.data(), n));
 }
 
 /**
- * @brief Remove the wire driving one input (polarity-aware: NQ edges decrement nq_fanout, Q edges decrement output_fanout).
+ * @brief Remove the wire driving one input (polarity-aware: NQ edges decrement nq_fanout, Q edges decrement
+ * output_fanout).
  *
  * On a shared input holding extras, removing the primary promotes
  * extra 0 (slot + polarity) into drivers[]/driver_inv and left-compacts
@@ -743,7 +744,8 @@ namespace detail {
  * @return kOk on release; kInvalidArgument for dead/out-of-range pins
  *         or an edge that is not attached.
  */
-[[nodiscard]] inline core::Status unwire_driver(Netlist &nl, Slot from_slot, Slot to_slot, std::uint8_t to_input) noexcept {
+[[nodiscard]] inline core::Status unwire_driver(Netlist &nl, Slot from_slot, Slot to_slot,
+                                                std::uint8_t to_input) noexcept {
   if (from_slot >= slot_count(nl) || to_slot >= slot_count(nl)) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
@@ -798,10 +800,11 @@ namespace detail {
  *            the incremental cycle check.
  * @param[in] reach_stack Caller-owned scratch (pool-sized slots) for the
  *            incremental cycle check.
- * @return kOk on success; kInvalidArgument for input-as-source pins, dead slots, NQ sources on combinational gates, occupied or
- *         tied destinations, cycle-closing wires, or undersized scratch.
+ * @return kOk on success; kInvalidArgument for input-as-source pins, dead slots, NQ sources on combinational gates,
+ * occupied or tied destinations, cycle-closing wires, or undersized scratch.
  */
-[[nodiscard]] inline core::Status wire_pins(Netlist &nl, PinRef from, PinRef to, std::span<std::uint8_t> reach_seen, std::span<Slot> reach_stack) noexcept {
+[[nodiscard]] inline core::Status wire_pins(Netlist &nl, PinRef from, PinRef to, std::span<std::uint8_t> reach_seen,
+                                            std::span<Slot> reach_stack) noexcept {
   if (!from.is_output || to.is_output) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
@@ -854,8 +857,8 @@ namespace detail {
  * @param[out] nl Netlist receiving the wire.
  * @param[in] from Output pin (NQ sources exist on sequential gates only).
  * @param[in] to Input pin.
- * @return kOk on success; kInvalidArgument for input-as-source pins, dead slots, NQ sources on combinational gates, occupied or
- *         tied destinations, or cycle-closing wires.
+ * @return kOk on success; kInvalidArgument for input-as-source pins, dead slots, NQ sources on combinational gates,
+ * occupied or tied destinations, or cycle-closing wires.
  */
 [[nodiscard]] inline core::Status wire_pins(Netlist &nl, PinRef from, PinRef to) {
   const std::size_t n = slot_count(nl);
@@ -943,8 +946,7 @@ namespace detail {
   if (pin.input >= g.input_count) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
-  g.ignored_mask =
-      static_cast<std::uint8_t>(g.ignored_mask & ~(1u << pin.input));
+  g.ignored_mask = static_cast<std::uint8_t>(g.ignored_mask & ~(1u << pin.input));
   return core::Status::success();
 }
 

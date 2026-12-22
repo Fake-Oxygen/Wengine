@@ -69,7 +69,8 @@ namespace detail {
     return false;
   }
   const Gate &g = nl.slots[slot];
-  return g.live && input < g.input_count && g.drivers[input] == kNoDriver && (g.ignored_mask & static_cast<std::uint8_t>(1u << input)) == 0;
+  return g.live && input < g.input_count && g.drivers[input] == kNoDriver &&
+         (g.ignored_mask & static_cast<std::uint8_t>(1u << input)) == 0;
 }
 
 /**
@@ -214,8 +215,9 @@ inline void build_input_positions(const Netlist &nl, Slot *in_pos) noexcept {
  * @return kOk when both buffers fit; kOutOfRange when either buffer is
  *         too small (counts are still reported).
  */
-[[nodiscard]] inline core::Status block_interface(const Netlist &nl, PinRef *in_buf, std::size_t in_cap, std::size_t *in_n, PinRef *out_buf,
-                                                  std::size_t out_cap, std::size_t *out_n) noexcept {
+[[nodiscard]] inline core::Status block_interface(const Netlist &nl, PinRef *in_buf, std::size_t in_cap,
+                                                  std::size_t *in_n, PinRef *out_buf, std::size_t out_cap,
+                                                  std::size_t *out_n) noexcept {
   std::size_t need_in = 0;
   std::size_t need_out = 0;
   for (Slot s = 0; s < slot_count(nl); ++s) {
@@ -273,7 +275,8 @@ inline void build_input_positions(const Netlist &nl, Slot *in_pos) noexcept {
  * @param[out] input_out 0-based input of the leader pin.
  * @return True on success; false for out-of-range ordinals.
  */
-[[nodiscard]] inline bool block_input_pin(const Netlist &nl, std::size_t ordinal, Slot &slot_out, std::uint8_t &input_out) noexcept {
+[[nodiscard]] inline bool block_input_pin(const Netlist &nl, std::size_t ordinal, Slot &slot_out,
+                                          std::uint8_t &input_out) noexcept {
   std::size_t cur = 0;
   for (Slot s = 0; s < slot_count(nl); ++s) {
     const Gate &g = nl.slots[s];
@@ -350,7 +353,8 @@ inline void build_input_positions(const Netlist &nl, Slot *in_pos) noexcept {
  * @return kOk on success; kInvalidArgument on X/Z inputs, a size
  *         mismatch, or an undersized scratch span.
  */
-[[nodiscard]] inline core::Status fill_resolved(const Netlist &nl, std::span<const LogicValue> block_inputs, std::span<LogicValue> resolved) noexcept {
+[[nodiscard]] inline core::Status fill_resolved(const Netlist &nl, std::span<const LogicValue> block_inputs,
+                                                std::span<LogicValue> resolved) noexcept {
   if (resolved.size() < slot_count(nl) * kMaxInputs) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
@@ -432,9 +436,9 @@ inline void build_input_positions(const Netlist &nl, Slot *in_pos) noexcept {
  * @param[in] diag Optional contention channel (nullptr = no counting; all existing callers behave identically).
  * @return True on success; false on X/Z values or on a resolve_net refusal (wired X/Z driver) — loud, never silent.
  */
-[[nodiscard]] inline bool resolve_input(const Netlist &nl, Slot slot, std::uint8_t input,
-                                        const LogicValue *gate_out, const LogicValue *resolved,
-                                        LogicValue &out, SolveDiag *diag = nullptr) noexcept {
+[[nodiscard]] inline bool resolve_input(const Netlist &nl, Slot slot, std::uint8_t input, const LogicValue *gate_out,
+                                        const LogicValue *resolved, LogicValue &out,
+                                        SolveDiag *diag = nullptr) noexcept {
   if (diag != nullptr && diag->per_net.size() < slot_count(nl) * kMaxInputs) {
     return false; // undersized diagnostic channel: loud, never silent
   }
@@ -508,8 +512,7 @@ inline void build_input_positions(const Netlist &nl, Slot *in_pos) noexcept {
     out = LogicValue::kLow;
     return true;
   }
-  const LogicValue v =
-      resolved[static_cast<std::size_t>(slot) * kMaxInputs + static_cast<std::size_t>(input)];
+  const LogicValue v = resolved[static_cast<std::size_t>(slot) * kMaxInputs + static_cast<std::size_t>(input)];
   if (v != LogicValue::kLow && v != LogicValue::kHigh) {
     return false;
   }
@@ -543,9 +546,7 @@ inline constexpr std::size_t kBitWordSize = 64;
  * @param[in] n_slots Slot count the scratch must cover.
  * @return Word count for one full batch over n_slots.
  */
-[[nodiscard]] constexpr std::size_t batch_words(std::size_t n_slots) noexcept {
-  return n_slots * kWordBatchWidth;
-}
+[[nodiscard]] constexpr std::size_t batch_words(std::size_t n_slots) noexcept { return n_slots * kWordBatchWidth; }
 
 static_assert(batch_words(0) == 0, "empty pool needs no batch scratch");
 static_assert(batch_words(1) == kWordBatchWidth, "one slot takes one batch row");

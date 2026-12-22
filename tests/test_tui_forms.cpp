@@ -7,10 +7,10 @@
 // option of ohm/s0/i2c/ldo/led plus the ic per-chip dispatch, and that
 // field keys/usages track the specs' kUsage/complete vocabulary.
 
-#include "wengine/tui/exec.hpp"
-#include "wengine/tui/forms.hpp"
 #include "wengine/cli/complete.hpp"
 #include "wengine/cli/shell.hpp"
+#include "wengine/tui/exec.hpp"
+#include "wengine/tui/forms.hpp"
 
 #include <cassert>
 #include <initializer_list>
@@ -23,8 +23,7 @@ using namespace wengine;
 
 namespace {
 
-const tui::forms::FormDef *find_form(const std::vector<tui::forms::FormDef> &defs,
-                                     std::string_view cmd) {
+const tui::forms::FormDef *find_form(const std::vector<tui::forms::FormDef> &defs, std::string_view cmd) {
   for (const auto &d : defs) {
     if (d.command == cmd) {
       return &d;
@@ -42,26 +41,23 @@ int field_index(const tui::forms::FormDef &def, std::string_view key_or_label) {
   return -1;
 }
 
-std::vector<std::string> blank(const tui::forms::FormDef &def) {
-  return std::vector<std::string>(def.fields.size());
-}
+std::vector<std::string> blank(const tui::forms::FormDef &def) { return std::vector<std::string>(def.fields.size()); }
 
-void set(std::vector<std::string> &vals, const tui::forms::FormDef &def,
-         std::string_view key_or_label, std::string_view value) {
+void set(std::vector<std::string> &vals, const tui::forms::FormDef &def, std::string_view key_or_label,
+         std::string_view value) {
   const int i = field_index(def, key_or_label);
   assert(i >= 0);
   vals[static_cast<std::size_t>(i)] = std::string(value);
 }
 
-void check_parity(tui::TuiExecutor &exec, cli::Shell &shell,
-                  const tui::forms::FormDef &def, const std::vector<std::string> &vals) {
+void check_parity(tui::TuiExecutor &exec, cli::Shell &shell, const tui::forms::FormDef &def,
+                  const std::vector<std::string> &vals) {
   const std::string line = tui::forms::compose_line(def, vals);
   std::ostringstream expected;
   const int rc_shell = shell.execute(line, expected);
   const tui::ExecResult got = exec.execute_line(line);
   if (got.rc != rc_shell || got.text != expected.str()) {
-    std::cerr << "parity mismatch for line: " << line << "\n--- shell rc=" << rc_shell
-              << " text:\n"
+    std::cerr << "parity mismatch for line: " << line << "\n--- shell rc=" << rc_shell << " text:\n"
               << expected.str() << "\n--- tui rc=" << got.rc << " text:\n"
               << got.text << "\n";
   }
@@ -135,8 +131,7 @@ void test_keys_match_complete_vocab() {
     const auto *s0 = find_form(defs, "s0");
     assert(s0 != nullptr);
     for (std::string_view k :
-         {"--power", "--freq", "--pulses", "--const", "--time", "--energy", "--u",
-          "--i", "--pf"}) {
+         {"--power", "--freq", "--pulses", "--const", "--time", "--energy", "--u", "--i", "--pf"}) {
       assert(field_index(*s0, k) >= 0);
     }
     assert(field_index(*s0, "mode") >= 0);
@@ -144,8 +139,7 @@ void test_keys_match_complete_vocab() {
   {
     const auto *i2c = find_form(defs, "i2c");
     assert(i2c != nullptr);
-    for (std::string_view k :
-         {"--vdd", "--cb", "--speed", "--vol", "--iol", "--tr", "--rp", "--rs"}) {
+    for (std::string_view k : {"--vdd", "--cb", "--speed", "--vol", "--iol", "--tr", "--rp", "--rs"}) {
       assert(field_index(*i2c, k) >= 0);
     }
     assert(field_index(*i2c, "mode") >= 0);
@@ -153,8 +147,7 @@ void test_keys_match_complete_vocab() {
   {
     const auto *ldo = find_form(defs, "ldo");
     assert(ldo != nullptr);
-    for (std::string_view k :
-         {"--vin", "--vout", "--iout", "--iq", "--vdo", "--ta", "--rth", "--tjmax"}) {
+    for (std::string_view k : {"--vin", "--vout", "--iout", "--iq", "--vdo", "--ta", "--rth", "--tjmax"}) {
       assert(field_index(*ldo, k) >= 0);
     }
   }
@@ -180,8 +173,7 @@ void test_ic_registry_driven() {
   assert(has_ap);
   // Ops come from the chip's own complete (per-chip subcommands).
   const auto ops = tui::forms::ic_op_names("ap63205");
-  for (std::string_view want :
-       {"inductor", "cout", "uvlo", "delay", "thermal", "spec"}) {
+  for (std::string_view want : {"inductor", "cout", "uvlo", "delay", "thermal", "spec"}) {
     bool found = false;
     for (const auto &o : ops) {
       found = found || (o == want);
@@ -287,33 +279,26 @@ void test_argument_definitions() {
 
   for (const auto &argument : ohm->arguments) {
     if (argument.name == "voltage") {
-      assert(tui::forms::argument_state(argument, selected, profile) ==
-             tui::forms::ArgumentState::kComputed);
+      assert(tui::forms::argument_state(argument, selected, profile) == tui::forms::ArgumentState::kComputed);
     } else if (argument.name == "current" || argument.name == "resistance") {
-      assert(tui::forms::argument_state(argument, selected, profile) ==
-             tui::forms::ArgumentState::kSelected);
+      assert(tui::forms::argument_state(argument, selected, profile) == tui::forms::ArgumentState::kSelected);
     } else if (argument.name == "power") {
-      assert(tui::forms::argument_state(argument, selected, profile) ==
-             tui::forms::ArgumentState::kDerived);
+      assert(tui::forms::argument_state(argument, selected, profile) == tui::forms::ArgumentState::kDerived);
     }
   }
   assert(profile.rules[0].required_mask == (voltage | current));
   assert(profile.rules[1].required_mask == (voltage | resistance));
   assert(profile.rules[2].required_mask == (current | resistance));
-  assert(tui::forms::argument_state(ohm->arguments[1], voltage, profile) ==
-         tui::forms::ArgumentState::kAvailable);
-  assert(tui::forms::argument_state(ohm->arguments[2], voltage, profile) ==
-         tui::forms::ArgumentState::kAvailable);
-  assert(tui::forms::argument_state(ohm->arguments[2], voltage | current,
-                                    profile) ==
+  assert(tui::forms::argument_state(ohm->arguments[1], voltage, profile) == tui::forms::ArgumentState::kAvailable);
+  assert(tui::forms::argument_state(ohm->arguments[2], voltage, profile) == tui::forms::ArgumentState::kAvailable);
+  assert(tui::forms::argument_state(ohm->arguments[2], voltage | current, profile) ==
          tui::forms::ArgumentState::kComputed);
 
   auto vals = blank(*ohm);
   set(vals, *ohm, "--u", "12V");
   set(vals, *ohm, "--i", "3A");
   set(vals, *ohm, "--r", "4Ohm");
-  assert(tui::forms::compose_line(*ohm, vals, voltage | current) ==
-         "ohm --u 12V --i 3A");
+  assert(tui::forms::compose_line(*ohm, vals, voltage | current) == "ohm --u 12V --i 3A");
   assert(power.any());
 
   const auto *s0 = find_form(defs, "s0");
@@ -332,8 +317,7 @@ void test_argument_definitions() {
   }
 
   const auto profile_named = [](const tui::forms::FormDef &def,
-                                 std::string_view name)
-      -> const tui::forms::ArgumentProfile * {
+                                std::string_view name) -> const tui::forms::ArgumentProfile * {
     for (const auto &candidate : def.profiles) {
       if (candidate.name == name) {
         return &candidate;
@@ -347,8 +331,7 @@ void test_argument_definitions() {
   const auto *i2c_series = profile_named(*i2c, "series");
   assert(i2c_pullup && i2c_series);
   const auto find_argument = [](const tui::forms::FormDef &def,
-                                std::string_view name)
-      -> const tui::forms::ArgumentDef * {
+                                std::string_view name) -> const tui::forms::ArgumentDef * {
     for (const auto &argument : def.arguments) {
       if (argument.name == name) {
         return &argument;
@@ -358,10 +341,8 @@ void test_argument_definitions() {
   };
   const auto *rs = find_argument(*i2c, "rs");
   assert(rs != nullptr);
-  assert(tui::forms::argument_state(*rs, tui::ArgSet{}, *i2c_pullup) ==
-         tui::forms::ArgumentState::kInactive);
-  assert(tui::forms::argument_state(*rs, tui::ArgSet{}, *i2c_series) ==
-         tui::forms::ArgumentState::kAvailable);
+  assert(tui::forms::argument_state(*rs, tui::ArgSet{}, *i2c_pullup) == tui::forms::ArgumentState::kInactive);
+  assert(tui::forms::argument_state(*rs, tui::ArgSet{}, *i2c_series) == tui::forms::ArgumentState::kAvailable);
   assert(ldo->profiles.front().rules.front().required_mask == tui::ArgSet::below(3));
   assert(led->profiles.front().rules.front().required_mask == tui::ArgSet::below(3));
   const auto *ap_delay = profile_named(*ic, "ap63205-delay");
@@ -377,65 +358,51 @@ void test_argument_definitions() {
   const auto *power_input = find_argument(*s0, "power");
   const auto *time_input = find_argument(*s0, "time");
   assert(energy && power_input && time_input);
-  assert(tui::forms::argument_state(*energy, s0_pulses->default_selected,
-                                    *s0_pulses) ==
+  assert(tui::forms::argument_state(*energy, s0_pulses->default_selected, *s0_pulses) ==
          tui::forms::ArgumentState::kBlocked);
   const auto *s0_constant = find_argument(*s0, "constant");
   assert(s0_constant != nullptr);
-  const tui::ArgSet energy_branch =
-      s0_pulses->default_selected - power_input->bit - time_input->bit;
+  const tui::ArgSet energy_branch = s0_pulses->default_selected - power_input->bit - time_input->bit;
   assert(energy_branch == s0_constant->bit);
-  assert(tui::forms::argument_state(*energy, energy_branch, *s0_pulses) ==
-         tui::forms::ArgumentState::kAvailable);
+  assert(tui::forms::argument_state(*energy, energy_branch, *s0_pulses) == tui::forms::ArgumentState::kAvailable);
 
   const auto *delay_ts = find_argument(*ic, "ts");
   const auto *delay_cd = find_argument(*ic, "cd");
   assert(delay_ts && delay_cd);
-  assert(tui::forms::argument_state(*delay_cd, ap_delay->default_selected,
-                                    *ap_delay) ==
+  assert(tui::forms::argument_state(*delay_cd, ap_delay->default_selected, *ap_delay) ==
          tui::forms::ArgumentState::kBlocked);
-  assert(tui::forms::argument_state(*delay_cd, tui::ArgSet{}, *ap_delay) ==
-         tui::forms::ArgumentState::kAvailable);
-  assert(tui::forms::argument_state(*delay_ts, tui::ArgSet{}, *ap_delay) ==
-         tui::forms::ArgumentState::kAvailable);
+  assert(tui::forms::argument_state(*delay_cd, tui::ArgSet{}, *ap_delay) == tui::forms::ArgumentState::kAvailable);
+  assert(tui::forms::argument_state(*delay_ts, tui::ArgSet{}, *ap_delay) == tui::forms::ArgumentState::kAvailable);
 
   const auto *ina_bits = find_argument(*ic, "bits");
   const auto *ina_avg = find_argument(*ic, "avg");
   assert(ina_bits && ina_avg);
-  assert(tui::forms::argument_state(*ina_avg, ina_bits->bit, *ina_config) ==
-         tui::forms::ArgumentState::kBlocked);
+  assert(tui::forms::argument_state(*ina_avg, ina_bits->bit, *ina_config) == tui::forms::ArgumentState::kBlocked);
 
   auto s0_values = blank(*s0);
   set(s0_values, *s0, "mode", "pulses");
-  assert(s0->profiles[tui::forms::active_profile_index(*s0, s0_values)].name ==
-         "pulses");
+  assert(s0->profiles[tui::forms::active_profile_index(*s0, s0_values)].name == "pulses");
   auto s0_args = blank(*s0);
   set(s0_args, *s0, "mode", "rate");
   set(s0_args, *s0, "--power", "2kW");
   set(s0_args, *s0, "--freq", "1Hz");
   set(s0_args, *s0, "--const", "1000imp/kWh");
-  assert(tui::forms::compose_line(
-             *s0, s0_args,
-             tui::forms::profile_default_selection(*s0, s0_args)) ==
+  assert(tui::forms::compose_line(*s0, s0_args, tui::forms::profile_default_selection(*s0, s0_args)) ==
          "s0 rate --power 2kW --const 1000imp/kWh");
   auto i2c_values = blank(*i2c);
   set(i2c_values, *i2c, "mode", "series");
-  assert(i2c->profiles[tui::forms::active_profile_index(*i2c, i2c_values)].name ==
-         "series");
+  assert(i2c->profiles[tui::forms::active_profile_index(*i2c, i2c_values)].name == "series");
   auto ic_args = blank(*ic);
   set(ic_args, *ic, "chip", "ap63205");
   set(ic_args, *ic, "op", "inductor");
   set(ic_args, *ic, "--vin", "12V");
   set(ic_args, *ic, "--esr", "5mOhm");
-  assert(tui::forms::compose_line(
-             *ic, ic_args,
-             tui::forms::profile_default_selection(*ic, ic_args)) ==
+  assert(tui::forms::compose_line(*ic, ic_args, tui::forms::profile_default_selection(*ic, ic_args)) ==
          "ic ap63205 inductor --vin 12V");
   auto ic_values = blank(*ic);
   set(ic_values, *ic, "chip", "ina219");
   set(ic_values, *ic, "op", "shunt");
-  assert(ic->profiles[tui::forms::active_profile_index(*ic, ic_values)].name ==
-         "ina219-shunt");
+  assert(ic->profiles[tui::forms::active_profile_index(*ic, ic_values)].name == "ina219-shunt");
 }
 
 void test_parity_matrix() {
@@ -739,8 +706,7 @@ void test_parity_matrix() {
   }
 
   // tmc22xx: one parity case per op (same goldens as test_tmc22xx).
-  auto tmc = [&](std::string_view op,
-                 std::initializer_list<std::pair<std::string_view, std::string_view>> kv) {
+  auto tmc = [&](std::string_view op, std::initializer_list<std::pair<std::string_view, std::string_view>> kv) {
     auto v = blank(*ic);
     set(v, *ic, "chip", "tmc22xx");
     set(v, *ic, "op", op);
@@ -889,8 +855,7 @@ void test_arg_set_scales() {
   assert((ArgSet::single(2) | ArgSet::single(70)).contains(70));
   assert(!(ArgSet::single(2) & ArgSet::single(70)).any());
   assert((ArgSet::single(2) & (ArgSet::single(2) | ArgSet::single(70))).contains(2));
-  assert((ArgSet::below(3) - ArgSet::single(1)) ==
-         (ArgSet::single(0) | ArgSet::single(2)));
+  assert((ArgSet::below(3) - ArgSet::single(1)) == (ArgSet::single(0) | ArgSet::single(2)));
   assert(ArgSet::below(0).empty());
   const ArgSet big = ArgSet::single(0) | ArgSet::single(1000);
   assert((big - ArgSet::single(1000)) == ArgSet::single(0));

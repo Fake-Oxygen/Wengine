@@ -58,8 +58,7 @@ inline constexpr std::array<FrameSourceDef, 3> kFrameSources = {{
     {"logic", &link::frame_from_logic_snapshot},
 }};
 
-[[nodiscard]] inline link::Frame adapt_frame(const world::Snapshot &s,
-                                             std::string_view solver) {
+[[nodiscard]] inline link::Frame adapt_frame(const world::Snapshot &s, std::string_view solver) {
   for (const auto &d : kFrameSources) {
     if (d.solver == solver) {
       return d.adapt(s);
@@ -86,7 +85,7 @@ inline constexpr std::array<FrameSourceDef, 3> kFrameSources = {{
 }
 
 class FrameHistory {
- public:
+public:
   static constexpr std::size_t kCapacity = 1024;
 
   void push(const link::Frame &f) {
@@ -102,16 +101,14 @@ class FrameHistory {
   void clear() noexcept { frames_.clear(); }
   [[nodiscard]] bool empty() const noexcept { return frames_.empty(); }
   [[nodiscard]] std::size_t size() const noexcept { return frames_.size(); }
-  [[nodiscard]] const std::vector<link::Frame> &frames() const noexcept {
-    return frames_;
-  }
+  [[nodiscard]] const std::vector<link::Frame> &frames() const noexcept { return frames_; }
 
- private:
+private:
   std::vector<link::Frame> frames_;
 };
 
 class FrameRecorder : public emit::ISink {
- public:
+public:
   explicit FrameRecorder(FrameHistory &history) : history_(history) {}
 
   void set_solver(std::string_view solver) { solver_ = std::string(solver); }
@@ -124,7 +121,7 @@ class FrameRecorder : public emit::ISink {
     }
   }
 
- private:
+private:
   FrameHistory &history_;
   std::string solver_{"projectile"};
 };

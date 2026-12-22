@@ -55,16 +55,15 @@ namespace wengine::solvers {
  *       loudly with nothing committed.
  */
 class SequentialSolver : public core::ISolver {
- public:
+public:
   /** @brief Registry key: the solver named by `sim run --solver logic`. */
   static constexpr std::string_view kName = "logic";
   /** @brief One-line listing text shown by the CLI and GUI. */
-  static constexpr std::string_view kDescription = "Sequential logic nets: edge-triggered flops + level latches (fixed-step)";
+  static constexpr std::string_view kDescription =
+      "Sequential logic nets: edge-triggered flops + level latches (fixed-step)";
 
   /** @brief Registry factory. @return A default-configured instance. */
-  static std::unique_ptr<core::ISolver> create() {
-    return std::make_unique<SequentialSolver>();
-  }
+  static std::unique_ptr<core::ISolver> create() { return std::make_unique<SequentialSolver>(); }
 
   /** @brief Registry identity. @return kName. */
   [[nodiscard]] std::string_view name() const noexcept override { return kName; }

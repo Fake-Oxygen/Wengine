@@ -36,13 +36,13 @@
 
 #include "wengine/core/status.hpp"
 #include "wengine/logic/netlist.hpp"
-#include "wengine/logic/optimize_types.hpp"
 #include "wengine/logic/optimize_barrier.hpp"
 #include "wengine/logic/optimize_dedup_index.hpp"
 #include "wengine/logic/optimize_exact.hpp"
 #include "wengine/logic/optimize_o2_emit.hpp"
 #include "wengine/logic/optimize_passes.hpp"
 #include "wengine/logic/optimize_skip.hpp"
+#include "wengine/logic/optimize_types.hpp"
 #include "wengine/logic/types.hpp"
 
 #include <cassert>
@@ -101,8 +101,9 @@ namespace detail {
  *            chain links, maintained with bucket.
  * @return True when any merge happened (caller re-runs to fixpoint).
  */
-inline bool dedup_universal_pass_impl(Netlist &nl, GateKind u, MergeTied merge, const bool *feeds_seq, std::span<std::size_t> tie_survivors,
-                                      std::span<std::uint64_t> bucket, std::span<Slot> bhead, std::span<Slot> bnext) noexcept {
+inline bool dedup_universal_pass_impl(Netlist &nl, GateKind u, MergeTied merge, const bool *feeds_seq,
+                                      std::span<std::size_t> tie_survivors, std::span<std::uint64_t> bucket,
+                                      std::span<Slot> bhead, std::span<Slot> bnext) noexcept {
   const std::size_t n = slot_count(nl);
   DedupIndex idx{bucket, bhead, bnext, n};
   if (!idx.valid()) {
@@ -142,8 +143,8 @@ inline bool dedup_universal_pass_impl(Netlist &nl, GateKind u, MergeTied merge, 
         const Slot nxt = idx.next[t];
         bool same = false;
         if (t < n && nl.slots[t].live && nl.slots[t].kind == u && nl.slots[t].output_fanout != 0 &&
-            nl.slots[t].input_count == nl.slots[s].input_count && nl.slots[t].ignored_mask == 0 &&
-            idx.bucket[t] != 0 && idx.bucket[t] == idx.bucket[s]) {
+            nl.slots[t].input_count == nl.slots[s].input_count && nl.slots[t].ignored_mask == 0 && idx.bucket[t] != 0 &&
+            idx.bucket[t] == idx.bucket[s]) {
           // Exact compare on freshly rebuilt key sets (hash hits only):
           // collisions fall through here and never merge on hash alone.
           std::uint32_t a_sorted[kMaxInputs];
@@ -192,8 +193,7 @@ inline bool dedup_universal_pass_impl(Netlist &nl, GateKind u, MergeTied merge, 
             continue;
           }
           const std::size_t l = tie_leader_flat(nl, f);
-          for (Slot e = (l < nl.tie_head.size()) ? nl.tie_head[l] : kNoDriver; e != kNoDriver;
-               e = nl.tie_next[e]) {
+          for (Slot e = (l < nl.tie_head.size()) ? nl.tie_head[l] : kNoDriver; e != kNoDriver; e = nl.tie_next[e]) {
             affected.push_back(static_cast<Slot>(static_cast<std::size_t>(e) / kMaxInputs));
           }
         }
@@ -242,7 +242,8 @@ inline bool dedup_universal_pass_impl(Netlist &nl, GateKind u, MergeTied merge, 
  * @return True when any merge happened (caller re-runs to fixpoint).
  */
 inline bool dedup_universal_pass(Netlist &nl, GateKind u, const bool *feeds_seq, std::span<std::size_t> tie_survivors,
-                                 std::span<std::uint64_t> bucket, std::span<Slot> bhead, std::span<Slot> bnext) noexcept {
+                                 std::span<std::uint64_t> bucket, std::span<Slot> bhead,
+                                 std::span<Slot> bnext) noexcept {
   return dedup_universal_pass_impl(nl, u, MergeTied::kStrict, feeds_seq, tie_survivors, bucket, bhead, bnext);
 }
 
@@ -268,8 +269,9 @@ inline bool dedup_universal_pass(Netlist &nl, GateKind u, const bool *feeds_seq,
  *            chain links, maintained with bucket.
  * @return True when any merge happened (caller re-runs to fixpoint).
  */
-inline bool dedup_universal_tied_pass(Netlist &nl, GateKind u, const bool *feeds_seq, std::span<std::size_t> tie_survivors,
-                                      std::span<std::uint64_t> bucket, std::span<Slot> bhead, std::span<Slot> bnext) noexcept {
+inline bool dedup_universal_tied_pass(Netlist &nl, GateKind u, const bool *feeds_seq,
+                                      std::span<std::size_t> tie_survivors, std::span<std::uint64_t> bucket,
+                                      std::span<Slot> bhead, std::span<Slot> bnext) noexcept {
   return dedup_universal_pass_impl(nl, u, MergeTied::kMergeTied, feeds_seq, tie_survivors, bucket, bhead, bnext);
 }
 
@@ -290,7 +292,8 @@ inline bool dedup_universal_tied_pass(Netlist &nl, GateKind u, const bool *feeds
  * @return True when any cancellation happened (caller re-runs to
  *         fixpoint; the orphaned D vanishes via DCE).
  */
-inline bool double_inv_universal_pass(Netlist &nl, GateKind u, const bool *feeds_seq, std::span<std::size_t> tie_survivors) noexcept {
+inline bool double_inv_universal_pass(Netlist &nl, GateKind u, const bool *feeds_seq,
+                                      std::span<std::size_t> tie_survivors) noexcept {
   recount_fanout(nl);
   bool changed = false;
   for (Slot s = 0; s < slot_count(nl); ++s) {
@@ -335,7 +338,6 @@ inline bool double_inv_universal_pass(Netlist &nl, GateKind u, const bool *feeds
   }
   return changed;
 }
-
 
 } // namespace detail
 

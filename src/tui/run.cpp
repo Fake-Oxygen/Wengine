@@ -18,14 +18,14 @@
 
 #include "state.hpp"
 
-#include "wengine/tui/views.hpp"
 #include "wengine/tui/theme_config.hpp"
+#include "wengine/tui/views.hpp"
 
 #include <curses.h>
 
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
-#include <csignal>
 
 #if defined(__unix__) || defined(__APPLE__)
 #include <unistd.h>

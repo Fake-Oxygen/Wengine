@@ -92,7 +92,7 @@ bool show_schematic(const wengine::logic::Netlist &nl, const wengine::logic::Sch
  * @note Headless-safe: renders onto an off-screen surface (no window, no
  *       display). Needs an SDL2 build only; PNG/JPG codecs stay deferred.
  */
-bool write_bmp(const std::string &path, const wengine::logic::Netlist &nl,
-               const wengine::logic::Schematic &sc, int &w_out, int &h_out, std::string &err);
+bool write_bmp(const std::string &path, const wengine::logic::Netlist &nl, const wengine::logic::Schematic &sc,
+               int &w_out, int &h_out, std::string &err);
 
 } // namespace wengine::cli::logic_draw

@@ -66,17 +66,16 @@
 #include "wengine/logic/adjacency.hpp"
 #include "wengine/logic/eval.hpp"
 #include "wengine/logic/netlist.hpp"
-#include "wengine/logic/optimize_types.hpp"
 #include "wengine/logic/optimize_barrier.hpp"
 #include "wengine/logic/optimize_exact.hpp"
 #include "wengine/logic/optimize_o2_dedup.hpp"
 #include "wengine/logic/optimize_o2_emit.hpp"
 #include "wengine/logic/optimize_passes.hpp"
+#include "wengine/logic/optimize_types.hpp"
 #include "wengine/logic/types.hpp"
 
 #include <cstddef>
 #include <cstdint>
-#include <span>
 #include <span>
 
 namespace wengine::logic {
@@ -88,7 +87,7 @@ namespace detail {
  *        (one block input per original variable).
  *
  */
- struct MiniDang {
+struct MiniDang {
   /** @brief Fresh gate slot holding the dangling pin. */
   Slot fresh = kNoDriver;
   /** @brief 0-based input index on the fresh gate. */
@@ -115,7 +114,8 @@ namespace detail {
  * @return True on success; false when the buffer is full.
  */
 
-inline bool mini_add_dang(MiniDang *list, std::size_t *n, std::size_t cap, Slot fresh, std::uint8_t input, std::uint8_t orig_j) noexcept {
+inline bool mini_add_dang(MiniDang *list, std::size_t *n, std::size_t cap, Slot fresh, std::uint8_t input,
+                          std::uint8_t orig_j) noexcept {
   if (*n >= cap) {
     return false;
   }
@@ -150,11 +150,9 @@ inline bool mini_add_dang(MiniDang *list, std::size_t *n, std::size_t cap, Slot 
  * @return True on success; false on budget/tie failure.
  */
 
-inline bool build_two_level(Netlist &out, std::uint8_t n, std::uint8_t m,
-                             const QmCube *covers, const std::size_t *ncover,
-                             const bool *is_const, const std::uint8_t *const_val,
-                             OptTarget target, MiniDang *dangs, std::size_t *ndangs,
-                             std::size_t dang_cap) noexcept {
+inline bool build_two_level(Netlist &out, std::uint8_t n, std::uint8_t m, const QmCube *covers,
+                            const std::size_t *ncover, const bool *is_const, const std::uint8_t *const_val,
+                            OptTarget target, MiniDang *dangs, std::size_t *ndangs, std::size_t dang_cap) noexcept {
   const GateKind u = universal_kind(target);
   // Shared C1 for constant-0 sinks (dedicated C0 per sink). U(0,0)=1 and
   // U(C1,C1)=0 hold in both vocabularies, so the pool is target-neutral.
@@ -429,8 +427,8 @@ inline bool build_two_level(Netlist &out, std::uint8_t n, std::uint8_t m,
  *       to the structural path.
  */
 
-inline bool try_minimized_o2(Netlist &src, OptTarget target, Netlist &out_min,
-                              std::span<LogicValue> resolved, std::span<LogicValue> gate_out) {
+inline bool try_minimized_o2(Netlist &src, OptTarget target, Netlist &out_min, std::span<LogicValue> resolved,
+                             std::span<LogicValue> gate_out) {
   const std::size_t n = block_input_count(src);
   const std::size_t m = block_output_count(src);
   if (n == 0 || n > 8 || m == 0 || m > 8) {
@@ -472,7 +470,9 @@ inline bool try_minimized_o2(Netlist &src, OptTarget target, Netlist &out_min,
     for (std::size_t o = 0; o < m; ++o) {
       out_vals[o] = LogicValue::kLow;
     }
-    if (!solve(src, std::span<const LogicValue>(in_vals, n), std::span<LogicValue>(out_vals, m), nullptr, resolved, gate_out).ok()) {
+    if (!solve(src, std::span<const LogicValue>(in_vals, n), std::span<LogicValue>(out_vals, m), nullptr, resolved,
+               gate_out)
+             .ok()) {
       return false;
     }
     for (std::size_t o = 0; o < m; ++o) {
@@ -537,7 +537,8 @@ inline bool try_minimized_o2(Netlist &src, OptTarget target, Netlist &out_min,
   Netlist &built = out_min;
   MiniDang dangs[1024];
   std::size_t ndangs = 0;
-  bool built_ok = build_two_level(built, static_cast<std::uint8_t>(n), static_cast<std::uint8_t>(m), covers, ncover, is_const, const_val, target, dangs, &ndangs, 1024);
+  bool built_ok = build_two_level(built, static_cast<std::uint8_t>(n), static_cast<std::uint8_t>(m), covers, ncover,
+                                  is_const, const_val, target, dangs, &ndangs, 1024);
   if (!built_ok) {
     return false;
   }
@@ -646,7 +647,9 @@ inline bool try_minimized_o2(Netlist &src, OptTarget target, Netlist &out_min,
     for (std::size_t o = 0; o < m; ++o) {
       min_out_vals[o] = LogicValue::kLow;
     }
-    if (!solve(built, std::span<const LogicValue>(min_in_vals, min_in_n), std::span<LogicValue>(min_out_vals, m), nullptr, resolved, gate_out).ok()) {
+    if (!solve(built, std::span<const LogicValue>(min_in_vals, min_in_n), std::span<LogicValue>(min_out_vals, m),
+               nullptr, resolved, gate_out)
+             .ok()) {
       return false;
     }
     for (std::size_t o = 0; o < m; ++o) {
@@ -657,7 +660,6 @@ inline bool try_minimized_o2(Netlist &src, OptTarget target, Netlist &out_min,
   }
   return true;
 }
-
 
 } // namespace detail
 

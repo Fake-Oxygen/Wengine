@@ -12,8 +12,8 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
-#include <sstream>
 #include <span>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -24,9 +24,7 @@ using S = wengine::solvers::ic::Ina219Solver;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 void test_constants() {
   static_assert(S::kShuntLsbV == 10e-6);
@@ -288,8 +286,7 @@ void test_cli_adc_config_spec() {
     assert(rc == 0 && s.find("CFG = 0x399F (reset default)") != std::string::npos);
   }
   {
-    auto [rc, s] =
-        run_chip("config --brng 16 --pga 40 --avg 128 --mode bus");
+    auto [rc, s] = run_chip("config --brng 16 --pga 40 --avg 128 --mode bus");
     assert(rc == 0 && s.find("CFG = 0x05DE") != std::string::npos);
   }
   {
@@ -325,8 +322,7 @@ void test_cli_complete_shell() {
     std::vector<std::string> out;
     const std::array<std::string_view, 1> prior{"ina219"};
     ic::complete<IcRegistry>(prior, "", out);
-    const std::vector<std::string> want{"cal",     "shunt", "bus",  "decode",
-                                        "correct", "adc",   "config", "spec"};
+    const std::vector<std::string> want{"cal", "shunt", "bus", "decode", "correct", "adc", "config", "spec"};
     assert(out == want);
   }
   {

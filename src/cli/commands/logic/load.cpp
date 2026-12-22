@@ -30,8 +30,8 @@ int LogicLoadSpec::run(ArgCursor &args, std::ostream &out) {
   if (!path) {
     return cli::usage_error(out, "load needs a file path (e.g. load work.yaml)", kUsage);
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   std::ifstream f(std::string(*path), std::ios::binary);
   if (!f) {
@@ -60,8 +60,7 @@ int LogicLoadSpec::run(ArgCursor &args, std::ostream &out) {
   wengine::logic::reset_seq_state(support::seq_state());
   wengine::logic::init_seq_state(support::seq_state(), workspace());
   for (wengine::logic::Slot s = 0; s < wengine::logic::slot_count(workspace()); ++s) {
-    if (support::seq_state().valid[s] != 0 &&
-        wengine::logic::is_sequential_kind(workspace().slots[s].kind)) {
+    if (support::seq_state().valid[s] != 0 && wengine::logic::is_sequential_kind(workspace().slots[s].kind)) {
       support::seq_state().q[s] = inits[s];
     }
   }
@@ -75,7 +74,8 @@ int LogicLoadSpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicLoadSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicLoadSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                             std::vector<std::string> &out) {
   (void)prior_args;
   if (partial.empty() || partial.front() != '-') {
     return; // file path: nothing to complete

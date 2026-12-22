@@ -26,8 +26,7 @@ namespace wengine::units {
  *       exponent constants; no runtime unit data ever exists.
  */
 // Compile-time SI dimension: Length, Time, Mass, Current, Temp, Amount, Light.
-template <int L, int T, int M, int I, int K, int N, int C>
-struct Dimension {
+template <int L, int T, int M, int I, int K, int N, int C> struct Dimension {
   /**
    * @brief Exponent of the SI base unit metre (m).
    */
@@ -121,20 +120,18 @@ using Capacitance = Dimension<-2, 4, -1, 2, 0, 0, 0>; // s^4*A^2 / (kg*m^2), bas
  *        Dim1 and Dim2 add.
  */
 template <typename Dim1, typename Dim2>
-using DimensionMultiply = Dimension<Dim1::length + Dim2::length, Dim1::time + Dim2::time,
-                                   Dim1::mass + Dim2::mass, Dim1::current + Dim2::current,
-                                   Dim1::temperature + Dim2::temperature,
-                                   Dim1::amount + Dim2::amount, Dim1::light + Dim2::light>;
+using DimensionMultiply = Dimension<Dim1::length + Dim2::length, Dim1::time + Dim2::time, Dim1::mass + Dim2::mass,
+                                    Dim1::current + Dim2::current, Dim1::temperature + Dim2::temperature,
+                                    Dim1::amount + Dim2::amount, Dim1::light + Dim2::light>;
 
 /**
  * @brief Alias template computing the quotient dimension: exponents of
  *        Dim2 subtract from Dim1.
  */
 template <typename Dim1, typename Dim2>
-using DimensionDivide = Dimension<Dim1::length - Dim2::length, Dim1::time - Dim2::time,
-                                 Dim1::mass - Dim2::mass, Dim1::current - Dim2::current,
-                                 Dim1::temperature - Dim2::temperature,
-                                 Dim1::amount - Dim2::amount, Dim1::light - Dim2::light>;
+using DimensionDivide = Dimension<Dim1::length - Dim2::length, Dim1::time - Dim2::time, Dim1::mass - Dim2::mass,
+                                  Dim1::current - Dim2::current, Dim1::temperature - Dim2::temperature,
+                                  Dim1::amount - Dim2::amount, Dim1::light - Dim2::light>;
 
 /**
  * @brief A physical quantity: a raw SI-base double tagged with a
@@ -147,8 +144,7 @@ using DimensionDivide = Dimension<Dim1::length - Dim2::length, Dim1::time - Dim2
  *       comparisons are exact bit comparisons — use get() with a
  *       justified epsilon where inexact arithmetic is involved.
  */
-template <typename Dim>
-class Value {
+template <typename Dim> class Value {
 public:
   /**
    * @brief Construct from a raw SI base value.
@@ -178,77 +174,61 @@ public:
    * @param[in] rhs addend of the same Dimension.
    * @return Value<Dim> whose SI base double is the plain sum.
    */
-  constexpr Value<Dim> operator+(const Value<Dim> &rhs) const noexcept {
-    return Value<Dim>(value_ + rhs.value_);
-  }
-    /**
-     * @brief Difference of two same-dimension quantities.
-     *
-     * @param[in] rhs subtrahend of the same Dimension.
-     * @return Value<Dim> whose SI base double is the plain difference.
-     */
-    constexpr Value<Dim> operator-(const Value<Dim> &rhs) const noexcept {
-      return Value<Dim>(value_ - rhs.value_);
-    }
+  constexpr Value<Dim> operator+(const Value<Dim> &rhs) const noexcept { return Value<Dim>(value_ + rhs.value_); }
+  /**
+   * @brief Difference of two same-dimension quantities.
+   *
+   * @param[in] rhs subtrahend of the same Dimension.
+   * @return Value<Dim> whose SI base double is the plain difference.
+   */
+  constexpr Value<Dim> operator-(const Value<Dim> &rhs) const noexcept { return Value<Dim>(value_ - rhs.value_); }
 
-    /**
-     * @brief Exact equality of two same-dimension quantities.
-     *
-     * @param[in] rhs comparand of the same Dimension.
-     * @return true when the SI base doubles are bit-identical.
-     * @note Exact floating-point comparison; use .get() with an
-     *       epsilon for tolerance-based checks.
-     */
-    // Exact floating-point comparisons (same dimension only); use .get()
-    // with an epsilon for tolerance-based checks.
-    constexpr bool operator==(const Value<Dim> &rhs) const noexcept {
-      return value_ == rhs.value_;
-    }
-    /**
-     * @brief Exact inequality of two same-dimension quantities.
-     *
-     * @param[in] rhs comparand of the same Dimension.
-     * @return true when the SI base doubles differ.
-     */
-    constexpr bool operator!=(const Value<Dim> &rhs) const noexcept {
-      return value_ != rhs.value_;
-    }
-    /**
-     * @brief Exact ordering: less than.
-     *
-     * @param[in] rhs comparand of the same Dimension.
-     * @return true when this SI base double is < rhs's.
-     */
-    constexpr bool operator<(const Value<Dim> &rhs) const noexcept {
-      return value_ < rhs.value_;
-    }
-    /**
-     * @brief Exact ordering: less than or equal.
-     *
-     * @param[in] rhs comparand of the same Dimension.
-     * @return true when this SI base double is <= rhs's.
-     */
-    constexpr bool operator<=(const Value<Dim> &rhs) const noexcept {
-      return value_ <= rhs.value_;
-    }
-    /**
-     * @brief Exact ordering: greater than.
-     *
-     * @param[in] rhs comparand of the same Dimension.
-     * @return true when this SI base double is > rhs's.
-     */
-    constexpr bool operator>(const Value<Dim> &rhs) const noexcept {
-      return value_ > rhs.value_;
-    }
-    /**
-     * @brief Exact ordering: greater than or equal.
-     *
-     * @param[in] rhs comparand of the same Dimension.
-     * @return true when this SI base double is >= rhs's.
-     */
-    constexpr bool operator>=(const Value<Dim> &rhs) const noexcept {
-      return value_ >= rhs.value_;
-    }
+  /**
+   * @brief Exact equality of two same-dimension quantities.
+   *
+   * @param[in] rhs comparand of the same Dimension.
+   * @return true when the SI base doubles are bit-identical.
+   * @note Exact floating-point comparison; use .get() with an
+   *       epsilon for tolerance-based checks.
+   */
+  // Exact floating-point comparisons (same dimension only); use .get()
+  // with an epsilon for tolerance-based checks.
+  constexpr bool operator==(const Value<Dim> &rhs) const noexcept { return value_ == rhs.value_; }
+  /**
+   * @brief Exact inequality of two same-dimension quantities.
+   *
+   * @param[in] rhs comparand of the same Dimension.
+   * @return true when the SI base doubles differ.
+   */
+  constexpr bool operator!=(const Value<Dim> &rhs) const noexcept { return value_ != rhs.value_; }
+  /**
+   * @brief Exact ordering: less than.
+   *
+   * @param[in] rhs comparand of the same Dimension.
+   * @return true when this SI base double is < rhs's.
+   */
+  constexpr bool operator<(const Value<Dim> &rhs) const noexcept { return value_ < rhs.value_; }
+  /**
+   * @brief Exact ordering: less than or equal.
+   *
+   * @param[in] rhs comparand of the same Dimension.
+   * @return true when this SI base double is <= rhs's.
+   */
+  constexpr bool operator<=(const Value<Dim> &rhs) const noexcept { return value_ <= rhs.value_; }
+  /**
+   * @brief Exact ordering: greater than.
+   *
+   * @param[in] rhs comparand of the same Dimension.
+   * @return true when this SI base double is > rhs's.
+   */
+  constexpr bool operator>(const Value<Dim> &rhs) const noexcept { return value_ > rhs.value_; }
+  /**
+   * @brief Exact ordering: greater than or equal.
+   *
+   * @param[in] rhs comparand of the same Dimension.
+   * @return true when this SI base double is >= rhs's.
+   */
+  constexpr bool operator>=(const Value<Dim> &rhs) const noexcept { return value_ >= rhs.value_; }
 
   /**
    * @brief Dimensioned product of two quantities.
@@ -257,8 +237,7 @@ public:
    * @return Value of dimension DimensionMultiply<Dim, OtherDim> whose
    *         SI base double is the plain product.
    */
-  template <typename OtherDim>
-  constexpr auto operator*(const Value<OtherDim> &rhs) const noexcept {
+  template <typename OtherDim> constexpr auto operator*(const Value<OtherDim> &rhs) const noexcept {
     using NewDim = DimensionMultiply<Dim, OtherDim>;
     return Value<NewDim>(value_ * rhs.get());
   }
@@ -270,8 +249,7 @@ public:
    * @return Value of dimension DimensionDivide<Dim, OtherDim> whose
    *         SI base double is the plain quotient.
    */
-  template <typename OtherDim>
-  constexpr auto operator/(const Value<OtherDim> &rhs) const noexcept {
+  template <typename OtherDim> constexpr auto operator/(const Value<OtherDim> &rhs) const noexcept {
     using NewDim = DimensionDivide<Dim, OtherDim>;
     return Value<NewDim>(value_ / rhs.get());
   }
@@ -286,8 +264,7 @@ private:
  * @note New code spells the type Value<Dim> directly.
  */
 // Back-compat alias for legacy code (Physics::WValue).
-template <typename Dim>
-using WValue = Value<Dim>;
+template <typename Dim> using WValue = Value<Dim>;
 
 /**
  * @brief Stream out the raw SI base value (no unit suffix).
@@ -298,10 +275,7 @@ using WValue = Value<Dim>;
  * @note Callers add the unit context; no suffix knowledge lives here.
  */
 // Prints the raw SI base value (no unit suffix); callers add context.
-template <typename Dim>
-std::ostream &operator<<(std::ostream &out, const Value<Dim> &v) {
-  return out << v.get();
-}
+template <typename Dim> std::ostream &operator<<(std::ostream &out, const Value<Dim> &v) { return out << v.get(); }
 
 } // namespace wengine::units
 
@@ -382,9 +356,7 @@ constexpr Value<ElectricPotential> operator""_V(long double val) {
  * @param[in] val literal digits.
  * @return Value<Power> carrying watts (SI base).
  */
-constexpr Value<Power> operator""_W(long double val) {
-  return Value<Power>(static_cast<double>(val));
-}
+constexpr Value<Power> operator""_W(long double val) { return Value<Power>(static_cast<double>(val)); }
 
 /**
  * @brief Kilowatts literal: `1.5_kW` is 1500 W.
@@ -392,9 +364,7 @@ constexpr Value<Power> operator""_W(long double val) {
  * @param[in] val literal digits.
  * @return Value<Power> carrying val * 1000 watts (SI base).
  */
-constexpr Value<Power> operator""_kW(long double val) {
-  return Value<Power>(static_cast<double>(val) * 1000.0);
-}
+constexpr Value<Power> operator""_kW(long double val) { return Value<Power>(static_cast<double>(val) * 1000.0); }
 
 /**
  * @brief Joules literal: `3_J` is 3 J.
@@ -402,9 +372,7 @@ constexpr Value<Power> operator""_kW(long double val) {
  * @param[in] val literal digits.
  * @return Value<Energy> carrying joules (SI base).
  */
-constexpr Value<Energy> operator""_J(long double val) {
-  return Value<Energy>(static_cast<double>(val));
-}
+constexpr Value<Energy> operator""_J(long double val) { return Value<Energy>(static_cast<double>(val)); }
 
 /**
  * @brief Watt-hours literal: `1_Wh` is 3600 J.
@@ -412,9 +380,7 @@ constexpr Value<Energy> operator""_J(long double val) {
  * @param[in] val literal digits.
  * @return Value<Energy> carrying val * 3600 joules (SI base).
  */
-constexpr Value<Energy> operator""_Wh(long double val) {
-  return Value<Energy>(static_cast<double>(val) * 3600.0);
-}
+constexpr Value<Energy> operator""_Wh(long double val) { return Value<Energy>(static_cast<double>(val) * 3600.0); }
 
 /**
  * @brief Kilowatt-hours literal: `1_kWh` is 3.6e6 J.
@@ -422,9 +388,7 @@ constexpr Value<Energy> operator""_Wh(long double val) {
  * @param[in] val literal digits.
  * @return Value<Energy> carrying val * 3.6e6 joules (SI base).
  */
-constexpr Value<Energy> operator""_kWh(long double val) {
-  return Value<Energy>(static_cast<double>(val) * 3600000.0);
-}
+constexpr Value<Energy> operator""_kWh(long double val) { return Value<Energy>(static_cast<double>(val) * 3600000.0); }
 
 /**
  * @brief Hertz literal: `50_Hz` is 50 Hz.
@@ -432,9 +396,7 @@ constexpr Value<Energy> operator""_kWh(long double val) {
  * @param[in] val literal digits.
  * @return Value<Frequency> carrying hertz (SI base 1/s).
  */
-constexpr Value<Frequency> operator""_Hz(long double val) {
-  return Value<Frequency>(static_cast<double>(val));
-}
+constexpr Value<Frequency> operator""_Hz(long double val) { return Value<Frequency>(static_cast<double>(val)); }
 
 /**
  * @brief Megahertz literal: `2_MHz` is 2e6 Hz.
@@ -442,9 +404,7 @@ constexpr Value<Frequency> operator""_Hz(long double val) {
  * @param[in] val literal digits.
  * @return Value<Frequency> carrying val * 1e6 hertz (SI base 1/s).
  */
-constexpr Value<Frequency> operator""_MHz(long double val) {
-  return Value<Frequency>(static_cast<double>(val) * 1e6);
-}
+constexpr Value<Frequency> operator""_MHz(long double val) { return Value<Frequency>(static_cast<double>(val) * 1e6); }
 
 /**
  * @brief Revolutions-per-minute literal: `300_rpm` is 5 Hz.
@@ -452,9 +412,7 @@ constexpr Value<Frequency> operator""_MHz(long double val) {
  * @param[in] val literal digits.
  * @return Value<Frequency> carrying val / 60 hertz (SI base 1/s).
  */
-constexpr Value<Frequency> operator""_rpm(long double val) {
-  return Value<Frequency>(static_cast<double>(val) / 60.0);
-}
+constexpr Value<Frequency> operator""_rpm(long double val) { return Value<Frequency>(static_cast<double>(val) / 60.0); }
 
 /**
  * @brief Revolutions-per-second literal: `5_rps` is 5 Hz.
@@ -462,9 +420,7 @@ constexpr Value<Frequency> operator""_rpm(long double val) {
  * @param[in] val literal digits.
  * @return Value<Frequency> carrying hertz (SI base 1/s).
  */
-constexpr Value<Frequency> operator""_rps(long double val) {
-  return Value<Frequency>(static_cast<double>(val));
-}
+constexpr Value<Frequency> operator""_rps(long double val) { return Value<Frequency>(static_cast<double>(val)); }
 
 /**
  * @brief Seconds literal: `0.01_s` is 0.01 s.
@@ -472,9 +428,7 @@ constexpr Value<Frequency> operator""_rps(long double val) {
  * @param[in] val literal digits.
  * @return Value<Time> carrying seconds (SI base).
  */
-constexpr Value<Time> operator""_s(long double val) {
-  return Value<Time>(static_cast<double>(val));
-}
+constexpr Value<Time> operator""_s(long double val) { return Value<Time>(static_cast<double>(val)); }
 
 /**
  * @brief Milliseconds literal: `10_ms` is 0.01 s.
@@ -482,9 +436,7 @@ constexpr Value<Time> operator""_s(long double val) {
  * @param[in] val literal digits.
  * @return Value<Time> carrying val * 1e-3 seconds (SI base).
  */
-constexpr Value<Time> operator""_ms(long double val) {
-  return Value<Time>(static_cast<double>(val) * 1e-3);
-}
+constexpr Value<Time> operator""_ms(long double val) { return Value<Time>(static_cast<double>(val) * 1e-3); }
 
 /**
  * @brief Microseconds literal: `100_us` is 1e-4 s.
@@ -492,9 +444,7 @@ constexpr Value<Time> operator""_ms(long double val) {
  * @param[in] val literal digits.
  * @return Value<Time> carrying val * 1e-6 seconds (SI base).
  */
-constexpr Value<Time> operator""_us(long double val) {
-  return Value<Time>(static_cast<double>(val) * 1e-6);
-}
+constexpr Value<Time> operator""_us(long double val) { return Value<Time>(static_cast<double>(val) * 1e-6); }
 
 /**
  * @brief Nanoseconds literal: `500_ns` is 5e-7 s.
@@ -502,9 +452,7 @@ constexpr Value<Time> operator""_us(long double val) {
  * @param[in] val literal digits.
  * @return Value<Time> carrying val * 1e-9 seconds (SI base).
  */
-constexpr Value<Time> operator""_ns(long double val) {
-  return Value<Time>(static_cast<double>(val) * 1e-9);
-}
+constexpr Value<Time> operator""_ns(long double val) { return Value<Time>(static_cast<double>(val) * 1e-9); }
 
 /**
  * @brief Hours literal: `1_h` is 3600 s.
@@ -512,9 +460,7 @@ constexpr Value<Time> operator""_ns(long double val) {
  * @param[in] val literal digits.
  * @return Value<Time> carrying val * 3600 seconds (SI base).
  */
-constexpr Value<Time> operator""_h(long double val) {
-  return Value<Time>(static_cast<double>(val) * 3600.0);
-}
+constexpr Value<Time> operator""_h(long double val) { return Value<Time>(static_cast<double>(val) * 3600.0); }
 
 /**
  * @brief Impulse-count literal: `800_imp` is the plain count 800.
@@ -522,9 +468,7 @@ constexpr Value<Time> operator""_h(long double val) {
  * @param[in] val literal digits.
  * @return Value<Count> carrying the dimensionless count.
  */
-constexpr Value<Count> operator""_imp(long double val) {
-  return Value<Count>(static_cast<double>(val));
-}
+constexpr Value<Count> operator""_imp(long double val) { return Value<Count>(static_cast<double>(val)); }
 
 /**
  * @brief Farads literal: `100_F` is 100 F.
@@ -532,9 +476,7 @@ constexpr Value<Count> operator""_imp(long double val) {
  * @param[in] val literal digits.
  * @return Value<Capacitance> carrying farads (SI base).
  */
-constexpr Value<Capacitance> operator""_F(long double val) {
-  return Value<Capacitance>(static_cast<double>(val));
-}
+constexpr Value<Capacitance> operator""_F(long double val) { return Value<Capacitance>(static_cast<double>(val)); }
 
 /**
  * @brief Millifarads literal: `22_mF` is 0.022 F.
@@ -577,4 +519,3 @@ constexpr Value<Capacitance> operator""_pF(long double val) {
 }
 
 } // namespace wengine::units::literals
-

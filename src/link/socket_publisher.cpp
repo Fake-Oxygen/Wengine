@@ -42,8 +42,7 @@ using namespace socket_internal;
 
 } // namespace
 
-TcpPublisher::TcpPublisher(std::string_view endpoint, std::string_view domain,
-                           FrameAdapter adapter)
+TcpPublisher::TcpPublisher(std::string_view endpoint, std::string_view domain, FrameAdapter adapter)
     : adapter_(adapter) {
   if (adapter_ == nullptr) {
     status_ = {core::StatusCode::kInvalidArgument};
@@ -89,17 +88,9 @@ TcpPublisher::TcpPublisher(std::string_view endpoint, std::string_view domain,
 TcpPublisher::~TcpPublisher() { cleanup(); }
 
 TcpPublisher::TcpPublisher(TcpPublisher &&other) noexcept
-    : endpoint_(std::move(other.endpoint_)),
-      domain_(std::move(other.domain_)),
-      adapter_(other.adapter_),
-      run_id_(other.run_id_),
-      fd_(other.fd_),
-      wire_(other.wire_),
-      pending_offset_(other.pending_offset_),
-      pending_size_(other.pending_size_),
-      frame_seq_(other.frame_seq_),
-      stats_(other.stats_),
-      status_(other.status_),
+    : endpoint_(std::move(other.endpoint_)), domain_(std::move(other.domain_)), adapter_(other.adapter_),
+      run_id_(other.run_id_), fd_(other.fd_), wire_(other.wire_), pending_offset_(other.pending_offset_),
+      pending_size_(other.pending_size_), frame_seq_(other.frame_seq_), stats_(other.stats_), status_(other.status_),
       last_errno_(other.last_errno_) {
   other.fd_ = -1;
   other.pending_offset_ = 0;
@@ -180,9 +171,7 @@ void TcpPublisher::on_snapshot(const world::Snapshot &snapshot) {
   // SHM LinkFrame bound verdict, so over-bound refusal stays identical
   // across every transport.
   std::size_t rec_len = 0;
-  if (!compact::encode_record(frame, domain_, run_id_, seq, wire_.data() + 4,
-                              wire_.size() - 4, rec_len)
-           .ok()) {
+  if (!compact::encode_record(frame, domain_, run_id_, seq, wire_.data() + 4, wire_.size() - 4, rec_len).ok()) {
     ++stats_.dropped_over_bound;
     status_ = {core::StatusCode::kOutOfRange}; // loud (S7), frame skipped
     return;
@@ -225,8 +214,7 @@ bool TcpPublisher::service_pending() noexcept {
   }
   std::size_t sent = 0;
   int err = 0;
-  const SendResult r =
-      send_all(fd_, wire_.data() + pending_offset_, pending_size_ - pending_offset_, sent, err);
+  const SendResult r = send_all(fd_, wire_.data() + pending_offset_, pending_size_ - pending_offset_, sent, err);
   pending_offset_ += sent;
   if (r == SendResult::kComplete) {
     ++stats_.published;
@@ -280,8 +268,8 @@ core::Status TcpPublisher::finish(int timeout_ms) noexcept {
       status_ = {core::StatusCode::kInternal};
       return status_;
     }
-    const std::int64_t now_ns = static_cast<std::int64_t>(now.tv_sec) * 1000000000LL +
-                                static_cast<std::int64_t>(now.tv_nsec);
+    const std::int64_t now_ns =
+        static_cast<std::int64_t>(now.tv_sec) * 1000000000LL + static_cast<std::int64_t>(now.tv_nsec);
     const std::int64_t remain_ns = deadline_ns - now_ns;
     if (remain_ns <= 0) {
       return {core::StatusCode::kInternal}; // deadline: pending kept, not sticky
@@ -315,8 +303,8 @@ void TcpPublisher::cleanup() noexcept {
   }
 }
 
-UdpPublisher::UdpPublisher(std::string_view endpoint, std::string_view domain,
-                           FrameAdapter adapter, std::size_t payload_budget)
+UdpPublisher::UdpPublisher(std::string_view endpoint, std::string_view domain, FrameAdapter adapter,
+                           std::size_t payload_budget)
     : adapter_(adapter), payload_budget_(payload_budget) {
   if (adapter_ == nullptr) {
     status_ = {core::StatusCode::kInvalidArgument};
@@ -351,17 +339,10 @@ UdpPublisher::UdpPublisher(std::string_view endpoint, std::string_view domain,
 UdpPublisher::~UdpPublisher() { cleanup(); }
 
 UdpPublisher::UdpPublisher(UdpPublisher &&other) noexcept
-    : endpoint_(std::move(other.endpoint_)),
-      domain_(std::move(other.domain_)),
-      adapter_(other.adapter_),
-      run_id_(other.run_id_),
-      fd_(other.fd_),
-      payload_budget_(other.payload_budget_),
-      last_over_bound_bytes_(other.last_over_bound_bytes_),
-      frame_seq_(other.frame_seq_),
-      stats_(other.stats_),
-      status_(other.status_),
-      last_errno_(other.last_errno_) {
+    : endpoint_(std::move(other.endpoint_)), domain_(std::move(other.domain_)), adapter_(other.adapter_),
+      run_id_(other.run_id_), fd_(other.fd_), payload_budget_(other.payload_budget_),
+      last_over_bound_bytes_(other.last_over_bound_bytes_), frame_seq_(other.frame_seq_), stats_(other.stats_),
+      status_(other.status_), last_errno_(other.last_errno_) {
   other.fd_ = -1;
   other.frame_seq_ = 0;
   other.run_id_ = 0;
@@ -420,9 +401,7 @@ void UdpPublisher::on_snapshot(const world::Snapshot &snapshot) {
   // datagram IS the record). An over-budget record is indivisible here —
   // refused loudly (S7) with the needed size recorded, never truncated.
   std::size_t datagram_len = 0;
-  if (!compact::encode_record(frame, domain_, run_id_, seq, datagram_.data(),
-                              payload_budget_, datagram_len)
-           .ok()) {
+  if (!compact::encode_record(frame, domain_, run_id_, seq, datagram_.data(), payload_budget_, datagram_len).ok()) {
     last_over_bound_bytes_ = compact::encoded_size(frame);
     ++stats_.dropped_over_bound;
     status_ = {core::StatusCode::kOutOfRange}; // loud (S7), frame skipped

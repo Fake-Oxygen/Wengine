@@ -27,9 +27,8 @@ namespace {
 
 // Deterministic block: `n_samples` consecutive steps from `first_step`,
 // `channels` values per sample, value = base + step * 10 + channel.
-link::sample::SampleBlock make_block(std::uint64_t first_step, std::size_t n_samples,
-                                     std::size_t channels, std::uint64_t serial_base,
-                                     double base) {
+link::sample::SampleBlock make_block(std::uint64_t first_step, std::size_t n_samples, std::size_t channels,
+                                     std::uint64_t serial_base, double base) {
   link::sample::SampleBlock b;
   for (std::size_t c = 0; c < channels; ++c) {
     b.serials.push_back(serial_base + static_cast<std::uint64_t>(c));
@@ -40,17 +39,14 @@ link::sample::SampleBlock make_block(std::uint64_t first_step, std::size_t n_sam
     b.steps.push_back(step);
     b.times.push_back(0.001 * static_cast<double>(step));
     for (std::size_t c = 0; c < channels; ++c) {
-      b.values.push_back(base + 10.0 * static_cast<double>(step) +
-                         static_cast<double>(c));
+      b.values.push_back(base + 10.0 * static_cast<double>(step) + static_cast<double>(c));
     }
   }
   return b;
 }
 
-world::Snapshot make_snapshot(std::uint64_t step, double time,
-                              const std::vector<std::uint64_t> &serials,
-                              const std::vector<std::uint8_t> &quantities,
-                              const std::vector<double> &values) {
+world::Snapshot make_snapshot(std::uint64_t step, double time, const std::vector<std::uint64_t> &serials,
+                              const std::vector<std::uint8_t> &quantities, const std::vector<double> &values) {
   world::Snapshot s;
   s.step_index = step;
   s.sim_time = time;
@@ -69,7 +65,7 @@ void test_empty_transitions() {
   link::sample::SampleBlock sentinel = make_block(999, 1, 1, 50, 1.0);
   link::sample::SampleBlock out = sentinel;
   assert(!q.try_pop(out));
-  assert(out == sentinel);  // untouched on empty
+  assert(out == sentinel); // untouched on empty
   assert(q.stats() == link::sample::OutputQueueStats{});
 
   const link::sample::SampleBlock b = make_block(7, 2, 1, 3, 100.0);
@@ -200,7 +196,7 @@ void test_shutdown_drains_and_refuses() {
   assert(q.try_pop(got) && got == b1);
   assert(!q.try_pop(got));
   assert(q.done());
-  q.shutdown();  // idempotent
+  q.shutdown(); // idempotent
   assert(q.done());
   const link::sample::OutputQueueStats s = q.stats();
   assert(s.pushed_blocks == 2 && s.popped_blocks == 2);
@@ -218,8 +214,7 @@ void test_post_enqueue_mutation_is_isolated() {
   // Builder -> queue -> mutate the snapshot and the source block: the
   // queued copy stays immutable until ownership returns via pop.
   link::sample::SampleBlockBuilder builder;
-  const world::Snapshot snap =
-      make_snapshot(5, 0.05, {11, 12}, {0, 1}, {2.5, -0.5});
+  const world::Snapshot snap = make_snapshot(5, 0.05, {11, 12}, {0, 1}, {2.5, -0.5});
   link::sample::SampleBlock sealed;
   bool has_sealed = false;
   assert(builder.push(snap, sealed, has_sealed).ok() && !has_sealed);
@@ -257,15 +252,13 @@ void test_reusable_storage_no_per_block_alloc() {
   bool warmed = false;
   for (std::size_t cycle = 0; cycle < kCycles; ++cycle) {
     for (std::size_t i = 0; i < cfg.max_slots; ++i) {
-      const link::sample::SampleBlock b =
-          make_block(cycle * 100 + i * 4, 4, 2, 0, 1.0);
+      const link::sample::SampleBlock b = make_block(cycle * 100 + i * 4, 4, 2, 0, 1.0);
       assert(q.try_push(b) == link::sample::PushResult::kOk);
     }
     for (std::size_t i = 0; i < cfg.max_slots; ++i) {
       const link::sample::SampleBlock *f = q.front();
       assert(f != nullptr);
-      const link::sample::SampleBlock expect =
-          make_block(cycle * 100 + i * 4, 4, 2, 0, 1.0);
+      const link::sample::SampleBlock expect = make_block(cycle * 100 + i * 4, 4, 2, 0, 1.0);
       assert(*f == expect);
       if (!warmed) {
         cap_serials = f->serials.capacity();
@@ -280,7 +273,7 @@ void test_reusable_storage_no_per_block_alloc() {
     }
     warmed = true;
   }
-  assert(cap_values >= 4 * 2);  // warmed storage actually retained
+  assert(cap_values >= 4 * 2); // warmed storage actually retained
   const link::sample::OutputQueueStats s = q.stats();
   assert(s.pushed_blocks == kCycles * cfg.max_slots);
   assert(s.popped_blocks == s.pushed_blocks);
@@ -377,7 +370,7 @@ void test_threaded_bounded_accounting() {
   assert(q.empty() && q.bytes_queued() == 0);
 }
 
-}  // namespace
+} // namespace
 
 int main() {
   test_empty_transitions();

@@ -1,12 +1,12 @@
 // test_logic_seq_step: seq_step excitation tables — 2-bit counters, shift
 // registers, DLatch/SR/JK/T tables, subset stepping, and snapshot isolation.
 // Guards edge/level stepping semantics.
-#include "wengine/logic/eval.hpp"
-#include "wengine/logic/topo.hpp"
 #include "wengine/logic/adjacency.hpp"
+#include "wengine/logic/eval.hpp"
 #include "wengine/logic/netlist.hpp"
 #include "wengine/logic/seq_state.hpp"
 #include "wengine/logic/seq_step.hpp"
+#include "wengine/logic/topo.hpp"
 #include "wengine/logic/types.hpp"
 
 #include <cassert>
@@ -75,8 +75,8 @@ void test_counter_2bit() {
   assert(logic::wire(nl, x, 1, 0).ok()); // XOR.Y -> DFF.Q1.D
   assert(logic::wire(nl, 0, x, 0).ok()); // Q0 -> XOR.1
   assert(logic::wire(nl, 1, x, 1).ok()); // Q1 -> XOR.2
-  ignore_input(nl, 0, 1); // DFF1.CLK ignored (edge assumed)
-  ignore_input(nl, 1, 1); // DFF2.CLK ignored
+  ignore_input(nl, 0, 1);                // DFF1.CLK ignored (edge assumed)
+  ignore_input(nl, 1, 1);                // DFF2.CLK ignored
   assert(logic::topo::query(nl, logic::EdgeFilter::kCombOnly).ok());
   assert(logic::block_input_count(nl) == 0);
   // No Q outputs dangle (both feed logic) and NQ is ignored by default:
@@ -112,12 +112,12 @@ void test_shift_register_parallel_update() {
   // (SER), one block output (Q1). Proves end-of-step parallel update: Q1
   // takes OLD Q0, never the just-latched Q0.
   Netlist nl;
-  place_seq(nl, 0, GateKind::kDff, 1); // stage 0
-  place_seq(nl, 1, GateKind::kDff, 2); // stage 1
+  place_seq(nl, 0, GateKind::kDff, 1);   // stage 0
+  place_seq(nl, 1, GateKind::kDff, 2);   // stage 1
   assert(logic::wire(nl, 0, 1, 0).ok()); // Q0 -> DFF1.D
   ignore_input(nl, 0, 1);
   ignore_input(nl, 1, 1);
-  assert(logic::block_input_count(nl) == 1);  // DFF0.D (SER)
+  assert(logic::block_input_count(nl) == 1); // DFF0.D (SER)
   // Only DFF1.Q dangles into the interface: DFF0.Q is wired and both NQs
   // are ignored by default (`use` re-exposes them, covered in the pins test).
   assert(logic::block_output_count(nl) == 1);
@@ -234,10 +234,10 @@ void test_sr_level_table_and_refusal() {
   Netlist nl;
   const logic::Slot s = logic::add_gate(nl, GateKind::kSrlatch, 2).value; // SR1: direct drive
   const logic::Slot w = logic::add_gate(nl, GateKind::kSrlatch, 2).value; // SR2: wired inputs
-  const logic::Slot b = logic::add_gate(nl, GateKind::kBuf, 1).value;      // BUF1: shared driver
+  const logic::Slot b = logic::add_gate(nl, GateKind::kBuf, 1).value;     // BUF1: shared driver
   const logic::Slot t = logic::add_gate(nl, GateKind::kSrlatch, 2).value; // SR3: tied inputs
-  assert(logic::wire(nl, b, w, 0).ok());                                     // BUF1.Y -> SR2.S
-  assert(logic::wire(nl, b, w, 1).ok());                                     // BUF1.Y -> SR2.R
+  assert(logic::wire(nl, b, w, 0).ok());                                  // BUF1.Y -> SR2.S
+  assert(logic::wire(nl, b, w, 1).ok());                                  // BUF1.Y -> SR2.R
   auto ps = logic::parse_pin(nl, "SRLATCH3.S");
   assert(ps.ok());
   auto pr = logic::parse_pin(nl, "SRLATCH3.R");
@@ -308,8 +308,7 @@ void test_sr_level_table_and_refusal() {
   assert(st.q[s] == kH);
   // Determinism replay: the same set/hold/reset script twice is identical.
   const LogicValue script[5][4] = {
-      {kH, kL, kL, kL}, {kL, kL, kL, kL}, {kL, kH, kL, kL},
-      {kL, kL, kL, kL}, {kH, kL, kL, kL},
+      {kH, kL, kL, kL}, {kL, kL, kL, kL}, {kL, kH, kL, kL}, {kL, kL, kL, kL}, {kH, kL, kL, kL},
   };
   const LogicValue want[5] = {kH, kH, kL, kL, kH};
   for (int round = 0; round < 2; ++round) {
@@ -329,14 +328,14 @@ void test_mixed_edge_level_share_stepper() {
   // own table while latches hold/track per the level rule; subset
   // stepping holds non-members; NQ is live NOT Q across kinds.
   Netlist nl;
-  assert(logic::add_gate(nl, logic::GateKind::kDff, 2).ok());    // @0 DFF1
-  assert(logic::add_gate(nl, logic::GateKind::kDlatch, 2).ok()); // @1 DLATCH1
+  assert(logic::add_gate(nl, logic::GateKind::kDff, 2).ok());     // @0 DFF1
+  assert(logic::add_gate(nl, logic::GateKind::kDlatch, 2).ok());  // @1 DLATCH1
   assert(logic::add_gate(nl, logic::GateKind::kSrlatch, 2).ok()); // @2 SR1
-  assert(logic::add_gate(nl, logic::GateKind::kJk, 3).ok());     // @3 JK1
-  assert(logic::add_gate(nl, logic::GateKind::kT, 2).ok());      // @4 T1
-  ignore_input(nl, 0, 1); // DFF1.CLK ignored (edge assumed)
-  ignore_input(nl, 3, 2); // JK1.CLK ignored (edge assumed)
-  ignore_input(nl, 4, 1); // T1.CLK ignored (edge assumed)
+  assert(logic::add_gate(nl, logic::GateKind::kJk, 3).ok());      // @3 JK1
+  assert(logic::add_gate(nl, logic::GateKind::kT, 2).ok());       // @4 T1
+  ignore_input(nl, 0, 1);                                         // DFF1.CLK ignored (edge assumed)
+  ignore_input(nl, 3, 2);                                         // JK1.CLK ignored (edge assumed)
+  ignore_input(nl, 4, 1);                                         // T1.CLK ignored (edge assumed)
   assert(logic::topo::query(nl, logic::EdgeFilter::kCombOnly).ok());
   // Slot order block inputs: DFF.D, DLATCH.D, DLATCH.EN, SR.S, SR.R,
   // JK.J, JK.K, T.T.
@@ -370,12 +369,12 @@ void test_mixed_edge_level_share_stepper() {
   const logic::Slot members[1] = {0};
   drive[0] = kL; // DFF.D=0
   LogicValue outs[5] = {kL, kL, kL, kL, kL};
-  assert(logic::seq_step_filtered(nl, st, std::span<const LogicValue>(drive, 8),
-                                  std::span<LogicValue>(outs, 5), members, 1)
+  assert(logic::seq_step_filtered(nl, st, std::span<const LogicValue>(drive, 8), std::span<LogicValue>(outs, 5),
+                                  members, 1)
              .ok());
-  assert(st.q[0] == kL); // DFF captured 0
-  assert(st.q[1] == kL); // DLATCH frozen
-  assert(st.q[2] == kH); // SR held
+  assert(st.q[0] == kL);                  // DFF captured 0
+  assert(st.q[1] == kL);                  // DLATCH frozen
+  assert(st.q[2] == kH);                  // SR held
   assert(st.q[3] == kH && st.q[4] == kH); // non-members held
   // NQ polarity: expose NQ as block outputs, drive all-High nets.
   for (std::uint16_t s = 0; s <= 4; ++s) {
@@ -392,7 +391,7 @@ void test_mixed_edge_level_share_stepper() {
   assert(st.q[0] == kL && st.q[1] == kL && st.q[2] == kH && st.q[3] == kH && st.q[4] == kH);
   for (std::size_t i = 0; i < 5; ++i) {
     const LogicValue q = (i == 0) ? st.q[0] : (i == 1) ? st.q[1] : (i == 2) ? st.q[2] : (i == 3) ? st.q[3] : st.q[4];
-    assert(outs2[2 * i] == q); // Q outputs, interleaved per slot
+    assert(outs2[2 * i] == q);                         // Q outputs, interleaved per slot
     assert(outs2[2 * i + 1] == ((q == kH) ? kL : kH)); // NQ = NOT Q
   }
   // Determinism replay: the script twice is identical.
@@ -548,8 +547,8 @@ void test_jk_sync_counter_2bit() {
   Netlist nl;
   const logic::Slot lo = logic::add_gate(nl, GateKind::kJk, 3).value; // JK1
   const logic::Slot hi = logic::add_gate(nl, GateKind::kJk, 3).value; // JK2
-  assert(logic::wire(nl, lo, hi, 0).ok()); // Q0 -> JK2.J
-  assert(logic::wire(nl, lo, hi, 1).ok()); // Q0 -> JK2.K
+  assert(logic::wire(nl, lo, hi, 0).ok());                            // Q0 -> JK2.J
+  assert(logic::wire(nl, lo, hi, 1).ok());                            // Q0 -> JK2.K
   ignore_input(nl, lo, 2);
   ignore_input(nl, hi, 2);
   assert(logic::topo::query(nl, logic::EdgeFilter::kCombOnly).ok());
@@ -633,8 +632,8 @@ void test_subset_stepping_holds_non_members() {
   LogicValue sub[4] = {kL, kH, kH, kH};
   const std::size_t n_out = logic::block_output_count(nl);
   LogicValue outs[8] = {kL, kL, kL, kL, kL, kL, kL, kL};
-  assert(logic::seq_step_filtered(nl, st, std::span<const LogicValue>(sub, 4),
-                                  std::span<LogicValue>(outs, n_out), members, 1)
+  assert(logic::seq_step_filtered(nl, st, std::span<const LogicValue>(sub, 4), std::span<LogicValue>(outs, n_out),
+                                  members, 1)
              .ok());
   assert(st.q[d] == kL);
   assert(st.q[j] == kH);
@@ -651,7 +650,7 @@ void test_comb_cycle_still_rejected() {
   const logic::Slot a = logic::add_gate(nl, GateKind::kAnd, 2).value;
   const logic::Slot n = logic::add_gate(nl, GateKind::kNot, 1).value;
   assert(logic::wire(nl, a, n, 0).ok());
-  nl.slots[a].drivers[1] = n; // hand-poked comb cycle (wire() refuses it)
+  nl.slots[a].drivers[1] = n;              // hand-poked comb cycle (wire() refuses it)
   logic::adjacency::adjacency_rebuild(nl); // sync chains
   nl.dirty = true;
   SeqState st;

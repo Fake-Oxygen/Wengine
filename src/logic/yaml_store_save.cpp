@@ -37,7 +37,8 @@ namespace {
   return s;
 }
 
-[[nodiscard]] std::string pin_text(const Netlist &nl, Slot slot, bool is_output, std::uint8_t input, bool negated = false) {
+[[nodiscard]] std::string pin_text(const Netlist &nl, Slot slot, bool is_output, std::uint8_t input,
+                                   bool negated = false) {
   std::string s = gate_name(nl, slot);
   s += '.';
   const Gate &g = nl.slots[slot];
@@ -182,8 +183,7 @@ void save_text(const Netlist &nl, const std::vector<LogicValue> &inits, std::str
   // `{net: PIN}` row per marked input in slot order. Absent on read
   // means no marks (pre-011 files load byte-identically).
   emit_input_rows(
-      out, nl, "shared:\n",
-      [](const Netlist &n, Slot s, std::uint8_t i) { return is_shared_flat(n, tie_flat(s, i)); },
+      out, nl, "shared:\n", [](const Netlist &n, Slot s, std::uint8_t i) { return is_shared_flat(n, tie_flat(s, i)); },
       [](std::string &o, const Netlist &n, Slot s, std::uint8_t i) {
         o += "  - {net: ";
         o += pin_text(n, s, false, i);
@@ -195,8 +195,7 @@ void save_text(const Netlist &nl, const std::vector<LogicValue> &inits, std::str
   // no pulls (pre-012 files load byte-identically); `none` is absence,
   // never written.
   emit_input_rows(
-      out, nl, "pulls:\n",
-      [](const Netlist &n, Slot s, std::uint8_t i) { return is_pulled_flat(n, tie_flat(s, i)); },
+      out, nl, "pulls:\n", [](const Netlist &n, Slot s, std::uint8_t i) { return is_pulled_flat(n, tie_flat(s, i)); },
       [](std::string &o, const Netlist &n, Slot s, std::uint8_t i) {
         const std::uint8_t level = pull_level_flat(n, tie_flat(s, i));
         if (level == 0) {

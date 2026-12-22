@@ -81,7 +81,7 @@ struct Tmc22xxCurrentResult {
   double irms_run_a{0.0}; /**< @brief Eq.1/Eq.2 run current, in amperes. */
   /** @brief Run sine peak current IRMS * sqrt(2), in amperes. */
   double ipeak_run_a{0.0};
-  double irms_hold_a{0.0}; /**< @brief Eq.2 hold current (CS=IHOLD), in amperes. */
+  double irms_hold_a{0.0};  /**< @brief Eq.2 hold current (CS=IHOLD), in amperes. */
   double sense_drop_v{0.0}; /**< @brief Peak sense voltage at run current, in volts. */
   double sense_p_w{0.0};    /**< @brief IRMS^2 * RSENSE per resistor (design value), in watts. */
   bool peak_ok{false};      /**< @brief Peak <= 2.0A absolute operating max. */
@@ -101,7 +101,7 @@ struct Tmc22xxChopResult {
 
 /** @brief Effective hysteresis decoding (HEND/HSTRT with offsets). */
 struct Tmc22xxHystResult {
-  int hend_eff{0}; /**< @brief Effective HEND: register minus 3 (-3..12). */
+  int hend_eff{0};  /**< @brief Effective HEND: register minus 3 (-3..12). */
   int hstrt_eff{0}; /**< @brief Effective HSTRT: register plus 1 (1..8). */
   int total_eff{0}; /**< @brief Effective hysteresis span (hend + hstrt). */
   bool ok{false};   /**< @brief total <= 16 (Ch.7 attention box). */
@@ -147,14 +147,14 @@ struct Tmc22xxThermalResult {
  *       are domain values — callers validate at the CLI layer.
  */
 class Tmc22xxSolver {
- public:
+public:
   /** @brief Deleted constructor: every solver here is a static function. */
   Tmc22xxSolver() = delete;
 
   // Fixed part parameters (ordering + electrical tables, Ch.17/18).
   static constexpr double kVsMinV = 4.75;   /**< @brief Minimum VS operating with inductive load, in volts. */
   static constexpr double kVsMaxV = 36.0;   /**< @brief Maximum VS (39V abs max w/ ringing margin), in volts. */
-  static constexpr double kVsMinRegV = 5.5;  /**< @brief Minimum VS when using the internal 5V regulator, in volts. */
+  static constexpr double kVsMinRegV = 5.5; /**< @brief Minimum VS when using the internal 5V regulator, in volts. */
   /** @brief Minimum VIO supply, in volts. */
   static constexpr double kVioMinV = 3.0;
   /** @brief Maximum VIO supply, in volts. */
@@ -173,20 +173,23 @@ class Tmc22xxSolver {
   static constexpr double kRonLsOhm = 0.28;    /**< @brief LS switch on-resistance (typ. 25 C, 100mA), in ohms. */
   /** @brief HS switch on-resistance (typ. 25 C, 100mA), in ohms. */
   static constexpr double kRonHsOhm = 0.29;
-  static constexpr double kRsensePowerW = 0.5; /**< @brief Sufficient RSENSE dissipation to ~1.2A RMS (Ch.8), in watts. */
-  static constexpr double kRthJaKpw = 30.0;    /**< @brief Junction-to-ambient thermal resistance (QFN28 multilayer board), in K/W. */
-  static constexpr double kRthJcKpw = 6.0;     /**< @brief Junction-to-slug (case) thermal resistance, in K/W. */
+  static constexpr double kRsensePowerW =
+      0.5; /**< @brief Sufficient RSENSE dissipation to ~1.2A RMS (Ch.8), in watts. */
+  static constexpr double kRthJaKpw =
+      30.0; /**< @brief Junction-to-ambient thermal resistance (QFN28 multilayer board), in K/W. */
+  static constexpr double kRthJcKpw = 6.0; /**< @brief Junction-to-slug (case) thermal resistance, in K/W. */
   /** @brief Maximum junction operating temperature, in degrees C. */
   static constexpr double kTjMaxC = 125.0;
-  static constexpr double kStepClocks = 1048576.0; /**< @brief 2^20 standstill/MicroPlyer clock count. */
+  static constexpr double kStepClocks = 1048576.0;  /**< @brief 2^20 standstill/MicroPlyer clock count. */
   static constexpr double kTimingClocks = 262144.0; /**< @brief 2^18 TPOWERDOWN timing unit, in clocks. */
   static constexpr double kVactScale = 16777216.0;  /**< @brief 2^24 VACTUAL divisor. */
   /** @brief Microsteps per fullstep (native 1/256 stepping). */
   static constexpr unsigned kUstepsPerFullstep = 256;
-  static constexpr int kFullstepsPerRev = 200; /**< @brief Classic 1.8-degree motor geometry, fullsteps per revolution. */
+  static constexpr int kFullstepsPerRev =
+      200; /**< @brief Classic 1.8-degree motor geometry, fullsteps per revolution. */
 
   // RDSon reference model (Ch.10 principle of operation).
-  static constexpr double kRrefVddV = 5.0;   /**< @brief 5VOUT across RREF, in volts. */
+  static constexpr double kRrefVddV = 5.0;     /**< @brief 5VOUT across RREF, in volts. */
   static constexpr double kRrefRinOhm = 700.0; /**< @brief VREF input resistance, in ohms. */
   /** @brief RDSon reference model current gain (Ch.10), dimensionless. */
   static constexpr double kRrefGain = 3000.0;
@@ -213,9 +216,8 @@ class Tmc22xxSolver {
   /** @brief Number of Ch.10 RREF table rows. */
   static constexpr int kRrefRows = 11;
   /** @brief Ch.10 RREF table resistances, in ohms (by index). */
-  static constexpr double kRrefOhm[kRrefRows] = {6800.0,  7500.0,  8200.0,  9100.0, 10000.0,
-                                                12000.0, 15000.0, 18000.0, 22000.0, 27000.0,
-                                                33000.0};
+  static constexpr double kRrefOhm[kRrefRows] = {6800.0,  7500.0,  8200.0,  9100.0,  10000.0, 12000.0,
+                                                 15000.0, 18000.0, 22000.0, 27000.0, 33000.0};
   /** @brief Ch.10 RREF table peak currents (CS=31, vsense=0), in amperes (by index). */
   static constexpr double kRrefPeakA[kRrefRows] = {2.11, 1.94, 1.80, 1.64, 1.51, 1.29, 1.07, 0.91, 0.77, 0.65, 0.56};
   /** @brief Ch.10 RREF table RMS currents (CS=31, vsense=0), in amperes (by index). */
@@ -225,13 +227,12 @@ class Tmc22xxSolver {
   /** @brief Length of the OTP_PWM_GRAD shadow table (Sec. 5.1.1). */
   static constexpr int kOtpPwmGradN = 16;
   /** @brief OTP_PWM_GRAD shadow values (Sec. 5.1.1), by index. */
-  static constexpr double kOtpPwmGrad[kOtpPwmGradN] = {14.0, 16.0, 18.0, 21.0, 24.0, 27.0,
-                                                      31.0, 35.0, 40.0, 46.0, 52.0, 59.0,
-                                                      67.0, 77.0, 88.0, 100.0};
+  static constexpr double kOtpPwmGrad[kOtpPwmGradN] = {14.0, 16.0, 18.0, 21.0, 24.0, 27.0, 31.0, 35.0,
+                                                       40.0, 46.0, 52.0, 59.0, 67.0, 77.0, 88.0, 100.0};
   /** @brief Length of the OTP_TPWMTHRS shadow table (Sec. 5.1.1). */
   static constexpr int kOtpTpwmthrsN = 8;
   /** @brief OTP_TPWMTHRS shadow values (Sec. 5.1.1), by index. */
-  static constexpr double kOtpTpwmthrs[kOtpTpwmthrsN] = {0.0,    200.0,  300.0,  400.0, 500.0,  800.0,  1200.0, 4000.0};
+  static constexpr double kOtpTpwmthrs[kOtpTpwmthrsN] = {0.0, 200.0, 300.0, 400.0, 500.0, 800.0, 1200.0, 4000.0};
   /** @brief Length of the OTP_IHOLD shadow table (Sec. 5.1.1). */
   static constexpr int kOtpIholdN = 4;
   /** @brief OTP_IHOLD shadow values (Sec. 5.1.1), by index. */
@@ -242,8 +243,8 @@ class Tmc22xxSolver {
   static constexpr int kOtpIholdDelay[kOtpIholdDelayN] = {1, 2, 4, 8};
 
   // CHOPCONF helpers.
-  static constexpr int kBlankClocks[4] = {16, 24, 32, 40};          /**< @brief TBL 0..3 blank-time comparator clocks (Eq.6). */
-  static constexpr int kPwmDiv[4] = {1024, 683, 512, 410};           /**< @brief PWM_FREQ 0..3 divisor values (Eq.7). */
+  static constexpr int kBlankClocks[4] = {16, 24, 32, 40}; /**< @brief TBL 0..3 blank-time comparator clocks (Eq.6). */
+  static constexpr int kPwmDiv[4] = {1024, 683, 512, 410}; /**< @brief PWM_FREQ 0..3 divisor values (Eq.7). */
 
   // ------------------------------------------------------------ Eq.1/Eq.3
   /**
@@ -294,7 +295,8 @@ class Tmc22xxSolver {
     if (cs < 0 || cs > 31 || !(rsense_ohm > 0.0) || !(vfs_v > 0.0) || !(vvref_v > 0.0)) {
       return 0.0;
     }
-    return (static_cast<double>(cs) + 1.0) / 32.0 * scaled_fullscale_v(vfs_v, vvref_v) / (rsense_ohm + kRintOhm) / kSqrt2;
+    return (static_cast<double>(cs) + 1.0) / 32.0 * scaled_fullscale_v(vfs_v, vvref_v) / (rsense_ohm + kRintOhm) /
+           kSqrt2;
   }
 
   /**
@@ -302,18 +304,14 @@ class Tmc22xxSolver {
    * @param[in] irms_a RMS current, in amperes.
    * @return IRMS * sqrt(2), in amperes.
    */
-  [[nodiscard]] static constexpr double ipeak_of_rms_a(double irms_a) noexcept {
-    return irms_a * kSqrt2;
-  }
+  [[nodiscard]] static constexpr double ipeak_of_rms_a(double irms_a) noexcept { return irms_a * kSqrt2; }
 
   /**
    * @brief RMS from sine peak.
    * @param[in] ipeak_a peak current, in amperes.
    * @return IPEAK / sqrt(2), in amperes.
    */
-  [[nodiscard]] static constexpr double irms_of_peak_a(double ipeak_a) noexcept {
-    return ipeak_a / kSqrt2;
-  }
+  [[nodiscard]] static constexpr double irms_of_peak_a(double ipeak_a) noexcept { return ipeak_a / kSqrt2; }
 
   // Exact sense value for a target RMS (invert Eq.1); <= 0 when infeasible.
   /**
@@ -343,7 +341,8 @@ class Tmc22xxSolver {
    *         (0 when the target is below CS=0); -1 for invalid inputs
    *         or when even CS=31 falls short.
    */
-  [[nodiscard]] static constexpr int cs_for_irms(double irms_a, double rsense_ohm, double vfs_v, double vvref_v) noexcept {
+  [[nodiscard]] static constexpr int cs_for_irms(double irms_a, double rsense_ohm, double vfs_v,
+                                                 double vvref_v) noexcept {
     if (!(irms_a > 0.0) || !(rsense_ohm > 0.0) || !(vfs_v > 0.0) || !(vvref_v > 0.0)) {
       return -1;
     }
@@ -689,8 +688,7 @@ class Tmc22xxSolver {
     if (!(rps >= 0.0) || fullsteps_per_rev <= 0) {
       return 0.0;
     }
-    return rps * static_cast<double>(fullsteps_per_rev) *
-           static_cast<double>(kUstepsPerFullstep);
+    return rps * static_cast<double>(fullsteps_per_rev) * static_cast<double>(kUstepsPerFullstep);
   }
 
   /**
@@ -701,7 +699,8 @@ class Tmc22xxSolver {
    * @return Microstep and fullstep rates plus shaft rps and rpm;
    *         all-zero struct for invalid inputs.
    */
-  [[nodiscard]] static constexpr Tmc22xxVelocityResult solve_velocity_usteps( double usteps_hz, int fullsteps_per_rev) noexcept {    
+  [[nodiscard]] static constexpr Tmc22xxVelocityResult solve_velocity_usteps(double usteps_hz,
+                                                                             int fullsteps_per_rev) noexcept {
     Tmc22xxVelocityResult r{};
     if (!(usteps_hz >= 0.0) || fullsteps_per_rev <= 0) {
       return r;
@@ -724,7 +723,8 @@ class Tmc22xxSolver {
    *         24 clk, 2/1024, 24 V, 5 Ohm -> 225 mA); -1.0 for invalid
    *         inputs.
    */
-  [[nodiscard]] static constexpr double stealth_lower_limit_a(double tblank_s, double fpwm_hz, double vm_v, double rcoil_ohm) noexcept {
+  [[nodiscard]] static constexpr double stealth_lower_limit_a(double tblank_s, double fpwm_hz, double vm_v,
+                                                              double rcoil_ohm) noexcept {
     if (!(tblank_s > 0.0) || !(fpwm_hz > 0.0) || !(vm_v >= 0.0) || !(rcoil_ohm > 0.0)) {
       return -1.0;
     }
@@ -756,7 +756,8 @@ class Tmc22xxSolver {
    * @return PWM_OFS*(CS+1)/32 + PWM_GRAD*256/TSTEP, dimensionless;
    *         -1.0 for invalid inputs.
    */
-  [[nodiscard]] static constexpr double pwm_scale_sum(double pwm_ofs, int cs_actual, double pwm_grad, double tstep) noexcept {
+  [[nodiscard]] static constexpr double pwm_scale_sum(double pwm_ofs, int cs_actual, double pwm_grad,
+                                                      double tstep) noexcept {
     if (cs_actual < 0 || cs_actual > 31 || !(tstep > 0.0)) {
       return -1.0;
     }
@@ -788,7 +789,8 @@ class Tmc22xxSolver {
    * @return PWM_GRAD = CBEMF*2*pi*fCLK*1.46/(VM*MSPR), dimensionless;
    *         -1.0 for invalid inputs.
    */
-  [[nodiscard]] static constexpr double pwm_grad_seed(double cbemf, double fclk_hz, double vm_v, double mspr = 51200.0) noexcept {
+  [[nodiscard]] static constexpr double pwm_grad_seed(double cbemf, double fclk_hz, double vm_v,
+                                                      double mspr = 51200.0) noexcept {
     if (!(cbemf > 0.0) || !(fclk_hz > 0.0) || !(vm_v > 0.0) || !(mspr > 0.0)) {
       return -1.0;
     }
@@ -936,7 +938,8 @@ class Tmc22xxSolver {
    *         (IRUN-IHOLD)-step decay ramp, and their total, in seconds;
    *         partial-zero struct for invalid inputs.
    */
-  [[nodiscard]] static constexpr Tmc22xxStandbyResult solve_standby(int tpowerdown, int irun, int ihold, int iholddelay, double fclk_hz) noexcept {
+  [[nodiscard]] static constexpr Tmc22xxStandbyResult solve_standby(int tpowerdown, int irun, int ihold, int iholddelay,
+                                                                    double fclk_hz) noexcept {
     Tmc22xxStandbyResult r{};
     r.standstill_s = standstill_time_s(fclk_hz);
     r.tpowerdown_s = tpowerdown_time_s(tpowerdown, fclk_hz);
@@ -1094,9 +1097,11 @@ class Tmc22xxSolver {
    *         and dissipation, and the peak_ok / rms_ok verdicts against
    *         the part limits; all-zero struct for invalid inputs.
    */
-  [[nodiscard]] static constexpr Tmc22xxCurrentResult solve_current(double rsense_ohm, int irun, int ihold, double vvref_v, int vsense) noexcept {
+  [[nodiscard]] static constexpr Tmc22xxCurrentResult solve_current(double rsense_ohm, int irun, int ihold,
+                                                                    double vvref_v, int vsense) noexcept {
     Tmc22xxCurrentResult r{};
-    if (!(rsense_ohm > 0.0) || irun < 0 || irun > 31 || ihold < 0 || ihold > 31 || !(vvref_v > 0.0) || (vsense != 0 && vsense != 1)) {
+    if (!(rsense_ohm > 0.0) || irun < 0 || irun > 31 || ihold < 0 || ihold > 31 || !(vvref_v > 0.0) ||
+        (vsense != 0 && vsense != 1)) {
       return r;
     }
     r.vfs_v = scaled_fullscale_v(fullscale_v(vsense), vvref_v);

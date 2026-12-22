@@ -16,8 +16,8 @@
 
 namespace wengine::cli::logic {
 
-using wengine::logic::PinRef;
 using wengine::logic::Netlist;
+using wengine::logic::PinRef;
 using wengine::logic::Slot;
 using wengine::logic::slot_count;
 
@@ -28,8 +28,8 @@ int LogicListSpec::run(ArgCursor &args, std::ostream &out) {
   }
   const bool want_wires = args.take_flag({"--wires"});
   const bool want_iface = args.take_flag({"--iface"});
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   const bool show_wires = (!want_wires && !want_iface) || want_wires;
   const bool show_iface = (!want_wires && !want_iface) || want_iface;
@@ -43,8 +43,8 @@ int LogicListSpec::run(ArgCursor &args, std::ostream &out) {
     if (!g.live) {
       continue;
     }
-    out << "  " << support::gate_name(nl, s) << ' ' << wengine::logic::gate_kind_name(g.kind) << " inputs="
-        << static_cast<unsigned>(g.input_count) << " fanout=" << g.output_fanout;
+    out << "  " << support::gate_name(nl, s) << ' ' << wengine::logic::gate_kind_name(g.kind)
+        << " inputs=" << static_cast<unsigned>(g.input_count) << " fanout=" << g.output_fanout;
     if (wengine::logic::is_sequential_kind(g.kind)) {
       out << " nqfanout=" << g.nq_fanout;
     }
@@ -82,14 +82,15 @@ int LogicListSpec::run(ArgCursor &args, std::ostream &out) {
       } else {
         out << ',';
       }
-      out << support::pin_text(nl, s, false, i) << '(' << static_cast<unsigned>(wengine::logic::shared_attachment_count(nl, s, i)) << ')';
+      out << support::pin_text(nl, s, false, i) << '('
+          << static_cast<unsigned>(wengine::logic::shared_attachment_count(nl, s, i)) << ')';
     }
     // Pull settings (012): per pulled input, the pin and level. Absent
     // on pull-free netlists (output byte-identical).
     bool first_pull = true;
     for (std::uint8_t i = 0; i < g.input_count; ++i) {
-      const std::uint8_t pull_level = wengine::logic::pull_level_flat(
-          nl, static_cast<std::size_t>(s) * wengine::logic::kMaxInputs + i);
+      const std::uint8_t pull_level =
+          wengine::logic::pull_level_flat(nl, static_cast<std::size_t>(s) * wengine::logic::kMaxInputs + i);
       if (pull_level == 0) {
         continue;
       }
@@ -128,7 +129,8 @@ int LogicListSpec::run(ArgCursor &args, std::ostream &out) {
         for (std::uint8_t j = 0; j < extra_n; ++j) {
           const Slot edrv = wengine::logic::shared_extra_driver(nl, flat, j);
           const bool eneg = wengine::logic::shared_extra_inv(nl, flat, j) != 0;
-          out << "  " << support::pin_text(nl, edrv, true, 0, eneg) << " -> " << support::pin_text(nl, s, false, i) << '\n';
+          out << "  " << support::pin_text(nl, edrv, true, 0, eneg) << " -> " << support::pin_text(nl, s, false, i)
+              << '\n';
         }
       }
     }
@@ -229,7 +231,8 @@ int LogicListSpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicListSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicListSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                             std::vector<std::string> &out) {
   (void)prior_args;
   if (partial.empty() || partial.front() != '-') {
     return; // no positionals

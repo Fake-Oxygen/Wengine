@@ -27,8 +27,8 @@
 // file is 0, not an error); `read_line()` returns `nullopt` only for EOF
 // (absence, not failure).
 
-#include "wengine/core/status.hpp"
 #include "wengine/cli/command.hpp"
+#include "wengine/core/status.hpp"
 #include <iosfwd>
 #include <optional>
 #include <span>
@@ -208,8 +208,7 @@ private:
   std::span<const CommandDef> complete_commands_{};
 
   void ensure_history_loaded();
-  std::optional<std::string> read_plain(std::string_view prompt, std::istream &in,
-                                        std::ostream &out);
+  std::optional<std::string> read_plain(std::string_view prompt, std::istream &in, std::ostream &out);
 #if defined(__unix__) || defined(__APPLE__)
   std::optional<std::string> read_tty(std::string_view prompt, std::ostream &out);
 #endif

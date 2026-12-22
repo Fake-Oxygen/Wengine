@@ -81,7 +81,8 @@ namespace wengine::logic {
  * @param[out] out Evaluated output.
  * @return True for combinational kinds; false for sequential kinds (caller keeps the current value).
  */
-[[nodiscard]] constexpr bool timing_eval_gate(GateKind kind, const LogicValue *inputs, std::uint8_t n, LogicValue &out) noexcept {
+[[nodiscard]] constexpr bool timing_eval_gate(GateKind kind, const LogicValue *inputs, std::uint8_t n,
+                                              LogicValue &out) noexcept {
   if (inputs == nullptr && n > 0) {
     return false;
   }
@@ -199,7 +200,8 @@ namespace wengine::logic {
  * @param[out] out Recomputed output.
  * @return True for the two level kinds; false otherwise.
  */
-[[nodiscard]] constexpr bool timing_eval_latch(GateKind kind, LogicValue a, LogicValue b, LogicValue hold, LogicValue &out) noexcept {
+[[nodiscard]] constexpr bool timing_eval_latch(GateKind kind, LogicValue a, LogicValue b, LogicValue hold,
+                                               LogicValue &out) noexcept {
   if (kind == GateKind::kDlatch) {
     out = (b == LogicValue::kHigh) ? a : hold;
     return true;

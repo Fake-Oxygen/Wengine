@@ -55,9 +55,7 @@ using TieSnapshot = std::vector<Slot>;
  * @param[in] nl Netlist to snapshot.
  * @return Copy of nl.tie_rep.
  */
-[[nodiscard]] inline TieSnapshot snapshot_ties(const Netlist &nl) noexcept {
-  return nl.tie_rep;
-}
+[[nodiscard]] inline TieSnapshot snapshot_ties(const Netlist &nl) noexcept { return nl.tie_rep; }
 
 inline void tie_chains_rebuild(Netlist &nl);
 
@@ -84,9 +82,7 @@ inline void restore_ties(Netlist &nl, const TieSnapshot &snap) {
  * @param[in] b Second netlist.
  * @return True when every tie_rep entry agrees.
  */
-[[nodiscard]] inline bool ties_equal(const Netlist &a, const Netlist &b) noexcept {
-  return a.tie_rep == b.tie_rep;
-}
+[[nodiscard]] inline bool ties_equal(const Netlist &a, const Netlist &b) noexcept { return a.tie_rep == b.tie_rep; }
 
 /**
  * @brief Canonical leader flat of the class holding flat (flat itself
@@ -147,7 +143,8 @@ inline void restore_ties(Netlist &nl, const TieSnapshot &snap) {
  * @return Total member count (may exceed cap; only the first cap
  *         entries are stored). Pure readout.
  */
-[[nodiscard]] inline std::size_t tie_class_members(const Netlist &nl, std::size_t leader, std::size_t *out, std::size_t cap) noexcept {
+[[nodiscard]] inline std::size_t tie_class_members(const Netlist &nl, std::size_t leader, std::size_t *out,
+                                                   std::size_t cap) noexcept {
   if (leader >= nl.tie_head.size()) {
     return 0;
   }
@@ -615,7 +612,7 @@ inline void detach_slot_ties(Netlist &nl, Slot s, std::span<std::size_t> survivo
  * @param[in] survivors Caller-owned scratch (`slot_count(nl) * kMaxInputs` flats).
  */
 inline void reindex_kept_ties(Netlist &nl, Slot s, const std::size_t *orig_leader, const bool *orig_tied,
-                               std::uint8_t n, std::span<std::size_t> survivors) noexcept {
+                              std::uint8_t n, std::span<std::size_t> survivors) noexcept {
   if (s >= slot_count(nl) || survivors.size() < slot_count(nl) * kMaxInputs) {
     return;
   }

@@ -199,9 +199,7 @@ inline constexpr std::string_view kQosReliable = "reliable";
  * @param[in] s Node name text.
  * @return True when s is one valid ROS segment.
  */
-[[nodiscard]] inline constexpr bool is_valid_ros_node(std::string_view s) noexcept {
-  return is_valid_ros_segment(s);
-}
+[[nodiscard]] inline constexpr bool is_valid_ros_node(std::string_view s) noexcept { return is_valid_ros_segment(s); }
 
 // Fill a BridgeConfig from validated CLI text (defaults for empty views).
 // Callers validate shapes first (is_valid_ros_*) so this never fails.
@@ -217,8 +215,9 @@ inline constexpr std::string_view kQosReliable = "reliable";
  * @note Callers validate shapes first (is_valid_ros_*), so this never
  *       fails and returns nothing. Views alias caller-owned storage.
  */
-inline void make_bridge_config(BridgeConfig &cfg, std::string_view node, std::string_view ns, std::string_view signal_stem,
-                               std::string_view particle_stem, QosClass qos, bool grouped) noexcept {
+inline void make_bridge_config(BridgeConfig &cfg, std::string_view node, std::string_view ns,
+                               std::string_view signal_stem, std::string_view particle_stem, QosClass qos,
+                               bool grouped) noexcept {
   cfg.node_name = node.empty() ? "wengine" : node;
   cfg.ns = ns.empty() ? "wengine" : ns;
   cfg.signal_topic_stem = signal_stem.empty() ? "signals" : signal_stem;
@@ -263,4 +262,4 @@ inline void make_bridge_config(BridgeConfig &cfg, std::string_view node, std::st
 }
 #endif
 
-}  // namespace wengine::ros2::cli_options
+} // namespace wengine::ros2::cli_options

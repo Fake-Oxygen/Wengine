@@ -100,9 +100,7 @@ world::State make_mixed(std::size_t particles, std::size_t signals) {
   }
   for (std::size_t k = 0; k < signals; ++k) {
     const world::Entity e = s.spawn_entity();
-    assert(world::configure_source(e, s.signals, dc_params(static_cast<double>(k)),
-                                   0.0)
-               .ok());
+    assert(world::configure_source(e, s.signals, dc_params(static_cast<double>(k)), 0.0).ok());
   }
   return s;
 }
@@ -207,8 +205,7 @@ void test_retained_copies_survive_runner_reuse() {
   solvers::SignalSolver solver;
   runner.add_solver(solver);
   world::Entity e = runner.state().spawn_entity();
-  assert(world::configure_source(e, runner.state().signals, dc_params(1.0), 0.0)
-             .ok());
+  assert(world::configure_source(e, runner.state().signals, dc_params(1.0), 0.0).ok());
   Capture cap;
   runner.add_sink(cap);
   assert(runner.run(3).ok());
@@ -228,11 +225,9 @@ void test_subset_scratch_reuse() {
   solvers::SignalSolver solver;
   runner.add_solver(solver);
   world::Entity e0 = runner.state().spawn_entity();
-  assert(world::configure_source(e0, runner.state().signals, dc_params(1.0), 0.0)
-             .ok());
+  assert(world::configure_source(e0, runner.state().signals, dc_params(1.0), 0.0).ok());
   world::Entity e1 = runner.state().spawn_entity();
-  assert(world::configure_source(e1, runner.state().signals, dc_params(2.0), 0.0)
-             .ok());
+  assert(world::configure_source(e1, runner.state().signals, dc_params(2.0), 0.0).ok());
   CountSink inner;
   inner.steps.reserve(103);
   emit::SignalSubsetSink sub(inner);

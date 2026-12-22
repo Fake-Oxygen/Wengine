@@ -65,10 +65,8 @@ using Clock = std::chrono::steady_clock;
 double cpu_seconds() {
   rusage ru{};
   ::getrusage(RUSAGE_SELF, &ru);
-  return static_cast<double>(ru.ru_utime.tv_sec) +
-         static_cast<double>(ru.ru_utime.tv_usec) / 1e6 +
-         static_cast<double>(ru.ru_stime.tv_sec) +
-         static_cast<double>(ru.ru_stime.tv_usec) / 1e6;
+  return static_cast<double>(ru.ru_utime.tv_sec) + static_cast<double>(ru.ru_utime.tv_usec) / 1e6 +
+         static_cast<double>(ru.ru_stime.tv_sec) + static_cast<double>(ru.ru_stime.tv_usec) / 1e6;
 }
 
 std::string compiler_string() {
@@ -91,9 +89,7 @@ double percentile_sorted(const std::vector<double> &sorted, double q) {
 }
 
 std::int64_t now_ns() {
-  return std::chrono::duration_cast<std::chrono::nanoseconds>(
-             Clock::now().time_since_epoch())
-      .count();
+  return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count();
 }
 
 bool recv_exact(int fd, unsigned char *buf, std::size_t len) {
@@ -119,8 +115,7 @@ int make_tcp_listener(std::uint16_t &port) {
   addr.sin_family = AF_INET;
   addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   addr.sin_port = 0;
-  if (::bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) != 0 ||
-      ::listen(fd, 8) != 0) {
+  if (::bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) != 0 || ::listen(fd, 8) != 0) {
     ::close(fd);
     return -1;
   }
@@ -213,8 +208,7 @@ Pattern make_pattern(bool is_signal, std::size_t items, std::uint32_t seed) {
   return p;
 }
 
-void fill_snapshot(wengine::world::Snapshot &s, const Pattern &p,
-                   std::uint64_t step) {
+void fill_snapshot(wengine::world::Snapshot &s, const Pattern &p, std::uint64_t step) {
   s.step_index = step;
   s.sim_time = static_cast<double>(step) * 0.001;
   if (p.is_signal) {
@@ -224,8 +218,7 @@ void fill_snapshot(wengine::world::Snapshot &s, const Pattern &p,
     s.vel_y.clear();
     s.sig_serial = {0};
     s.sig_value = {p.base_sig + static_cast<double>(step) * 1e-6};
-    s.sig_quantity = {static_cast<std::uint8_t>(
-        wengine::signal::QuantityId::kVoltage)};
+    s.sig_quantity = {static_cast<std::uint8_t>(wengine::signal::QuantityId::kVoltage)};
   } else {
     s.sig_serial.clear();
     s.sig_value.clear();
@@ -240,8 +233,7 @@ void fill_snapshot(wengine::world::Snapshot &s, const Pattern &p,
   }
 }
 
-bool check_frame_values(const wengine::link::Frame &f, const Pattern &p,
-                        std::uint64_t seq) {
+bool check_frame_values(const wengine::link::Frame &f, const Pattern &p, std::uint64_t seq) {
   if (f.step != seq) {
     return false;
   }
@@ -262,24 +254,20 @@ bool check_frame_values(const wengine::link::Frame &f, const Pattern &p,
 }
 
 wengine::link::FrameAdapter adapter_for(const Pattern &p) {
-  return p.is_signal ? &wengine::link::frame_from_signal_snapshot
-                     : &wengine::link::frame_from_snapshot;
+  return p.is_signal ? &wengine::link::frame_from_signal_snapshot : &wengine::link::frame_from_snapshot;
 }
 
 // TCP active reader: accepts one peer, gates the hello, then parses every
 // length-prefixed frame (complete framing), decodes, and validates values.
-void tcp_reader_loop(int listen_fd, const std::string &domain,
-                     const Pattern &pattern,
-                     std::vector<std::atomic<std::int64_t>> &send_ns,
-                     ReaderResult &out) {
+void tcp_reader_loop(int listen_fd, const std::string &domain, const Pattern &pattern,
+                     std::vector<std::atomic<std::int64_t>> &send_ns, ReaderResult &out) {
   const int peer = ::accept(listen_fd, nullptr, nullptr);
   if (peer < 0) {
     return;
   }
   set_recv_timeout(peer, 10);
   wengine::link::TcpHello hello{};
-  if (!recv_exact(peer, reinterpret_cast<unsigned char *>(&hello),
-                  sizeof(hello)) ||
+  if (!recv_exact(peer, reinterpret_cast<unsigned char *>(&hello), sizeof(hello)) ||
       !wengine::link::check_tcp_hello(hello, domain).ok()) {
     ::close(peer);
     return;
@@ -289,12 +277,10 @@ void tcp_reader_loop(int listen_fd, const std::string &domain,
   while (true) {
     unsigned char prefix[4]{};
     if (!recv_exact(peer, prefix, sizeof(prefix))) {
-      break;  // EOF after publisher close, or stall timeout
+      break; // EOF after publisher close, or stall timeout
     }
-    const std::uint32_t len =
-        wengine::link::socket_detail::get_u32_le(prefix);
-    if (len < wengine::link::compact::kHeaderSize ||
-        len > wengine::link::compact::kMaxRecordBytes) {
+    const std::uint32_t len = wengine::link::socket_detail::get_u32_le(prefix);
+    if (len < wengine::link::compact::kHeaderSize || len > wengine::link::compact::kMaxRecordBytes) {
       ++out.bad;
       break;
     }
@@ -309,9 +295,7 @@ void tcp_reader_loop(int listen_fd, const std::string &domain,
     std::uint64_t run_id = 0;
     std::uint64_t seq = 0;
     wengine::link::compact::RecordKind kind{};
-    if (!wengine::link::compact::decode_record(rec.data(), len, domain, frame,
-                                               run_id, seq, kind)
-             .ok()) {
+    if (!wengine::link::compact::decode_record(rec.data(), len, domain, frame, run_id, seq, kind).ok()) {
       ++out.bad;
       continue;
     }
@@ -335,9 +319,7 @@ void tcp_reader_loop(int listen_fd, const std::string &domain,
       out.checksum += c.value;
     }
     if (seq < send_ns.size()) {
-      const std::int64_t sent =
-          send_ns[static_cast<std::size_t>(seq)].load(
-              std::memory_order_relaxed);
+      const std::int64_t sent = send_ns[static_cast<std::size_t>(seq)].load(std::memory_order_relaxed);
       if (sent != 0) {
         out.ages_us.push_back(static_cast<double>(recv - sent) / 1000.0);
       }
@@ -350,14 +332,12 @@ void tcp_reader_loop(int listen_fd, const std::string &domain,
 // values, tracks LagStats. Stops on the atomic flag (main shuts the socket
 // down to unblock a parked recvfrom, then JOINS before closing).
 void udp_reader_loop(int fd, const std::string &domain, const Pattern &pattern,
-                     std::vector<std::atomic<std::int64_t>> &send_ns,
-                     std::atomic<bool> &stop, ReaderResult &out) {
+                     std::vector<std::atomic<std::int64_t>> &send_ns, std::atomic<bool> &stop, ReaderResult &out) {
   std::array<unsigned char, wengine::link::kMaxUdpPayload> buf{};
   while (!stop.load(std::memory_order_relaxed)) {
-    const ssize_t n =
-        ::recvfrom(fd, buf.data(), buf.size(), 0, nullptr, nullptr);
+    const ssize_t n = ::recvfrom(fd, buf.data(), buf.size(), 0, nullptr, nullptr);
     if (n <= 0) {
-      continue;  // timeout tick: re-check stop
+      continue; // timeout tick: re-check stop
     }
     const std::int64_t recv = now_ns();
     out.bytes += static_cast<std::uint64_t>(n);
@@ -365,9 +345,8 @@ void udp_reader_loop(int fd, const std::string &domain, const Pattern &pattern,
     std::uint64_t run_id = 0;
     std::uint64_t seq = 0;
     wengine::link::compact::RecordKind kind{};
-    if (!wengine::link::compact::decode_record(buf.data(),
-                                               static_cast<std::size_t>(n),
-                                               domain, frame, run_id, seq, kind)
+    if (!wengine::link::compact::decode_record(buf.data(), static_cast<std::size_t>(n), domain, frame, run_id, seq,
+                                               kind)
              .ok()) {
       ++out.bad;
       continue;
@@ -383,9 +362,7 @@ void udp_reader_loop(int fd, const std::string &domain, const Pattern &pattern,
       out.checksum += c.value;
     }
     if (seq < send_ns.size()) {
-      const std::int64_t sent =
-          send_ns[static_cast<std::size_t>(seq)].load(
-              std::memory_order_relaxed);
+      const std::int64_t sent = send_ns[static_cast<std::size_t>(seq)].load(std::memory_order_relaxed);
       if (sent != 0) {
         out.ages_us.push_back(static_cast<double>(recv - sent) / 1000.0);
       }
@@ -400,44 +377,32 @@ void print_header(std::string_view repro) {
 #else
             << " ndebug=0"
 #endif
-            << " tcp_wire_max=" << wengine::link::kTcpWireBytes
-            << " socket_schema=" << wengine::link::kTcpVersion << "\n"
+            << " tcp_wire_max=" << wengine::link::kTcpWireBytes << " socket_schema=" << wengine::link::kTcpVersion
+            << "\n"
             << "bench_link_sockets: repro: " << repro << "\n";
 }
 
-void print_row(std::string_view transport, std::string_view scenario,
-               const Pattern &p, std::uint64_t frames, double wall_s,
-               double cpu_s, const wengine::link::PublisherStats &stats,
-               bool pending, const ReaderResult &r) {
+void print_row(std::string_view transport, std::string_view scenario, const Pattern &p, std::uint64_t frames,
+               double wall_s, double cpu_s, const wengine::link::PublisherStats &stats, bool pending,
+               const ReaderResult &r) {
   std::vector<double> ages = r.ages_us;
   std::sort(ages.begin(), ages.end());
   const double p50 = percentile_sorted(ages, 0.50);
   const double p99 = percentile_sorted(ages, 0.99);
-  const double attempted =
-      wall_s > 0.0 ? static_cast<double>(frames) / wall_s : 0.0;
-  const double goodput =
-      wall_s > 0.0 ? static_cast<double>(r.lag.received) / wall_s : 0.0;
-  const std::uint64_t tail =
-      stats.published > r.last_seq ? stats.published - r.last_seq : 0;
+  const double attempted = wall_s > 0.0 ? static_cast<double>(frames) / wall_s : 0.0;
+  const double goodput = wall_s > 0.0 ? static_cast<double>(r.lag.received) / wall_s : 0.0;
+  const std::uint64_t tail = stats.published > r.last_seq ? stats.published - r.last_seq : 0;
   std::cout << "bench_link_sockets " << transport << " " << scenario
-            << ": payload=" << (p.is_signal ? "signal" : "particle")
-            << " frames=" << frames << " items=" << p.items
+            << ": payload=" << (p.is_signal ? "signal" : "particle") << " frames=" << frames << " items=" << p.items
             << " attempted=" << attempted << "/s goodput=" << goodput << "/s"
-            << " published_local=" << stats.published
-            << " dropped_send=" << stats.dropped_send
+            << " published_local=" << stats.published << " dropped_send=" << stats.dropped_send
             << " dropped_over_bound=" << stats.dropped_over_bound
-            << " pending_blocked=" << stats.dropped_pending_blocked
-            << " disabled=" << stats.disabled_after_error
-            << " pending=" << (pending ? 1 : 0)
-            << " received=" << r.lag.received << " missed=" << r.lag.missed
-            << " max_gap=" << r.lag.max_gap << " tail=" << tail
-            << " decoded=" << r.decoded << " bad=" << r.bad
-            << " value_mismatch=" << r.value_mismatch
-            << " bytes=" << r.bytes << " p50_age_us=" << p50
+            << " pending_blocked=" << stats.dropped_pending_blocked << " disabled=" << stats.disabled_after_error
+            << " pending=" << (pending ? 1 : 0) << " received=" << r.lag.received << " missed=" << r.lag.missed
+            << " max_gap=" << r.lag.max_gap << " tail=" << tail << " decoded=" << r.decoded << " bad=" << r.bad
+            << " value_mismatch=" << r.value_mismatch << " bytes=" << r.bytes << " p50_age_us=" << p50
             << " p99_age_us=" << p99 << " cpu_s=" << cpu_s
-            << " cpu_pct="
-            << (wall_s > 0.0 ? 100.0 * cpu_s / wall_s : 0.0)
-            << " checksum=" << r.checksum << "\n";
+            << " cpu_pct=" << (wall_s > 0.0 ? 100.0 * cpu_s / wall_s : 0.0) << " checksum=" << r.checksum << "\n";
 }
 
 struct CountSink : public wengine::emit::ISink {
@@ -456,9 +421,7 @@ int run_solo(bool is_signal, std::size_t items, std::uint64_t steps) {
     params.kind = wengine::signal::SignalKind::kSine;
     params.freq_hz = 10.0 + static_cast<double>(rng % 1000);
     wengine::world::Entity e = runner.state().spawn_entity();
-    if (!wengine::world::configure_source(e, runner.state().signals, params,
-                                          0.0)
-             .ok()) {
+    if (!wengine::world::configure_source(e, runner.state().signals, params, 0.0).ok()) {
       std::cout << "bench_link_sockets solo: setup failed\n";
       return 1;
     }
@@ -475,10 +438,8 @@ int run_solo(bool is_signal, std::size_t items, std::uint64_t steps) {
     std::cout << "bench_link_sockets solo: run failed\n";
     return 1;
   }
-  const double wall =
-      std::chrono::duration<double>(Clock::now() - t0).count();
-  std::cout << "bench_link_sockets solo: payload="
-            << (is_signal ? "signal" : "particle") << " steps=" << steps
+  const double wall = std::chrono::duration<double>(Clock::now() - t0).count();
+  std::cout << "bench_link_sockets solo: payload=" << (is_signal ? "signal" : "particle") << " steps=" << steps
             << " solver_rate=" << static_cast<double>(steps) / wall << "/s"
             << " cpu_s=" << cpu_seconds() - c0 << "\n";
   return 0;
@@ -495,9 +456,7 @@ int run_snap(bool is_signal, std::size_t items, std::uint64_t steps) {
     params.kind = wengine::signal::SignalKind::kSine;
     params.freq_hz = 10.0 + static_cast<double>(rng % 1000);
     wengine::world::Entity e = runner.state().spawn_entity();
-    if (!wengine::world::configure_source(e, runner.state().signals, params,
-                                          0.0)
-             .ok()) {
+    if (!wengine::world::configure_source(e, runner.state().signals, params, 0.0).ok()) {
       std::cout << "bench_link_sockets snap: setup failed\n";
       return 1;
     }
@@ -516,17 +475,14 @@ int run_snap(bool is_signal, std::size_t items, std::uint64_t steps) {
     std::cout << "bench_link_sockets snap: run failed\n";
     return 1;
   }
-  const double wall =
-      std::chrono::duration<double>(Clock::now() - t0).count();
-  std::cout << "bench_link_sockets snap: payload="
-            << (is_signal ? "signal" : "particle") << " steps=" << steps
+  const double wall = std::chrono::duration<double>(Clock::now() - t0).count();
+  std::cout << "bench_link_sockets snap: payload=" << (is_signal ? "signal" : "particle") << " steps=" << steps
             << " snapshot_rate=" << static_cast<double>(steps) / wall << "/s"
             << " cpu_s=" << cpu_seconds() - c0 << "\n";
   return 0;
 }
 
-int run_tcp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
-            bool stalled, std::string_view label) {
+int run_tcp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced, bool stalled, std::string_view label) {
   std::uint16_t port = 0;
   const int listen_fd = make_tcp_listener(port);
   if (listen_fd < 0) {
@@ -534,8 +490,7 @@ int run_tcp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
     return 1;
   }
   const std::string endpoint = "127.0.0.1:" + std::to_string(port);
-  std::vector<std::atomic<std::int64_t>> send_ns(
-      static_cast<std::size_t>(frames + 1));
+  std::vector<std::atomic<std::int64_t>> send_ns(static_cast<std::size_t>(frames + 1));
   for (auto &a : send_ns) {
     a.store(0, std::memory_order_relaxed);
   }
@@ -581,11 +536,10 @@ int run_tcp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
       cpu = cpu_seconds() - c0;
       stats = publisher.stats();
       pending = publisher.has_pending_frame();
-    }  // publisher dtor: FIN after all accepted bytes
+    } // publisher dtor: FIN after all accepted bytes
     set_recv_timeout(peer, 10);
     wengine::link::TcpHello hello{};
-    if (recv_exact(peer, reinterpret_cast<unsigned char *>(&hello),
-                   sizeof(hello)) &&
+    if (recv_exact(peer, reinterpret_cast<unsigned char *>(&hello), sizeof(hello)) &&
         wengine::link::check_tcp_hello(hello, "bench").ok()) {
       std::array<unsigned char, 65536> chunk{};
       std::vector<unsigned char> bytes;
@@ -601,10 +555,8 @@ int run_tcp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
       std::uint64_t received = 0;
       std::size_t cursor = 0;
       while (cursor + 4 <= bytes.size()) {
-        const std::uint32_t rec_len =
-            wengine::link::socket_detail::get_u32_le(bytes.data() + cursor);
-        if (rec_len < wengine::link::compact::kHeaderSize ||
-            rec_len > wengine::link::compact::kMaxRecordBytes) {
+        const std::uint32_t rec_len = wengine::link::socket_detail::get_u32_le(bytes.data() + cursor);
+        if (rec_len < wengine::link::compact::kHeaderSize || rec_len > wengine::link::compact::kMaxRecordBytes) {
           ++result.bad;
           break;
         }
@@ -615,9 +567,7 @@ int run_tcp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
         std::uint64_t run_id = 0;
         std::uint64_t seq = 0;
         wengine::link::compact::RecordKind kind{};
-        if (!wengine::link::compact::decode_record(bytes.data() + cursor + 4,
-                                                   rec_len, "bench", f, run_id,
-                                                   seq, kind)
+        if (!wengine::link::compact::decode_record(bytes.data() + cursor + 4, rec_len, "bench", f, run_id, seq, kind)
                  .ok()) {
           ++result.bad;
           break;
@@ -645,8 +595,7 @@ int run_tcp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
     ::close(peer);
     ::close(listen_fd);
     print_row("tcp", label, p, frames, wall, cpu, stats, pending, result);
-    if (stats.published + stats.dropped_send + stats.dropped_pending_blocked +
-            static_cast<std::uint64_t>(pending) !=
+    if (stats.published + stats.dropped_send + stats.dropped_pending_blocked + static_cast<std::uint64_t>(pending) !=
         frames) {
       std::cout << "bench_link_sockets tcp stalled: accounting mismatch\n";
       rc = 1;
@@ -657,9 +606,7 @@ int run_tcp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
   // Flood + paced: reader thread parses concurrently; join BEFORE closing
   // the listener (descriptor order).
   std::thread reader;
-  reader = std::thread([&] {
-    tcp_reader_loop(listen_fd, "bench", p, send_ns, result);
-  });
+  reader = std::thread([&] { tcp_reader_loop(listen_fd, "bench", p, send_ns, result); });
   {
     wengine::link::TcpPublisher publisher(endpoint, "bench", adapter_for(p));
     if (!publisher.ok()) {
@@ -672,15 +619,13 @@ int run_tcp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
     const double c0 = cpu_seconds();
     const auto t0 = Clock::now();
     if (paced) {
-      const auto period = std::chrono::nanoseconds(
-          static_cast<long long>(1e9 / rate_hz));
+      const auto period = std::chrono::nanoseconds(static_cast<long long>(1e9 / rate_hz));
       auto deadline = t0;
       for (std::uint64_t i = 1; i <= frames; ++i) {
         deadline += period;
         fill_snapshot(snapshot, p, i);
         if (i < send_ns.size()) {
-          send_ns[static_cast<std::size_t>(i)].store(now_ns(),
-                                                     std::memory_order_relaxed);
+          send_ns[static_cast<std::size_t>(i)].store(now_ns(), std::memory_order_relaxed);
         }
         publisher.on_snapshot(snapshot);
         const auto now = Clock::now();
@@ -693,8 +638,7 @@ int run_tcp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
       for (std::uint64_t i = 1; i <= frames; ++i) {
         fill_snapshot(snapshot, p, i);
         if (i < send_ns.size()) {
-          send_ns[static_cast<std::size_t>(i)].store(now_ns(),
-                                                     std::memory_order_relaxed);
+          send_ns[static_cast<std::size_t>(i)].store(now_ns(), std::memory_order_relaxed);
         }
         publisher.on_snapshot(snapshot);
       }
@@ -703,7 +647,7 @@ int run_tcp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
     cpu = cpu_seconds() - c0;
     stats = publisher.stats();
     pending = publisher.has_pending_frame();
-  }  // publisher close: FIN terminates the reader
+  } // publisher close: FIN terminates the reader
   reader.join();
   ::close(listen_fd);
   print_row("tcp", label, p, frames, wall, cpu, stats, pending, result);
@@ -718,8 +662,7 @@ int run_tcp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
   return rc;
 }
 
-int run_udp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
-            bool stalled, std::string_view label) {
+int run_udp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced, bool stalled, std::string_view label) {
   std::uint16_t port = 0;
   const int recv_fd = make_udp_receiver(port);
   if (recv_fd < 0) {
@@ -727,8 +670,7 @@ int run_udp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
     return 1;
   }
   const std::string endpoint = "127.0.0.1:" + std::to_string(port);
-  std::vector<std::atomic<std::int64_t>> send_ns(
-      static_cast<std::size_t>(frames + 1));
+  std::vector<std::atomic<std::int64_t>> send_ns(static_cast<std::size_t>(frames + 1));
   for (auto &a : send_ns) {
     a.store(0, std::memory_order_relaxed);
   }
@@ -759,9 +701,7 @@ int run_udp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
       stats = publisher.stats();
     }
     std::atomic<bool> stop{false};
-    std::thread th([&] {
-      udp_reader_loop(recv_fd, "bench", p, send_ns, stop, result);
-    });
+    std::thread th([&] { udp_reader_loop(recv_fd, "bench", p, send_ns, stop, result); });
     std::this_thread::sleep_for(std::chrono::milliseconds(500));
     stop.store(true, std::memory_order_relaxed);
     ::shutdown(recv_fd, SHUT_RDWR);
@@ -772,9 +712,7 @@ int run_udp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
   }
 
   std::atomic<bool> stop{false};
-  std::thread reader([&] {
-    udp_reader_loop(recv_fd, "bench", p, send_ns, stop, result);
-  });
+  std::thread reader([&] { udp_reader_loop(recv_fd, "bench", p, send_ns, stop, result); });
   {
     wengine::link::UdpPublisher publisher(endpoint, "bench", adapter_for(p));
     if (!publisher.ok()) {
@@ -788,15 +726,13 @@ int run_udp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
     const double c0 = cpu_seconds();
     const auto t0 = Clock::now();
     if (paced) {
-      const auto period = std::chrono::nanoseconds(
-          static_cast<long long>(1e9 / rate_hz));
+      const auto period = std::chrono::nanoseconds(static_cast<long long>(1e9 / rate_hz));
       auto deadline = t0;
       for (std::uint64_t i = 1; i <= frames; ++i) {
         deadline += period;
         fill_snapshot(snapshot, p, i);
         if (i < send_ns.size()) {
-          send_ns[static_cast<std::size_t>(i)].store(now_ns(),
-                                                     std::memory_order_relaxed);
+          send_ns[static_cast<std::size_t>(i)].store(now_ns(), std::memory_order_relaxed);
         }
         publisher.on_snapshot(snapshot);
         const auto now = Clock::now();
@@ -809,8 +745,7 @@ int run_udp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced,
       for (std::uint64_t i = 1; i <= frames; ++i) {
         fill_snapshot(snapshot, p, i);
         if (i < send_ns.size()) {
-          send_ns[static_cast<std::size_t>(i)].store(now_ns(),
-                                                     std::memory_order_relaxed);
+          send_ns[static_cast<std::size_t>(i)].store(now_ns(), std::memory_order_relaxed);
         }
         publisher.on_snapshot(snapshot);
       }
@@ -851,29 +786,22 @@ int run_fanout(const Pattern &p, std::uint64_t frames) {
     std::cout << "bench_link_sockets fanout: socket setup failed\n";
     return 1;
   }
-  std::vector<std::atomic<std::int64_t>> send_ns(
-      static_cast<std::size_t>(frames + 1));
+  std::vector<std::atomic<std::int64_t>> send_ns(static_cast<std::size_t>(frames + 1));
   for (auto &a : send_ns) {
     a.store(0, std::memory_order_relaxed);
   }
   ReaderResult tcp_res;
   ReaderResult udp_res;
   std::atomic<bool> udp_stop{false};
-  std::thread tcp_th([&] {
-    tcp_reader_loop(listen_fd, "bench", p, send_ns, tcp_res);
-  });
-  std::thread udp_th([&] {
-    udp_reader_loop(udp_fd, "bench", p, send_ns, udp_stop, udp_res);
-  });
+  std::thread tcp_th([&] { tcp_reader_loop(listen_fd, "bench", p, send_ns, tcp_res); });
+  std::thread udp_th([&] { udp_reader_loop(udp_fd, "bench", p, send_ns, udp_stop, udp_res); });
   wengine::link::PublisherStats tcp_stats{};
   wengine::link::PublisherStats udp_stats{};
   double wall = 0.0;
   double cpu = 0.0;
   {
-    wengine::link::TcpPublisher tcp("127.0.0.1:" + std::to_string(tcp_port),
-                                    "bench", adapter_for(p));
-    wengine::link::UdpPublisher udp("127.0.0.1:" + std::to_string(udp_port),
-                                    "bench", adapter_for(p));
+    wengine::link::TcpPublisher tcp("127.0.0.1:" + std::to_string(tcp_port), "bench", adapter_for(p));
+    wengine::link::UdpPublisher udp("127.0.0.1:" + std::to_string(udp_port), "bench", adapter_for(p));
     if (!tcp.ok() || !udp.ok()) {
       std::cout << "bench_link_sockets fanout: connect failed\n";
       ::shutdown(listen_fd, SHUT_RDWR);
@@ -891,8 +819,7 @@ int run_fanout(const Pattern &p, std::uint64_t frames) {
     for (std::uint64_t i = 1; i <= frames; ++i) {
       fill_snapshot(snapshot, p, i);
       if (i < send_ns.size()) {
-        send_ns[static_cast<std::size_t>(i)].store(now_ns(),
-                                                   std::memory_order_relaxed);
+        send_ns[static_cast<std::size_t>(i)].store(now_ns(), std::memory_order_relaxed);
       }
       tcp.on_snapshot(snapshot);
       udp.on_snapshot(snapshot);
@@ -935,7 +862,7 @@ void usage() {
                "fanout] [--rate HZ]\n";
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char **argv) {
   std::string transport = "all";
@@ -960,8 +887,7 @@ int main(int argc, char **argv) {
         ++i;
         if (argc > 3 && argv[3][0] != '-') {
           std::uint64_t it = 0;
-          if (parse_u64(argv[3], it) && it != 0 &&
-              it <= wengine::link::kMaxItems) {
+          if (parse_u64(argv[3], it) && it != 0 && it <= wengine::link::kMaxItems) {
             items = static_cast<std::size_t>(it);
           }
           ++i;
@@ -987,8 +913,7 @@ int main(int argc, char **argv) {
       }
     } else if (a == "--items" && i + 1 < argc) {
       std::uint64_t v = 0;
-      if (!parse_u64(argv[++i], v) || v == 0 ||
-          v > wengine::link::kMaxItems) {
+      if (!parse_u64(argv[++i], v) || v == 0 || v > wengine::link::kMaxItems) {
         usage();
         return 2;
       }
@@ -1005,9 +930,8 @@ int main(int argc, char **argv) {
       }
     } else if (a == "--mode" && i + 1 < argc) {
       mode = argv[++i];
-      if (mode != "all" && mode != "solo" && mode != "snap" &&
-          mode != "flood" && mode != "paced" && mode != "stalled" &&
-          mode != "fanout") {
+      if (mode != "all" && mode != "solo" && mode != "snap" && mode != "flood" && mode != "paced" &&
+          mode != "stalled" && mode != "fanout") {
         usage();
         return 2;
       }
@@ -1027,26 +951,17 @@ int main(int argc, char **argv) {
     }
   }
 
-  std::string repro = "bench_link_sockets --transport " + transport +
-                      " --frames " + std::to_string(frames) + " --items " +
-                      std::to_string(items) + " --payload " +
-                      (is_signal ? "signal" : "particle") + " --mode " + mode +
-                      " --rate " +
-                      std::to_string(static_cast<std::uint64_t>(rate_hz));
+  std::string repro = "bench_link_sockets --transport " + transport + " --frames " + std::to_string(frames) +
+                      " --items " + std::to_string(items) + " --payload " + (is_signal ? "signal" : "particle") +
+                      " --mode " + mode + " --rate " + std::to_string(static_cast<std::uint64_t>(rate_hz));
   print_header(repro);
 
-  const Pattern pattern =
-      make_pattern(is_signal, items, 0x9E3779B9u ^ static_cast<std::uint32_t>(frames));
-  const std::uint64_t paced_frames =
-      (mode == "all" && frames > 2 * static_cast<std::uint64_t>(rate_hz))
-          ? 2 * static_cast<std::uint64_t>(rate_hz)
-          : frames;
-  const auto want = [&](std::string_view m) {
-    return mode == "all" || mode == m;
-  };
-  const auto want_tr = [&](std::string_view t) {
-    return transport == "all" || transport == t;
-  };
+  const Pattern pattern = make_pattern(is_signal, items, 0x9E3779B9u ^ static_cast<std::uint32_t>(frames));
+  const std::uint64_t paced_frames = (mode == "all" && frames > 2 * static_cast<std::uint64_t>(rate_hz))
+                                         ? 2 * static_cast<std::uint64_t>(rate_hz)
+                                         : frames;
+  const auto want = [&](std::string_view m) { return mode == "all" || mode == m; };
+  const auto want_tr = [&](std::string_view t) { return transport == "all" || transport == t; };
   int rc = 0;
   if (want("solo")) {
     rc |= run_solo(is_signal, items, frames);

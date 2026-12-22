@@ -20,8 +20,8 @@
 
 namespace {
 
-wengine::world::Snapshot make_tick(std::uint64_t step, double time, std::size_t channels,
-                                   std::uint64_t serial_base, double wobble) {
+wengine::world::Snapshot make_tick(std::uint64_t step, double time, std::size_t channels, std::uint64_t serial_base,
+                                   double wobble) {
   wengine::world::Snapshot s;
   s.step_index = step;
   s.sim_time = time;
@@ -56,8 +56,7 @@ int main(int argc, char **argv) {
   if (argc > 3) {
     per_block = static_cast<std::size_t>(std::strtoul(argv[3], nullptr, 10));
   }
-  if (ticks == 0 || channels == 0 || channels > wengine::link::sample::kBlockChannelsMax ||
-      per_block == 0) {
+  if (ticks == 0 || channels == 0 || channels > wengine::link::sample::kBlockChannelsMax || per_block == 0) {
     std::cerr << "usage: bench_sample_block [ticks] [channels] [samples-per-block]\n";
     return 2;
   }
@@ -106,9 +105,7 @@ int main(int argc, char **argv) {
   const auto e0 = std::chrono::steady_clock::now();
   for (std::size_t b = 0; b < blocks.size(); ++b) {
     std::size_t len = 0;
-    if (!wengine::link::sample::encode_block(blocks[b], "signal", 1, b, wire.data(),
-                                             wire.size(), len)
-             .ok()) {
+    if (!wengine::link::sample::encode_block(blocks[b], "signal", 1, b, wire.data(), wire.size(), len).ok()) {
       std::cerr << "encode failed\n";
       return 1;
     }
@@ -117,35 +114,26 @@ int main(int argc, char **argv) {
   }
   const auto e1 = std::chrono::steady_clock::now();
 
-  const double build_us =
-      std::chrono::duration<double, std::micro>(t1 - t0).count();
-  const double encode_us =
-      std::chrono::duration<double, std::micro>(e1 - e0).count();
-  const double block_bytes_per_sample =
-      static_cast<double>(block_bytes_total) / static_cast<double>(ticks);
-  const double frame_bytes_per_sample =
-      static_cast<double>(frame_bytes_total) / static_cast<double>(ticks);
-  const double block_bytes_per_value =
-      block_bytes_per_sample / static_cast<double>(channels);
+  const double build_us = std::chrono::duration<double, std::micro>(t1 - t0).count();
+  const double encode_us = std::chrono::duration<double, std::micro>(e1 - e0).count();
+  const double block_bytes_per_sample = static_cast<double>(block_bytes_total) / static_cast<double>(ticks);
+  const double frame_bytes_per_sample = static_cast<double>(frame_bytes_total) / static_cast<double>(ticks);
+  const double block_bytes_per_value = block_bytes_per_sample / static_cast<double>(channels);
 
-  std::cout << "ticks=" << ticks << " channels=" << channels
-            << " per_block=" << per_block << " blocks=" << blocks.size() << "\n";
+  std::cout << "ticks=" << ticks << " channels=" << channels << " per_block=" << per_block
+            << " blocks=" << blocks.size() << "\n";
   if (frame_bytes_total == 0) {
     std::cout << "frames: over-bound (>64 LinkFrame channels, not encodable per step)\n";
   } else {
-    std::cout << "frames: total_bytes=" << frame_bytes_total << " bytes/sample="
-              << frame_bytes_per_sample << "\n";
+    std::cout << "frames: total_bytes=" << frame_bytes_total << " bytes/sample=" << frame_bytes_per_sample << "\n";
   }
-  std::cout << "blocks: total_bytes=" << block_bytes_total << " bytes/sample="
-            << block_bytes_per_sample << " bytes/value=" << block_bytes_per_value
-            << "\n";
+  std::cout << "blocks: total_bytes=" << block_bytes_total << " bytes/sample=" << block_bytes_per_sample
+            << " bytes/value=" << block_bytes_per_value << "\n";
   if (frame_bytes_total != 0) {
-    std::cout << "ratio(frame/block)=" << frame_bytes_per_sample / block_bytes_per_sample
-              << "\n";
+    std::cout << "ratio(frame/block)=" << frame_bytes_per_sample / block_bytes_per_sample << "\n";
   }
   std::cout << "build_us=" << build_us << " (" << build_us / static_cast<double>(ticks)
-            << " us/tick) encode_us=" << encode_us << " blocks=" << encoded_blocks
-            << "\n";
+            << " us/tick) encode_us=" << encode_us << " blocks=" << encoded_blocks << "\n";
   // Owned storage note: every block owns its vectors; no views into builder
   // or snapshot lifetime survive push/flush (blocks.size() owned above).
   std::cout << "owned_blocks=" << blocks.size() << "\n";

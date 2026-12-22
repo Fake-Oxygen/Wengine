@@ -135,8 +135,7 @@ void submit_form(State &s) {
 // builder never blocks. Completion routes the CLI-identical result beside
 // the fields plus the scrollback/history mirror.
 void submit_batch(State &s) {
-  if (s.open_batch < 0 ||
-      static_cast<std::size_t>(s.open_batch) >= s.batch_defs.size()) {
+  if (s.open_batch < 0 || static_cast<std::size_t>(s.open_batch) >= s.batch_defs.size()) {
     return;
   }
   if (s.async.busy()) {
@@ -221,16 +220,16 @@ void finish_async(State &s, const AsyncResult &r) {
       }
     }
   }
-  const std::string base = (r.cancelled ? "cancelled at step boundary -- " : "") + std::string("exit ") + std::to_string(r.rc);
-  if (origin == AsyncOrigin::kForm && idx < s.form_defs.size() &&
-      idx < s.form_res.size() && idx < s.form_has.size() &&
+  const std::string base =
+      (r.cancelled ? "cancelled at step boundary -- " : "") + std::string("exit ") + std::to_string(r.rc);
+  if (origin == AsyncOrigin::kForm && idx < s.form_defs.size() && idx < s.form_res.size() && idx < s.form_has.size() &&
       idx < s.form_res_first.size() && idx < s.form_argv.size()) {
     s.form_res[idx] = ExecResult{r.rc, r.text};
     s.form_has[idx] = true;
     s.form_res_first[idx] = 0;
     s.status_msg = "form `" + r.line + "` -> " + base;
-  } else if (origin == AsyncOrigin::kBatch && idx < s.batch_defs.size() && idx < s.batch_res.size() && idx < s.batch_has.size() &&
-             idx < s.batch_res_first.size() && idx < s.batch_argv.size()) {
+  } else if (origin == AsyncOrigin::kBatch && idx < s.batch_defs.size() && idx < s.batch_res.size() &&
+             idx < s.batch_has.size() && idx < s.batch_res_first.size() && idx < s.batch_argv.size()) {
     s.batch_res[idx] = ExecResult{r.rc, r.text};
     s.batch_has[idx] = true;
     s.batch_res_first[idx] = 0;

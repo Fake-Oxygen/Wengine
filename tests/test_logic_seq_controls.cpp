@@ -1,15 +1,15 @@
 // test_logic_seq_controls: sequential control pins — fanin/parse, async
 // apply, hold, RST-beats-SET, wired RST, preset/stall/subset-enable CLI
 // flows, YAML round-trip, and determinism replay. Guards control-pinning.
+#include "wengine/cli/args.hpp"
+#include "wengine/cli/logic_registry.hpp"
+#include "wengine/cli/shell.hpp"
 #include "wengine/logic/eval.hpp"
 #include "wengine/logic/netlist.hpp"
 #include "wengine/logic/seq_state.hpp"
 #include "wengine/logic/seq_step.hpp"
 #include "wengine/logic/types.hpp"
 #include "wengine/logic/yaml_store.hpp"
-#include "wengine/cli/args.hpp"
-#include "wengine/cli/logic_registry.hpp"
-#include "wengine/cli/shell.hpp"
 
 #include <array>
 #include <cassert>
@@ -31,9 +31,7 @@ using wengine::logic::SeqState;
 
 namespace {
 
-bool contains(const std::string &hay, const std::string &needle) {
-  return hay.find(needle) != std::string::npos;
-}
+bool contains(const std::string &hay, const std::string &needle) { return hay.find(needle) != std::string::npos; }
 
 void no_history(cli::Shell &sh) { sh.set_history_file(""); }
 
@@ -429,8 +427,8 @@ void test_cli_reset_beats_hold() {
   assert(contains(out.str(), "DFF1.Q: 0->1"));
 }
 
-void test_yaml_control_roundtrip() {  // Save/load preserves the 5-input shape, ignore mask, and the RST wire;
-// the reloaded net forces identically.
+void test_yaml_control_roundtrip() { // Save/load preserves the 5-input shape, ignore mask, and the RST wire;
+                                     // the reloaded net forces identically.
   Netlist nl;
   const logic::Slot f = logic::add_gate(nl, GateKind::kDff, 5).value;
   const logic::Slot b = logic::add_gate(nl, GateKind::kBuf, 1).value;
@@ -471,16 +469,15 @@ void test_yaml_control_roundtrip() {  // Save/load preserves the 5-input shape, 
   }
   // Bare 2-input flop in v1 shape: loads with controls absent (bare
   // behavior), rejects control names, steps D-only.
-  const std::string bare =
-      "version: 1\n"
-      "gates:\n"
-      "  - {id: DFF1, kind: dff, inputs: 2, ignore: [1, 2], ignore_output: false, delay_ps: 0}\n"
-      "wires:\n"
-      "ties:\n"
-      "clocks:\n"
-      "  - {name: clk}\n"
-      "meta:\n"
-      "  tool: wengine-logic\n";
+  const std::string bare = "version: 1\n"
+                           "gates:\n"
+                           "  - {id: DFF1, kind: dff, inputs: 2, ignore: [1, 2], ignore_output: false, delay_ps: 0}\n"
+                           "wires:\n"
+                           "ties:\n"
+                           "clocks:\n"
+                           "  - {name: clk}\n"
+                           "meta:\n"
+                           "  tool: wengine-logic\n";
   logic::yaml::Workspace bare_ws;
   assert(logic::yaml::load_text(bare, bare_ws, err));
   Netlist old = bare_ws.netlist;
@@ -594,10 +591,10 @@ void test_cli_set_reset_conflict() {
   const std::string first = run_script();
   const std::string second = run_script();
   assert(first == second);
-  assert(contains(first, "DFF1.Q=0 NQ=1")); // RST+SET -> 0, then RST alone -> 0
+  assert(contains(first, "DFF1.Q=0 NQ=1"));          // RST+SET -> 0, then RST alone -> 0
   assert(contains(first, "DFF1.Q: 0->1 (NQ 1->0)")); // RST release lets SET win
   assert(contains(first, "DFF1.Q: 1->0 (NQ 0->1)")); // re-asserted RST forces back
-  assert(contains(first, "DFF1.Q=1 NQ=0")); // SET-alone readback
+  assert(contains(first, "DFF1.Q=1 NQ=0"));          // SET-alone readback
 }
 
 void test_cli_stall_flow() {
@@ -643,7 +640,7 @@ void test_cli_stall_flow() {
   // Dangling EN (never poked) captures: DFF2 proved it from power-on.
 }
 
-void test_cli_subset_enable() {  // Selective hold composes with clock-domain subsets: an EN=0 member
+void test_cli_subset_enable() { // Selective hold composes with clock-domain subsets: an EN=0 member
   // holds when its domain steps; an enabled non-member is untouched.
   cli::Shell sh;
   no_history(sh);
@@ -1005,7 +1002,7 @@ void test_cli_sr_latch_help_completion() {
   assert(contains(out.str(), "no domain"));
 }
 
-void test_cli_determinism_replay() {  // SC-005: reset -> preset -> stall -> advance -> readback, replayed
+void test_cli_determinism_replay() { // SC-005: reset -> preset -> stall -> advance -> readback, replayed
   // twice byte-identically (async assertion lands between advances).
   const std::vector<std::string> script = {
       "logic add DFF --inputs 5",
@@ -1087,8 +1084,7 @@ void test_cli_wired_control_session() {
   assert(contains(out.str(), "DFF1.SET"));
   assert(contains(out.str(), "DFF1.EN"));
   // Save, wipe, reload: shape, mask, and wire survive; re-assert works.
-  const std::string tmp =
-      (std::filesystem::temp_directory_path() / "wengine_seq_controls_roundtrip.yaml").string();
+  const std::string tmp = (std::filesystem::temp_directory_path() / "wengine_seq_controls_roundtrip.yaml").string();
   std::remove(tmp.c_str());
   assert(sh.execute(std::string("logic save ") + tmp, out) == 0);
   assert(contains(out.str(), "saved 2 gates 1 wires"));
@@ -1128,7 +1124,7 @@ void test_cli_step_zero_live_controls() {
   assert(sh.execute("logic add DFF --inputs 5", out) == 0);
   assert(sh.execute("logic ignore DFF1.CLK", out) == 0);
   assert(sh.execute("logic poke DFF1.D=1", out) == 0);
-  assert(sh.execute("logic step 1", out) == 0); // Q=1, cycle 1
+  assert(sh.execute("logic step 1", out) == 0);          // Q=1, cycle 1
   assert(sh.execute("logic poke DFF1.RST=1", out) == 0); // force 1->0 now
   out.str("");
   out.clear();

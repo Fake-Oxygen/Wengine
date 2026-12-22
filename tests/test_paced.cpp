@@ -34,8 +34,7 @@ struct FakeClock {
 
   static time_point now() noexcept { return s_now; }
   static void sleep_for(duration d) {
-    s_targets.push_back(
-        static_cast<std::int64_t>((s_now + d - s_epoch).count()));
+    s_targets.push_back(static_cast<std::int64_t>((s_now + d - s_epoch).count()));
     s_now += d;
     ++s_sleeps;
   }
@@ -89,16 +88,14 @@ void test_paced_matches_unpaced() {
   for (std::uint64_t chunk : {1, 7}) {
     core::RunConfig cfg = make_projectile(50);
     solvers::ConfiguredRun paced_run;
-    assert(solvers::ConfiguredRun::build(
-               cfg, std::span<core::ISolver *>{}, false, paced_run)
-               .ok());
+    assert(solvers::ConfiguredRun::build(cfg, std::span<core::ISolver *>{}, false, paced_run).ok());
     const FakeClock::time_point epoch{};
     FakeClock::reset(epoch);
     g_idle_calls = 0;
     solvers::paced::Stats stats;
-    assert(solvers::paced::run_paced<FakeClock>(paced_run, cfg.steps, 1000.0, chunk,
-                                                epoch, never_stop, count_idle, stats)
-               .ok());
+    assert(
+        solvers::paced::run_paced<FakeClock>(paced_run, cfg.steps, 1000.0, chunk, epoch, never_stop, count_idle, stats)
+            .ok());
     assert(stats.steps_done == 50 && stats.late_steps == 0);
     assert(g_idle_calls > 0); // waits happened outside the solver
     world::State ref;
@@ -110,14 +107,11 @@ void test_paced_matches_unpaced() {
   {
     core::RunConfig cfg = make_signal(60);
     solvers::ConfiguredRun paced_run;
-    assert(solvers::ConfiguredRun::build(
-               cfg, std::span<core::ISolver *>{}, false, paced_run)
-               .ok());
+    assert(solvers::ConfiguredRun::build(cfg, std::span<core::ISolver *>{}, false, paced_run).ok());
     const FakeClock::time_point epoch{};
     FakeClock::reset(epoch);
     solvers::paced::Stats stats;
-    assert(solvers::paced::run_paced<FakeClock>(paced_run, cfg.steps, 2000.0, 3, epoch,
-                                                never_stop, count_idle, stats)
+    assert(solvers::paced::run_paced<FakeClock>(paced_run, cfg.steps, 2000.0, 3, epoch, never_stop, count_idle, stats)
                .ok());
     world::State ref;
     assert(solvers::run_headless(cfg, std::span<emit::ISink *>{}, ref).ok());
@@ -131,15 +125,11 @@ void test_absolute_deadlines_no_drift() {
   // from the epoch (3P, 6P, 9P, 10P), never now()+period re-anchored.
   core::RunConfig cfg = make_projectile(10);
   solvers::ConfiguredRun run;
-  assert(
-      solvers::ConfiguredRun::build(cfg, std::span<core::ISolver *>{}, false, run)
-          .ok());
+  assert(solvers::ConfiguredRun::build(cfg, std::span<core::ISolver *>{}, false, run).ok());
   const FakeClock::time_point epoch{};
   FakeClock::reset(epoch);
   solvers::paced::Stats stats;
-  assert(solvers::paced::run_paced<FakeClock>(run, cfg.steps, 10000.0, 3, epoch,
-                                              never_stop, count_idle, stats)
-             .ok());
+  assert(solvers::paced::run_paced<FakeClock>(run, cfg.steps, 10000.0, 3, epoch, never_stop, count_idle, stats).ok());
   const std::int64_t p = 100000;
   const std::vector<std::int64_t> want{3 * p, 6 * p, 9 * p, 10 * p};
   assert(FakeClock::s_targets == want);
@@ -151,9 +141,7 @@ void test_late_counted_never_skipped() {
   // Policy: count it loudly, keep every physics step and dt unchanged.
   core::RunConfig cfg = make_projectile(8);
   solvers::ConfiguredRun run;
-  assert(
-      solvers::ConfiguredRun::build(cfg, std::span<core::ISolver *>{}, false, run)
-          .ok());
+  assert(solvers::ConfiguredRun::build(cfg, std::span<core::ISolver *>{}, false, run).ok());
   const FakeClock::time_point epoch{};
   FakeClock::reset(epoch);
   const std::int64_t p = solvers::paced::period_ns(1000.0);
@@ -161,9 +149,7 @@ void test_late_counted_never_skipped() {
   // deadline: every chunk must count as late, never as on-time.
   auto burn_idle = [&] { FakeClock::advance(FakeClock::duration(5 * p + 12345)); };
   solvers::paced::Stats stats;
-  assert(solvers::paced::run_paced<FakeClock>(run, cfg.steps, 1000.0, 2, epoch,
-                                              never_stop, burn_idle, stats)
-             .ok());
+  assert(solvers::paced::run_paced<FakeClock>(run, cfg.steps, 1000.0, 2, epoch, never_stop, burn_idle, stats).ok());
   assert(stats.steps_done == 8);
   assert(stats.late_steps == 8); // all 4 chunks of 2 missed, none skipped
   assert(stats.max_late_s > 0.0);
@@ -177,18 +163,12 @@ void test_stop_responsive() {
   // runs, and the wait itself aborts instead of sleeping through.
   core::RunConfig cfg = make_projectile(10);
   solvers::ConfiguredRun run;
-  assert(
-      solvers::ConfiguredRun::build(cfg, std::span<core::ISolver *>{}, false, run)
-          .ok());
+  assert(solvers::ConfiguredRun::build(cfg, std::span<core::ISolver *>{}, false, run).ok());
   const FakeClock::time_point epoch{};
   FakeClock::reset(epoch);
-  auto stop_at_two = [&]() noexcept {
-    return FakeClock::now() >= epoch + FakeClock::duration(2000000);
-  };
+  auto stop_at_two = [&]() noexcept { return FakeClock::now() >= epoch + FakeClock::duration(2000000); };
   solvers::paced::Stats stats;
-  assert(solvers::paced::run_paced<FakeClock>(run, cfg.steps, 1000.0, 1, epoch,
-                                              stop_at_two, count_idle, stats)
-             .ok());
+  assert(solvers::paced::run_paced<FakeClock>(run, cfg.steps, 1000.0, 1, epoch, stop_at_two, count_idle, stats).ok());
   assert(stats.steps_done == 2);
   world::State ref2;
   core::RunConfig cfg2 = make_projectile(2);
@@ -229,8 +209,7 @@ void test_cli_paced() {
     assert(rc == 0 && s.find("paced: rate=100Hz") != std::string::npos);
   }
   {
-    const auto [rc, s] =
-        run_line("sig", "run --sig-kind dc --steps 2 --paced --rate 100kHz");
+    const auto [rc, s] = run_line("sig", "run --sig-kind dc --steps 2 --paced --rate 100kHz");
     assert(rc == 0);
     assert(s.find("paced: rate=") != std::string::npos);
     assert(s.find("s0: dc value=") != std::string::npos);

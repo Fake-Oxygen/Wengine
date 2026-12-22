@@ -54,13 +54,18 @@ namespace wengine::link::uart {
 
 // Default serial profile: 115200 8N1 (8 data, no parity, 1 stop — set in
 // the TU via termios; this header only names the rate).
-/** @brief Default serial profile: 115200 8N1 (8 data, no parity, 1 stop — set in the TU via termios; this header only names the rate). */
+/** @brief Default serial profile: 115200 8N1 (8 data, no parity, 1 stop — set in the TU via termios; this header only
+ * names the rate). */
 inline constexpr unsigned kDefaultUartBaud = 115200;
 // Wire modes, selected explicitly (never silent): raw lines vs COBS frames.
 /** @brief Wire mode, selected explicitly (never silent): kAscii raw lines vs kCobs COBS frames. */
-enum class UartMode : std::uint8_t { kAscii = 0, kCobs = 1 };
+enum class UartMode : std::uint8_t {
+  kAscii = 0,
+  kCobs = 1
+};
 // Control marker (ascii mode) and frame type bytes (cobs mode).
-/** @brief Control marker (ascii mode): control lines are `!<line>` both ways (stream lines never start with '!', so the ascii demux is unambiguous). */
+/** @brief Control marker (ascii mode): control lines are `!<line>` both ways (stream lines never start with '!', so the
+ * ascii demux is unambiguous). */
 inline constexpr char kControlPrefix = '!';
 /** @brief Cobs frame type byte: stream payload (COBS('S' + line) + 0x00). */
 inline constexpr char kFrameStream = 'S';
@@ -70,7 +75,8 @@ inline constexpr char kFrameCommand = 'Q';
 inline constexpr char kFrameResponse = 'R';
 // Largest COBS frame payload the host accepts (matches the control-plane
 // line cap; stream lines are far shorter).
-/** @brief Largest COBS frame payload the host accepts (matches the control-plane line cap; stream lines are far shorter). */
+/** @brief Largest COBS frame payload the host accepts (matches the control-plane line cap; stream lines are far
+ * shorter). */
 inline constexpr std::size_t kMaxFrameBytes = 4096;
 
 /**
@@ -90,9 +96,10 @@ inline constexpr std::size_t kMaxFrameBytes = 4096;
 
 // Baud rates configurable via --emit-uart <device[,baud]> (termios mapping
 // lives in the TU; unknown rates are usage errors, never silent 9600).
-/** @brief Baud rates configurable via --emit-uart device[,baud] (termios mapping lives in the TU; unknown rates are usage errors, never silent 9600). */
-inline constexpr std::array<unsigned, 8> kSupportedBauds{{9600u, 19200u, 38400u, 57600u,
-                                                          115200u, 230400u, 460800u, 921600u}};
+/** @brief Baud rates configurable via --emit-uart device[,baud] (termios mapping lives in the TU; unknown rates are
+ * usage errors, never silent 9600). */
+inline constexpr std::array<unsigned, 8> kSupportedBauds{
+    {9600u, 19200u, 38400u, 57600u, 115200u, 230400u, 460800u, 921600u}};
 
 /**
  * @brief Baud allowlist predicate.
@@ -111,16 +118,17 @@ inline constexpr std::array<unsigned, 8> kSupportedBauds{{9600u, 19200u, 38400u,
 // Split "device[,baud]" on the LAST comma (device paths win over the rate).
 /** @brief Split device[,baud] target: device paths win over the rate (split on the LAST comma). */
 struct UartEndpoint {
-/** @brief Serial device path (e.g. /dev/ttyUSB0, pty symlinks). */
+  /** @brief Serial device path (e.g. /dev/ttyUSB0, pty symlinks). */
   std::string device;
-/** @brief Explicit baud rate (default 115200). */
+  /** @brief Explicit baud rate (default 115200). */
   unsigned baud = kDefaultUartBaud;
 };
 
 /**
  * @brief Parse device[,baud] endpoint text.
  * @param[in] text endpoint text.
- * @return Result with UartEndpoint on success; failure (kInvalidArgument: "want device[,baud]" / "baud must be numeric" / "baud out of range" / "unsupported baud") otherwise.
+ * @return Result with UartEndpoint on success; failure (kInvalidArgument: "want device[,baud]" / "baud must be numeric"
+ * / "baud out of range" / "unsupported baud") otherwise.
  */
 [[nodiscard]] inline core::Result<UartEndpoint> parse_uart_endpoint(std::string_view text) {
   if (text.empty()) {
@@ -167,7 +175,8 @@ struct UartEndpoint {
 // commands). Overhead is at most ceil(n/254)+1 bytes (<0.5% past 254 B).
 
 /**
- * @brief Consistent Overhead Byte Stuffing encode (Stuart, 1997): appends the COBS frame WITHOUT the 0x00 delimiter (callers add exactly one).
+ * @brief Consistent Overhead Byte Stuffing encode (Stuart, 1997): appends the COBS frame WITHOUT the 0x00 delimiter
+ * (callers add exactly one).
  * @param[in] in payload bytes (0x00-free after encoding; empty input encodes to a single 0x01 code byte).
  * @param[out] out encoded frame appended (reserve-grown; overhead at most ceil(n/254)+1 bytes).
  * @return kOk on success; kInvalidArgument when in exceeds kMaxFrameBytes.
@@ -206,7 +215,8 @@ struct UartEndpoint {
 /**
  * @brief COBS decode of one delimiter-free frame (empty frames never decode: no silent empty commands).
  * @param[in] frame delimiter-free COBS frame.
- * @return Result with decoded bytes on success; failure (kInvalidArgument, "bad COBS frame") for bad code bytes, trailing span overruns, or oversized frames — malformed, loud, never half-parsed.
+ * @return Result with decoded bytes on success; failure (kInvalidArgument, "bad COBS frame") for bad code bytes,
+ * trailing span overruns, or oversized frames — malformed, loud, never half-parsed.
  */
 [[nodiscard]] inline core::Result<std::string> cobs_decode(std::string_view frame) {
   using R = core::Result<std::string>;
@@ -246,19 +256,17 @@ struct UartEndpoint {
  * @param[in] sig_id stable signal serial.
  * @param[in] value sampled value (SI; %.17g, `==` on re-read — the same guarantee as the CSV log).
  * @param[in] quantity stamped quantity suffix (same table as the CSV log).
- * @return Identical-to-CSV-row line (same field order, same doubles) so golden corpora and parsers are shared, not duplicated.
+ * @return Identical-to-CSV-row line (same field order, same doubles) so golden corpora and parsers are shared, not
+ * duplicated.
  */
-[[nodiscard]] inline std::string build_stream_line(std::uint64_t step, double time,
-                                                   std::uint64_t sig_id, double value,
+[[nodiscard]] inline std::string build_stream_line(std::uint64_t step, double time, std::uint64_t sig_id, double value,
                                                    std::string_view quantity) {
   char tbuf[32];
   char vbuf[32];
   const int tn = std::snprintf(tbuf, sizeof(tbuf), "%.17g", time);
   const int vn = std::snprintf(vbuf, sizeof(vbuf), "%.17g", value);
-  const std::string_view t = (tn > 0) ? std::string_view(tbuf, static_cast<std::size_t>(tn))
-                                      : std::string_view("0");
-  const std::string_view v = (vn > 0) ? std::string_view(vbuf, static_cast<std::size_t>(vn))
-                                      : std::string_view("0");
+  const std::string_view t = (tn > 0) ? std::string_view(tbuf, static_cast<std::size_t>(tn)) : std::string_view("0");
+  const std::string_view v = (vn > 0) ? std::string_view(vbuf, static_cast<std::size_t>(vn)) : std::string_view("0");
   std::string line;
   line.reserve(64);
   line += std::to_string(step);
@@ -275,15 +283,15 @@ struct UartEndpoint {
 
 /** @brief Parsed stream line (owned quantity: views would dangle past the line). */
 struct StreamSample {
-/** @brief Simulation step index. */
+  /** @brief Simulation step index. */
   std::uint64_t step = 0;
-/** @brief Simulation time in seconds (SI). */
+  /** @brief Simulation time in seconds (SI). */
   double time = 0.0;
-/** @brief Stable signal serial. */
+  /** @brief Stable signal serial. */
   std::uint64_t sig_id = 0;
-/** @brief Sampled value (SI). */
+  /** @brief Sampled value (SI). */
   double value = 0.0;
-/** @brief Stamped quantity suffix (owned; "U"/"I" — same table as the CSV log). */
+  /** @brief Stamped quantity suffix (owned; "U"/"I" — same table as the CSV log). */
   std::string quantity; // "U"/"I" (owned: views would dangle past the line)
 };
 
@@ -315,7 +323,8 @@ namespace detail {
 }
 
 /**
- * @brief Strict decimal f64 field parse (digits with one optional dot + exponent; no inf/nan, no hex, no whitespace — matches what %.17g emits; from_chars, never throws).
+ * @brief Strict decimal f64 field parse (digits with one optional dot + exponent; no inf/nan, no hex, no whitespace —
+ * matches what %.17g emits; from_chars, never throws).
  * @param[in] s field text.
  * @param[out] v parsed value (untouched on failure).
  * @return True on success.

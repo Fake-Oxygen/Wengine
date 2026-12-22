@@ -36,7 +36,8 @@ struct Tmc22xxSpec {
   /**
    * @brief One-line summary for the `ic` chip list.
    */
-  static constexpr std::string_view kDescription = "TMC2202/2208/2224 stepper driver (current, chopper, StealthChop, standby)";
+  static constexpr std::string_view kDescription =
+      "TMC2202/2208/2224 stepper driver (current, chopper, StealthChop, standby)";
   /**
    * @brief Full usage text (printed with usage errors and chip `--help`).
    */
@@ -81,7 +82,8 @@ struct Tmc22xxSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates appended without trailing space.
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 } // namespace wengine::cli::ic

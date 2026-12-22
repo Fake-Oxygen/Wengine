@@ -126,7 +126,10 @@ inline constexpr std::uint32_t kSchemaVersionV2 = 2;
  * @brief Record kind tag: kFrame decodes via decode_record, kSampleBlock via sample::decode_block.
  * @note Unknown kinds are refused loudly, never silently reinterpreted.
  */
-enum class RecordKind : std::uint8_t { kFrame = 1, kSampleBlock = 2 };
+enum class RecordKind : std::uint8_t {
+  kFrame = 1,
+  kSampleBlock = 2
+};
 // Fixed frame-header size: 4+4+1+3+8+8+8+8+32+4+4.
 /** @brief Fixed frame-header size in bytes (4+4+1+3+8+8+8+8+32+4+4). */
 inline constexpr std::size_t kHeaderSize = 84;
@@ -182,9 +185,7 @@ inline void put_u64_le(unsigned char *dst, std::uint64_t v) noexcept {
  * @param[out] dst 8-byte destination buffer.
  * @param[in] v value to store (SI carrier; dimensional validation lives at the engine edge, not here).
  */
-inline void put_f64_le(unsigned char *dst, double v) noexcept {
-  put_u64_le(dst, std::bit_cast<std::uint64_t>(v));
-}
+inline void put_f64_le(unsigned char *dst, double v) noexcept { put_u64_le(dst, std::bit_cast<std::uint64_t>(v)); }
 
 /**
  * @brief Load a little-endian u32.
@@ -192,10 +193,8 @@ inline void put_f64_le(unsigned char *dst, double v) noexcept {
  * @return The decoded u32 value.
  */
 inline std::uint32_t get_u32_le(const unsigned char *src) noexcept {
-  return static_cast<std::uint32_t>(src[0]) |
-         (static_cast<std::uint32_t>(src[1]) << 8) |
-         (static_cast<std::uint32_t>(src[2]) << 16) |
-         (static_cast<std::uint32_t>(src[3]) << 24);
+  return static_cast<std::uint32_t>(src[0]) | (static_cast<std::uint32_t>(src[1]) << 8) |
+         (static_cast<std::uint32_t>(src[2]) << 16) | (static_cast<std::uint32_t>(src[3]) << 24);
 }
 
 /**
@@ -216,9 +215,7 @@ inline std::uint64_t get_u64_le(const unsigned char *src) noexcept {
  * @param[in] src 8-byte source buffer.
  * @return The decoded double value, bit-exact.
  */
-inline double get_f64_le(const unsigned char *src) noexcept {
-  return std::bit_cast<double>(get_u64_le(src));
-}
+inline double get_f64_le(const unsigned char *src) noexcept { return std::bit_cast<double>(get_u64_le(src)); }
 
 } // namespace detail
 
@@ -228,9 +225,14 @@ inline double get_f64_le(const unsigned char *src) noexcept {
 // future schemas) is unknown — refused loudly, never guessed.
 /**
  * @brief Socket-schema family of a byte prefix (v1/v2 refusal vocabulary for PHYSI-38 dispatch).
- * @note kUnknown covers raw v1-TCP frames (no magic), hellos, garbage and future schemas — refused loudly, never guessed.
+ * @note kUnknown covers raw v1-TCP frames (no magic), hellos, garbage and future schemas — refused loudly, never
+ * guessed.
  */
-enum class SocketSchema : std::uint8_t { kUnknown, kV1, kV2 };
+enum class SocketSchema : std::uint8_t {
+  kUnknown,
+  kV1,
+  kV2
+};
 
 /**
  * @brief Classify a byte prefix into its socket-schema family.
@@ -239,8 +241,7 @@ enum class SocketSchema : std::uint8_t { kUnknown, kV1, kV2 };
  * @return kUnknown for null/short prefixes, kV1 for v1 datagrams, kV2 for exact magic + schema 3 records.
  * @note Pure/noexcept: no syscalls, no allocation.
  */
-[[nodiscard]] inline SocketSchema classify_record(const unsigned char *bytes,
-                                                  std::size_t len) noexcept {
+[[nodiscard]] inline SocketSchema classify_record(const unsigned char *bytes, std::size_t len) noexcept {
   if (bytes == nullptr || len < 4) {
     return SocketSchema::kUnknown;
   }
@@ -263,11 +264,11 @@ enum class SocketSchema : std::uint8_t { kUnknown, kV1, kV2 };
  * @brief Cheap pre-gate for v2 dispatch: exact magic + exact schema + at least the smallest header.
  * @param[in] bytes record prefix to gate.
  * @param[in] len available bytes.
- * @return kOk when the prefix is a v2 record; kInvalidArgument otherwise (v1 bytes, truncated prefixes and future schemas refuse identically).
+ * @return kOk when the prefix is a v2 record; kInvalidArgument otherwise (v1 bytes, truncated prefixes and future
+ * schemas refuse identically).
  * @note Each decoder re-checks everything anyway.
  */
-[[nodiscard]] inline core::Status check_v2_schema(const unsigned char *bytes,
-                                                  std::size_t len) noexcept {
+[[nodiscard]] inline core::Status check_v2_schema(const unsigned char *bytes, std::size_t len) noexcept {
   if (classify_record(bytes, len) != SocketSchema::kV2 || len < kMinV2HeaderSize) {
     return {core::StatusCode::kInvalidArgument};
   }
@@ -279,7 +280,8 @@ enum class SocketSchema : std::uint8_t { kUnknown, kV1, kV2 };
 // publishers and tests without touching output.
 /**
  * @brief Exact encoded length for a Frame, or 0 when over-bound.
- * @param[in] in frame to measure (item/channel counts and name lengths gated against kMaxItems/kMaxChannels/kMaxNameLen and kMaxRecordBytes).
+ * @param[in] in frame to measure (item/channel counts and name lengths gated against kMaxItems/kMaxChannels/kMaxNameLen
+ * and kMaxRecordBytes).
  * @return Encoded byte count, or 0 when over-bound.
  * @note Pure/noexcept: buffer sizing without touching output.
  */
@@ -314,14 +316,12 @@ enum class SocketSchema : std::uint8_t { kUnknown, kV1, kV2 };
  * @param[out] out destination buffer of at least encoded_size(in) bytes.
  * @param[in] capacity size of out in bytes.
  * @param[out] out_len encoded byte count on success.
- * @return kOk on success; kInvalidArgument for bad domain shape or null out; kOutOfRange when over-bound or beyond capacity (out and out_len untouched — loud, never silently truncated).
+ * @return kOk on success; kInvalidArgument for bad domain shape or null out; kOutOfRange when over-bound or beyond
+ * capacity (out and out_len untouched — loud, never silently truncated).
  * @note Hot path: noexcept, allocation-free, bounded copies. Doubles cross as exact IEEE-754 bit patterns.
  */
-[[nodiscard]] inline core::Status encode_record(const Frame &in, std::string_view domain,
-                                                std::uint64_t run_id,
-                                                std::uint64_t frame_seq,
-                                                unsigned char *out,
-                                                std::size_t capacity,
+[[nodiscard]] inline core::Status encode_record(const Frame &in, std::string_view domain, std::uint64_t run_id,
+                                                std::uint64_t frame_seq, unsigned char *out, std::size_t capacity,
                                                 std::size_t &out_len) noexcept {
   if (domain.empty() || domain.size() >= kDomainSize || out == nullptr) {
     return {core::StatusCode::kInvalidArgument};
@@ -397,19 +397,18 @@ enum class SocketSchema : std::uint8_t { kUnknown, kV1, kV2 };
  * @param[out] out_run_id publisher-run identity (for PHYSI-40 session resets).
  * @param[out] out_seq monotonic frame id (frame_seq loss accounting).
  * @param[out] out_kind record kind observed (non-kFrame kinds report but decode nothing here).
- * @return kOk on success; kInvalidArgument for any validation failure (magic, schema, kind, zero reserved, domain shape, count bounds, name lengths, 0/1 flags, exact total length).
- * @note Cold side: may allocate (vectors/strings), so NOT noexcept — never call inside the sim loop. Round-trip is exactly equal (==), including empty records and non-finite doubles.
+ * @return kOk on success; kInvalidArgument for any validation failure (magic, schema, kind, zero reserved, domain
+ * shape, count bounds, name lengths, 0/1 flags, exact total length).
+ * @note Cold side: may allocate (vectors/strings), so NOT noexcept — never call inside the sim loop. Round-trip is
+ * exactly equal (==), including empty records and non-finite doubles.
  */
 [[nodiscard]] inline core::Status decode_record(const unsigned char *bytes, std::size_t len,
-                                                std::string_view want_domain, Frame &out,
-                                                std::uint64_t &out_run_id,
-                                                std::uint64_t &out_seq,
-                                                RecordKind &out_kind) {
+                                                std::string_view want_domain, Frame &out, std::uint64_t &out_run_id,
+                                                std::uint64_t &out_seq, RecordKind &out_kind) {
   if (bytes == nullptr || len < kHeaderSize) {
     return {core::StatusCode::kInvalidArgument};
   }
-  if (detail::get_u32_le(bytes + 0) != kMagic ||
-      detail::get_u32_le(bytes + 4) != kSchemaVersion) {
+  if (detail::get_u32_le(bytes + 0) != kMagic || detail::get_u32_le(bytes + 4) != kSchemaVersion) {
     return {core::StatusCode::kInvalidArgument};
   }
   const RecordKind kind = static_cast<RecordKind>(bytes[8]);
@@ -429,18 +428,15 @@ enum class SocketSchema : std::uint8_t { kUnknown, kV1, kV2 };
   }
   if (!want_domain.empty() &&
       (want_domain.size() != domain_len ||
-       std::string_view(reinterpret_cast<const char *>(bytes + 44), domain_len) !=
-           want_domain)) {
+       std::string_view(reinterpret_cast<const char *>(bytes + 44), domain_len) != want_domain)) {
     return {core::StatusCode::kInvalidArgument};
   }
   if (kind != RecordKind::kFrame) {
     return {core::StatusCode::kInvalidArgument}; // known kind, no decoder yet
   }
-  const std::uint64_t n_items_64 =
-      detail::get_u32_le(bytes + 76); // u32 read: no overflow on widen
+  const std::uint64_t n_items_64 = detail::get_u32_le(bytes + 76); // u32 read: no overflow on widen
   const std::uint64_t n_channels_64 = detail::get_u32_le(bytes + 80);
-  if (n_items_64 > static_cast<std::uint64_t>(kMaxItems) ||
-      n_channels_64 > static_cast<std::uint64_t>(kMaxChannels)) {
+  if (n_items_64 > static_cast<std::uint64_t>(kMaxItems) || n_channels_64 > static_cast<std::uint64_t>(kMaxChannels)) {
     return {core::StatusCode::kInvalidArgument};
   }
   const std::size_t n_items = static_cast<std::size_t>(n_items_64);

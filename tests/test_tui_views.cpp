@@ -2,10 +2,10 @@
 // fallback, and scroll position — all on captured CLI text with no
 // per-command view code (D-TUI-1 holds: the model never parses commands).
 
-#include "wengine/tui/views.hpp"
+#include "wengine/cli/shell.hpp"
 #include "wengine/tui/theme.hpp"
 #include "wengine/tui/theme_config.hpp"
-#include "wengine/cli/shell.hpp"
+#include "wengine/tui/views.hpp"
 
 #include <cassert>
 #include <cstdio>
@@ -85,7 +85,7 @@ void test_theme_selection() {
   // Every palette uses the xterm 256-color range (or the terminal defaults).
   for (const Theme &theme : kThemes) {
     const PairStyle styles[]{theme.background, theme.title, theme.success_status, theme.error_status,
-                             theme.pass, theme.fail, theme.prompt};
+                             theme.pass,       theme.fail,  theme.prompt};
     for (const PairStyle style : styles) {
       assert(style.foreground >= kDefaultColor && style.foreground <= 255);
       assert(style.background >= kDefaultColor && style.background <= 255);
@@ -153,7 +153,7 @@ void test_wrap_reflow() {
   const std::vector<std::string> logical{"abcdefghij", "", "x"};
   {
     const auto w = wrap_lines(logical, 4);
-    assert(w.rows.size() == 5);  // 3 + 1 + 1
+    assert(w.rows.size() == 5); // 3 + 1 + 1
     assert(w.rows[0] == "abcd" && w.rows[1] == "efgh" && w.rows[2] == "ij");
     assert(w.rows[3].empty() && w.rows[4] == "x");
     assert(w.logical_for_row[0] == 0 && w.logical_for_row[2] == 0);
@@ -184,18 +184,18 @@ void test_scroll_math() {
   // 120 display rows on a 30-row page: scroll range is 0..90.
   assert(clamp_scroll(-3, 120, 30) == 0);
   assert(clamp_scroll(999, 120, 30) == 90);
-  assert(display_first(120, 30, 0) == 90);   // tail
-  assert(display_first(120, 30, 90) == 0);   // top
-  assert(display_first(120, 30, 45) == 45);  // middle
+  assert(display_first(120, 30, 0) == 90);  // tail
+  assert(display_first(120, 30, 90) == 0);  // top
+  assert(display_first(120, 30, 45) == 45); // middle
   // Jump parks the hit at the top when there is room above.
   assert(scroll_to_show(5, 120, 30) == 85);
-  assert(scroll_to_show(95, 120, 30) == 0);  // near tail clamps to follow
-  assert(scroll_to_show(0, 5, 30) == 0);     // fits: no scroll
+  assert(scroll_to_show(95, 120, 30) == 0); // near tail clamps to follow
+  assert(scroll_to_show(0, 5, 30) == 0);    // fits: no scroll
   // Resize reflow never strands the viewport: clamping a stale large
   // scroll after widening (fewer display rows) lands back in range.
   const std::vector<std::string> logical(50, std::string(40, 'a'));
-  const auto narrow = tui::views::wrap_lines(logical, 10);  // 50*4 = 200 rows
-  const auto wide = tui::views::wrap_lines(logical, 40);    // 50 rows
+  const auto narrow = tui::views::wrap_lines(logical, 10); // 50*4 = 200 rows
+  const auto wide = tui::views::wrap_lines(logical, 40);   // 50 rows
   assert(narrow.rows.size() == 200 && wide.rows.size() == 50);
   const int stale = 150;
   assert(clamp_scroll(stale, wide.rows.size(), 20) == 30);
@@ -267,7 +267,7 @@ void test_no_per_command_views() {
   assert(saw_pass && saw_error);
 }
 
-}  // namespace
+} // namespace
 
 int main() {
   test_classify();

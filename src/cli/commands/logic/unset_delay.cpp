@@ -38,7 +38,8 @@ int LogicUnsetDelaySpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicUnsetDelaySpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicUnsetDelaySpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                                   std::vector<std::string> &out) {
   if (!partial.empty() && partial.front() == '-') {
     constexpr std::string_view kOpts[] = {"--help", "-h"};
     support::push_matches(partial, kOpts, out);

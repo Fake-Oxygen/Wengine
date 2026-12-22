@@ -21,8 +21,7 @@ int main() {
     assert(std::fabs(r.voltage.get() - 10.0) < 1e-12);
   }
   // constexpr check (compile-time solver, key for perf)
-  static_assert(wengine::solvers::OhmLawSolver::solve_from_ui(12.0_V, 3.0_A)
-                    .resistance.get() == 4.0);
+  static_assert(wengine::solvers::OhmLawSolver::solve_from_ui(12.0_V, 3.0_A).resistance.get() == 4.0);
 
   std::cout << "test_ohm_law: OK\n";
   return 0;

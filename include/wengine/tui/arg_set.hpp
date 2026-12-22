@@ -43,7 +43,7 @@ namespace wengine::tui {
  *       own form.
  */
 class ArgSet {
- public:
+public:
   /**
    * @brief Empty set.
    */
@@ -144,9 +144,7 @@ class ArgSet {
    * @param[in] rhs Other set.
    * @return True when the sets differ.
    */
-  [[nodiscard]] bool operator!=(const ArgSet &rhs) const noexcept {
-    return !(*this == rhs);
-  }
+  [[nodiscard]] bool operator!=(const ArgSet &rhs) const noexcept { return !(*this == rhs); }
 
   /**
    * @brief Union.
@@ -243,7 +241,7 @@ class ArgSet {
     return *this;
   }
 
- private:
+private:
   void trim() {
     while (!words_.empty() && words_.back() == 0U) {
       words_.pop_back();

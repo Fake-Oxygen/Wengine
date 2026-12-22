@@ -12,8 +12,8 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
-#include <sstream>
 #include <span>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -24,9 +24,7 @@ using S = wengine::solvers::ic::Ap63205Solver;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 void test_constants() {
   static_assert(S::kVoutV == 5.0);
@@ -229,8 +227,7 @@ void test_cli_complete_shell() {
     std::vector<std::string> out;
     const std::array<std::string_view, 1> prior{"ap63205"};
     ic::complete<IcRegistry>(prior, "", out);
-    const std::vector<std::string> want{"inductor", "cout",      "uvlo",
-                                        "delay",    "thermal",   "spec"};
+    const std::vector<std::string> want{"inductor", "cout", "uvlo", "delay", "thermal", "spec"};
     assert(out == want);
   }
   {

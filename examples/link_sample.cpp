@@ -76,15 +76,12 @@ using Clock = std::chrono::steady_clock;
 
 std::uint64_t elapsed_ms(const Clock::time_point &since) {
   return static_cast<std::uint64_t>(
-      std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - since)
-          .count());
+      std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - since).count());
 }
 
-void print_frame(const wengine::link::LinkFrame &wire,
-                 const wengine::link::Frame &frame, std::uint64_t missed) {
-  std::cout << "seq=" << wire.frame_seq << " step=" << wire.step_index
-            << " t=" << wire.sim_time << "s items=" << frame.items.size()
-            << " channels=" << frame.channels.size() << " missed=" << missed;
+void print_frame(const wengine::link::LinkFrame &wire, const wengine::link::Frame &frame, std::uint64_t missed) {
+  std::cout << "seq=" << wire.frame_seq << " step=" << wire.step_index << " t=" << wire.sim_time
+            << "s items=" << frame.items.size() << " channels=" << frame.channels.size() << " missed=" << missed;
   for (const auto &c : frame.channels) {
     std::cout << " " << c.name << "=" << c.value;
   }
@@ -149,16 +146,14 @@ int main(int argc, char **argv) {
     }
     if (st != AttachState::kMissing && st != AttachState::kUnready) {
       if (err != 0) {
-        std::cerr << "Error: cannot attach to segment '" << segment
-                  << "': " << std::strerror(err) << "\n";
+        std::cerr << "Error: cannot attach to segment '" << segment << "': " << std::strerror(err) << "\n";
       } else {
         std::cerr << "Error: cannot attach to segment '" << segment << "'\n";
       }
       return 1;
     }
     if (timeout_ms != 0 && elapsed_ms(start) >= timeout_ms) {
-      std::cerr << "link_sample: timed out waiting for segment '" << segment
-                << "'\n";
+      std::cerr << "link_sample: timed out waiting for segment '" << segment << "'\n";
       return 1;
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(kAttachRetryMs));
@@ -194,8 +189,8 @@ int main(int argc, char **argv) {
       // Idle end-of-run: same reporting contract as link_fastread — say
       // where the cursor parked (unreachable receive count, exited
       // publisher, or stale same-name mapping) before failing.
-      std::cout << "timeout shown=" << shown << " missed=" << missed_total
-                << " max_gap=" << max_gap << " last_seq=" << last_seq << "\n";
+      std::cout << "timeout shown=" << shown << " missed=" << missed_total << " max_gap=" << max_gap
+                << " last_seq=" << last_seq << "\n";
       std::cerr << "link_sample: timed out waiting for new frames\n";
       return 1;
     }

@@ -17,9 +17,7 @@ namespace {
 
 using S = solvers::ic::Tmc22xxSolver;
 
-int usage_error(std::ostream &out, std::string_view msg) {
-  return cli::usage_error(out, msg, Tmc22xxSpec::kUsage);
-}
+int usage_error(std::ostream &out, std::string_view msg) { return cli::usage_error(out, msg, Tmc22xxSpec::kUsage); }
 
 int unexpected_error(std::ostream &out, std::string_view tok) {
   return cli::unexpected_error(out, tok, Tmc22xxSpec::kUsage);
@@ -45,9 +43,7 @@ core::Result<double> parse_fclk(ArgCursor &args) noexcept {
 // resolution) or a motor shaft speed in rpm/rps (converted via --fsc).
 // The value always comes from the units-owned Frequency table; only the
 // mode branches on the spelling, which is this op's contract.
-bool vel_is_motor_speed(std::string_view text) noexcept {
-  return text.ends_with("rpm") || text.ends_with("rps");
-}
+bool vel_is_motor_speed(std::string_view text) noexcept { return text.ends_with("rpm") || text.ends_with("rps"); }
 
 core::Result<int> parse_vsense(ArgCursor &args) noexcept {
   auto raw = args.take_option({"--vsense"});
@@ -102,19 +98,17 @@ int run_current(ArgCursor &args, std::ostream &out) {
   if (!vs.ok()) {
     return usage_error(out, vs.error);
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const auto r = S::solve_current(rs.value, irun.value, ihold.value, vref, vs.value);
-  out << "RSENSE = " << rs.value << " Ohm (+30mOhm internal), VFS = " << r.vfs_v * 1e3
-      << " mV (vsense=" << vs.value << "), VREF = " << vref << " V\n";
-  out << "IRUN = " << irun.value << "/32 -> IRMS = " << r.irms_run_a << " A (peak "
-      << r.ipeak_run_a << " A)\n";
+  out << "RSENSE = " << rs.value << " Ohm (+30mOhm internal), VFS = " << r.vfs_v * 1e3 << " mV (vsense=" << vs.value
+      << "), VREF = " << vref << " V\n";
+  out << "IRUN = " << irun.value << "/32 -> IRMS = " << r.irms_run_a << " A (peak " << r.ipeak_run_a << " A)\n";
   out << "IHOLD = " << ihold.value << "/32 -> IRMS(hold) = " << r.irms_hold_a << " A\n";
-  out << "Sense drop(peak) = " << r.sense_drop_v * 1e3 << " mV, P(RSENSE) = " << r.sense_p_w
-      << " W per resistor\n";
-  out << "Ratings (per coil): peak " << (r.peak_ok ? "OK (<= 2A)" : "FAIL (> 2A peak max)")
-      << ", RMS " << (r.rms_ok ? "OK (<= 1.2A cont.)" : "OVER 1.2A cont. guide") << '\n';
+  out << "Sense drop(peak) = " << r.sense_drop_v * 1e3 << " mV, P(RSENSE) = " << r.sense_p_w << " W per resistor\n";
+  out << "Ratings (per coil): peak " << (r.peak_ok ? "OK (<= 2A)" : "FAIL (> 2A peak max)") << ", RMS "
+      << (r.rms_ok ? "OK (<= 1.2A cont.)" : "OVER 1.2A cont. guide") << '\n';
   if (r.irms_run_a > S::kIrmsDutyA) {
     out << "WARN: above the 1.4A duty-limited guideline (1s on / 1s standby)\n";
   }
@@ -146,12 +140,11 @@ int run_rsense(ArgCursor &args, std::ostream &out) {
   if (!vs.ok()) {
     return usage_error(out, vs.error);
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const double need = S::rsense_for_irms_ohm(imax.value, vref, vs.value);
-  out << "IMAX = " << imax.value << " A RMS, VREF = " << vref << " V, vsense=" << vs.value
-      << '\n';
+  out << "IMAX = " << imax.value << " A RMS, VREF = " << vref << " V, vsense=" << vs.value << '\n';
   if (!(need > 0.0)) {
     out << "FAIL: target current unreachable (need RSENSE <= 0)\n";
     return core::kExitRuntime;
@@ -172,8 +165,7 @@ int run_rsense(ArgCursor &args, std::ostream &out) {
       row_err = err;
     }
   }
-  out << "Nearest Ch.8 row: " << S::kRsenseOhm[row] << " Ohm -> "
-      << S::kRsenseIrmsA[row] << " A RMS\n";
+  out << "Nearest Ch.8 row: " << S::kRsenseOhm[row] << " Ohm -> " << S::kRsenseIrmsA[row] << " A RMS\n";
   return core::kExitOk;
 }
 
@@ -189,8 +181,8 @@ int run_rdson(ArgCursor &args, std::ostream &out) {
   if (!vs.ok()) {
     return usage_error(out, vs.error);
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const double ratio = (vs.value != 0) ? S::kVfsHighV / S::kVfsLowV : 1.0;
   if (rref_raw) {
@@ -204,8 +196,8 @@ int run_rdson(ArgCursor &args, std::ostream &out) {
     out << "IPEAK = " << peak << " A, IRMS = " << rms << " A\n";
     const int row = S::rref_row_for_ipeak(peak / ratio * 1.0);
     if (row >= 0) {
-      out << "Nearest Ch.10 row: RREF " << S::kRrefOhm[row] << " Ohm -> peak "
-          << S::kRrefPeakA[row] << " A / RMS " << S::kRrefRmsA[row] << " A\n";
+      out << "Nearest Ch.10 row: RREF " << S::kRrefOhm[row] << " Ohm -> peak " << S::kRrefPeakA[row] << " A / RMS "
+          << S::kRrefRmsA[row] << " A\n";
     }
     const bool ok = rms <= S::kIrmsContA && peak <= S::kIpeakMaxA;
     out << "rdson: " << (ok ? "PASS" : "CHECK (over 1.2A cont. / 2A peak)") << '\n';
@@ -219,6 +211,9 @@ int run_rdson(ArgCursor &args, std::ostream &out) {
     }
     target_peak = p.value;
   } else {
+    if (!irms_raw) {
+      return usage_error(out, "rdson needs exactly one of --rref, --ipeak, --irms");
+    }
     auto p = parse_current(*irms_raw);
     if (!p.ok() || !(p.value > 0.0)) {
       return usage_error(out, "invalid --irms value (must be > 0)");
@@ -234,8 +229,8 @@ int run_rdson(ArgCursor &args, std::ostream &out) {
   out << "RREF = " << rref << " Ohm (exact, 5V/(RREF+700) * 3000 + 0.12A)\n";
   const int row = S::rref_row_for_ipeak(target_peak / ratio);
   if (row >= 0) {
-    out << "Nearest Ch.10 row: RREF " << S::kRrefOhm[row] << " Ohm -> peak "
-        << S::kRrefPeakA[row] << " A / RMS " << S::kRrefRmsA[row] << " A\n";
+    out << "Nearest Ch.10 row: RREF " << S::kRrefOhm[row] << " Ohm -> peak " << S::kRrefPeakA[row] << " A / RMS "
+        << S::kRrefRmsA[row] << " A\n";
   }
   return core::kExitOk;
 }
@@ -263,8 +258,8 @@ int run_chop(ArgCursor &args, std::ostream &out) {
     }
     tbl = static_cast<int>(p.value);
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   double toff_set = 0.0;
   if (toff_raw && freq_raw) {
@@ -293,10 +288,9 @@ int run_chop(ArgCursor &args, std::ostream &out) {
   const int toff_i = static_cast<int>(toff_set);
   const auto rc = S::toff_time_s(toff_i, fclk.value);
   const auto rb = S::blank_time_s(tbl, fclk.value);
-  out << "TOFF = " << toff_i << " (exact " << toff_set << "), NCLK = "
-      << (24 + 32 * toff_i) << " clocks\n";
-  out << "tOFF = " << rc * 1e6 << " us, tBLANK = " << rb * 1e6 << " us (TBL=" << tbl
-      << ", " << S::blank_clocks(tbl) << " clocks)\n";
+  out << "TOFF = " << toff_i << " (exact " << toff_set << "), NCLK = " << (24 + 32 * toff_i) << " clocks\n";
+  out << "tOFF = " << rc * 1e6 << " us, tBLANK = " << rb * 1e6 << " us (TBL=" << tbl << ", " << S::blank_clocks(tbl)
+      << " clocks)\n";
   if (toff_i == 1 && tbl < 2) {
     out << "WARN: TOFF=1 requires TBL >= 2 (register comment)\n";
   }
@@ -317,14 +311,12 @@ int run_hyst(ArgCursor &args, std::ostream &out) {
   if (!hs.ok() || hs.value < 0 || hs.value > 7) {
     return usage_error(out, "--hstrt must be 0..7");
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const auto r = S::solve_hysteresis(static_cast<int>(he.value), static_cast<int>(hs.value));
-  out << "HEND = " << he.value << " -> " << r.hend_eff << ", HSTRT = " << hs.value << " -> +"
-      << r.hstrt_eff << '\n';
-  out << "Effective hysteresis = " << r.total_eff << " (limit HEND+HSTRT <= 16) "
-      << (r.ok ? "OK" : "FAIL") << '\n';
+  out << "HEND = " << he.value << " -> " << r.hend_eff << ", HSTRT = " << hs.value << " -> +" << r.hstrt_eff << '\n';
+  out << "Effective hysteresis = " << r.total_eff << " (limit HEND+HSTRT <= 16) " << (r.ok ? "OK" : "FAIL") << '\n';
   return r.ok ? core::kExitOk : core::kExitRuntime;
 }
 
@@ -342,31 +334,29 @@ int run_pwmfreq(ArgCursor &args, std::ostream &out) {
     }
     sel = static_cast<int>(p.value);
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   if (sel >= 0) {
     out << "PWM_FREQ = " << sel << " (2/" << S::kPwmDiv[sel] << " fCLK)\n";
-    out << "fPWM = " << S::pwm_freq_hz(sel, fclk.value) / 1e3 << " kHz at fCLK = "
-        << fclk.value / 1e6 << " MHz\n";
+    out << "fPWM = " << S::pwm_freq_hz(sel, fclk.value) / 1e3 << " kHz at fCLK = " << fclk.value / 1e6 << " MHz\n";
     return core::kExitOk;
   }
   out << "fCLK = " << fclk.value / 1e6 << " MHz\n";
   for (int i = 0; i < 4; ++i) {
-    out << "  PWM_FREQ = " << i << " (2/" << S::kPwmDiv[i]
-        << "): fPWM = " << S::pwm_freq_hz(i, fclk.value) / 1e3 << " kHz\n";
+    out << "  PWM_FREQ = " << i << " (2/" << S::kPwmDiv[i] << "): fPWM = " << S::pwm_freq_hz(i, fclk.value) / 1e3
+        << " kHz\n";
   }
   return core::kExitOk;
 }
 
-core::Result<solvers::ic::Tmc22xxVelocityResult> velocity_from_args(ArgCursor &args, double fclk,
-                                                       int usc, int fsc, std::ostream &out) noexcept {
+core::Result<solvers::ic::Tmc22xxVelocityResult> velocity_from_args(ArgCursor &args, double fclk, int usc, int fsc,
+                                                                    std::ostream &out) noexcept {
   auto vactual_raw = args.take_option({"--vactual"});
   auto tstep_raw = args.take_option({"--tstep"});
   auto tpwm_raw = args.take_option({"--tpwmthrs"});
   auto vel_raw = args.take_option({"--vel"});
-  const int n = (vactual_raw ? 1 : 0) + (tstep_raw ? 1 : 0) + (tpwm_raw ? 1 : 0) +
-                (vel_raw ? 1 : 0);
+  const int n = (vactual_raw ? 1 : 0) + (tstep_raw ? 1 : 0) + (tpwm_raw ? 1 : 0) + (vel_raw ? 1 : 0);
   if (n != 1) {
     return core::Result<solvers::ic::Tmc22xxVelocityResult>::failure(
         "velocity needs exactly one of --vactual, --tstep, --tpwmthrs, --vel");
@@ -433,15 +423,14 @@ int run_velocity(ArgCursor &args, std::ostream &out) {
   if (!vr.ok()) {
     return usage_error(out, vr.error);
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const auto v = vr.value;
   out << "v = " << v.usteps_hz << " usteps/s (1/256), " << v.fsteps_hz << " fullsteps/s\n";
   out << "v = " << v.rps << " rps = " << v.rpm << " rpm (fsc=" << fsc << ")\n";
-  out << "VACTUAL = " << S::usteps_hz_to_vactual(v.usteps_hz, fclk.value) << ", TSTEP = "
-      << S::usteps_hz_to_tstep(v.usteps_hz, fclk.value) << " (fCLK = " << fclk.value / 1e6
-      << " MHz)\n";
+  out << "VACTUAL = " << S::usteps_hz_to_vactual(v.usteps_hz, fclk.value)
+      << ", TSTEP = " << S::usteps_hz_to_tstep(v.usteps_hz, fclk.value) << " (fCLK = " << fclk.value / 1e6 << " MHz)\n";
   return core::kExitOk;
 }
 
@@ -484,17 +473,16 @@ int run_stealth(ArgCursor &args, std::ostream &out) {
     }
     pwmfreq = static_cast<int>(p.value);
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const double tblank = S::blank_time_s(tbl, fclk.value);
   const double fpwm = S::pwm_freq_hz(pwmfreq, fclk.value);
   const double ilower = S::stealth_lower_limit_a(tblank, fpwm, vm.value, rcoil.value);
   const double ampl = S::pwm_ampl_seed(rcoil.value, icoil.value, vm.value);
-  out << "VM = " << vm.value << " V, RCOIL = " << rcoil.value << " Ohm, ICOIL = " << icoil.value
-      << " A RMS\n";
-  out << "fPWM = " << fpwm / 1e3 << " kHz (sel " << pwmfreq << "), tBLANK = " << tblank * 1e6
-      << " us (TBL=" << tbl << ")\n";
+  out << "VM = " << vm.value << " V, RCOIL = " << rcoil.value << " Ohm, ICOIL = " << icoil.value << " A RMS\n";
+  out << "fPWM = " << fpwm / 1e3 << " kHz (sel " << pwmfreq << "), tBLANK = " << tblank * 1e6 << " us (TBL=" << tbl
+      << ")\n";
   out << "ILowerLimit = " << ilower * 1e3 << " mA (AT#1 run current must exceed this)\n";
   out << "PWM_AMPL seed = " << ampl << " (374*RCOIL*ICOIL/VM)\n";
   const bool ok = icoil.value > ilower && ampl > 0.0 && ampl < 255.0;
@@ -529,8 +517,7 @@ int run_grad(ArgCursor &args, std::ostream &out) {
       return usage_error(out, "invalid --icoilnom value (must be > 0)");
     }
     cbemf = S::backemf_const_v_per_rads(t.value, i.value);
-    out << "Holding torque = " << t.value << " Nm at " << i.value << " A -> CBEMF = " << cbemf
-        << " V/(rad/s)\n";
+    out << "Holding torque = " << t.value << " Nm at " << i.value << " A -> CBEMF = " << cbemf << " V/(rad/s)\n";
   }
   auto vm_raw = args.take_option({"--vm"});
   if (!vm_raw) {
@@ -552,8 +539,8 @@ int run_grad(ArgCursor &args, std::ostream &out) {
     }
     mspr = p.value;
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const double grad = S::pwm_grad_seed(cbemf, fclk.value, vm.value, mspr);
   out << "CBEMF = " << cbemf << " V/(rad/s), VM = " << vm.value << " V, MSPR = " << mspr << '\n';
@@ -594,18 +581,17 @@ int run_standby(ArgCursor &args, std::ostream &out) {
     }
     iholddelay = static_cast<int>(p.value);
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
-  const auto r = S::solve_standby(static_cast<int>(tp.value), irun.value, ihold.value,
-                                  iholddelay, fclk.value);
+  const auto r = S::solve_standby(static_cast<int>(tp.value), irun.value, ihold.value, iholddelay, fclk.value);
   out << "Standstill detect = " << r.standstill_s * 1e3 << " ms (2^20 clocks)\n";
   out << "TPOWERDOWN = " << tp.value << " -> " << r.tpowerdown_s << " s\n";
   if (tp.value < 2) {
     out << "WARN: TPOWERDOWN < 2 blocks StealthChop PWM_OFS_AUTO tuning (Ch.5.2)\n";
   }
-  out << "IHOLDDELAY = " << iholddelay << ", IRUN " << irun.value << " -> IHOLD "
-      << ihold.value << ": decay = " << r.decay_s << " s\n";
+  out << "IHOLDDELAY = " << iholddelay << ", IRUN " << irun.value << " -> IHOLD " << ihold.value
+      << ": decay = " << r.decay_s << " s\n";
   out << "Total to hold current = " << r.total_s << " s\n";
   return core::kExitOk;
 }
@@ -635,8 +621,8 @@ int run_thermal(ArgCursor &args, std::ostream &out) {
     }
     rja = p.value;
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const double pd = S::conduction_loss_w(irms.value);
   const auto r = S::solve_thermal(pd, ta, rja);
@@ -677,13 +663,11 @@ int run_mres(ArgCursor &args, std::ostream &out) {
     if (!ms2.ok() || (ms2.value != 0 && ms2.value != 1)) {
       return usage_error(out, "--ms2 must be 0|1");
     }
-    if (args.has_remaining()) {
-      return unexpected_error(out, *args.first_remaining());
+    if (const auto stray = args.first_remaining()) {
+      return unexpected_error(out, *stray);
     }
-    const int u = S::standalone_usteps(is_220x, static_cast<int>(ms1.value),
-                                       static_cast<int>(ms2.value));
-    out << "MS2=" << ms2.value << " MS1=" << ms1.value << " (" << *pins_raw
-        << ") -> " << u << " microsteps\n";
+    const int u = S::standalone_usteps(is_220x, static_cast<int>(ms1.value), static_cast<int>(ms2.value));
+    out << "MS2=" << ms2.value << " MS1=" << ms1.value << " (" << *pins_raw << ") -> " << u << " microsteps\n";
     const int mres = S::mres_for_usteps(u);
     out << "MRES code = " << mres << " (UART/OTP; pins apply unless mstep_reg_select)\n";
     return core::kExitOk;
@@ -693,19 +677,22 @@ int run_mres(ArgCursor &args, std::ostream &out) {
     if (!p.ok() || S::usteps_for_mres(static_cast<int>(p.value)) < 0) {
       return usage_error(out, "--code must be 0..8 (0 = native 256)");
     }
-    if (args.has_remaining()) {
-      return unexpected_error(out, *args.first_remaining());
+    if (const auto stray = args.first_remaining()) {
+      return unexpected_error(out, *stray);
     }
     out << "MRES = " << p.value << " -> " << S::usteps_for_mres(static_cast<int>(p.value))
         << " microsteps per STEP pulse\n";
     return core::kExitOk;
   }
+  if (!usteps_raw) {
+    return usage_error(out, "mres needs exactly one of --code, --usteps, --pins");
+  }
   auto p = parse_i64(*usteps_raw);
   if (!p.ok()) {
     return usage_error(out, "invalid --usteps value");
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   const int mres = S::mres_for_usteps(static_cast<int>(p.value));
   if (mres < 0) {
@@ -721,13 +708,12 @@ int run_otp(ArgCursor &args, std::ostream &out) {
   auto tth_raw = args.take_option({"--tpwmthrs"});
   auto ihold_raw = args.take_option({"--ihold"});
   auto ihd_raw = args.take_option({"--iholddelay"});
-  const int n =
-      (grad_raw ? 1 : 0) + (tth_raw ? 1 : 0) + (ihold_raw ? 1 : 0) + (ihd_raw ? 1 : 0);
+  const int n = (grad_raw ? 1 : 0) + (tth_raw ? 1 : 0) + (ihold_raw ? 1 : 0) + (ihd_raw ? 1 : 0);
   if (n != 1) {
     return usage_error(out, "otp needs one of --pwmgrad, --tpwmthrs, --ihold, --iholddelay");
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   if (grad_raw) {
     auto p = parse_double(*grad_raw);
@@ -735,8 +721,7 @@ int run_otp(ArgCursor &args, std::ostream &out) {
       return usage_error(out, "invalid --pwmgrad value (must be >= 0)");
     }
     const int idx = S::otp_pwm_grad_idx(p.value);
-    out << "PWM_GRAD " << p.value << " -> OTP_PWM_GRAD[" << idx
-        << "] = " << S::kOtpPwmGrad[idx] << '\n';
+    out << "PWM_GRAD " << p.value << " -> OTP_PWM_GRAD[" << idx << "] = " << S::kOtpPwmGrad[idx] << '\n';
     return core::kExitOk;
   }
   if (tth_raw) {
@@ -745,8 +730,7 @@ int run_otp(ArgCursor &args, std::ostream &out) {
       return usage_error(out, "invalid --tpwmthrs value (must be >= 0)");
     }
     const int idx = S::otp_tpwmthrs_idx(p.value);
-    out << "TPWMTHRS " << p.value << " -> OTP_TPWMTHRS[" << idx
-        << "] = " << S::kOtpTpwmthrs[idx] << '\n';
+    out << "TPWMTHRS " << p.value << " -> OTP_TPWMTHRS[" << idx << "] = " << S::kOtpTpwmthrs[idx] << '\n';
     return core::kExitOk;
   }
   if (ihold_raw) {
@@ -761,6 +745,9 @@ int run_otp(ArgCursor &args, std::ostream &out) {
     }
     out << "IHOLD " << p.value << " -> OTP_IHOLD code %" << code << '\n';
     return core::kExitOk;
+  }
+  if (!ihd_raw) {
+    return usage_error(out, "otp needs one of --pwmgrad, --tpwmthrs, --ihold, --iholddelay");
   }
   auto p = parse_i64(*ihd_raw);
   if (!p.ok()) {
@@ -788,14 +775,14 @@ int run_uart(ArgCursor &args, std::ostream &out) {
     }
     sd = static_cast<int>(p.value);
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   out << "UART single-wire: 8N1 + CRC8-ATM (poly 0x07, init 0), fixed node 0\n";
-  out << "Baud: " << S::kUartMinBd << ".." << S::uart_baud_max(fclk.value) << " Bd at fCLK = "
-      << fclk.value / 1e6 << " MHz (max fCLK/16)\n";
-  out << "Frames: write " << S::kUartWriteLen << "B, read-req " << S::kUartReadReqLen
-      << "B, read-reply " << S::kUartReadReplyLen << "B (sync nibble 1010)\n";
+  out << "Baud: " << S::kUartMinBd << ".." << S::uart_baud_max(fclk.value) << " Bd at fCLK = " << fclk.value / 1e6
+      << " MHz (max fCLK/16)\n";
+  out << "Frames: write " << S::kUartWriteLen << "B, read-req " << S::kUartReadReqLen << "B, read-reply "
+      << S::kUartReadReplyLen << "B (sync nibble 1010)\n";
   if (sd >= 0) {
     out << "SENDDELAY = " << sd << " -> " << S::senddelay_bits(sd) << " bit times\n";
   } else {
@@ -844,8 +831,8 @@ int run_crc(ArgCursor &args, std::ostream &out) {
   if (n == 0) {
     return usage_error(out, "crc needs at least one hex byte");
   }
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   char buf[8]{};
   const int w = std::snprintf(buf, sizeof buf, "0x%02X", crc);
@@ -855,8 +842,8 @@ int run_crc(ArgCursor &args, std::ostream &out) {
 }
 
 int run_spec(ArgCursor &args, std::ostream &out) {
-  if (args.has_remaining()) {
-    return unexpected_error(out, *args.first_remaining());
+  if (const auto stray = args.first_remaining()) {
+    return unexpected_error(out, *stray);
   }
   out << "TMC2202/2208/2224: 2-phase stepper driver, STEP/DIR + single-wire UART\n";
   out << "VS 4.75..36 V (5.5..36 with internal 5V), VIO 3.0..5.25 V, QFN28/32\n";
@@ -887,22 +874,27 @@ constexpr std::array<std::string_view, 16> kTmc22xxOps{{
 }};
 
 constexpr std::array<std::string_view, 33> kTmc22xxOptions{{
-    "--rsense", "--irun",   "--ihold",  "--vref",   "--vsense", "--imax",   "--rref",
-    "--ipeak",  "--irms",   "--toff",   "--freq",   "--duty",   "--fclk",   "--tbl",
-    "--hend",   "--hstrt",  "--sel",    "--vactual", "--tstep", "--tpwmthrs", "--vel",
-    "--usc",    "--fsc",    "--vm",     "--rcoil",  "--icoil",
-    "--pwmfreq", "--cbemf", "--torque", "--icoilnom", "--mspr", "--tpowerdown", "--iholddelay",
+    "--rsense", "--irun",     "--ihold",    "--vref", "--vsense",     "--imax",       "--rref",  "--ipeak", "--irms",
+    "--toff",   "--freq",     "--duty",     "--fclk", "--tbl",        "--hend",       "--hstrt", "--sel",   "--vactual",
+    "--tstep",  "--tpwmthrs", "--vel",      "--usc",  "--fsc",        "--vm",         "--rcoil", "--icoil", "--pwmfreq",
+    "--cbemf",  "--torque",   "--icoilnom", "--mspr", "--tpowerdown", "--iholddelay",
 }};
 
 constexpr std::array<std::string_view, 9> kTmc22xxTailOptions{{
-    "--ta", "--rja", "--code", "--usteps", "--pins", "--ms1", "--ms2",
-    "--pwmgrad", "--senddelay",
+    "--ta",
+    "--rja",
+    "--code",
+    "--usteps",
+    "--pins",
+    "--ms1",
+    "--ms2",
+    "--pwmgrad",
+    "--senddelay",
 }};
 
 constexpr std::array<std::string_view, 2> kTmc22xxHelp{{"--help", "-h"}};
 
-void push_matches(std::string_view partial, std::span<const std::string_view> options,
-                  std::vector<std::string> &out) {
+void push_matches(std::string_view partial, std::span<const std::string_view> options, std::vector<std::string> &out) {
   for (std::string_view o : options) {
     if (o.substr(0, partial.size()) == partial) {
       out.emplace_back(o);
@@ -919,9 +911,8 @@ int Tmc22xxSpec::run(ArgCursor &args, std::ostream &out) {
   }
   std::optional<std::string_view> op = args.next_positional();
   if (!op) {
-    return usage_error(
-        out, "missing op (current|rsense|rdson|chop|hyst|pwmfreq|velocity|stealth|grad|"
-             "standby|thermal|mres|otp|uart|crc|spec)");
+    return usage_error(out, "missing op (current|rsense|rdson|chop|hyst|pwmfreq|velocity|stealth|grad|"
+                            "standby|thermal|mres|otp|uart|crc|spec)");
   }
   if (*op == "current") {
     return run_current(args, out);
@@ -971,9 +962,8 @@ int Tmc22xxSpec::run(ArgCursor &args, std::ostream &out) {
   if (*op == "spec") {
     return run_spec(args, out);
   }
-  return usage_error(
-      out, "unknown op (current|rsense|rdson|chop|hyst|pwmfreq|velocity|stealth|grad|"
-           "standby|thermal|mres|otp|uart|crc|spec)");
+  return usage_error(out, "unknown op (current|rsense|rdson|chop|hyst|pwmfreq|velocity|stealth|grad|"
+                          "standby|thermal|mres|otp|uart|crc|spec)");
 }
 
 void Tmc22xxSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,

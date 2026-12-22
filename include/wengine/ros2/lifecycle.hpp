@@ -99,14 +99,14 @@ enum class LifecycleTransition : std::uint8_t {
  */
 [[nodiscard]] inline constexpr std::string_view state_name(LifecycleState s) noexcept {
   switch (s) {
-    case LifecycleState::kUnconfigured:
-      return "unconfigured";
-    case LifecycleState::kInactive:
-      return "inactive";
-    case LifecycleState::kActive:
-      return "active";
-    case LifecycleState::kFinalized:
-      return "finalized";
+  case LifecycleState::kUnconfigured:
+    return "unconfigured";
+  case LifecycleState::kInactive:
+    return "inactive";
+  case LifecycleState::kActive:
+    return "active";
+  case LifecycleState::kFinalized:
+    return "finalized";
   }
   return "?";
 }
@@ -119,16 +119,16 @@ enum class LifecycleTransition : std::uint8_t {
  */
 [[nodiscard]] inline constexpr std::string_view transition_name(LifecycleTransition t) noexcept {
   switch (t) {
-    case LifecycleTransition::kConfigure:
-      return "configure";
-    case LifecycleTransition::kActivate:
-      return "activate";
-    case LifecycleTransition::kDeactivate:
-      return "deactivate";
-    case LifecycleTransition::kCleanup:
-      return "cleanup";
-    case LifecycleTransition::kShutdown:
-      return "shutdown";
+  case LifecycleTransition::kConfigure:
+    return "configure";
+  case LifecycleTransition::kActivate:
+    return "activate";
+  case LifecycleTransition::kDeactivate:
+    return "deactivate";
+  case LifecycleTransition::kCleanup:
+    return "cleanup";
+  case LifecycleTransition::kShutdown:
+    return "shutdown";
   }
   return "?";
 }
@@ -147,16 +147,16 @@ enum class LifecycleTransition : std::uint8_t {
  */
 [[nodiscard]] inline constexpr bool can_request(LifecycleState from, LifecycleTransition t) noexcept {
   switch (t) {
-    case LifecycleTransition::kConfigure:
-      return from == LifecycleState::kUnconfigured;
-    case LifecycleTransition::kActivate:
-      return from == LifecycleState::kInactive;
-    case LifecycleTransition::kDeactivate:
-      return from == LifecycleState::kActive;
-    case LifecycleTransition::kCleanup:
-      return from == LifecycleState::kInactive;
-    case LifecycleTransition::kShutdown:
-      return from != LifecycleState::kFinalized;
+  case LifecycleTransition::kConfigure:
+    return from == LifecycleState::kUnconfigured;
+  case LifecycleTransition::kActivate:
+    return from == LifecycleState::kInactive;
+  case LifecycleTransition::kDeactivate:
+    return from == LifecycleState::kActive;
+  case LifecycleTransition::kCleanup:
+    return from == LifecycleState::kInactive;
+  case LifecycleTransition::kShutdown:
+    return from != LifecycleState::kFinalized;
   }
   return false;
 }
@@ -175,17 +175,17 @@ enum class LifecycleTransition : std::uint8_t {
  */
 [[nodiscard]] inline constexpr LifecycleState next_state(LifecycleState from, LifecycleTransition t) noexcept {
   switch (t) {
-    case LifecycleTransition::kConfigure:
-      return LifecycleState::kInactive;
-    case LifecycleTransition::kActivate:
-      return LifecycleState::kActive;
-    case LifecycleTransition::kDeactivate:
-      return LifecycleState::kInactive;
-    case LifecycleTransition::kCleanup:
-      return LifecycleState::kUnconfigured;
-    case LifecycleTransition::kShutdown:
-      (void)from;
-      return LifecycleState::kFinalized;
+  case LifecycleTransition::kConfigure:
+    return LifecycleState::kInactive;
+  case LifecycleTransition::kActivate:
+    return LifecycleState::kActive;
+  case LifecycleTransition::kDeactivate:
+    return LifecycleState::kInactive;
+  case LifecycleTransition::kCleanup:
+    return LifecycleState::kUnconfigured;
+  case LifecycleTransition::kShutdown:
+    (void)from;
+    return LifecycleState::kFinalized;
   }
   return from;
 }
@@ -216,7 +216,7 @@ enum class LifecycleTransition : std::uint8_t {
  *       Single-threaded by construction (the batch driver owns one).
  */
 class Lifecycle {
- public:
+public:
   /**
    * @brief Construct in Unconfigured with an optional initial
    *        use_sim_time latch.
@@ -283,9 +283,9 @@ class Lifecycle {
     return true;
   }
 
- private:
+private:
   LifecycleState state_ = LifecycleState::kUnconfigured;
   bool use_sim_time_ = false;
 };
 
-}  // namespace wengine::ros2::lifecycle
+} // namespace wengine::ros2::lifecycle

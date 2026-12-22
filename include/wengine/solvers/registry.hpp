@@ -86,8 +86,7 @@ namespace detail {
  * @return The SolverDef carrying S::kName, S::kDescription, and a
  *         pointer to S::create.
  */
-template <SolverSpec S>
-[[nodiscard]] consteval SolverDef make_def() {
+template <SolverSpec S> [[nodiscard]] consteval SolverDef make_def() {
   return {.name = S::kName, .description = S::kDescription, .create = &S::create};
 }
 
@@ -98,8 +97,7 @@ template <SolverSpec S>
  * @return true when every name is non-empty and whitespace-free, every
  *         factory is non-null, and no name repeats.
  */
-template <std::size_t N>
-[[nodiscard]] consteval bool validate_defs(const std::array<SolverDef, N> &defs) {
+template <std::size_t N> [[nodiscard]] consteval bool validate_defs(const std::array<SolverDef, N> &defs) {
   for (std::size_t i = 0; i < N; ++i) {
     if (defs[i].name.empty() || has_whitespace(defs[i].name)) {
       return false;
@@ -129,11 +127,9 @@ template <std::size_t N>
  *       (fastest for the small N of solver catalogs: no hash, no
  *       allocations).
  */
-template <SolverSpec... Specs>
-struct Registry {
+template <SolverSpec... Specs> struct Registry {
   /** @brief The validated catalog rows, in registration (template) order. */
-  static constexpr std::array<SolverDef, sizeof...(Specs)> kSolvers = {
-      detail::make_def<Specs>()...};
+  static constexpr std::array<SolverDef, sizeof...(Specs)> kSolvers = {detail::make_def<Specs>()...};
 
   static_assert(detail::validate_defs(kSolvers),
                 "Solver registry invalid: empty/whitespace/duplicate name or null factory");

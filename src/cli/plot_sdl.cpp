@@ -51,7 +51,7 @@ namespace {
 // 8-color palette (dark background): white first, then saturated hues.
 constexpr unsigned char kPalette[8][3] = {
     {236, 240, 241}, {46, 204, 113}, {241, 196, 15}, {26, 188, 156},
-    {155, 89, 182}, {230, 126, 34}, {231, 76, 60}, {52, 152, 219},
+    {155, 89, 182},  {230, 126, 34}, {231, 76, 60},  {52, 152, 219},
 };
 
 using SeriesVec = std::vector<PlotSeries>;
@@ -119,32 +119,25 @@ void draw_frame(SDL_Renderer *ren, const SeriesVec &series, std::uint64_t sample
   const double mr = 16.0;
   const double mt = 26.0;
   const double mb = 52.0;
-  const auto map_x = [&](double t) {
-    return ml + (t - tmin) / (tmax - tmin) * (dw - ml - mr);
-  };
-  const auto map_y = [&](double v) {
-    return mt + (1.0 - (v - vmin) / (vmax - vmin)) * (dh - mt - mb);
-  };
+  const auto map_x = [&](double t) { return ml + (t - tmin) / (tmax - tmin) * (dw - ml - mr); };
+  const auto map_y = [&](double v) { return mt + (1.0 - (v - vmin) / (vmax - vmin)) * (dh - mt - mb); };
 
   // Grid: horizontal vmin/mid/vmax + zero line when in range, vertical thirds.
   (void)SDL_SetRenderDrawColor(ren, 60, 66, 78, 255);
   for (int k = 0; k <= 4; ++k) {
     const double v = vmin + (vmax - vmin) * static_cast<double>(k) / 4.0;
     const int y = static_cast<int>(map_y(v));
-    (void)SDL_RenderDrawLine(ren, static_cast<int>(ml), y,
-                             static_cast<int>(dw - mr), y);
+    (void)SDL_RenderDrawLine(ren, static_cast<int>(ml), y, static_cast<int>(dw - mr), y);
   }
   for (int k = 0; k <= 4; ++k) {
     const double t = tmin + (tmax - tmin) * static_cast<double>(k) / 4.0;
     const int x = static_cast<int>(map_x(t));
-    (void)SDL_RenderDrawLine(ren, x, static_cast<int>(mt), x,
-                             static_cast<int>(dh - mb));
+    (void)SDL_RenderDrawLine(ren, x, static_cast<int>(mt), x, static_cast<int>(dh - mb));
   }
   if (vmin <= 0.0 && vmax >= 0.0) {
     const int y = static_cast<int>(map_y(0.0));
     (void)SDL_SetRenderDrawColor(ren, 120, 126, 140, 255);
-    (void)SDL_RenderDrawLine(ren, static_cast<int>(ml), y,
-                             static_cast<int>(dw - mr), y);
+    (void)SDL_RenderDrawLine(ren, static_cast<int>(ml), y, static_cast<int>(dw - mr), y);
   }
 
   // Series polylines.
@@ -170,7 +163,8 @@ void draw_frame(SDL_Renderer *ren, const SeriesVec &series, std::uint64_t sample
 
   // Border.
   (void)SDL_SetRenderDrawColor(ren, 90, 96, 110, 255);
-  const SDL_Rect border{static_cast<int>(ml), static_cast<int>(mt), static_cast<int>(dw - ml - mr), static_cast<int>(dh - mt - mb)};
+  const SDL_Rect border{static_cast<int>(ml), static_cast<int>(mt), static_cast<int>(dw - ml - mr),
+                        static_cast<int>(dh - mt - mb)};
   (void)SDL_RenderDrawRect(ren, &border);
 
   // Axis tick values (same positions as the grid) + axis titles.
@@ -212,7 +206,8 @@ void draw_frame(SDL_Renderer *ren, const SeriesVec &series, std::uint64_t sample
     if (max_rows < 2) {
       max_rows = 2;
     }
-    const std::size_t shown = (n_live > static_cast<std::size_t>(max_rows)) ? static_cast<std::size_t>(max_rows - 1) : n_live;
+    const std::size_t shown =
+        (n_live > static_cast<std::size_t>(max_rows)) ? static_cast<std::size_t>(max_rows - 1) : n_live;
     const std::size_t hidden = n_live - shown;
     char leg[32];
     int leg_w = 0;
@@ -291,7 +286,8 @@ bool PlotWindow::open(std::string_view title) {
     return false;
   }
   const std::string name(title.empty() ? "sig run --plot" : title);
-  SDL_Window *win = SDL_CreateWindow(name.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 960, 600, SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
+  SDL_Window *win = SDL_CreateWindow(name.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 960, 600,
+                                     SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
   if (win == nullptr) {
     SDL_Quit();
     return false;
@@ -374,6 +370,7 @@ void PlotWindow::push(double sim_time, const std::uint64_t *serials, const doubl
     samples_ += static_cast<std::uint64_t>(n);
   } catch (...) {
     // Best-effort observer: allocation failure drops the tick, never throws.
+    return;
   }
 }
 
@@ -383,9 +380,7 @@ bool PlotWindow::poll() noexcept {
   }
   SDL_Event ev;
   while (SDL_PollEvent(&ev) != 0) {
-    if (ev.type == SDL_QUIT) {
-      quit_ = true;
-    } else if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_CLOSE) {
+    if (ev.type == SDL_QUIT || (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_CLOSE)) {
       quit_ = true;
     }
   }
@@ -408,9 +403,7 @@ void PlotWindow::render() noexcept {
   }
 }
 
-void PlotWindow::wait_frame() noexcept {
-  std::this_thread::sleep_for(std::chrono::milliseconds(15));
-}
+void PlotWindow::wait_frame() noexcept { std::this_thread::sleep_for(std::chrono::milliseconds(15)); }
 
 #else // !WENGINE_HAVE_SDL2: dependency-free stub (CLI builds headless).
 

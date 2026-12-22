@@ -89,8 +89,7 @@ template <typename F> double time_ns(F &&f) {
   const auto t0 = Clock::now();
   f();
   const auto t1 = Clock::now();
-  return static_cast<double>(
-      std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count());
+  return static_cast<double>(std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count());
 }
 
 struct CountSink : public wengine::emit::ISink {
@@ -160,8 +159,7 @@ std::size_t table_store_bytes(const Signals &p) {
 
 // --- builders (twin builds from equal seeds are bit-identical) ---
 
-bool add_sines(State &st, std::size_t n, std::uint32_t &rng,
-               std::vector<std::uint64_t> &serials) {
+bool add_sines(State &st, std::size_t n, std::uint32_t &rng, std::vector<std::uint64_t> &serials) {
   for (std::size_t k = 0; k < n; ++k) {
     wengine::signal::SignalParams p;
     p.kind = wengine::signal::SignalKind::kSine;
@@ -208,8 +206,7 @@ bool build_sparse(State &st, std::size_t live, std::size_t gap, std::uint32_t &r
   return st.signals.live_count == live;
 }
 
-bool add_expressions(State &st, std::size_t n, std::uint32_t &rng,
-                     std::vector<Entity> &ents) {
+bool add_expressions(State &st, std::size_t n, std::uint32_t &rng, std::vector<Entity> &ents) {
   for (std::size_t k = 0; k < n; ++k) {
     const double c1 = 0.5 + static_cast<double>(xorshift(rng) % 5000) / 1000.0;
     const double c2 = static_cast<double>(xorshift(rng) % 4000) / 1000.0 - 2.0;
@@ -231,8 +228,7 @@ bool add_expressions(State &st, std::size_t n, std::uint32_t &rng,
   return true;
 }
 
-bool add_tables(State &st, std::size_t n, std::uint32_t &rng,
-                std::vector<Entity> &ents) {
+bool add_tables(State &st, std::size_t n, std::uint32_t &rng, std::vector<Entity> &ents) {
   for (std::size_t k = 0; k < n; ++k) {
     std::vector<wengine::signal::TablePoint> pts;
     pts.reserve(8);
@@ -241,9 +237,7 @@ bool add_tables(State &st, std::size_t n, std::uint32_t &rng,
       pts.push_back({0.05 + static_cast<double>(j) * 0.25, v});
     }
     const Entity e = st.spawn_entity();
-    if (!wengine::world::configure_table_source(
-            e, st.signals, pts, wengine::signal::QuantityId::kVoltage, 0.0)
-             .ok()) {
+    if (!wengine::world::configure_table_source(e, st.signals, pts, wengine::signal::QuantityId::kVoltage, 0.0).ok()) {
       return false;
     }
     ents.push_back(e);
@@ -251,18 +245,14 @@ bool add_tables(State &st, std::size_t n, std::uint32_t &rng,
   return true;
 }
 
-bool add_luas(State &st, std::size_t n, std::uint32_t &rng,
-              std::vector<Entity> &ents) {
+bool add_luas(State &st, std::size_t n, std::uint32_t &rng, std::vector<Entity> &ents) {
   for (std::size_t k = 0; k < n; ++k) {
     const double c = 0.1 + static_cast<double>(xorshift(rng) % 4900) / 1000.0;
     const double d = static_cast<double>(xorshift(rng) % 4000) / 1000.0 - 2.0;
     char buf[96];
     std::snprintf(buf, sizeof(buf), "return %f*t+%f", c, d);
     const Entity e = st.spawn_entity();
-    if (!wengine::lua::configure_lua_source(e, st.signals, buf,
-                                            wengine::signal::QuantityId::kVoltage,
-                                            0.0)
-             .ok()) {
+    if (!wengine::lua::configure_lua_source(e, st.signals, buf, wengine::signal::QuantityId::kVoltage, 0.0).ok()) {
       return false;
     }
     ents.push_back(e);
@@ -270,8 +260,7 @@ bool add_luas(State &st, std::size_t n, std::uint32_t &rng,
   return true;
 }
 
-bool add_sums(State &st, std::size_t n, std::size_t fanin,
-              const std::vector<std::uint64_t> &gens) {
+bool add_sums(State &st, std::size_t n, std::size_t fanin, const std::vector<std::uint64_t> &gens) {
   if (gens.empty()) {
     return n == 0;
   }
@@ -290,12 +279,10 @@ bool add_sums(State &st, std::size_t n, std::size_t fanin,
   return true;
 }
 
-std::uint64_t clamp_u64(std::uint64_t v, std::uint64_t lo, std::uint64_t hi,
-                        const char *name) {
+std::uint64_t clamp_u64(std::uint64_t v, std::uint64_t lo, std::uint64_t hi, const char *name) {
   const std::uint64_t c = v < lo ? lo : (v > hi ? hi : v);
   if (c != v) {
-    std::cout << "bench_signal_scale: clamped " << name << " " << v << " -> " << c
-              << "\n";
+    std::cout << "bench_signal_scale: clamped " << name << " " << v << " -> " << c << "\n";
   }
   return c;
 }
@@ -303,8 +290,7 @@ std::uint64_t clamp_u64(std::uint64_t v, std::uint64_t lo, std::uint64_t hi,
 } // namespace
 
 int main(int argc, char **argv) {
-  std::uint64_t live = 256, gap = 16, steps = 2000, sums = 8, fanin = 8, subs = 4,
-                customs = 8;
+  std::uint64_t live = 256, gap = 16, steps = 2000, sums = 8, fanin = 8, subs = 4, customs = 8;
   if (argc > 1) {
     live = std::strtoull(argv[1], nullptr, 10);
   }
@@ -330,20 +316,17 @@ int main(int argc, char **argv) {
   gap = clamp_u64(gap, 1, 256, "gap");
   if (live * gap > 65536) {
     gap = 65536 / live;
-    std::cout << "bench_signal_scale: clamped gap for live*gap <= 65536 -> " << gap
-              << "\n";
+    std::cout << "bench_signal_scale: clamped gap for live*gap <= 65536 -> " << gap << "\n";
   }
   steps = clamp_u64(steps, 1, 20000, "steps");
   sums = clamp_u64(sums, 0, 64, "sums");
   fanin = clamp_u64(fanin, 1, wengine::signal::SignalParams::kMaxOps, "fanin");
   subs = clamp_u64(subs, 0, 16, "subs");
   customs = clamp_u64(customs, 0, 32, "customs");
-  std::cout << "bench_signal_scale: live=" << live << " gap=" << gap
-            << " steps=" << steps << " sums=" << sums << " fanin=" << fanin
-            << " subs=" << subs << " customs=" << customs << "\n";
+  std::cout << "bench_signal_scale: live=" << live << " gap=" << gap << " steps=" << steps << " sums=" << sums
+            << " fanin=" << fanin << " subs=" << subs << " customs=" << customs << "\n";
 
-  const std::uint32_t base =
-      0x51ED270Bu ^ (static_cast<std::uint32_t>(argc) * 0x9E3779B9u + 0xC2B2AE35u);
+  const std::uint32_t base = 0x51ED270Bu ^ (static_cast<std::uint32_t>(argc) * 0x9E3779B9u + 0xC2B2AE35u);
 
   // --- dense-vs-sparse: equal live populations, different capacities ---
   double dense_step_ns = 0.0, sparse_step_ns = 0.0;
@@ -367,35 +350,35 @@ int main(int argc, char **argv) {
       return 1;
     }
     dense_step_ns = time_ns([&] {
-      if (!runner.run(steps).ok()) {
-        std::cout << "bench_signal_scale: dense run failed\n";
-        std::exit(1);
-      }
-    }) / static_cast<double>(steps);
+                      if (!runner.run(steps).ok()) {
+                        std::cout << "bench_signal_scale: dense run failed\n";
+                        std::exit(1);
+                      }
+                    }) /
+                    static_cast<double>(steps);
     Checksum c;
     mix_into(c, wengine::world::take_snapshot(runner.state()));
     Snapshot buf;
     wengine::world::fill_snapshot(runner.state(), buf);
     const std::uint64_t captures = 2000;
     const double dense_cap_ns = time_ns([&] {
-      for (std::uint64_t k = 0; k < captures; ++k) {
-        runner.state().sim_time += 0.001;
-        runner.state().step_index += 1;
-        wengine::world::fill_snapshot(runner.state(), buf);
-      }
-    }) / static_cast<double>(captures);
+                                  for (std::uint64_t k = 0; k < captures; ++k) {
+                                    runner.state().sim_time += 0.001;
+                                    runner.state().step_index += 1;
+                                    wengine::world::fill_snapshot(runner.state(), buf);
+                                  }
+                                }) /
+                                static_cast<double>(captures);
     mix_into(c, buf);
-    std::cout << "bench_signal_scale dense-vs-sparse/dense: live=" << live
-              << " cap=" << dense_cap << " bytes=" << dense_bytes << " ("
-              << dense_bytes / static_cast<std::size_t>(live) << "/live) "
-              << dense_step_ns << " ns/step " << dense_cap_ns
-              << " ns/capture (fnv=" << c.fnv << " sum=" << c.sum << ")\n";
+    std::cout << "bench_signal_scale dense-vs-sparse/dense: live=" << live << " cap=" << dense_cap
+              << " bytes=" << dense_bytes << " (" << dense_bytes / static_cast<std::size_t>(live) << "/live) "
+              << dense_step_ns << " ns/step " << dense_cap_ns << " ns/capture (fnv=" << c.fnv << " sum=" << c.sum
+              << ")\n";
 
     rng = base ^ 0xD15EA5E1u; // twin seed: identical live params
     State sparse;
     std::vector<std::uint64_t> sserials;
-    if (!build_sparse(sparse, static_cast<std::size_t>(live),
-                      static_cast<std::size_t>(gap), rng, sserials)) {
+    if (!build_sparse(sparse, static_cast<std::size_t>(live), static_cast<std::size_t>(gap), rng, sserials)) {
       std::cout << "bench_signal_scale: sparse setup failed\n";
       return 1;
     }
@@ -410,28 +393,29 @@ int main(int argc, char **argv) {
       return 1;
     }
     sparse_step_ns = time_ns([&] {
-      if (!srunner.run(steps).ok()) {
-        std::cout << "bench_signal_scale: sparse run failed\n";
-        std::exit(1);
-      }
-    }) / static_cast<double>(steps);
+                       if (!srunner.run(steps).ok()) {
+                         std::cout << "bench_signal_scale: sparse run failed\n";
+                         std::exit(1);
+                       }
+                     }) /
+                     static_cast<double>(steps);
     Checksum sc;
     mix_into(sc, wengine::world::take_snapshot(srunner.state()));
     Snapshot sbuf;
     wengine::world::fill_snapshot(srunner.state(), sbuf);
     const double sparse_cap_ns = time_ns([&] {
-      for (std::uint64_t k = 0; k < captures; ++k) {
-        srunner.state().sim_time += 0.001;
-        srunner.state().step_index += 1;
-        wengine::world::fill_snapshot(srunner.state(), sbuf);
-      }
-    }) / static_cast<double>(captures);
+                                   for (std::uint64_t k = 0; k < captures; ++k) {
+                                     srunner.state().sim_time += 0.001;
+                                     srunner.state().step_index += 1;
+                                     wengine::world::fill_snapshot(srunner.state(), sbuf);
+                                   }
+                                 }) /
+                                 static_cast<double>(captures);
     mix_into(sc, sbuf);
-    std::cout << "bench_signal_scale dense-vs-sparse/sparse: live=" << live
-              << " cap=" << sparse_cap << " bytes=" << sparse_bytes << " ("
-              << sparse_bytes / static_cast<std::size_t>(live) << "/live) "
-              << sparse_step_ns << " ns/step " << sparse_cap_ns
-              << " ns/capture (fnv=" << sc.fnv << " sum=" << sc.sum << ")\n";
+    std::cout << "bench_signal_scale dense-vs-sparse/sparse: live=" << live << " cap=" << sparse_cap
+              << " bytes=" << sparse_bytes << " (" << sparse_bytes / static_cast<std::size_t>(live) << "/live) "
+              << sparse_step_ns << " ns/step " << sparse_cap_ns << " ns/capture (fnv=" << sc.fnv << " sum=" << sc.sum
+              << ")\n";
     if (c.fnv != sc.fnv) {
       // Twin seeds make the live populations identical: same order, same
       // values. A mismatch means the sparse shape changed live semantics.
@@ -460,23 +444,20 @@ int main(int argc, char **argv) {
           return 1;
         }
       } else {
-        if (!build_sparse(st, static_cast<std::size_t>(live),
-                          static_cast<std::size_t>(g), rng, serials)) {
+        if (!build_sparse(st, static_cast<std::size_t>(live), static_cast<std::size_t>(g), rng, serials)) {
           std::cout << "bench_signal_scale: lookup setup failed\n";
           return 1;
         }
       }
       // Opaque query order: PRNG shuffle of the live serials.
       for (std::size_t k = serials.size(); k > 1; --k) {
-        const std::size_t j =
-            static_cast<std::size_t>(xorshift(rng) % static_cast<std::uint32_t>(k));
+        const std::size_t j = static_cast<std::size_t>(xorshift(rng) % static_cast<std::uint32_t>(k));
         const std::uint64_t t = serials[k - 1];
         serials[k - 1] = serials[j];
         serials[j] = t;
       }
       const std::size_t cap = st.signals.capacity();
-      std::uint64_t reps =
-          20000000ULL / (static_cast<std::uint64_t>(serials.size() * cap) + 1) + 1;
+      std::uint64_t reps = 20000000ULL / (static_cast<std::uint64_t>(serials.size() * cap) + 1) + 1;
       if (reps > 100000) {
         reps = 100000;
       }
@@ -493,13 +474,11 @@ int main(int argc, char **argv) {
         std::cout << "bench_signal_scale: lookup lost live serials\n";
         return 1;
       }
-      const double per =
-          ns / (static_cast<double>(reps) * static_cast<double>(serials.size()));
+      const double per = ns / (static_cast<double>(reps) * static_cast<double>(serials.size()));
       xs[points] = static_cast<double>(cap);
       ys[points] = per;
       ++points;
-      std::cout << "bench_signal_scale lookup: cap=" << cap << " live=" << live
-                << " " << per << " ns/lookup\n";
+      std::cout << "bench_signal_scale lookup: cap=" << cap << " live=" << live << " " << per << " ns/lookup\n";
     }
     // Least-squares slope (ns/slot) + intercept (fixed cost).
     double sx = 0, sy = 0, sxx = 0, sxy = 0;
@@ -532,8 +511,7 @@ int main(int argc, char **argv) {
       std::uint32_t rng = base ^ 0xFAA4EEDu;
       State st;
       std::vector<std::uint64_t> gens;
-      if (!build_sparse(st, static_cast<std::size_t>(live),
-                        static_cast<std::size_t>(gap), rng, gens)) {
+      if (!build_sparse(st, static_cast<std::size_t>(live), static_cast<std::size_t>(gap), rng, gens)) {
         std::cout << "bench_signal_scale: fanin setup failed\n";
         return 1;
       }
@@ -557,16 +535,16 @@ int main(int argc, char **argv) {
         fsteps = 1000;
       }
       const double ns = time_ns([&] {
-        if (!runner.run(fsteps).ok()) {
-          std::cout << "bench_signal_scale: fanin run failed\n";
-          std::exit(1);
-        }
-      }) / static_cast<double>(fsteps);
+                          if (!runner.run(fsteps).ok()) {
+                            std::cout << "bench_signal_scale: fanin run failed\n";
+                            std::exit(1);
+                          }
+                        }) /
+                        static_cast<double>(fsteps);
       Checksum c;
       mix_into(c, wengine::world::take_snapshot(runner.state()));
-      std::cout << "bench_signal_scale fanin: sums=" << sums << " fanin=" << f
-                << " cap=" << cap << " " << ns << " ns/step (fnv=" << c.fnv
-                << " sum=" << c.sum << ")\n";
+      std::cout << "bench_signal_scale fanin: sums=" << sums << " fanin=" << f << " cap=" << cap << " " << ns
+                << " ns/step (fnv=" << c.fnv << " sum=" << c.sum << ")\n";
       sfx += static_cast<double>(f);
       sfy += ns;
       sfxx += static_cast<double>(f * f);
@@ -587,8 +565,7 @@ int main(int argc, char **argv) {
       std::uint32_t rng = base ^ 0x5EED5EEDu;
       State st;
       std::vector<std::uint64_t> serials;
-      if (!build_sparse(st, static_cast<std::size_t>(live),
-                        static_cast<std::size_t>(gap), rng, serials)) {
+      if (!build_sparse(st, static_cast<std::size_t>(live), static_cast<std::size_t>(gap), rng, serials)) {
         std::cout << "bench_signal_scale: subs setup failed\n";
         return 1;
       }
@@ -608,8 +585,7 @@ int main(int argc, char **argv) {
       for (std::size_t s = 0; s < static_cast<std::size_t>(subs); ++s) {
         routers.emplace_back(inners[s]);
         std::vector<std::uint64_t> list;
-        for (std::size_t k = s; k < serials.size();
-             k += static_cast<std::size_t>(subs)) {
+        for (std::size_t k = s; k < serials.size(); k += static_cast<std::size_t>(subs)) {
           list.push_back(serials[k]);
         }
         routers.back().set_subscription(std::move(list));
@@ -630,13 +606,11 @@ int main(int argc, char **argv) {
         std::cout << "bench_signal_scale: subs lost rows (" << rows << ")\n";
         return 1;
       }
-      const double pairs =
-          static_cast<double>(captures) * static_cast<double>(m) *
-          static_cast<double>(serials.size()); // rows x serials scanned
-      std::cout << "bench_signal_scale subs: subs=" << subs << " rows=" << m
-                << " x " << captures << " captures "
-                << ns / static_cast<double>(captures) << " ns/tick "
-                << ns / pairs << " ns/pair (rows=" << rows << ")\n";
+      const double pairs = static_cast<double>(captures) * static_cast<double>(m) *
+                           static_cast<double>(serials.size()); // rows x serials scanned
+      std::cout << "bench_signal_scale subs: subs=" << subs << " rows=" << m << " x " << captures << " captures "
+                << ns / static_cast<double>(captures) << " ns/tick " << ns / pairs << " ns/pair (rows=" << rows
+                << ")\n";
     }
   }
 
@@ -649,8 +623,7 @@ int main(int argc, char **argv) {
     std::uint32_t rng = base ^ 0xC444EDu;
     State st;
     std::vector<std::uint64_t> serials;
-    if (!build_sparse(st, static_cast<std::size_t>(live),
-                      static_cast<std::size_t>(gap), rng, serials)) {
+    if (!build_sparse(st, static_cast<std::size_t>(live), static_cast<std::size_t>(gap), rng, serials)) {
       std::cout << "bench_signal_scale: churn setup failed\n";
       return 1;
     }
@@ -662,8 +635,7 @@ int main(int argc, char **argv) {
     runner.state() = st;
     for (std::uint64_t r = 0; r < rounds; ++r) {
       std::vector<Entity> added;
-      if (!add_expressions(runner.state(), k, rng, added) ||
-          !add_tables(runner.state(), k, rng, added) ||
+      if (!add_expressions(runner.state(), k, rng, added) || !add_tables(runner.state(), k, rng, added) ||
           !add_luas(runner.state(), k, rng, added)) {
         std::cout << "bench_signal_scale: churn add failed\n";
         return 1;
@@ -683,12 +655,10 @@ int main(int argc, char **argv) {
     churn_lua_bytes = runner.state().signals.lua_text.size();
     Checksum c;
     mix_into(c, wengine::world::take_snapshot(runner.state()));
-    std::cout << "bench_signal_scale churn: rounds=" << rounds << " customs/round="
-              << 3 * k << " live=" << runner.state().signals.live_count
-              << " table_store=" << churn_table_bytes << " lua_blob="
-              << churn_lua_bytes << " retained/round="
-              << (churn_table_bytes + churn_lua_bytes) /
-                     static_cast<std::size_t>(rounds)
+    std::cout << "bench_signal_scale churn: rounds=" << rounds << " customs/round=" << 3 * k
+              << " live=" << runner.state().signals.live_count << " table_store=" << churn_table_bytes
+              << " lua_blob=" << churn_lua_bytes
+              << " retained/round=" << (churn_table_bytes + churn_lua_bytes) / static_cast<std::size_t>(rounds)
               << " B (fnv=" << c.fnv << " sum=" << c.sum << ")\n";
     // Lua dead-cache purge: the first step drops 3*k dead serials (one
     // find_serial per cached serial); later steps are steady.
@@ -700,33 +670,34 @@ int main(int argc, char **argv) {
       }
     });
     steady_ns = time_ns([&] {
-      for (int t = 0; t < 30; ++t) {
-        if (!lua->step(runner.state(), 0.001).ok()) {
-          std::cout << "bench_signal_scale: churn steady step failed\n";
-          std::exit(1);
-        }
-      }
-    }) / 30.0;
+                  for (int t = 0; t < 30; ++t) {
+                    if (!lua->step(runner.state(), 0.001).ok()) {
+                      std::cout << "bench_signal_scale: churn steady step failed\n";
+                      std::exit(1);
+                    }
+                  }
+                }) /
+                30.0;
     // Reference: same shape, customs never existed (no cache, empty stores).
     std::uint32_t rrng = base ^ 0xC444EDu;
     State ref;
     std::vector<std::uint64_t> rserials;
-    if (!build_sparse(ref, static_cast<std::size_t>(live),
-                      static_cast<std::size_t>(gap), rrng, rserials)) {
+    if (!build_sparse(ref, static_cast<std::size_t>(live), static_cast<std::size_t>(gap), rrng, rserials)) {
       std::cout << "bench_signal_scale: churn ref setup failed\n";
       return 1;
     }
     auto lua2 = wengine::lua::create_lua_solver();
     const double ref_ns = time_ns([&] {
-      for (int t = 0; t < 30; ++t) {
-        if (!lua2->step(ref, 0.001).ok()) {
-          std::cout << "bench_signal_scale: churn ref step failed\n";
-          std::exit(1);
-        }
-      }
-    }) / 30.0;
-    std::cout << "bench_signal_scale churn/lua-cache: purge=" << purge_ns
-              << " ns steady=" << steady_ns << " ns ref=" << ref_ns << " ns\n";
+                            for (int t = 0; t < 30; ++t) {
+                              if (!lua2->step(ref, 0.001).ok()) {
+                                std::cout << "bench_signal_scale: churn ref step failed\n";
+                                std::exit(1);
+                              }
+                            }
+                          }) /
+                          30.0;
+    std::cout << "bench_signal_scale churn/lua-cache: purge=" << purge_ns << " ns steady=" << steady_ns
+              << " ns ref=" << ref_ns << " ns\n";
     // Serialization sees the retained stores: one measured round-trip.
     std::ostringstream out;
     const double save_ns = time_ns([&] {
@@ -757,8 +728,8 @@ int main(int argc, char **argv) {
       std::cout << "bench_signal_scale: churn round-trip mismatch\n";
       return 1;
     }
-    std::cout << "bench_signal_scale churn/serial: blob=" << blob.size()
-              << " B save=" << save_ns << " ns load=" << load_ns << " ns\n";
+    std::cout << "bench_signal_scale churn/serial: blob=" << blob.size() << " B save=" << save_ns
+              << " ns load=" << load_ns << " ns\n";
   }
 
   // --- separate: native / Lua / snapshot / filter / serialize on one mix ---
@@ -769,12 +740,9 @@ int main(int argc, char **argv) {
     State mix;
     std::vector<std::uint64_t> gens;
     std::vector<Entity> tmp;
-    if (!build_sparse(mix, static_cast<std::size_t>(live),
-                      static_cast<std::size_t>(gap), rng, gens) ||
-        !add_expressions(mix, k, rng, tmp) || !add_tables(mix, k, rng, tmp) ||
-        !add_luas(mix, k, rng, tmp) ||
-        !add_sums(mix, static_cast<std::size_t>(sums),
-                  static_cast<std::size_t>(fanin), gens)) {
+    if (!build_sparse(mix, static_cast<std::size_t>(live), static_cast<std::size_t>(gap), rng, gens) ||
+        !add_expressions(mix, k, rng, tmp) || !add_tables(mix, k, rng, tmp) || !add_luas(mix, k, rng, tmp) ||
+        !add_sums(mix, static_cast<std::size_t>(sums), static_cast<std::size_t>(fanin), gens)) {
       std::cout << "bench_signal_scale: mixed setup failed\n";
       return 1;
     }
@@ -788,11 +756,12 @@ int main(int argc, char **argv) {
       return 1;
     }
     const double native_ns = time_ns([&] {
-      if (!native.run(steps).ok()) {
-        std::cout << "bench_signal_scale: native run failed\n";
-        std::exit(1);
-      }
-    }) / static_cast<double>(steps);
+                               if (!native.run(steps).ok()) {
+                                 std::cout << "bench_signal_scale: native run failed\n";
+                                 std::exit(1);
+                               }
+                             }) /
+                             static_cast<double>(steps);
     Checksum nc;
     mix_into(nc, wengine::world::take_snapshot(native.state()));
     // Short-horizon twins: native-only vs lua+signal isolates Lua cost.
@@ -800,12 +769,9 @@ int main(int argc, char **argv) {
     State twin;
     std::vector<std::uint64_t> gens2;
     std::vector<Entity> tmp2;
-    if (!build_sparse(twin, static_cast<std::size_t>(live),
-                      static_cast<std::size_t>(gap), rng2, gens2) ||
-        !add_expressions(twin, k, rng2, tmp2) || !add_tables(twin, k, rng2, tmp2) ||
-        !add_luas(twin, k, rng2, tmp2) ||
-        !add_sums(twin, static_cast<std::size_t>(sums),
-                  static_cast<std::size_t>(fanin), gens2)) {
+    if (!build_sparse(twin, static_cast<std::size_t>(live), static_cast<std::size_t>(gap), rng2, gens2) ||
+        !add_expressions(twin, k, rng2, tmp2) || !add_tables(twin, k, rng2, tmp2) || !add_luas(twin, k, rng2, tmp2) ||
+        !add_sums(twin, static_cast<std::size_t>(sums), static_cast<std::size_t>(fanin), gens2)) {
       std::cout << "bench_signal_scale: twin setup failed\n";
       return 1;
     }
@@ -814,11 +780,12 @@ int main(int argc, char **argv) {
     nshort.add_solver(nssolver);
     nshort.state() = twin;
     const double nshort_ns = time_ns([&] {
-      if (!nshort.run(short_steps).ok()) {
-        std::cout << "bench_signal_scale: twin native run failed\n";
-        std::exit(1);
-      }
-    }) / static_cast<double>(short_steps);
+                               if (!nshort.run(short_steps).ok()) {
+                                 std::cout << "bench_signal_scale: twin native run failed\n";
+                                 std::exit(1);
+                               }
+                             }) /
+                             static_cast<double>(short_steps);
     auto lua = wengine::lua::create_lua_solver();
     wengine::core::Runner full{{.dt = 0.001}};
     wengine::solvers::SignalSolver fsolver;
@@ -826,49 +793,48 @@ int main(int argc, char **argv) {
     full.add_solver(fsolver);
     full.state() = twin; // twin worlds are bit-identical builds
     const double full_ns = time_ns([&] {
-      if (!full.run(short_steps).ok()) {
-        std::cout << "bench_signal_scale: full run failed\n";
-        std::exit(1);
-      }
-    }) / static_cast<double>(short_steps);
+                             if (!full.run(short_steps).ok()) {
+                               std::cout << "bench_signal_scale: full run failed\n";
+                               std::exit(1);
+                             }
+                           }) /
+                           static_cast<double>(short_steps);
     Checksum fc;
     mix_into(fc, wengine::world::take_snapshot(full.state()));
-    const double lua_ns =
-        k == 0 ? 0.0 : (full_ns - nshort_ns) / static_cast<double>(k);
-    std::cout << "bench_signal_scale separate/native: " << native_ns
-              << " ns/step (fnv=" << nc.fnv << " sum=" << nc.sum << ")\n";
-    std::cout << "bench_signal_scale separate/lua: full=" << full_ns
-              << " ns/step native-short=" << nshort_ns << " ns/step lua~" << lua_ns
-              << " ns/step/source x " << k << " (fnv=" << fc.fnv
-              << " sum=" << fc.sum << ")\n";
+    const double lua_ns = k == 0 ? 0.0 : (full_ns - nshort_ns) / static_cast<double>(k);
+    std::cout << "bench_signal_scale separate/native: " << native_ns << " ns/step (fnv=" << nc.fnv << " sum=" << nc.sum
+              << ")\n";
+    std::cout << "bench_signal_scale separate/lua: full=" << full_ns << " ns/step native-short=" << nshort_ns
+              << " ns/step lua~" << lua_ns << " ns/step/source x " << k << " (fnv=" << fc.fnv << " sum=" << fc.sum
+              << ")\n";
     // Snapshot + filter on the mixed state.
     Snapshot buf;
     wengine::world::fill_snapshot(full.state(), buf);
     const std::uint64_t captures = 5000;
     const double snap_ns = time_ns([&] {
-      for (std::uint64_t t = 0; t < captures; ++t) {
-        full.state().sim_time += 0.001;
-        full.state().step_index += 1;
-        wengine::world::fill_snapshot(full.state(), buf);
-      }
-    }) / static_cast<double>(captures);
+                             for (std::uint64_t t = 0; t < captures; ++t) {
+                               full.state().sim_time += 0.001;
+                               full.state().step_index += 1;
+                               wengine::world::fill_snapshot(full.state(), buf);
+                             }
+                           }) /
+                           static_cast<double>(captures);
     mix_into(fc, buf);
-    std::vector<std::uint64_t> half(gens2.begin(),
-                                    gens2.begin() + gens2.size() / 2);
+    std::vector<std::uint64_t> half(gens2.begin(), gens2.begin() + gens2.size() / 2);
     Snapshot felt;
     const std::uint64_t fcaptures = 2000;
     const double felt_ns = time_ns([&] {
-      for (std::uint64_t t = 0; t < fcaptures; ++t) {
-        wengine::world::select_signals_into(buf, half, felt);
-      }
-    }) / static_cast<double>(fcaptures);
+                             for (std::uint64_t t = 0; t < fcaptures; ++t) {
+                               wengine::world::select_signals_into(buf, half, felt);
+                             }
+                           }) /
+                           static_cast<double>(fcaptures);
     Checksum fltc;
     mix_into(fltc, felt);
-    std::cout << "bench_signal_scale separate/snapshot: " << snap_ns
-              << " ns/capture rows=" << buf.signal_count() << "\n";
-    std::cout << "bench_signal_scale separate/filter: " << felt_ns
-              << " ns/filter rows=" << felt.signal_count() << " (fnv=" << fltc.fnv
-              << " sum=" << fltc.sum << ")\n";
+    std::cout << "bench_signal_scale separate/snapshot: " << snap_ns << " ns/capture rows=" << buf.signal_count()
+              << "\n";
+    std::cout << "bench_signal_scale separate/filter: " << felt_ns << " ns/filter rows=" << felt.signal_count()
+              << " (fnv=" << fltc.fnv << " sum=" << fltc.sum << ")\n";
     // Serialization round-trip (equality = order + content preserved).
     std::ostringstream out;
     if (!wengine::world::save_state(full.state(), out).ok()) {
@@ -877,56 +843,52 @@ int main(int argc, char **argv) {
     }
     const std::string blob = out.str();
     const double save10_ns = time_ns([&] {
-      for (int t = 0; t < 10; ++t) {
-        std::ostringstream o;
-        if (!wengine::world::save_state(full.state(), o).ok()) {
-          std::cout << "bench_signal_scale: mixed save failed\n";
-          std::exit(1);
-        }
-      }
-    }) / 10.0;
+                               for (int t = 0; t < 10; ++t) {
+                                 std::ostringstream o;
+                                 if (!wengine::world::save_state(full.state(), o).ok()) {
+                                   std::cout << "bench_signal_scale: mixed save failed\n";
+                                   std::exit(1);
+                                 }
+                               }
+                             }) /
+                             10.0;
     const double load10_ns = time_ns([&] {
-      for (int t = 0; t < 10; ++t) {
-        std::istringstream lin(blob);
-        State loaded;
-        if (!wengine::world::load_state(loaded, lin).ok()) {
-          std::cout << "bench_signal_scale: mixed load failed\n";
-          std::exit(1);
-        }
-        do_not_optimize(loaded.signals.live_count);
-      }
-    }) / 10.0;
+                               for (int t = 0; t < 10; ++t) {
+                                 std::istringstream lin(blob);
+                                 State loaded;
+                                 if (!wengine::world::load_state(loaded, lin).ok()) {
+                                   std::cout << "bench_signal_scale: mixed load failed\n";
+                                   std::exit(1);
+                                 }
+                                 do_not_optimize(loaded.signals.live_count);
+                               }
+                             }) /
+                             10.0;
     std::istringstream lin(blob);
     State loaded;
     if (!wengine::world::load_state(loaded, lin).ok() || !(loaded == full.state())) {
       std::cout << "bench_signal_scale: mixed round-trip mismatch\n";
       return 1;
     }
-    std::cout << "bench_signal_scale separate/serial: blob=" << blob.size()
-              << " B save=" << save10_ns << " ns load=" << load10_ns << " ns\n";
+    std::cout << "bench_signal_scale separate/serial: blob=" << blob.size() << " B save=" << save10_ns
+              << " ns load=" << load10_ns << " ns\n";
   }
 
   // --- crossover: measured points + reading guide ---
   {
     const double dcap = static_cast<double>(dense_cap);
     const double scap = static_cast<double>(sparse_cap);
-    const double scan =
-        (scap > dcap) ? (sparse_step_ns - dense_step_ns) / (scap - dcap) : 0.0;
-    const double eval =
-        (dense_step_ns - scan * dcap) / static_cast<double>(live);
+    const double scan = (scap > dcap) ? (sparse_step_ns - dense_step_ns) / (scap - dcap) : 0.0;
+    const double eval = (dense_step_ns - scan * dcap) / static_cast<double>(live);
     const double gap_star = (scan > 0 && eval > 0) ? eval / scan : 0.0;
     const double cap_at_1us = (lookup_slope > 0) ? 1000.0 / lookup_slope : 0.0;
-    std::cout << "bench_signal_scale crossover: scan=" << scan
-              << " ns/slot/step eval=" << eval
-              << " ns/source/step gap*=" << gap_star
-              << " (scan==eval per live source)\n";
+    std::cout << "bench_signal_scale crossover: scan=" << scan << " ns/slot/step eval=" << eval
+              << " ns/source/step gap*=" << gap_star << " (scan==eval per live source)\n";
     std::cout << "bench_signal_scale crossover: lookup_slope=" << lookup_slope
-              << " ns/slot intercept=" << lookup_intercept
-              << " ns cap@1us=" << cap_at_1us << "\n";
+              << " ns/slot intercept=" << lookup_intercept << " ns cap@1us=" << cap_at_1us << "\n";
     std::cout << "bench_signal_scale crossover: fanin_slope=" << fanin_slope
               << " ns/operand/step (== one find_serial over the live capacity)\n";
-    std::cout << "bench_signal_scale crossover: churn_retained="
-              << churn_table_bytes + churn_lua_bytes
+    std::cout << "bench_signal_scale crossover: churn_retained=" << churn_table_bytes + churn_lua_bytes
               << " B purge=" << purge_ns << " ns steady=" << steady_ns << " ns\n";
     std::cout << "bench_signal_scale guide: gap* small -> active-slot iteration; "
                  "lookup/fanin slope dominant -> serial index; bytes/live ~758B+ "

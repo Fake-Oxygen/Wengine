@@ -102,8 +102,7 @@ struct EmitOutputSampling {
  *         duplicate (serials address sources, never slots - slots
  *         recycle, serials do not).
  */
-[[nodiscard]] inline core::Result<std::vector<std::uint64_t>> parse_emit_select(
-    std::string_view s) {
+[[nodiscard]] inline core::Result<std::vector<std::uint64_t>> parse_emit_select(std::string_view s) {
   std::vector<std::uint64_t> out;
   if (s.empty()) {
     return core::Result<std::vector<std::uint64_t>>::failure("empty selection");
@@ -111,8 +110,7 @@ struct EmitOutputSampling {
   std::size_t begin = 0;
   while (true) {
     const std::size_t comma = s.find(',', begin);
-    const std::string_view tok =
-        (comma == std::string_view::npos) ? s.substr(begin) : s.substr(begin, comma - begin);
+    const std::string_view tok = (comma == std::string_view::npos) ? s.substr(begin) : s.substr(begin, comma - begin);
     if (tok.empty()) {
       return core::Result<std::vector<std::uint64_t>>::failure("empty entry in selection");
     }
@@ -171,4 +169,4 @@ struct EmitOutputSampling {
   return (n_sources + 1) <= link::kMaxChannels;
 }
 
-}  // namespace wengine::cli
+} // namespace wengine::cli

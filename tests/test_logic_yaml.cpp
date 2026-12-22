@@ -31,9 +31,7 @@ namespace {
 constexpr logic::LogicValue kL = logic::LogicValue::kLow;
 constexpr logic::LogicValue kH = logic::LogicValue::kHigh;
 
-bool contains(const std::string &hay, const std::string &needle) {
-  return hay.find(needle) != std::string::npos;
-}
+bool contains(const std::string &hay, const std::string &needle) { return hay.find(needle) != std::string::npos; }
 
 // All-Low per-slot power-on values (fresh-attach default), pool-sized.
 std::vector<logic::LogicValue> zero_inits(const logic::Netlist &nl) {
@@ -67,9 +65,8 @@ bool netlists_equal(const logic::Netlist &a, const logic::Netlist &b) {
   for (logic::Slot s = 0; s < a.slots.size(); ++s) {
     const logic::Gate &x = a.slots[s];
     const logic::Gate &y = b.slots[s];
-    if (x.live != y.live || x.kind != y.kind || x.counter != y.counter ||
-        x.input_count != y.input_count || x.ignored_mask != y.ignored_mask ||
-        x.ignore_output != y.ignore_output || x.output_fanout != y.output_fanout ||
+    if (x.live != y.live || x.kind != y.kind || x.counter != y.counter || x.input_count != y.input_count ||
+        x.ignored_mask != y.ignored_mask || x.ignore_output != y.ignore_output || x.output_fanout != y.output_fanout ||
         x.propagation_delay_ps != y.propagation_delay_ps) {
       return false;
     }
@@ -124,17 +121,16 @@ void test_canonical_bytes_v1() {
   const logic::Netlist nl = make_pair();
   std::string text;
   logic::yaml::save_text(nl, zero_inits(nl), text);
-  const std::string want =
-      "version: 1\n"
-      "gates:\n"
-      "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
-      "  - {id: NOT1, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
-      "wires:\n"
-      "  - {from: AND1.Y, to: NOT1.1}\n"
-      "ties:\n"
-      "clocks:\n"
-      "meta:\n"
-      "  tool: wengine-logic\n";
+  const std::string want = "version: 1\n"
+                           "gates:\n"
+                           "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                           "  - {id: NOT1, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                           "wires:\n"
+                           "  - {from: AND1.Y, to: NOT1.1}\n"
+                           "ties:\n"
+                           "clocks:\n"
+                           "meta:\n"
+                           "  tool: wengine-logic\n";
   assert(text == want);
   // Round-trips through the bundle with all-Low inits.
   logic::yaml::Workspace ws;
@@ -182,16 +178,15 @@ void test_missing_init_defaults_low() {
   // Hand-written v1 without `init:` keys reads every slot Low; the
   // re-save then writes explicit `init: 0` (stability from the second
   // save, same caveat as the comment-superset convention).
-  const std::string hand =
-      "version: 1\n"
-      "gates:\n"
-      "  - {id: DFF1, kind: dff, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
-      "wires:\n"
-      "ties:\n"
-      "clocks:\n"
-      "  - {name: clk}\n"
-      "meta:\n"
-      "  tool: wengine-logic\n";
+  const std::string hand = "version: 1\n"
+                           "gates:\n"
+                           "  - {id: DFF1, kind: dff, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                           "wires:\n"
+                           "ties:\n"
+                           "clocks:\n"
+                           "  - {name: clk}\n"
+                           "meta:\n"
+                           "  tool: wengine-logic\n";
   logic::yaml::Workspace ws;
   std::string err;
   assert(logic::yaml::load_text(hand, ws, err));
@@ -241,13 +236,12 @@ void test_legacy_refusals() {
   const logic::yaml::Workspace before = sentinel;
   {
     // Legacy v1 shape: `version: 1` without the new required sections.
-    const std::string legacy1 =
-        "version: 1\n"
-        "gates:\n"
-        "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
-        "wires:\n"
-        "meta:\n"
-        "  tool: wengine-logic\n";
+    const std::string legacy1 = "version: 1\n"
+                                "gates:\n"
+                                "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                                "wires:\n"
+                                "meta:\n"
+                                "  tool: wengine-logic\n";
     std::string err;
     assert(!logic::yaml::load_text(legacy1, sentinel, err));
     assert(contains(err, "legacy workspace version 1 is retired"));
@@ -255,13 +249,12 @@ void test_legacy_refusals() {
   }
   {
     // Legacy v2: has `ties:` but no `clocks:`.
-    const std::string legacy2 =
-        "version: 2\n"
-        "gates:\n"
-        "wires:\n"
-        "ties:\n"
-        "meta:\n"
-        "  tool: wengine-logic\n";
+    const std::string legacy2 = "version: 2\n"
+                                "gates:\n"
+                                "wires:\n"
+                                "ties:\n"
+                                "meta:\n"
+                                "  tool: wengine-logic\n";
     std::string err;
     assert(!logic::yaml::load_text(legacy2, sentinel, err));
     assert(contains(err, "workspace version 2 is retired (want 1"));
@@ -269,8 +262,7 @@ void test_legacy_refusals() {
   }
   {
     // Foreign future version.
-    const std::string future =
-        "version: 9\ngates:\nwires:\nties:\nclocks:\nmeta:\n  tool: wengine-logic\n";
+    const std::string future = "version: 9\ngates:\nwires:\nties:\nclocks:\nmeta:\n  tool: wengine-logic\n";
     std::string err;
     assert(!logic::yaml::load_text(future, sentinel, err));
     assert(contains(err, "unsupported workspace version 9 (want 1)"));
@@ -333,24 +325,23 @@ void test_yaml_superset_tolerance() {
   const logic::Netlist want = make_pair();
   std::string canonical;
   logic::yaml::save_text(want, zero_inits(want), canonical);
-  const std::string edited =
-      "# a user comment up top\n"
-      "version: 1  # trailing comment\n"
-      "gates:\n"
-      "  - id: \"AND1\"\n" // quoted id
-      "    kind: and\n"
-      "    inputs: 2\n"
-      "    ignore: []\n"
-      "    ignore_output: false\n"
-      "    delay_ps: 0\n"
-      "  - {id: NOT1, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
-      "wires:  # block header comment\n"
-      "  - from: AND1.Y\n" // block-style wire
-      "    to: NOT1.1\n"
-      "ties:\n"
-      "clocks:\n"
-      "meta:\n"
-      "  tool: wengine-logic\n";
+  const std::string edited = "# a user comment up top\n"
+                             "version: 1  # trailing comment\n"
+                             "gates:\n"
+                             "  - id: \"AND1\"\n" // quoted id
+                             "    kind: and\n"
+                             "    inputs: 2\n"
+                             "    ignore: []\n"
+                             "    ignore_output: false\n"
+                             "    delay_ps: 0\n"
+                             "  - {id: NOT1, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                             "wires:  # block header comment\n"
+                             "  - from: AND1.Y\n" // block-style wire
+                             "    to: NOT1.1\n"
+                             "ties:\n"
+                             "clocks:\n"
+                             "meta:\n"
+                             "  tool: wengine-logic\n";
   logic::yaml::Workspace ws;
   std::string err;
   assert(logic::yaml::load_text(edited, ws, err));
@@ -422,7 +413,7 @@ void test_tie_round_trip() {
     std::vector<logic::LogicValue> out{kL};
     assert(logic::solve(back.netlist, std::span<const logic::LogicValue>(in.data(), in.size()),
                         std::span<logic::LogicValue>(out.data(), out.size()))
-                .ok());
+               .ok());
     const logic::LogicValue want = (b != 0) ? kL : kH;
     assert(out[0] == want);
   }
@@ -587,15 +578,14 @@ void test_clocks_mismatch_refusals() {
   // duplicate, or missing entries — is a loud, atomic refusal. A stored
   // name that resolves to a non-clock pin (e.g. a D-input driver) is
   // likewise unknown, since membership is never stored.
-  const std::string head =
-      "version: 1\n"
-      "gates:\n"
-      "  - {id: BUF1, kind: buf, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
-      "  - {id: DFF1, kind: dff, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
-      "  - {id: DFF2, kind: dff, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
-      "wires:\n"
-      "  - {from: BUF1.Y, to: DFF1.CLK}\n"
-      "ties:\n";
+  const std::string head = "version: 1\n"
+                           "gates:\n"
+                           "  - {id: BUF1, kind: buf, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                           "  - {id: DFF1, kind: dff, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                           "  - {id: DFF2, kind: dff, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                           "wires:\n"
+                           "  - {from: BUF1.Y, to: DFF1.CLK}\n"
+                           "ties:\n";
   const std::string tail = "meta:\n  tool: wengine-logic\n";
   const auto load = [&](const std::string &clocks, std::string &err) {
     logic::yaml::Workspace ws;
@@ -631,10 +621,9 @@ void test_clocks_mismatch_refusals() {
   }
   {
     // Combinational net: `clocks:` must be empty.
-    const std::string comb =
-        "version: 1\ngates:\n"
-        "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
-        "wires:\nties:\nclocks:\n  - {name: clk}\nmeta:\n  tool: wengine-logic\n";
+    const std::string comb = "version: 1\ngates:\n"
+                             "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                             "wires:\nties:\nclocks:\n  - {name: clk}\nmeta:\n  tool: wengine-logic\n";
     logic::yaml::Workspace ws;
     std::string err2;
     assert(!logic::yaml::load_text(comb, ws, err2));
@@ -644,18 +633,16 @@ void test_clocks_mismatch_refusals() {
 }
 
 void test_malformed_line_numbers() {
-  const std::string head =
-      "version: 1\n"
-      "gates:\n"
-      "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
-      "  - {id: NOT1, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
-      "wires:\n";
+  const std::string head = "version: 1\n"
+                           "gates:\n"
+                           "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                           "  - {id: NOT1, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                           "wires:\n";
   const std::string mid = "ties:\nclocks:\n";
   const std::string tail = "meta:\n  tool: wengine-logic\n";
   {
     // Multi-driver: second wire targets the occupied input (file line 7).
-    const std::string text =
-        head + "  - {from: AND1.Y, to: NOT1.1}\n  - {from: AND1.Y, to: NOT1.1}\n" + mid + tail;
+    const std::string text = head + "  - {from: AND1.Y, to: NOT1.1}\n  - {from: AND1.Y, to: NOT1.1}\n" + mid + tail;
     logic::yaml::Workspace ws;
     std::string err;
     assert(!logic::yaml::load_text(text, ws, err));
@@ -682,13 +669,12 @@ void test_malformed_line_numbers() {
   }
   {
     // Unknown gate kind (file line 3).
-    const std::string text =
-        "version: 1\ngates:\n"
-        "  - {id: FOO1, kind: mega, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
-        "wires:\n"
-        "ties:\n"
-        "clocks:\n" +
-        tail;
+    const std::string text = "version: 1\ngates:\n"
+                             "  - {id: FOO1, kind: mega, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                             "wires:\n"
+                             "ties:\n"
+                             "clocks:\n" +
+                             tail;
     logic::yaml::Workspace ws;
     std::string err;
     assert(!logic::yaml::load_text(text, ws, err));
@@ -721,17 +707,16 @@ void test_malformed_line_numbers() {
   }
   {
     // Cycle-closing wire (BUF1.Y -> BUF2.1, BUF2.Y -> BUF1.1; line 7).
-    const std::string text =
-        "version: 1\n"
-        "gates:\n"
-        "  - {id: BUF1, kind: buf, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
-        "  - {id: BUF2, kind: buf, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
-        "wires:\n"
-        "  - {from: BUF1.Y, to: BUF2.1}\n"
-        "  - {from: BUF2.Y, to: BUF1.1}\n"
-        "ties:\n"
-        "clocks:\n" +
-        tail;
+    const std::string text = "version: 1\n"
+                             "gates:\n"
+                             "  - {id: BUF1, kind: buf, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                             "  - {id: BUF2, kind: buf, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                             "wires:\n"
+                             "  - {from: BUF1.Y, to: BUF2.1}\n"
+                             "  - {from: BUF2.Y, to: BUF1.1}\n"
+                             "ties:\n"
+                             "clocks:\n" +
+                             tail;
     logic::yaml::Workspace ws;
     std::string err;
     assert(!logic::yaml::load_text(text, ws, err));
@@ -1033,9 +1018,8 @@ void test_shared_round_trip() {
   logic::LogicValue want[1] = {kL};
   logic::LogicValue got[1] = {kL};
   assert(logic::solve(nl, std::span<const logic::LogicValue>(in, 3), std::span<logic::LogicValue>(want, 1)).ok());
-  assert(logic::solve(ws.netlist, std::span<const logic::LogicValue>(in, 3),
-                      std::span<logic::LogicValue>(got, 1))
-             .ok());
+  assert(
+      logic::solve(ws.netlist, std::span<const logic::LogicValue>(in, 3), std::span<logic::LogicValue>(got, 1)).ok());
   assert(want[0] == logic::LogicValue::kHigh && got[0] == want[0]);
   // Zero-attachment mark round-trips (section carries the mark; no wire
   // rows reference the input).
@@ -1063,9 +1047,9 @@ void test_shared_round_trip() {
 void test_shared_inverted_extra_round_trip() {
   logic::Netlist nl{};
   assert(logic::add_gate(nl, logic::GateKind::kNot, 1).ok()); // NOT1 @0
-  assert(logic::add_gate(nl, logic::GateKind::kDff, 2).ok());  // DFF1 @1
-  assert(logic::add_gate(nl, logic::GateKind::kOr, 2).ok());   // OR1 @2
-  assert(logic::wire(nl, 0, 2, 0).ok());                       // NOT1.Y -> OR1.1
+  assert(logic::add_gate(nl, logic::GateKind::kDff, 2).ok()); // DFF1 @1
+  assert(logic::add_gate(nl, logic::GateKind::kOr, 2).ok());  // OR1 @2
+  assert(logic::wire(nl, 0, 2, 0).ok());                      // NOT1.Y -> OR1.1
   assert(logic::mark_shared(nl, 2, 0).ok());
   auto nq = logic::parse_pin(nl, "DFF1.NQ");
   assert(nq.ok());
@@ -1097,12 +1081,11 @@ void test_shared_inverted_extra_round_trip() {
 // 011 US4: the additive schema is loud everywhere — no silent
 // reinterpretation.
 void test_shared_schema_refusals() {
-  const std::string head =
-      "version: 1\n"
-      "gates:\n"
-      "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
-      "  - {id: NOT1, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
-      "wires:\n";
+  const std::string head = "version: 1\n"
+                           "gates:\n"
+                           "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                           "  - {id: NOT1, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                           "wires:\n";
   const std::string mid = "ties:\nclocks:\n";
   const std::string tail = "meta:\n  tool: wengine-logic\n";
   // Unknown key in shared: section.
@@ -1131,10 +1114,11 @@ void test_shared_schema_refusals() {
   }
   // Cap overflow: 1 primary + 4 extras on one marked input.
   {
-    const std::string text =
-        head + "  - {from: AND1.Y, to: NOT1.1}\n  - {from: AND1.Y, to: NOT1.1}\n"
-        "  - {from: AND1.Y, to: NOT1.1}\n  - {from: AND1.Y, to: NOT1.1}\n"
-        "  - {from: AND1.Y, to: NOT1.1}\n" + "shared:\n  - {net: NOT1.1}\n" + mid + tail;
+    const std::string text = head +
+                             "  - {from: AND1.Y, to: NOT1.1}\n  - {from: AND1.Y, to: NOT1.1}\n"
+                             "  - {from: AND1.Y, to: NOT1.1}\n  - {from: AND1.Y, to: NOT1.1}\n"
+                             "  - {from: AND1.Y, to: NOT1.1}\n" +
+                             "shared:\n  - {net: NOT1.1}\n" + mid + tail;
     logic::yaml::Workspace ws{};
     std::string err;
     assert(!logic::yaml::load_text(text, ws, err));
@@ -1142,17 +1126,16 @@ void test_shared_schema_refusals() {
   }
   // Marked input also tied: loud, never silently reinterpreted.
   {
-    const std::string tied =
-        "version: 1\n"
-        "gates:\n"
-        "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
-        "wires:\n"
-        "ties:\n"
-        "  - {a: AND1.1, b: AND1.2}\n"
-        "clocks:\n"
-        "shared:\n"
-        "  - {net: AND1.1}\n" +
-        tail;
+    const std::string tied = "version: 1\n"
+                             "gates:\n"
+                             "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                             "wires:\n"
+                             "ties:\n"
+                             "  - {a: AND1.1, b: AND1.2}\n"
+                             "clocks:\n"
+                             "shared:\n"
+                             "  - {net: AND1.1}\n" +
+                             tail;
     logic::yaml::Workspace ws{};
     std::string err;
     assert(!logic::yaml::load_text(tied, ws, err));
@@ -1202,9 +1185,8 @@ void test_pull_round_trip() {
     logic::LogicValue want[1] = {kL};
     logic::LogicValue got[1] = {kL};
     assert(logic::solve(nl, std::span<const logic::LogicValue>(in, 1), std::span<logic::LogicValue>(want, 1)).ok());
-    assert(logic::solve(ws.netlist, std::span<const logic::LogicValue>(in, 1),
-                        std::span<logic::LogicValue>(got, 1))
-               .ok());
+    assert(
+        logic::solve(ws.netlist, std::span<const logic::LogicValue>(in, 1), std::span<logic::LogicValue>(got, 1)).ok());
     assert(want[0] == kH && got[0] == want[0]); // NOT(L & .) regardless
   }
   // Pull-free workspaces save with no `pulls:` section (pre-012 bytes).
@@ -1217,12 +1199,11 @@ void test_pull_round_trip() {
 // 012 US4: the additive schema is loud everywhere — no silent
 // reinterpretation.
 void test_pull_schema_refusals() {
-  const std::string head =
-      "version: 1\n"
-      "gates:\n"
-      "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
-      "  - {id: NOT1, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
-      "wires:\n";
+  const std::string head = "version: 1\n"
+                           "gates:\n"
+                           "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                           "  - {id: NOT1, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                           "wires:\n";
   const std::string mid = "ties:\nclocks:\n";
   const std::string tail = "meta:\n  tool: wengine-logic\n";
   // Unknown key in pulls: section.
@@ -1243,8 +1224,7 @@ void test_pull_schema_refusals() {
   }
   // Unknown levels, including `none` (absence expresses it).
   for (const char *level : {"none", "maybe", "UP", "1"}) {
-    const std::string text =
-        head + mid + "pulls:\n  - {net: NOT1.1, pull: " + level + "}\n" + tail;
+    const std::string text = head + mid + "pulls:\n  - {net: NOT1.1, pull: " + level + "}\n" + tail;
     logic::yaml::Workspace ws{};
     std::string err;
     assert(!logic::yaml::load_text(text, ws, err));
@@ -1276,17 +1256,16 @@ void test_pull_schema_refusals() {
   }
   // Pull on a tied input: loud, never silently reinterpreted.
   {
-    const std::string tied =
-        "version: 1\n"
-        "gates:\n"
-        "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
-        "wires:\n"
-        "ties:\n"
-        "  - {a: AND1.1, b: AND1.2}\n"
-        "clocks:\n"
-        "pulls:\n"
-        "  - {net: AND1.1, pull: up}\n" +
-        tail;
+    const std::string tied = "version: 1\n"
+                             "gates:\n"
+                             "  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
+                             "wires:\n"
+                             "ties:\n"
+                             "  - {a: AND1.1, b: AND1.2}\n"
+                             "clocks:\n"
+                             "pulls:\n"
+                             "  - {net: AND1.1, pull: up}\n" +
+                             tail;
     logic::yaml::Workspace ws{};
     std::string err;
     assert(!logic::yaml::load_text(tied, ws, err));
@@ -1294,16 +1273,15 @@ void test_pull_schema_refusals() {
   }
   // Pull on an ignored input: loud.
   {
-    const std::string text =
-        "version: 1\n"
-        "gates:\n"
-        "  - {id: AND1, kind: and, inputs: 2, ignore: [1], ignore_output: false, delay_ps: 0}\n"
-        "wires:\n"
-        "ties:\n"
-        "clocks:\n"
-        "pulls:\n"
-        "  - {net: AND1.1, pull: up}\n" +
-        tail;
+    const std::string text = "version: 1\n"
+                             "gates:\n"
+                             "  - {id: AND1, kind: and, inputs: 2, ignore: [1], ignore_output: false, delay_ps: 0}\n"
+                             "wires:\n"
+                             "ties:\n"
+                             "clocks:\n"
+                             "pulls:\n"
+                             "  - {net: AND1.1, pull: up}\n" +
+                             tail;
     logic::yaml::Workspace ws{};
     std::string err;
     assert(!logic::yaml::load_text(text, ws, err));

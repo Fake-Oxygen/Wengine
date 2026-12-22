@@ -36,9 +36,7 @@ using namespace wengine;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-12) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-12) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 // First free loopback port in a test range (bind success is ownership).
 std::uint16_t pick_port() {
@@ -66,8 +64,7 @@ int connect_client(std::uint16_t port) {
   addr.sin_family = AF_INET;
   addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   addr.sin_port = htons(port);
-  const int rc =
-      ::connect(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr));
+  const int rc = ::connect(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr));
   assert(rc == 0);
   timeval tv{};
   tv.tv_sec = 5;
@@ -112,8 +109,7 @@ struct Harness {
   solvers::SignalSolver solver;
   std::vector<link::ControlSlotLines> polled;
 
-  explicit Harness(std::uint16_t port)
-      : server("127.0.0.1:" + std::to_string(port)), bus(server.run_id()) {
+  explicit Harness(std::uint16_t port) : server("127.0.0.1:" + std::to_string(port)), bus(server.run_id()) {
     assert(server.ok());
     runner.add_solver(solver);
     bus.add_channel(); // 0: local
@@ -287,16 +283,15 @@ void test_cli_smoke() {
   const std::string ep = "127.0.0.1:" + std::to_string(port);
   {
     // --control-tcp takes a value: the span covers the 9 used slots.
-    std::array<std::string_view, 10> full{"run", "--sig-kind", "sine", "--steps", "3",
-                                          "--dt", "0.01",     "--control-tcp", ep, "x"};
+    std::array<std::string_view, 10> full{"run",  "--sig-kind", "sine",          "--steps", "3",
+                                          "--dt", "0.01",       "--control-tcp", ep,        "x"};
     std::span<const std::string_view> args{full.data(), 9};
     ArgCursor cur{args};
     std::ostringstream out;
     const int rc = cli::commands::SigSpec::run(cur, out);
     assert(rc == 0);
     const std::string text = out.str();
-    assert(text.find("control: " + ep + " (applied=0 readonly=0 rejected=0") !=
-           std::string::npos);
+    assert(text.find("control: " + ep + " (applied=0 readonly=0 rejected=0") != std::string::npos);
   }
   {
     std::array<std::string_view, 3> t{"run", "--control-tcp", "nope"};
@@ -374,15 +369,13 @@ void test_sig_family_live() {
   }
   {
     // Quantity-aware frontend: 5V + 50Hz parse to SI doubles on the wire.
-    auto [rc, s] = run({"add", "--control-tcp", ep, "--sig-kind", "square",
-                        "--sig-freq", "50Hz", "--sig-amp", "5V"});
+    auto [rc, s] = run({"add", "--control-tcp", ep, "--sig-kind", "square", "--sig-freq", "50Hz", "--sig-amp", "5V"});
     assert(rc == 0);
     assert(s == "OK added 1\n");
   }
   {
     auto [rc, s] =
-        run({"set", "1", "--control-tcp", ep, "--sig-freq", "60Hz",
-             "--sig-amp", "2.5V", "--sig-offset", "1V"});
+        run({"set", "1", "--control-tcp", ep, "--sig-freq", "60Hz", "--sig-amp", "2.5V", "--sig-offset", "1V"});
     assert(rc == 0);
     assert(s == "OK set 1 FREQ\nOK set 1 AMP\nOK set 1 OFFSET\n");
   }
@@ -395,15 +388,13 @@ void test_sig_family_live() {
   }
   {
     // Sums configure through the family (batch runs reject them).
-    auto [rc, s] = run({"add", "--control-tcp", ep, "--sig-kind", "sum",
-                        "--sig-operands", "0,1"});
+    auto [rc, s] = run({"add", "--control-tcp", ep, "--sig-kind", "sum", "--sig-operands", "0,1"});
     assert(rc == 0);
     assert(s == "OK added 2\n");
   }
   {
     // Expressions ride the one-line ADD with EXPR last.
-    auto [rc, s] = run({"add", "--control-tcp", ep, "--sig-kind", "expression",
-                        "--sig-expr", "sin(2*pi*t)*0.5"});
+    auto [rc, s] = run({"add", "--control-tcp", ep, "--sig-kind", "expression", "--sig-expr", "sin(2*pi*t)*0.5"});
     assert(rc == 0);
     assert(s == "OK added 3\n");
   }
@@ -437,8 +428,7 @@ void test_sig_family_live() {
   {
     // Refused control connection is a runtime error (exit 1).
     const std::uint16_t dead_port = pick_port();
-    auto [rc, s] =
-        run({"list", "--control-tcp", "127.0.0.1:" + std::to_string(dead_port)});
+    auto [rc, s] = run({"list", "--control-tcp", "127.0.0.1:" + std::to_string(dead_port)});
     assert(rc == 1);
   }
   stop.store(true, std::memory_order_relaxed);

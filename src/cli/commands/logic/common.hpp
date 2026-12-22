@@ -31,8 +31,10 @@ namespace wengine::cli::logic::support {
 // starts with handle_help, collects positionals with take_positionals,
 // parses pins with parse_input_pin, and every `complete` routes the
 // dash-prefix through complete_opts. Z renders through bit_of.
-[[nodiscard]] bool handle_help(ArgCursor &args, std::ostream &out, std::string_view name, std::string_view description, std::string_view usage);
-[[nodiscard]] bool complete_opts(std::string_view partial, std::span<const std::string_view> opts, std::vector<std::string> &out);
+[[nodiscard]] bool handle_help(ArgCursor &args, std::ostream &out, std::string_view name, std::string_view description,
+                               std::string_view usage);
+[[nodiscard]] bool complete_opts(std::string_view partial, std::span<const std::string_view> opts,
+                                 std::vector<std::string> &out);
 // Collect up to max positionals, then enforce the [min, max] count with
 // loud usage/extra/stray errors (false = already reported, caller returns
 // kExitUsage). include_options also collects dash-leading tokens as
@@ -40,10 +42,12 @@ namespace wengine::cli::logic::support {
 // passes true so a negative VALUE reaches parse_time_ps (which refuses it
 // as non-negative) instead of vanishing into the flag filter. The
 // negative-value grammar lives here, not per verb.
-[[nodiscard]] bool take_positionals(ArgCursor &args, std::ostream &out, std::string_view usage, std::vector<std::string_view> &out_pos, std::size_t min,
-                                    std::size_t max, std::string_view missing_msg, bool include_options = false);
-[[nodiscard]] bool parse_input_pin(const wengine::logic::Netlist &nl, std::string_view text, wengine::logic::PinRef &pin_out, std::ostream &out,
-                                    std::string_view usage, std::string_view output_msg);
+[[nodiscard]] bool take_positionals(ArgCursor &args, std::ostream &out, std::string_view usage,
+                                    std::vector<std::string_view> &out_pos, std::size_t min, std::size_t max,
+                                    std::string_view missing_msg, bool include_options = false);
+[[nodiscard]] bool parse_input_pin(const wengine::logic::Netlist &nl, std::string_view text,
+                                   wengine::logic::PinRef &pin_out, std::ostream &out, std::string_view usage,
+                                   std::string_view output_msg);
 [[nodiscard]] char bit_of(wengine::logic::LogicValue v) noexcept;
 
 void push_matches(std::string_view partial, std::span<const std::string_view> options, std::vector<std::string> &out);
@@ -52,7 +56,8 @@ void push_matches(std::string_view partial, std::span<const std::string_view> op
 // Display names (per-kind counters, never reused): "AND1", "AND1.Y", "AND1.2".
 // Sequential gates show named pins: "DFF1.D", "DFF1.CLK", "DFF1.Q", "DFF1.NQ".
 [[nodiscard]] std::string gate_name(const wengine::logic::Netlist &nl, wengine::logic::Slot slot);
-[[nodiscard]] std::string pin_text(const wengine::logic::Netlist &nl, wengine::logic::Slot slot, bool is_output, std::uint8_t input, bool negated = false);
+[[nodiscard]] std::string pin_text(const wengine::logic::Netlist &nl, wengine::logic::Slot slot, bool is_output,
+                                   std::uint8_t input, bool negated = false);
 
 void collect_gate_names(const wengine::logic::Netlist &nl, std::string_view partial, std::vector<std::string> &out);
 // Slot order; per gate the output pins first (Q then NQ on sequential gates),
@@ -97,7 +102,8 @@ std::vector<ClockDomain> clock_domains(const wengine::logic::Netlist &nl);
 // net; poked EN keeps the poked value; ignored dangling EN reads
 // asserted via the engine rule in resolve_control. Stale
 // entries (removed/rewired pins) are skipped by construction.
-wengine::core::Status compose_block_inputs(const wengine::logic::Netlist &nl, std::vector<wengine::logic::LogicValue> &out);
+wengine::core::Status compose_block_inputs(const wengine::logic::Netlist &nl,
+                                           std::vector<wengine::logic::LogicValue> &out);
 
 // Drop poke entries that no longer resolve to a live pokable pin
 // (removed gate, rewired input); returns the dropped count so callers can
@@ -129,11 +135,11 @@ wengine::core::Status apply_async_and_report(wengine::logic::Netlist &nl, std::o
 // workers > 1 or kDevice. Defaults preserve today's invocations
 // byte-for-byte.
 wengine::core::Status write_truth_csv(wengine::logic::Netlist &nl, std::uint64_t rows,
-                              const std::vector<wengine::logic::PinRef> &in_pins,
-                              const std::vector<wengine::logic::PinRef> &out_pins, std::ostream &os,
-                              const std::uint64_t *settle_ps = nullptr, std::uint32_t workers = 1,
-                              wengine::logic::DevicePolicy policy = wengine::logic::DevicePolicy::kCpu,
-                              std::uint32_t batch_workers = 0);
+                                      const std::vector<wengine::logic::PinRef> &in_pins,
+                                      const std::vector<wengine::logic::PinRef> &out_pins, std::ostream &os,
+                                      const std::uint64_t *settle_ps = nullptr, std::uint32_t workers = 1,
+                                      wengine::logic::DevicePolicy policy = wengine::logic::DevicePolicy::kCpu,
+                                      std::uint32_t batch_workers = 0);
 
 // Pretty terminal table over the same bit-parallel evaluator (same rows,
 // same row convention as write_truth_csv; bit-exact vs solve). Column
@@ -145,11 +151,11 @@ wengine::core::Status write_truth_csv(wengine::logic::Netlist &nl, std::uint64_t
 // drain time in whole picoseconds. Null (default) keeps the
 // zero-delay output byte-identical.
 core::Status write_truth_pretty(wengine::logic::Netlist &nl, std::uint64_t rows, std::uint64_t total_rows,
-                                 const std::vector<wengine::logic::PinRef> &in_pins,
-                                 const std::vector<wengine::logic::PinRef> &out_pins, std::ostream &os,
-                                 const std::uint64_t *settle_ps = nullptr, std::uint32_t workers = 1,
-                                 wengine::logic::DevicePolicy policy = wengine::logic::DevicePolicy::kCpu,
-                                 std::uint32_t batch_workers = 0);
+                                const std::vector<wengine::logic::PinRef> &in_pins,
+                                const std::vector<wengine::logic::PinRef> &out_pins, std::ostream &os,
+                                const std::uint64_t *settle_ps = nullptr, std::uint32_t workers = 1,
+                                wengine::logic::DevicePolicy policy = wengine::logic::DevicePolicy::kCpu,
+                                std::uint32_t batch_workers = 0);
 
 // Canonical YAML workspace (byte-identical save/load round-trip). The
 // saver captures live pool Q as the file's per-element inits (006: save
@@ -169,7 +175,8 @@ void report_contention(const wengine::logic::Netlist &nl, const wengine::logic::
 // (non-flop, High) — the assignment's diffs against the all-zero
 // pre-state. Clears seeds first. Step's flop-force seeding stays
 // separate: post-edge Q forces at clock-to-Q are genuinely divergent.
-void build_block_seeds(const std::vector<wengine::logic::PinRef> &in_pins, std::span<const wengine::logic::LogicValue> values,
+void build_block_seeds(const std::vector<wengine::logic::PinRef> &in_pins,
+                       std::span<const wengine::logic::LogicValue> values,
                        std::vector<wengine::logic::TimingSeed> &seeds);
 
 // Shared timing-window refusal text (solve/step/truth name their verb):
@@ -196,7 +203,8 @@ inline constexpr std::string_view kWithDelaysFlag = "--with-delays";
 // non-empty — the step verb's per-edge blocks), then `t=<T>ps
 // <PIN>: <old>-><new>` lines in pinned order, then `settled in
 // <D>ps`.
-void print_timing_trace(const wengine::logic::Netlist &nl, const wengine::logic::TimingTrace &trace, std::ostream &out, std::string_view edge = {});
+void print_timing_trace(const wengine::logic::Netlist &nl, const wengine::logic::TimingTrace &trace, std::ostream &out,
+                        std::string_view edge = {});
 
 // Complete a `--from` value: bare pin prefix -> pin names; exact pin (or
 // pin + bit prefix) -> valued PIN=0|1 forms.
@@ -210,7 +218,8 @@ namespace yaml {
 // clocks/topology agreement, unknown keys are errors. Builds into `out` (slot order ==
 // file order) plus per-slot power-on values into `inits`; both untouched
 // on failure.
-bool load_text(const std::string &text, wengine::logic::Netlist &out, std::vector<wengine::logic::LogicValue> &inits, std::string &err);
+bool load_text(const std::string &text, wengine::logic::Netlist &out, std::vector<wengine::logic::LogicValue> &inits,
+               std::string &err);
 
 } // namespace yaml
 

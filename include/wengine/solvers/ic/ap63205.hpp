@@ -116,11 +116,12 @@ public:
   static constexpr double kVinMinV = 3.8;
   /** @brief Maximum operating input voltage, in volts. */
   static constexpr double kVinMaxV = 32.0;
-  static constexpr double kVinUvloV = 3.1; /**< @brief Internal UVLO disable level, in volts. */
+  static constexpr double kVinUvloV = 3.1;    /**< @brief Internal UVLO disable level, in volts. */
   static constexpr double kThetaJaCpw = 89.0; /**< @brief Junction-to-ambient thermal resistance (TSOT26), in C/W. */
   /** @brief Thermal design target for TJ, in degrees C. */
   static constexpr double kTjDesignMaxC = 125.0;
-  static constexpr double kPeakLimitMinA = 2.5; /**< @brief HS switch peak-current limit minimum (worst-case column), in amperes. */
+  static constexpr double kPeakLimitMinA =
+      2.5; /**< @brief HS switch peak-current limit minimum (worst-case column), in amperes. */
   /** @brief Minimum HS on-time, in seconds. */
   static constexpr double kTonMinS = 80e-9;
   /** @brief HS switch on-resistance (typical), in ohms. */
@@ -134,7 +135,8 @@ public:
   static constexpr double kTableLh = 4.7e-6;
   /** @brief Table 3 recommended input capacitor, in farads. */
   static constexpr double kTableCinF = 10e-6;
-  static constexpr double kTableCoutF = 44e-6; /**< @brief Table 3 recommended output capacitance (2 x 22uF), in farads. */
+  static constexpr double kTableCoutF =
+      44e-6; /**< @brief Table 3 recommended output capacitance (2 x 22uF), in farads. */
   /** @brief Table 3 recommended bootstrap capacitor, in farads. */
   static constexpr double kTableBstF = 100e-9;
 
@@ -152,9 +154,7 @@ public:
    * @param[in] frac ripple fraction (0.3..0.5 per section 10).
    * @return frac * kMaxLoadA, in amperes.
    */
-  [[nodiscard]] static constexpr double default_ripple_a(double frac) noexcept {
-    return frac * kMaxLoadA;
-  }
+  [[nodiscard]] static constexpr double default_ripple_a(double frac) noexcept { return frac * kMaxLoadA; }
 
   // ------------------------------------------------------------------ Eq.7
   /**
@@ -165,7 +165,8 @@ public:
    * @param[in] fsw_hz switching frequency, in hertz.
    * @return L = VOUT*(VIN - VOUT) / (VIN*dIL*fSW), in henries.
    */
-  [[nodiscard]] static constexpr double inductor_h(double vin_v, double vout_v, double delta_il_a, double fsw_hz) noexcept {
+  [[nodiscard]] static constexpr double inductor_h(double vin_v, double vout_v, double delta_il_a,
+                                                   double fsw_hz) noexcept {
     return vout_v * (vin_v - vout_v) / (vin_v * delta_il_a * fsw_hz);
   }
 
@@ -186,9 +187,7 @@ public:
    * @param[in] vout_v output voltage, in volts.
    * @return VOUT / VIN as a dimensionless fraction.
    */
-  [[nodiscard]] static constexpr double duty(double vin_v, double vout_v) noexcept {
-    return vout_v / vin_v;
-  }
+  [[nodiscard]] static constexpr double duty(double vin_v, double vout_v) noexcept { return vout_v / vin_v; }
 
   /**
    * @brief HS on-time from duty and frequency.
@@ -209,7 +208,8 @@ public:
    * @return Inductance, peak current, on-time, and the peak_ok /
    *         ton_ok verdicts against the part limits.
    */
-  [[nodiscard]] static constexpr Ap63205InductorResult solve_inductor(double vin_v, double iload_a, double delta_il_a) noexcept {
+  [[nodiscard]] static constexpr Ap63205InductorResult solve_inductor(double vin_v, double iload_a,
+                                                                      double delta_il_a) noexcept {
     Ap63205InductorResult r{};
     r.delta_il_a = delta_il_a;
     r.l_h = inductor_h(vin_v, kVoutV, delta_il_a, kFswHz);
@@ -242,7 +242,8 @@ public:
    * @return COUT > L*(IOUT + dIL/2)^2 / ((dV + VOUT)^2 - VOUT^2),
    *         in farads (the stated lower bound).
    */
-  [[nodiscard]] static constexpr double cout_min_f(double l_h, double iout_a, double delta_il_a, double vout_v, double delta_v_v) noexcept {
+  [[nodiscard]] static constexpr double cout_min_f(double l_h, double iout_a, double delta_il_a, double vout_v,
+                                                   double delta_v_v) noexcept {
     const double i_peak = iout_a + delta_il_a / 2.0;
     const double denom = (delta_v_v + vout_v) * (delta_v_v + vout_v) - vout_v * vout_v;
     return l_h * i_peak * i_peak / denom;
@@ -258,7 +259,8 @@ public:
    * @return ESR ripple and the Eq.10 transient minimum, in volts and
    *         farads.
    */
-  [[nodiscard]] static constexpr Ap63205CoutResult solve_cout(double l_h, double iout_a, double delta_il_a, double esr_ohm, double delta_v_v) noexcept {
+  [[nodiscard]] static constexpr Ap63205CoutResult solve_cout(double l_h, double iout_a, double delta_il_a,
+                                                              double esr_ohm, double delta_v_v) noexcept {
     Ap63205CoutResult r{};
     r.ripple_v = cout_ripple_v(delta_il_a, esr_ohm);
     r.cout_min_f = cout_min_f(l_h, iout_a, delta_il_a, kVoutV, delta_v_v);
@@ -305,18 +307,14 @@ public:
    * @param[in] ts_ms wanted EN startup delay, in milliseconds.
    * @return CD = 1.27 * ts, in nanofarads.
    */
-  [[nodiscard]] static constexpr double en_delay_cap_nf(double ts_ms) noexcept {
-    return 1.27 * ts_ms;
-  }
+  [[nodiscard]] static constexpr double en_delay_cap_nf(double ts_ms) noexcept { return 1.27 * ts_ms; }
 
   /**
    * @brief Inverse of Eq.3: the delay a capacitor yields.
    * @param[in] cd_nf EN capacitor, in nanofarads.
    * @return ts = CD / 1.27, in milliseconds.
    */
-  [[nodiscard]] static constexpr double en_delay_time_ms(double cd_nf) noexcept {
-    return cd_nf / 1.27;
-  }
+  [[nodiscard]] static constexpr double en_delay_time_ms(double cd_nf) noexcept { return cd_nf / 1.27; }
 
   // ------------------------------------------------------------- Eq.4/Eq.5
   /**
@@ -324,9 +322,7 @@ public:
    * @param[in] pd_w dissipated power, in watts.
    * @return TRISE = PD * thetaJA (89 C/W, TSOT26), in degrees C.
    */
-  [[nodiscard]] static constexpr double temp_rise_c(double pd_w) noexcept {
-    return pd_w * kThetaJaCpw;
-  }
+  [[nodiscard]] static constexpr double temp_rise_c(double pd_w) noexcept { return pd_w * kThetaJaCpw; }
 
   /**
    * @brief Junction temperature (datasheet Eq.5).

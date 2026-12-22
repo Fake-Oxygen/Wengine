@@ -37,13 +37,13 @@ namespace wengine::emit {
  */
 class ISink {
 public:
-/** @brief Virtual destructor. */
+  /** @brief Virtual destructor. */
   virtual ~ISink() = default;
-/**
- * @brief Observe one emitted snapshot.
- * @param[in] snapshot independent snapshot copy, valid during the call only; never live mutable state.
- * @note Best-effort, non-throwing: a sink failure must not alter simulation state or timing.
- */
+  /**
+   * @brief Observe one emitted snapshot.
+   * @param[in] snapshot independent snapshot copy, valid during the call only; never live mutable state.
+   * @note Best-effort, non-throwing: a sink failure must not alter simulation state or timing.
+   */
   virtual void on_snapshot(const world::Snapshot &snapshot) = 0;
 };
 

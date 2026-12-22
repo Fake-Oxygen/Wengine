@@ -125,8 +125,8 @@ void test_deep_chain() {
   // A -> B -> C: one column per level, inputs left, outputs right.
   Netlist nl;
   assert(logic::add_gate(nl, GateKind::kAnd, 2).ok()); // @0
-  assert(logic::add_gate(nl, GateKind::kOr, 2).ok());   // @1
-  assert(logic::add_gate(nl, GateKind::kNot, 1).ok());  // @2
+  assert(logic::add_gate(nl, GateKind::kOr, 2).ok());  // @1
+  assert(logic::add_gate(nl, GateKind::kNot, 1).ok()); // @2
   assert(logic::wire(nl, 0, 1, 0).ok());
   assert(logic::wire(nl, 1, 2, 0).ok());
   const logic::Schematic sc = logic::layout_schematic(nl);
@@ -143,8 +143,8 @@ bool same_schematic(const logic::Schematic &a, const logic::Schematic &b) {
     return false;
   }
   for (std::size_t k = 0; k < a.gates.size(); ++k) {
-    if (a.gates[k].slot != b.gates[k].slot || a.gates[k].level != b.gates[k].level ||
-        a.gates[k].x != b.gates[k].x || a.gates[k].y != b.gates[k].y) {
+    if (a.gates[k].slot != b.gates[k].slot || a.gates[k].level != b.gates[k].level || a.gates[k].x != b.gates[k].x ||
+        a.gates[k].y != b.gates[k].y) {
       return false;
     }
   }
@@ -355,8 +355,8 @@ void test_unrelated_trunks_stagger() {
   assert(logic::add_gate(nl, GateKind::kT, 2).ok());       // @2
   assert(logic::add_gate(nl, GateKind::kSrlatch, 2).ok()); // @3
   assert(logic::add_gate(nl, GateKind::kAnd, 2).ok());     // @4
-  assert(logic::wire(nl, 2, 4, 0).ok());                  // T1.Q -> AND1.1
-  assert(logic::wire(nl, 3, 4, 1).ok());                  // SRLATCH1.Q -> AND1.2
+  assert(logic::wire(nl, 2, 4, 0).ok());                   // T1.Q -> AND1.1
+  assert(logic::wire(nl, 3, 4, 1).ok());                   // SRLATCH1.Q -> AND1.2
   const logic::Schematic sc = logic::layout_schematic(nl);
   assert(sc.levels == 2);
   assert(sc.wires.size() == 2);
@@ -388,8 +388,8 @@ void test_seq_legibility() {
   assert(logic::add_gate(nl, GateKind::kDff, 2).ok()); // @3
   assert(logic::add_gate(nl, GateKind::kDff, 2).ok()); // @4
   assert(logic::add_gate(nl, GateKind::kNot, 1).ok()); // @5 NQ sink
-  assert(logic::wire(nl, 0, 1, 0).ok());              // BUF1.Y -> DFF1.D
-  assert(logic::wire(nl, 0, 1, 1).ok());              // BUF1.Y -> DFF1.CLK
+  assert(logic::wire(nl, 0, 1, 0).ok());               // BUF1.Y -> DFF1.D
+  assert(logic::wire(nl, 0, 1, 1).ok());               // BUF1.Y -> DFF1.CLK
   assert(logic::wire(nl, 0, 2, 1).ok());
   assert(logic::wire(nl, 0, 3, 1).ok());
   assert(logic::wire(nl, 0, 4, 1).ok());
@@ -408,8 +408,7 @@ void test_seq_legibility() {
     for (std::size_t b = a + 1; b < sc.gates.size(); ++b) {
       const logic::Placed &x = sc.gates[a];
       const logic::Placed &y = sc.gates[b];
-      const bool separated = (x.x + 76 <= y.x) || (y.x + 76 <= x.x) || (x.y + 56 <= y.y) ||
-                             (y.y + 56 <= x.y);
+      const bool separated = (x.x + 76 <= y.x) || (y.x + 76 <= x.x) || (x.y + 56 <= y.y) || (y.y + 56 <= x.y);
       assert(separated);
     }
   }

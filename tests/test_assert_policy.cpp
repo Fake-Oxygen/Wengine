@@ -4,7 +4,8 @@
 // runtime side-effect check makes it fail loudly even if the guard
 // above were ever removed.
 #ifdef NDEBUG
-#error "WEngine test policy: NDEBUG must not be defined for test targets (would disable assert). Ensure the target links wengine_test_assert."
+#error                                                                                                                 \
+    "WEngine test policy: NDEBUG must not be defined for test targets (would disable assert). Ensure the target links wengine_test_assert."
 #endif
 
 #include <cassert>

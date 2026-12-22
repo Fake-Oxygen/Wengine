@@ -28,9 +28,7 @@ using namespace wengine;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-12) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-12) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 struct Rig {
   core::Runner runner{{.dt = 0.01}};
@@ -45,9 +43,7 @@ struct Rig {
     aux = bus.add_channel();
   }
 
-  solvers::DrainStats drain() {
-    return bus.drain(runner.state(), runner.state().step_index);
-  }
+  solvers::DrainStats drain() { return bus.drain(runner.state(), runner.state().step_index); }
 
   void cmd(std::uint32_t ch, const std::string &line) {
     const bool ok = bus.enqueue(ch, line);
@@ -56,9 +52,7 @@ struct Rig {
 
   void local_cmd(const std::string &line) { cmd(local, line); }
 
-  std::vector<std::string> responses(std::uint32_t ch) {
-    return bus.take_responses(ch);
-  }
+  std::vector<std::string> responses(std::uint32_t ch) { return bus.take_responses(ch); }
 
   void step(std::uint64_t n = 1) {
     const core::Status st = runner.run(n);
@@ -291,7 +285,7 @@ void test_stop_start_pause_resume_exact() {
   st = r.drain();
   assert(st.applied == 1);
   r.step(5);
-  assert(r.value_of(0) == ref_value); // 15 live steps, not 20 wall steps
+  assert(r.value_of(0) == ref_value);        // 15 live steps, not 20 wall steps
   assert(r.runner.state().step_index == 20); // the sim clock kept running
 }
 

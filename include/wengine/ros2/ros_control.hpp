@@ -77,7 +77,8 @@ public:
    * @param[in] bus Driver-owned control bus receiving enqueued lines.
    * @param[in] census Driver-owned census cache served by sig_list.
    */
-  RosControlService(rclcpp::Node &node, std::string_view ns, solvers::ControlBus &bus, const control::CensusCache *census);
+  RosControlService(rclcpp::Node &node, std::string_view ns, solvers::ControlBus &bus,
+                    const control::CensusCache *census);
 
   // Six when fully constructed (add/set/start/stop/drop/list), fewer
   // after a partial construction failure (ok() false then).
@@ -112,10 +113,11 @@ private:
   using Srv = wengine_msgs::srv::SigCommand;
   using ServicePtr = rclcpp::Service<Srv>::SharedPtr;
 
-  void handle(std::string_view service, const std::shared_ptr<Srv::Request> &req, const std::shared_ptr<Srv::Response> &resp) noexcept;
+  void handle(std::string_view service, const std::shared_ptr<Srv::Request> &req,
+              const std::shared_ptr<Srv::Response> &resp) noexcept;
 
-  rclcpp::Node *node_; // caller-owned (outlives this object)
-  solvers::ControlBus *bus_; // driver-owned (outlives this object)
+  rclcpp::Node *node_;                 // caller-owned (outlives this object)
+  solvers::ControlBus *bus_;           // driver-owned (outlives this object)
   const control::CensusCache *census_; // driver-owned (outlives this object)
   std::uint32_t channel_ = 0;
   std::array<ServicePtr, 6> services_{};

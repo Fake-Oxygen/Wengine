@@ -53,8 +53,7 @@ void test_value_printing() {
 // Single-source proof: every suffix registered in units/scales.hpp must
 // parse through the CLI forwarders to exactly its table scale. If a table
 // and the parser ever drift apart, this fails.
-template <typename Dim>
-void check_table(wengine::core::Result<double> (*parse)(std::string_view)) {
+template <typename Dim> void check_table(wengine::core::Result<double> (*parse)(std::string_view)) {
   for (const auto &e : scales_for<Dim>::value) {
     const std::string tok = "1" + std::string(e.suffix);
     const auto r = parse(tok);

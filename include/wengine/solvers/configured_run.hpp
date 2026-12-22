@@ -91,7 +91,7 @@ inline constexpr std::string_view kLuaSolverName = "lua";
  * caller-owned and are (re)attached by the caller after every rebuild.
  */
 class ConfiguredRun {
- public:
+public:
   /** @brief Default constructor: an empty handle (no solver, no steps). */
   ConfiguredRun() = default;
   /** @brief Non-copyable (owns the solver and runner). */
@@ -100,7 +100,8 @@ class ConfiguredRun {
   ConfiguredRun &operator=(const ConfiguredRun &) = delete;
   /** @brief Move constructor (defaulted): transfers the owned solver and runner; source left in a valid empty state. */
   ConfiguredRun(ConfiguredRun &&) noexcept = default;
-  /** @brief Move assignment (defaulted): transfers ownership, frees the old run; source left in a valid empty state. @return *this */
+  /** @brief Move assignment (defaulted): transfers ownership, frees the old run; source left in a valid empty state.
+   * @return *this */
   ConfiguredRun &operator=(ConfiguredRun &&) noexcept = default;
 
   // Build + validate + populate a run from `cfg`. Extras are borrowed
@@ -138,9 +139,8 @@ class ConfiguredRun {
    * @note No sinks are attached and no steps are taken here — callers
    *       attach sinks, then drive run(N) chunks.
    */
-  static core::Status build(const core::RunConfig &cfg, std::span<core::ISolver *> extra,
-                            bool has_lua_runtime, ConfiguredRun &out,
-                            std::string *error = nullptr) {
+  static core::Status build(const core::RunConfig &cfg, std::span<core::ISolver *> extra, bool has_lua_runtime,
+                            ConfiguredRun &out, std::string *error = nullptr) {
     auto fail = [&](std::string_view msg) {
       if (error != nullptr) {
         *error = std::string(msg);
@@ -150,7 +150,8 @@ class ConfiguredRun {
     if (!core::validate_runner_config(cfg.loop).ok()) {
       return fail("dt must be finite and > 0");
     }
-    if (cfg.particles > 0 && (!std::isfinite(cfg.x0) || !std::isfinite(cfg.y0) || !std::isfinite(cfg.vx0) || !std::isfinite(cfg.vy0))) {
+    if (cfg.particles > 0 &&
+        (!std::isfinite(cfg.x0) || !std::isfinite(cfg.y0) || !std::isfinite(cfg.vx0) || !std::isfinite(cfg.vy0))) {
       return fail("initial conditions must be finite");
     }
     if (cfg.steps < 1) {
@@ -188,10 +189,8 @@ class ConfiguredRun {
     const bool is_signal = solver->name() == SignalSolver::kName;
     if (is_signal) {
       const bool wants_lua = cfg.signal.params.kind == signal::SignalKind::kLua;
-      const bool lua_ready =
-          has_lua_runtime && contains_lua_solver(extra);
-      if (!signal::validate_params(cfg.signal.params).ok() ||
-          cfg.signal.params.kind == signal::SignalKind::kSum ||
+      const bool lua_ready = has_lua_runtime && contains_lua_solver(extra);
+      if (!signal::validate_params(cfg.signal.params).ok() || cfg.signal.params.kind == signal::SignalKind::kSum ||
           (wants_lua && !lua_ready)) {
         return fail("invalid signal params (freq > 0, duty in 0..1; no batch sums or lua)");
       }
@@ -211,17 +210,14 @@ class ConfiguredRun {
         return fail("invalid signal params (custom-source payload misplaced)");
       }
       if (is_table) {
-        if (!signal::validate_table_points(std::span(cfg.signal.table.data(),
-                                                     cfg.signal.table.size()))
-                 .ok()) {
+        if (!signal::validate_table_points(std::span(cfg.signal.table.data(), cfg.signal.table.size())).ok()) {
           return fail("invalid signal params (table needs CSV points)");
         }
       } else if (!cfg.signal.table.empty()) {
         return fail("invalid signal params (table points need kind=table)");
       }
       if (is_lua) {
-        if (cfg.signal.lua.empty() ||
-            cfg.signal.lua.size() > signal::kMaxLuaScriptBytes) {
+        if (cfg.signal.lua.empty() || cfg.signal.lua.size() > signal::kMaxLuaScriptBytes) {
           return fail("invalid signal params (lua needs script and runtime)");
         }
       }
@@ -304,9 +300,8 @@ class ConfiguredRun {
       std::uint64_t lua_off = 0;
       std::uint64_t lua_len = 0;
       if (is_table) {
-        if (!world::append_table_points(
-                 run.runner_.state().signals,
-                 std::span(cfg.signal.table.data(), cfg.signal.table.size()), table_off)
+        if (!world::append_table_points(run.runner_.state().signals,
+                                        std::span(cfg.signal.table.data(), cfg.signal.table.size()), table_off)
                  .ok()) {
           return fail("signal setup failed");
         }
@@ -330,8 +325,8 @@ class ConfiguredRun {
           continue;
         }
         if (is_lua) {
-          if (!world::attach_lua_source(e, run.runner_.state().signals, lua_off, lua_len,
-                                        cfg.signal.params.quantity, 0.0)
+          if (!world::attach_lua_source(e, run.runner_.state().signals, lua_off, lua_len, cfg.signal.params.quantity,
+                                        0.0)
                    .ok()) {
             return fail("signal setup failed");
           }
@@ -383,8 +378,7 @@ class ConfiguredRun {
    * @return kOk on success or interruption; the solver/runner Status
    *         unchanged when a step fails (loud, deterministic).
    */
-  core::Status run(std::uint64_t steps,
-                   bool (*stop_requested)() noexcept = nullptr) {
+  core::Status run(std::uint64_t steps, bool (*stop_requested)() noexcept = nullptr) {
     return runner_.run_until(steps, stop_requested);
   }
 
@@ -405,7 +399,7 @@ class ConfiguredRun {
   /** @brief Read-only access to the live world state. @return Const reference to the state. */
   [[nodiscard]] const world::State &state() const noexcept { return runner_.state(); }
 
- private:
+private:
   // Declared before runner_: Runner only borrows the solver pointer.
   std::unique_ptr<core::ISolver> solver_;
   core::Runner runner_;

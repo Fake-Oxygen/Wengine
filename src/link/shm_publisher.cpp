@@ -6,7 +6,8 @@
 // the header above stays untouched.
 
 #if defined(_WIN32)
-#error "wengine-link SHM publisher is POSIX-only (shm_open/mmap). Windows port uses CreateFileMapping/MapViewOfFile — see shm_publisher.hpp."
+#error                                                                                                                 \
+    "wengine-link SHM publisher is POSIX-only (shm_open/mmap). Windows port uses CreateFileMapping/MapViewOfFile — see shm_publisher.hpp."
 #endif
 
 #include "wengine/link/shm_publisher.hpp"
@@ -22,9 +23,7 @@
 
 namespace wengine::link {
 
-ShmPublisher::ShmPublisher(std::string_view name, std::string_view domain,
-                           FrameAdapter adapter)
-    : adapter_(adapter) {
+ShmPublisher::ShmPublisher(std::string_view name, std::string_view domain, FrameAdapter adapter) : adapter_(adapter) {
   if (adapter_ == nullptr) {
     status_ = {core::StatusCode::kInvalidArgument};
     return;
@@ -72,16 +71,9 @@ ShmPublisher::ShmPublisher(std::string_view name, std::string_view domain,
 ShmPublisher::~ShmPublisher() { cleanup(); }
 
 ShmPublisher::ShmPublisher(ShmPublisher &&other) noexcept
-    : name_(std::move(other.name_)),
-      adapter_(other.adapter_),
-      fd_(other.fd_),
-      base_(other.base_),
-      mapping_size_(other.mapping_size_),
-      header_(other.header_),
-      slots_(other.slots_),
-      stats_(other.stats_),
-      status_(other.status_),
-      last_errno_(other.last_errno_) {
+    : name_(std::move(other.name_)), adapter_(other.adapter_), fd_(other.fd_), base_(other.base_),
+      mapping_size_(other.mapping_size_), header_(other.header_), slots_(other.slots_), stats_(other.stats_),
+      status_(other.status_), last_errno_(other.last_errno_) {
   other.fd_ = -1;
   other.base_ = nullptr;
   other.mapping_size_ = 0;

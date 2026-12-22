@@ -15,8 +15,7 @@ namespace wengine::cli::commands {
 namespace {
 
 [[nodiscard]] constexpr bool is_s0_mode(std::string_view s) noexcept {
-  return s == "rate" || s == "power" || s == "energy" || s == "pulses" ||
-         s == "convert" || s == "full";
+  return s == "rate" || s == "power" || s == "energy" || s == "pulses" || s == "convert" || s == "full";
 }
 
 [[nodiscard]] constexpr bool ends_with(std::string_view s, std::string_view suf) noexcept {
@@ -25,16 +24,13 @@ namespace {
 
 // Energy tokens carry J/Ws/kJ/Wh/kWh/MWh suffixes.
 [[nodiscard]] constexpr bool looks_like_energy(std::string_view s) noexcept {
-  return ends_with(s, "kWh") || ends_with(s, "MWh") || ends_with(s, "Wh") ||
-         ends_with(s, "kJ") || ends_with(s, "MJ") || ends_with(s, "J") ||
-         ends_with(s, "Ws");
+  return ends_with(s, "kWh") || ends_with(s, "MWh") || ends_with(s, "Wh") || ends_with(s, "kJ") || ends_with(s, "MJ") ||
+         ends_with(s, "J") || ends_with(s, "Ws");
 }
 
 // Thin forwarders onto the single shared helper (cli/status.hpp) with this
 // command's usage text — no return-code literals here.
-inline int usage_error(std::ostream &out, std::string_view msg) {
-  return cli::usage_error(out, msg, S0Spec::kUsage);
-}
+inline int usage_error(std::ostream &out, std::string_view msg) { return cli::usage_error(out, msg, S0Spec::kUsage); }
 
 inline int unexpected_error(std::ostream &out, std::string_view tok) {
   return cli::unexpected_error(out, tok, S0Spec::kUsage);
@@ -137,8 +133,8 @@ int S0Spec::run(ArgCursor &args, std::ostream &out) {
     }
     pos[n_pos++] = *p;
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
 
   std::string_view mode{};
@@ -430,17 +426,45 @@ int S0Spec::run(ArgCursor &args, std::ostream &out) {
 namespace {
 
 constexpr std::array<std::string_view, 6> kS0Modes{{
-    "rate", "power", "energy", "pulses", "convert", "full",
+    "rate",
+    "power",
+    "energy",
+    "pulses",
+    "convert",
+    "full",
 }};
 
 constexpr std::array<std::string_view, 27> kS0Options{{
-    "--power", "-P", "--freq", "--frequency", "-f", "--pulses", "--count", "-n", "--const",
-    "--meter", "-c", "--time", "-t", "--energy", "-e", "--voltage", "--u", "-U", "--current",
-    "--i", "-I", "--pf", "--power-factor", "--mode", "-m", "--help", "-h",
+    "--power",
+    "-P",
+    "--freq",
+    "--frequency",
+    "-f",
+    "--pulses",
+    "--count",
+    "-n",
+    "--const",
+    "--meter",
+    "-c",
+    "--time",
+    "-t",
+    "--energy",
+    "-e",
+    "--voltage",
+    "--u",
+    "-U",
+    "--current",
+    "--i",
+    "-I",
+    "--pf",
+    "--power-factor",
+    "--mode",
+    "-m",
+    "--help",
+    "-h",
 }};
 
-void push_matches(std::string_view partial, std::span<const std::string_view> options,
-                  std::vector<std::string> &out) {
+void push_matches(std::string_view partial, std::span<const std::string_view> options, std::vector<std::string> &out) {
   for (std::string_view o : options) {
     if (o.substr(0, partial.size()) == partial) {
       out.emplace_back(o);
@@ -448,9 +472,7 @@ void push_matches(std::string_view partial, std::span<const std::string_view> op
   }
 }
 
-void complete_modes(std::string_view partial, std::vector<std::string> &out) {
-  push_matches(partial, kS0Modes, out);
-}
+void complete_modes(std::string_view partial, std::vector<std::string> &out) { push_matches(partial, kS0Modes, out); }
 
 } // namespace
 

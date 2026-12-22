@@ -25,8 +25,8 @@ int LogicDrawSpec::run(ArgCursor &args, std::ostream &out) {
     return core::kExitOk;
   }
   std::optional<std::string_view> out_path = args.take_option({"--out"});
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   if (out_path && !support::has_bmp_suffix(*out_path)) {
     return cli::usage_error(out, "draw --out needs a .bmp path", kUsage);
@@ -66,7 +66,8 @@ int LogicDrawSpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicDrawSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicDrawSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                             std::vector<std::string> &out) {
   if (support::starts_with(partial, "--out=")) {
     return; // file path: nothing to complete
   }

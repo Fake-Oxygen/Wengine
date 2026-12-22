@@ -12,8 +12,8 @@
 
 #include "wengine/tui/batches/types.hpp"
 
-#include "wengine/tui/batches/sim.hpp"
 #include "wengine/tui/batches/sig.hpp"
+#include "wengine/tui/batches/sim.hpp"
 
 #include <array>
 #include <vector>

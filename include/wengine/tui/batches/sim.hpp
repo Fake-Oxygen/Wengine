@@ -34,8 +34,7 @@ namespace wengine::tui::batches::definitions {
   const auto argument = [&](std::size_t field, ArgSet requirements = ArgSet{}) {
     return BatchArgument{field, bit(static_cast<unsigned>(field)), requirements};
   };
-  const auto profile = [](std::string_view kind, const ArgSet &active,
-                          const ArgSet &required, const ArgSet &defaults,
+  const auto profile = [](std::string_view kind, const ArgSet &active, const ArgSet &required, const ArgSet &defaults,
                           bool supported = true, bool fallback = false) {
     return BatchProfile{kind, active, required, defaults, supported, fallback};
   };
@@ -59,20 +58,15 @@ namespace wengine::tui::batches::definitions {
   const ArgSet kUdp = bit(19);
   const ArgSet kUdpOpts = bit(20) | bit(22);
   const ArgSet kRos = bit(30);
-  const ArgSet kRosOpts = bit(31) | bit(33) | bit(34) | bit(35) | bit(36) |
-                          bit(37) | bit(38) | bit(39);
+  const ArgSet kRosOpts = bit(31) | bit(33) | bit(34) | bit(35) | bit(36) | bit(37) | bit(38) | bit(39);
   const ArgSet kPaced = bit(27);
   const ArgSet kHealth = bit(29);
-  const ArgSet kProjectileActive =
-      kSteps | kGravity | kParticles | kEmitEvery | kCsv | kCsvOpts | kShm |
-      kShmOpts | kTcp | kTcpOpts | kUdp | kUdpOpts | kRos | kRosOpts | kPaced | bit(28) | kHealth;
-  const ArgSet kSignalActive =
-      kSteps | kParticles | kEmitEvery | bit(10) | bit(11) | bit(12) | bit(13) |
-      bit(14) | bit(15) | bit(16) | bit(17) | bit(18) | bit(19) | bit(20) |
-      bit(21) | bit(22) | bit(23) | bit(24) | bit(25) | bit(26) | bit(30) |
-      bit(31) | bit(32) | bit(33) | bit(34) | bit(35) | bit(36) | bit(37) |
-      bit(38) | bit(39) | kPaced |
-      bit(28) | kHealth;
+  const ArgSet kProjectileActive = kSteps | kGravity | kParticles | kEmitEvery | kCsv | kCsvOpts | kShm | kShmOpts |
+                                   kTcp | kTcpOpts | kUdp | kUdpOpts | kRos | kRosOpts | kPaced | bit(28) | kHealth;
+  const ArgSet kSignalActive = kSteps | kParticles | kEmitEvery | bit(10) | bit(11) | bit(12) | bit(13) | bit(14) |
+                               bit(15) | bit(16) | bit(17) | bit(18) | bit(19) | bit(20) | bit(21) | bit(22) | bit(23) |
+                               bit(24) | bit(25) | bit(26) | bit(30) | bit(31) | bit(32) | bit(33) | bit(34) | bit(35) |
+                               bit(36) | bit(37) | bit(38) | bit(39) | kPaced | bit(28) | kHealth;
   const ArgSet kAllSimMask = ArgSet::below(40) - ArgSet::below(1);
   const ArgSet kDefaultSelected = bit(1) | bit(4);
 
@@ -125,18 +119,16 @@ namespace wengine::tui::batches::definitions {
           {"--ros-per-serial", "ros per-serial", "flag: 1 (one topic per serial)", true},
       },
       {
-          argument(1), argument(2), argument(3), argument(4), argument(5),
-          argument(6), argument(7), argument(8), argument(9), argument(10),
-          argument(11, bit(10)), argument(12, bit(10)), argument(13),
-          argument(14, bit(13)), argument(15, bit(13)), argument(16),
-          argument(17, bit(16)), argument(18, bit(16)), argument(19),
-          argument(20, bit(19)), argument(21, bit(19)), argument(22, bit(19)),
-          argument(23), argument(24, bit(23)), argument(25, bit(23)),
-          argument(26, bit(23)), argument(27), argument(28, bit(27)),
-          argument(29), argument(30), argument(31, bit(30)),
-          argument(32, bit(30)), argument(33, bit(30)), argument(34, bit(30)),
-          argument(35, bit(30)), argument(36, bit(30)), argument(37, bit(30)),
-          argument(38, bit(30)), argument(39, bit(30)),
+          argument(1),           argument(2),           argument(3),           argument(4),
+          argument(5),           argument(6),           argument(7),           argument(8),
+          argument(9),           argument(10),          argument(11, bit(10)), argument(12, bit(10)),
+          argument(13),          argument(14, bit(13)), argument(15, bit(13)), argument(16),
+          argument(17, bit(16)), argument(18, bit(16)), argument(19),          argument(20, bit(19)),
+          argument(21, bit(19)), argument(22, bit(19)), argument(23),          argument(24, bit(23)),
+          argument(25, bit(23)), argument(26, bit(23)), argument(27),          argument(28, bit(27)),
+          argument(29),          argument(30),          argument(31, bit(30)), argument(32, bit(30)),
+          argument(33, bit(30)), argument(34, bit(30)), argument(35, bit(30)), argument(36, bit(30)),
+          argument(37, bit(30)), argument(38, bit(30)), argument(39, bit(30)),
       },
       {
           profile("projectile", kProjectileActive, ArgSet{}, kDefaultSelected),

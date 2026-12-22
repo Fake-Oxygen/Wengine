@@ -226,9 +226,7 @@ struct Signals {
    * @param[in] index slot to test.
    * @return true when the index is in range and the slot is present.
    */
-  [[nodiscard]] bool has(std::uint32_t index) const noexcept {
-    return index < present.size() && present[index] != 0;
-  }
+  [[nodiscard]] bool has(std::uint32_t index) const noexcept { return index < present.size() && present[index] != 0; }
 
   /**
    * @brief Grow arrays so `index` is addressable. New slots are absent
@@ -246,8 +244,7 @@ struct Signals {
     if (need <= present.size()) {
       return;
     }
-    const std::size_t n_ops =
-        need * signal::SignalParams::kMaxOps - ops.size();
+    const std::size_t n_ops = need * signal::SignalParams::kMaxOps - ops.size();
     const std::size_t n_expr = need * signal::kMaxExprNodes - expr_op.size();
     serial.resize(need, 0);
     kind.resize(need, 0);
@@ -367,8 +364,7 @@ struct Signals {
  */
 // Resolve a source serial to its live slot. Absent (unknown or despawned)
 // yields nullopt — subscribers treat that as "source gone", never as slot 0.
-[[nodiscard]] inline std::optional<std::uint32_t> find_serial(const Signals &pool,
-                                                              std::uint64_t serial) noexcept {
+[[nodiscard]] inline std::optional<std::uint32_t> find_serial(const Signals &pool, std::uint64_t serial) noexcept {
   for (std::uint32_t i = 0; i < pool.capacity(); ++i) {
     if (pool.has(i) && pool.serial[i] == serial) {
       return i;
@@ -417,8 +413,7 @@ struct Signals {
 // rejected here by design (points/scripts live outside SignalParams — see
 // configure_table_source and lua::configure_lua_source); every other kind
 // zeroes both ranges.
-[[nodiscard]] inline core::Status configure_source(Entity e, Signals &pool,
-                                                   const signal::SignalParams &p,
+[[nodiscard]] inline core::Status configure_source(Entity e, Signals &pool, const signal::SignalParams &p,
                                                    double t_now) {
   if (!signal::validate_params(p).ok()) {
     return {core::StatusCode::kInvalidArgument};
@@ -470,18 +465,13 @@ struct Signals {
   pool.op_count[i] = (p.kind == signal::SignalKind::kSum) ? p.op_count : 0;
   for (std::size_t k = 0; k < signal::SignalParams::kMaxOps; ++k) {
     pool.ops[i * signal::SignalParams::kMaxOps + k] =
-        (p.kind == signal::SignalKind::kSum && k < p.op_count)
-            ? p.ops[k]
-            : 0;
+        (p.kind == signal::SignalKind::kSum && k < p.op_count) ? p.ops[k] : 0;
   }
   pool.expr_len[i] = (p.kind == signal::SignalKind::kExpression) ? p.expr.size : 0;
   for (std::size_t k = 0; k < signal::kMaxExprNodes; ++k) {
-    const bool live =
-        p.kind == signal::SignalKind::kExpression && k < p.expr.size;
-    pool.expr_op[i * signal::kMaxExprNodes + k] =
-        live ? static_cast<std::uint8_t>(p.expr.nodes[k].op) : 0;
-    pool.expr_arg[i * signal::kMaxExprNodes + k] =
-        live ? p.expr.nodes[k].value : 0.0;
+    const bool live = p.kind == signal::SignalKind::kExpression && k < p.expr.size;
+    pool.expr_op[i * signal::kMaxExprNodes + k] = live ? static_cast<std::uint8_t>(p.expr.nodes[k].op) : 0;
+    pool.expr_arg[i * signal::kMaxExprNodes + k] = live ? p.expr.nodes[k].value : 0.0;
   }
   pool.table_off[i] = 0;
   pool.table_len[i] = 0;
@@ -497,8 +487,7 @@ struct Signals {
   } else if (p.kind == signal::SignalKind::kExpression) {
     pool.value[i] = initial;
   } else {
-    pool.value[i] =
-        signal::eval_signal(p, 0.0, signal::u01_from_bits(signal::rng_next(p.seed)));
+    pool.value[i] = signal::eval_signal(p, 0.0, signal::u01_from_bits(signal::rng_next(p.seed)));
   }
   return core::Status::success();
 }
@@ -522,9 +511,8 @@ struct Signals {
 // Append validated table points to the pool store (no attach). Shared by
 // single-source configure and batch spawns so N identical sources reference
 // one range instead of N duplicate copies. `off` receives the range start.
-[[nodiscard]] inline core::Status append_table_points(Signals &pool,
-                                                     std::span<const signal::TablePoint> pts,
-                                                     std::uint64_t &off) {
+[[nodiscard]] inline core::Status append_table_points(Signals &pool, std::span<const signal::TablePoint> pts,
+                                                      std::uint64_t &off) {
   if (!signal::validate_table_points(pts).ok()) {
     return {core::StatusCode::kInvalidArgument};
   }
@@ -558,12 +546,11 @@ struct Signals {
 // Attach entity `e` as a table source over the already-stored range
 // [off, off + len) (from append_table_points). Initial sample is the
 // table value at t = 0 (clamped when the table starts later).
-[[nodiscard]] inline core::Status attach_table_source(Entity e, Signals &pool,
-                                                     std::uint64_t off, std::uint64_t len,
-                                                     signal::QuantityId quantity,
-                                                     double t_now) {
+[[nodiscard]] inline core::Status attach_table_source(Entity e, Signals &pool, std::uint64_t off, std::uint64_t len,
+                                                      signal::QuantityId quantity, double t_now) {
   if (len == 0 || len > signal::kMaxTablePoints || off > pool.table_times.size() ||
-      len > pool.table_times.size() - off || pool.table_values.size() < pool.table_times.size() || !signal::is_valid_quantity(quantity)) {
+      len > pool.table_times.size() - off || pool.table_values.size() < pool.table_times.size() ||
+      !signal::is_valid_quantity(quantity)) {
     return {core::StatusCode::kInvalidArgument};
   }
   pool.attach(e.index);
@@ -593,10 +580,8 @@ struct Signals {
   pool.table_len[i] = len;
   pool.lua_off[i] = 0;
   pool.lua_len[i] = 0;
-  const std::span<const double> times(pool.table_times.data() + off,
-                                      static_cast<std::size_t>(len));
-  const std::span<const double> values(pool.table_values.data() + off,
-                                       static_cast<std::size_t>(len));
+  const std::span<const double> times(pool.table_times.data() + off, static_cast<std::size_t>(len));
+  const std::span<const double> values(pool.table_values.data() + off, static_cast<std::size_t>(len));
   pool.value[i] = signal::eval_table(times, values, 0.0);
   return core::Status::success();
 }
@@ -621,15 +606,14 @@ struct Signals {
  */
 // Configure entity `e` as a table-replay source: validates points,
 // appends them once, and attaches over the new range.
-[[nodiscard]] inline core::Status
-configure_table_source(Entity e, Signals &pool, std::span<const signal::TablePoint> pts,
-                       signal::QuantityId quantity, double t_now) {
+[[nodiscard]] inline core::Status configure_table_source(Entity e, Signals &pool,
+                                                         std::span<const signal::TablePoint> pts,
+                                                         signal::QuantityId quantity, double t_now) {
   std::uint64_t off = 0;
   if (!append_table_points(pool, pts, off).ok()) {
     return {core::StatusCode::kInvalidArgument};
   }
-  return attach_table_source(e, pool, off, static_cast<std::uint64_t>(pts.size()),
-                             quantity, t_now);
+  return attach_table_source(e, pool, off, static_cast<std::uint64_t>(pts.size()), quantity, t_now);
 }
 
 /**
@@ -651,9 +635,7 @@ configure_table_source(Entity e, Signals &pool, std::span<const signal::TablePoi
 // is opaque bytes to the engine (compile-checked where Lua exists:
 // lua::configure_lua_source, the CLI); the engine only bounds the size so
 // pools, batch sections, and blobs stay finite. `off` receives the start.
-[[nodiscard]] inline core::Status append_lua_script(Signals &pool,
-                                                   std::string_view script,
-                                                   std::uint64_t &off) {
+[[nodiscard]] inline core::Status append_lua_script(Signals &pool, std::string_view script, std::uint64_t &off) {
   if (script.empty() || script.size() > signal::kMaxLuaScriptBytes) {
     return {core::StatusCode::kInvalidArgument};
   }
@@ -692,10 +674,10 @@ configure_table_source(Entity e, Signals &pool, std::span<const signal::TablePoi
 // within the step). Batch spawns and direct configures agree on this —
 // run_headless always steps at least once, so the 0 is never observed
 // there; direct API users read it only before the first step.
-[[nodiscard]] inline core::Status attach_lua_source(Entity e, Signals &pool, std::uint64_t off, std::uint64_t len, signal::QuantityId quantity,
-                                                   double t_now) {
-  if (len == 0 || len > signal::kMaxLuaScriptBytes || off > pool.lua_text.size() ||
-      len > pool.lua_text.size() - off || !signal::is_valid_quantity(quantity)) {
+[[nodiscard]] inline core::Status attach_lua_source(Entity e, Signals &pool, std::uint64_t off, std::uint64_t len,
+                                                    signal::QuantityId quantity, double t_now) {
+  if (len == 0 || len > signal::kMaxLuaScriptBytes || off > pool.lua_text.size() || len > pool.lua_text.size() - off ||
+      !signal::is_valid_quantity(quantity)) {
     return {core::StatusCode::kInvalidArgument};
   }
   pool.attach(e.index);

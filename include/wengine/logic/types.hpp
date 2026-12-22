@@ -132,7 +132,8 @@ enum class GateKind : std::uint8_t {
  * @return True for DFF/DLATCH/JK/T/SRLATCH, false otherwise.
  */
 [[nodiscard]] constexpr bool is_sequential_kind(GateKind k) noexcept {
-  return k == GateKind::kDff || k == GateKind::kDlatch || k == GateKind::kJk || k == GateKind::kT || k == GateKind::kSrlatch;
+  return k == GateKind::kDff || k == GateKind::kDlatch || k == GateKind::kJk || k == GateKind::kT ||
+         k == GateKind::kSrlatch;
 }
 
 /**
@@ -152,7 +153,7 @@ enum class LogicValue : std::uint8_t {
   /** @brief Logic 1. */
   kHigh = 1,
   /** @brief Undriven / tri-state off: transparent in resolution. */
-  kHighZ = 2,   // undriven / tri-state off (transparent to resolve_net)
+  kHighZ = 2, // undriven / tri-state off (transparent to resolve_net)
   /** @brief Conflict marker: dominates low/high in resolution. */
   kUnknown = 3, // conflict marker (low+high contention, unknown driver)
 };
@@ -162,7 +163,8 @@ enum class LogicValue : std::uint8_t {
  *        kUnknown == 3 must never change (persisted vocabulary
  *        convention, docs/logic.md §12).
  */
-static_assert(static_cast<int>(LogicValue::kHighZ) == 2 && static_cast<int>(LogicValue::kUnknown) == 3, "LogicValue numbering is append-only");
+static_assert(static_cast<int>(LogicValue::kHighZ) == 2 && static_cast<int>(LogicValue::kUnknown) == 3,
+              "LogicValue numbering is append-only");
 
 /**
  * @brief Single funnel every input resolves through.
@@ -378,14 +380,14 @@ struct Gate {
   /** @brief Derived Q fanout (wired sinks), for list/iface. */
   Slot output_fanout = 0; // derived Q fanout, for list/iface
   /** @brief Derived NQ fanout, sequential gates only. */
-  Slot nq_fanout = 0;     // derived NQ fanout, sequential gates only
+  Slot nq_fanout = 0; // derived NQ fanout, sequential gates only
   /**
    * @brief V2 timing hook (docs/logic.md §12): stored now, honored
    *        later; v1 eval is zero-delay regardless of value.
    */
   std::uint64_t propagation_delay_ps = 0; // V2 timing hook (§12): stored
-                                            // now, honored later; v1 eval is
-                                            // zero-delay regardless of value
+                                          // now, honored later; v1 eval is
+                                          // zero-delay regardless of value
   /** @brief Source slot index per input; kNoDriver when unwired. */
   std::array<Slot, kMaxInputs> drivers{};
 
@@ -619,15 +621,15 @@ struct Netlist {
       }
     }
     if (!prefix_equal_zero_tail(driver_inv, o.driver_inv) || !prefix_equal_zero_tail(tie_rep, o.tie_rep) ||
-        !prefix_equal_zero_tail(shared_meta, o.shared_meta) || !prefix_equal_zero_tail(extra_drivers, o.extra_drivers) ||
-        !prefix_equal_zero_tail(extra_inv, o.extra_inv) || !prefix_equal_zero_tail(pull_cfg, o.pull_cfg) ||
-        !prefix_equal_zero_tail(topo_level, o.topo_level)) {
+        !prefix_equal_zero_tail(shared_meta, o.shared_meta) ||
+        !prefix_equal_zero_tail(extra_drivers, o.extra_drivers) || !prefix_equal_zero_tail(extra_inv, o.extra_inv) ||
+        !prefix_equal_zero_tail(pull_cfg, o.pull_cfg) || !prefix_equal_zero_tail(topo_level, o.topo_level)) {
       return false;
     }
     return true;
   }
 
- private:
+private:
   // Common-prefix equality with an all-zero tail on the longer side.
   template <typename T>
   [[nodiscard]] static bool prefix_equal_zero_tail(const std::vector<T> &a, const std::vector<T> &b) noexcept {
@@ -660,9 +662,7 @@ struct Netlist {
  * @param[in] nl Pool to measure.
  * @return Allocated slot count (0 for a fresh pool, before growth).
  */
-[[nodiscard]] inline std::size_t slot_count(const Netlist &nl) noexcept {
-  return nl.slots.size();
-}
+[[nodiscard]] inline std::size_t slot_count(const Netlist &nl) noexcept { return nl.slots.size(); }
 
 namespace detail {
 

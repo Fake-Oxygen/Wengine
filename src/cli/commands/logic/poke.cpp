@@ -31,7 +31,7 @@ namespace {
 // Validate one PIN=value spelling. On success fills leader_flat + value
 // (release == std::nullopt). Never mutates state.
 [[nodiscard]] core::Status parse_entry(const Netlist &nl, std::string_view text, std::size_t &leader_flat,
-                                      std::optional<LogicValue> &value, std::string &err) {
+                                       std::optional<LogicValue> &value, std::string &err) {
   const std::size_t eq = text.find('=');
   if (eq == std::string_view::npos) {
     err = std::string("poke: takes PIN=0|1|release (e.g. poke DFF1.D=1), got '") + std::string(text) + "'";
@@ -49,8 +49,8 @@ namespace {
     err = std::string("poke: '") + std::string(pin_text_arg) + "' is not a pokable block input (wired or ignored?)";
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
-  const std::size_t flat = static_cast<std::size_t>(pin.value.slot) * wengine::logic::kMaxInputs +
-                           static_cast<std::size_t>(pin.value.input);
+  const std::size_t flat =
+      static_cast<std::size_t>(pin.value.slot) * wengine::logic::kMaxInputs + static_cast<std::size_t>(pin.value.input);
   leader_flat = wengine::logic::tie_leader_flat(nl, flat);
   if (bit == "0") {
     value = LogicValue::kLow;
@@ -81,8 +81,8 @@ int LogicPokeSpec::run(ArgCursor &args, std::ostream &out) {
   while (auto p = args.next_positional()) {
     positionals.push_back(*p);
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   Netlist &nl = workspace();
   if (clear) {
@@ -154,8 +154,7 @@ int LogicPokeSpec::run(ArgCursor &args, std::ostream &out) {
   for (const Entry &e : entries) {
     const std::string name = leader_text(nl, e.leader);
     const auto it = pokes.find(e.leader);
-    priors.push_back(Prior{e.leader, it != pokes.end(),
-                           it == pokes.end() ? LogicValue::kLow : it->second});
+    priors.push_back(Prior{e.leader, it != pokes.end(), it == pokes.end() ? LogicValue::kLow : it->second});
     if (!e.value.has_value()) {
       if (it != pokes.end()) {
         pokes.erase(it);

@@ -154,9 +154,7 @@ namespace wengine::ros2 {
  * @return Suffix spelling from the single quantity table
  *         (signal/types.hpp kQuantities - no ad-hoc switches here).
  */
-[[nodiscard]] inline std::string_view unit_suffix(signal::QuantityId q) noexcept {
-  return signal::quantity_suffix(q);
-}
+[[nodiscard]] inline std::string_view unit_suffix(signal::QuantityId q) noexcept { return signal::quantity_suffix(q); }
 
 // Grouped payload: dense slot-order serials + values + quantity bytes,
 // mirroring world::Snapshot layout. The edge TU copies this into the

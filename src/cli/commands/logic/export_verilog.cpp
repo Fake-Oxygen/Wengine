@@ -27,8 +27,8 @@ int LogicExportVerilogSpec::run(ArgCursor &args, std::ostream &out) {
   if (!path) {
     return cli::usage_error(out, "export-verilog needs a file path (e.g. export-verilog adder.v)", kUsage);
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   Netlist &nl = workspace();
   // Resync the flop pool first (the `save` pattern): the exporter

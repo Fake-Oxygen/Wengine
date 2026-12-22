@@ -87,8 +87,7 @@ using Clock = std::chrono::steady_clock;
 
 std::uint64_t elapsed_ms(const Clock::time_point &since) {
   return static_cast<std::uint64_t>(
-      std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - since)
-          .count());
+      std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - since).count());
 }
 
 // Frames/s over a span; sub-tick spans report the bare count (never divide
@@ -104,18 +103,12 @@ std::uint64_t rate_per_s(std::uint64_t n, double secs) {
 // stall never goes silent: received/missed/max_gap/last_seq distinguish an
 // unreachable receive-count target (cursor parked on the published final
 // frame, missed > 0) from a genuinely starved bus (cursor never advanced).
-void print_summary(const char *tag, std::uint64_t received,
-                   std::uint64_t missed, std::uint64_t max_gap,
+void print_summary(const char *tag, std::uint64_t received, std::uint64_t missed, std::uint64_t max_gap,
                    std::uint64_t last_seq, double secs) {
   const double loss_pct =
-      received + missed == 0
-          ? 0.0
-          : 100.0 * static_cast<double>(missed) /
-                static_cast<double>(received + missed);
-  std::cout << tag << " received=" << received << " missed=" << missed
-            << " max_gap=" << max_gap << " last_seq=" << last_seq
-            << " loss=" << loss_pct << "% rate=" << rate_per_s(received, secs)
-            << "/s\n";
+      received + missed == 0 ? 0.0 : 100.0 * static_cast<double>(missed) / static_cast<double>(received + missed);
+  std::cout << tag << " received=" << received << " missed=" << missed << " max_gap=" << max_gap
+            << " last_seq=" << last_seq << " loss=" << loss_pct << "% rate=" << rate_per_s(received, secs) << "/s\n";
 }
 
 } // namespace
@@ -134,8 +127,7 @@ int main(int argc, char **argv) {
   for (int i = 2; i < argc; ++i) {
     const std::string_view arg = argv[i];
     std::uint64_t v = 0;
-    if ((arg == "--frames" || arg == "--timeout-ms" || arg == "--status-every") &&
-        i + 1 >= argc) {
+    if ((arg == "--frames" || arg == "--timeout-ms" || arg == "--status-every") && i + 1 >= argc) {
       return usage_error(std::string(arg) + " needs a value");
     }
     if (arg == "--frames") {
@@ -179,16 +171,14 @@ int main(int argc, char **argv) {
     }
     if (st != AttachState::kMissing && st != AttachState::kUnready) {
       if (err != 0) {
-        std::cerr << "Error: cannot attach to segment '" << segment
-                  << "': " << std::strerror(err) << "\n";
+        std::cerr << "Error: cannot attach to segment '" << segment << "': " << std::strerror(err) << "\n";
       } else {
         std::cerr << "Error: cannot attach to segment '" << segment << "'\n";
       }
       return 1;
     }
     if (timeout_ms != 0 && elapsed_ms(start) >= timeout_ms) {
-      std::cerr << "link_fastread: timed out waiting for segment '" << segment
-                << "'\n";
+      std::cerr << "link_fastread: timed out waiting for segment '" << segment << "'\n";
       return 1;
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(kAttachRetryMs));
@@ -213,11 +203,9 @@ int main(int argc, char **argv) {
       ++received;
       last_new = Clock::now();
       if (status_every != 0 && received % status_every == 0) {
-        const double secs =
-            std::chrono::duration<double>(last_new - flow_start).count();
-        std::cout << "received=" << received << " missed=" << lag.missed
-                  << " max_gap=" << lag.max_gap << " last_seq=" << last_seq << " rate="
-                  << rate_per_s(received, secs) << "/s\n";
+        const double secs = std::chrono::duration<double>(last_new - flow_start).count();
+        std::cout << "received=" << received << " missed=" << lag.missed << " max_gap=" << lag.max_gap
+                  << " last_seq=" << last_seq << " rate=" << rate_per_s(received, secs) << "/s\n";
       }
       if (received == want_frames && want_frames != 0) {
         break;
@@ -228,18 +216,14 @@ int main(int argc, char **argv) {
       // Idle end-of-run: the receive-count target was unreachable (loss
       // skipped it, the publisher exited, or the mapping is a stale
       // same-name run). Report where the cursor parked before failing.
-      const double total_secs =
-          std::chrono::duration<double>(Clock::now() - flow_start).count();
-      print_summary("timeout", received, lag.missed, lag.max_gap, last_seq,
-                    total_secs);
+      const double total_secs = std::chrono::duration<double>(Clock::now() - flow_start).count();
+      print_summary("timeout", received, lag.missed, lag.max_gap, last_seq, total_secs);
       std::cerr << "link_fastread: timed out waiting for new frames\n";
       return 1;
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(kPollMs));
   }
-  const double total_secs =
-      std::chrono::duration<double>(Clock::now() - flow_start).count();
-  print_summary("done", received, lag.missed, lag.max_gap, last_seq,
-                total_secs);
+  const double total_secs = std::chrono::duration<double>(Clock::now() - flow_start).count();
+  print_summary("done", received, lag.missed, lag.max_gap, last_seq, total_secs);
   return 0;
 }

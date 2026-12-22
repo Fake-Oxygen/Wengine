@@ -75,7 +75,8 @@ void draw_help_pane(State &s) {
       break;
     }
     const std::size_t logical = wrapped.logical_for_row[idx];
-    const views::LineKind kind = logical < s.help_lines.size() ? views::classify_line(s.help_lines[logical]) : views::LineKind::kNormal;
+    const views::LineKind kind =
+        logical < s.help_lines.size() ? views::classify_line(s.help_lines[logical]) : views::LineKind::kNormal;
     const int pair = views::color_pair_for(kind);
     if (s.use_color && pair != 0) {
       (void)attron(COLOR_PAIR(pair));

@@ -53,16 +53,12 @@ namespace wengine::cli::commands {
 namespace {
 
 [[nodiscard]] constexpr bool is_sig_mode(std::string_view s) noexcept {
-  return s == "run" || s == "list" || s == "add" || s == "set" || s == "start" ||
-         s == "stop" || s == "drop";
+  return s == "run" || s == "list" || s == "add" || s == "set" || s == "start" || s == "stop" || s == "drop";
 }
 
-int usage_error(std::ostream &out, std::string_view msg) {
-  return cli::usage_error(out, msg, SigSpec::kUsage);
-}
+int usage_error(std::ostream &out, std::string_view msg) { return cli::usage_error(out, msg, SigSpec::kUsage); }
 
-void push_matches(std::string_view partial, std::span<const std::string_view> options,
-                  std::vector<std::string> &out) {
+void push_matches(std::string_view partial, std::span<const std::string_view> options, std::vector<std::string> &out) {
   for (std::string_view o : options) {
     if (o.substr(0, partial.size()) == partial) {
       out.emplace_back(o);
@@ -70,8 +66,7 @@ void push_matches(std::string_view partial, std::span<const std::string_view> op
   }
 }
 
-constexpr std::array<std::string_view, 7> kSigModes{
-    {"run", "list", "add", "set", "start", "stop", "drop"}};
+constexpr std::array<std::string_view, 7> kSigModes{{"run", "list", "add", "set", "start", "stop", "drop"}};
 
 volatile std::sig_atomic_t g_sigint_requested = 0;
 
@@ -81,23 +76,63 @@ bool sigint_requested() noexcept { return g_sigint_requested != 0; }
 
 // TUI-5 async stop: the worker sets the global cancel atom while the UI
 // stays live; headless runs never set it. Checked at step boundaries.
-bool combined_stop() noexcept {
-  return sigint_requested() || cli::cancel_requested();
-}
+bool combined_stop() noexcept { return sigint_requested() || cli::cancel_requested(); }
 
 constexpr std::array<std::string_view, 54> kSigOptions{{
-    "--steps", "-n", "--dt", "--sig-kind", "--sig-freq", "--sig-amp", "--sig-offset",
-    "--sig-phase", "--sig-duty", "--sig-seed", "--sig-quantity", "--sig-count",
-    "--sig-expr", "--sig-table", "--sig-lua", "--sig-operands", "--emit-csv", "--emit-shm", "--emit-tcp",
-    "--emit-udp", "--emit-every", "--emit-csv-stride", "--emit-shm-stride",
-    "--emit-tcp-stride", "--emit-udp-stride", "--emit-udp-budget", "--emit-csv-select",
-    "--emit-shm-select", "--emit-tcp-select", "--emit-udp-select", "--emit-health",
-    "--emit-uart", "--emit-uart-mode", "--emit-uart-stride", "--emit-uart-select",
-    "--emit-ros", "--emit-ros-stride", "--emit-ros-select",
-    "--ros-node", "--ros-ns", "--ros-signal-stem", "--ros-particle-stem",
-    "--ros-qos", "--ros-grouped", "--ros-per-serial",
-    "--control-tcp", "--control-uart", "--control-ros",
-    "--forever", "--paced", "--rate", "--plot", "--help", "-h",
+    "--steps",
+    "-n",
+    "--dt",
+    "--sig-kind",
+    "--sig-freq",
+    "--sig-amp",
+    "--sig-offset",
+    "--sig-phase",
+    "--sig-duty",
+    "--sig-seed",
+    "--sig-quantity",
+    "--sig-count",
+    "--sig-expr",
+    "--sig-table",
+    "--sig-lua",
+    "--sig-operands",
+    "--emit-csv",
+    "--emit-shm",
+    "--emit-tcp",
+    "--emit-udp",
+    "--emit-every",
+    "--emit-csv-stride",
+    "--emit-shm-stride",
+    "--emit-tcp-stride",
+    "--emit-udp-stride",
+    "--emit-udp-budget",
+    "--emit-csv-select",
+    "--emit-shm-select",
+    "--emit-tcp-select",
+    "--emit-udp-select",
+    "--emit-health",
+    "--emit-uart",
+    "--emit-uart-mode",
+    "--emit-uart-stride",
+    "--emit-uart-select",
+    "--emit-ros",
+    "--emit-ros-stride",
+    "--emit-ros-select",
+    "--ros-node",
+    "--ros-ns",
+    "--ros-signal-stem",
+    "--ros-particle-stem",
+    "--ros-qos",
+    "--ros-grouped",
+    "--ros-per-serial",
+    "--control-tcp",
+    "--control-uart",
+    "--control-ros",
+    "--forever",
+    "--paced",
+    "--rate",
+    "--plot",
+    "--help",
+    "-h",
 }};
 
 // Chunked live-output health (PHYSI-39): shared with sim run. Fast batches
@@ -106,53 +141,43 @@ constexpr std::array<std::string_view, 54> kSigOptions{{
 // line until Ctrl-C. Chunked run(N) is bit-identical to one run(total).
 inline constexpr std::uint64_t kHealthChunkSteps = 4096;
 
-void print_live_health(std::uint64_t done_steps,
-                       const std::optional<link::ShmPublisher> &shm,
-                       const std::optional<link::TcpPublisher> &tcp,
-                       const std::optional<link::UdpPublisher> &udp,
-                       const link::uart::UartPublisher *uart, double elapsed_s,
-                       double sample_rate_hz) {
-  std::cerr << "live: steps=" << done_steps << " sample_rate=" << sample_rate_hz
-            << "Hz elapsed=" << elapsed_s << "s";
+void print_live_health(std::uint64_t done_steps, const std::optional<link::ShmPublisher> &shm,
+                       const std::optional<link::TcpPublisher> &tcp, const std::optional<link::UdpPublisher> &udp,
+                       const link::uart::UartPublisher *uart, double elapsed_s, double sample_rate_hz) {
+  std::cerr << "live: steps=" << done_steps << " sample_rate=" << sample_rate_hz << "Hz elapsed=" << elapsed_s << "s";
   if (elapsed_s > 0.0) {
     if (shm) {
-      std::cerr << " shm_bytes_s="
-                << static_cast<double>(shm->stats().bytes_accepted) / elapsed_s;
+      std::cerr << " shm_bytes_s=" << static_cast<double>(shm->stats().bytes_accepted) / elapsed_s;
     }
     if (tcp) {
-      std::cerr << " tcp_bytes_s="
-                << static_cast<double>(tcp->stats().bytes_accepted) / elapsed_s;
+      std::cerr << " tcp_bytes_s=" << static_cast<double>(tcp->stats().bytes_accepted) / elapsed_s;
     }
     if (udp) {
-      std::cerr << " udp_bytes_s="
-                << static_cast<double>(udp->stats().bytes_accepted) / elapsed_s;
+      std::cerr << " udp_bytes_s=" << static_cast<double>(udp->stats().bytes_accepted) / elapsed_s;
     }
     if (uart != nullptr) {
-      std::cerr << " uart_bytes_s="
-                << static_cast<double>(uart->stats().bytes_accepted) / elapsed_s;
+      std::cerr << " uart_bytes_s=" << static_cast<double>(uart->stats().bytes_accepted) / elapsed_s;
     }
   }
   std::cerr << '\n';
   if (shm) {
-    std::cerr << "live shm: "
-              << link::format_publisher_health(shm->stats(), shm->status(), shm->last_errno(), 0, 0, 0)
+    std::cerr << "live shm: " << link::format_publisher_health(shm->stats(), shm->status(), shm->last_errno(), 0, 0, 0)
               << '\n';
   }
   if (tcp) {
     const std::uint64_t pending = tcp->has_pending_frame() ? 1 : 0;
     std::cerr << "live tcp: "
-              << link::format_publisher_health(tcp->stats(), tcp->status(), tcp->last_errno(), pending, tcp->pending_bytes(), pending)
+              << link::format_publisher_health(tcp->stats(), tcp->status(), tcp->last_errno(), pending,
+                                               tcp->pending_bytes(), pending)
               << '\n';
   }
   if (udp) {
-    std::cerr << "live udp: "
-              << link::format_publisher_health(udp->stats(), udp->status(), udp->last_errno(), 0, 0, 0)
+    std::cerr << "live udp: " << link::format_publisher_health(udp->stats(), udp->status(), udp->last_errno(), 0, 0, 0)
               << '\n';
   }
   if (uart != nullptr) {
     std::cerr << "live uart: "
-              << link::format_publisher_health(uart->stats(), uart->status(), uart->last_errno(), 0, 0, 0)
-              << '\n';
+              << link::format_publisher_health(uart->stats(), uart->status(), uart->last_errno(), 0, 0, 0) << '\n';
   }
 }
 
@@ -212,6 +237,8 @@ struct SigCliOptions {
   std::optional<std::string_view> ros_qos;
 };
 
+namespace {
+
 void take_sig_options(ArgCursor &args, SigCliOptions &o) {
   o.sig_kind = args.take_option({"--sig-kind"});
   o.sig_freq = args.take_option({"--sig-freq"});
@@ -260,14 +287,11 @@ void take_sig_options(ArgCursor &args, SigCliOptions &o) {
 // True when any batch/transport value option was given: the per-source
 // family (list/add/set/start/stop/drop) rejects them all.
 [[nodiscard]] bool has_batch_options(const SigCliOptions &o) noexcept {
-  return o.steps || o.dt || o.emit_every || o.rate || o.emit_csv || o.emit_shm ||
-         o.emit_tcp || o.emit_udp || o.emit_uart || o.emit_uart_mode ||
-         o.emit_udp_budget || o.emit_csv_stride || o.emit_shm_stride ||
-         o.emit_tcp_stride || o.emit_udp_stride || o.emit_uart_stride ||
-         o.emit_csv_select || o.emit_shm_select || o.emit_tcp_select ||
-         o.emit_udp_select || o.emit_uart_select || o.emit_ros_stride ||
-         o.emit_ros_select || o.ros_node || o.ros_ns || o.ros_signal_stem ||
-         o.ros_particle_stem || o.ros_qos;
+  return o.steps || o.dt || o.emit_every || o.rate || o.emit_csv || o.emit_shm || o.emit_tcp || o.emit_udp ||
+         o.emit_uart || o.emit_uart_mode || o.emit_udp_budget || o.emit_csv_stride || o.emit_shm_stride ||
+         o.emit_tcp_stride || o.emit_udp_stride || o.emit_uart_stride || o.emit_csv_select || o.emit_shm_select ||
+         o.emit_tcp_select || o.emit_udp_select || o.emit_uart_select || o.emit_ros_stride || o.emit_ros_select ||
+         o.ros_node || o.ros_ns || o.ros_signal_stem || o.ros_particle_stem || o.ros_qos;
 }
 
 int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_view> extra_pos, const SigCliOptions &o) {
@@ -337,8 +361,7 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
   cli::EmitOutputSampling udp_sampling;
   cli::EmitOutputSampling uart_sampling;
   cli::EmitOutputSampling ros_sampling;
-  auto take_stride = [&](std::optional<std::string_view> v, const char *what,
-                         cli::EmitOutputSampling &slot) -> bool {
+  auto take_stride = [&](std::optional<std::string_view> v, const char *what, cli::EmitOutputSampling &slot) -> bool {
     if (v) {
       const auto p = cli::parse_emit_stride(*v);
       if (!p.ok()) {
@@ -351,8 +374,7 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
     }
     return true;
   };
-  auto take_select = [&](std::optional<std::string_view> v, const char *what,
-                         cli::EmitOutputSampling &slot) -> bool {
+  auto take_select = [&](std::optional<std::string_view> v, const char *what, cli::EmitOutputSampling &slot) -> bool {
     if (v) {
       const auto p = cli::parse_emit_select(*v);
       if (!p.ok()) {
@@ -375,10 +397,8 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
   }
   if (o.emit_udp_budget) {
     const auto p = parse_i64(*o.emit_udp_budget);
-    if (!p.ok() || p.value < 1 ||
-        static_cast<std::uint64_t>(p.value) > link::kMaxUdpPayload) {
-      out << "Error: invalid udp budget '" << *o.emit_udp_budget << "' (want 1.."
-          << link::kMaxUdpPayload << ")\n";
+    if (!p.ok() || p.value < 1 || static_cast<std::uint64_t>(p.value) > link::kMaxUdpPayload) {
+      out << "Error: invalid udp budget '" << *o.emit_udp_budget << "' (want 1.." << link::kMaxUdpPayload << ")\n";
       out << SigSpec::kUsage << '\n';
       return core::kExitUsage;
     }
@@ -426,8 +446,7 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
     }
     params.quantity = qty.value;
   }
-  auto take_qty = [&](std::optional<std::string_view> v, const char *what,
-                      double &slot) -> bool {
+  auto take_qty = [&](std::optional<std::string_view> v, const char *what, double &slot) -> bool {
     if (v) {
       // Quantity-aware parse through the units-owned tables (no ad-hoc
       // voltage/current switch here — see signal::kQuantities).
@@ -450,8 +469,7 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
     }
     params.freq_hz = p.value;
   }
-  if (!take_qty(o_sig_amp, "signal amplitude", params.amp) ||
-      !take_qty(o_sig_offset, "signal offset", params.offset)) {
+  if (!take_qty(o_sig_amp, "signal amplitude", params.amp) || !take_qty(o_sig_offset, "signal offset", params.offset)) {
     return core::kExitUsage;
   }
   if (o_sig_phase) {
@@ -554,8 +572,8 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
   if (!extra_pos.empty()) {
     return usage_error(out, "too many positional arguments");
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), SigSpec::kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, SigSpec::kUsage);
   }
 
   if (!forever && steps < 1) {
@@ -671,8 +689,8 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
   // publish layout/decimation need --emit-ros; the node/namespace serve
   // either plane (topics and/or services); topic stems and delivery class
   // are publish-only.
-  if ((ros_sampling.stride_given || ros_sampling.select_given ||
-       ros_grouped_flag || ros_per_serial_flag) && !emit_ros) {
+  if ((ros_sampling.stride_given || ros_sampling.select_given || ros_grouped_flag || ros_per_serial_flag) &&
+      !emit_ros) {
     return usage_error(out, "--emit-ros-stride/select and --ros-grouped/per-serial need --emit-ros");
   }
   if ((o.ros_node || o.ros_ns) && !emit_ros && !control_ros) {
@@ -723,11 +741,10 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
     return usage_error(out, "--control-uart needs --emit-uart");
   }
   {
-    const cli::EmitOutputSampling *outs[4] = {&csv_sampling, &shm_sampling, &tcp_sampling,
-                                              &udp_sampling};
+    const cli::EmitOutputSampling *outs[4] = {&csv_sampling, &shm_sampling, &tcp_sampling, &udp_sampling};
     const char *names[4] = {"csv", "shm", "tcp", "udp"};
-    const bool requested[4] = {csv_path.has_value(), shm_name.has_value(),
-                               tcp_endpoint.has_value(), udp_endpoint.has_value()};
+    const bool requested[4] = {csv_path.has_value(), shm_name.has_value(), tcp_endpoint.has_value(),
+                               udp_endpoint.has_value()};
     const auto n_live = static_cast<std::size_t>(sig_count < 0 ? 0 : sig_count);
     for (int k = 0; k < 4; ++k) {
       if (!outs[k]->select_given) {
@@ -735,17 +752,15 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
       }
       for (std::uint64_t id : outs[k]->serials) {
         if (id >= static_cast<std::uint64_t>(n_live)) {
-          out << "Error: --emit-" << names[k] << "-select serial " << id
-              << " out of range (count=" << n_live << ", serials 0.." << (n_live == 0 ? 0 : n_live - 1)
-              << ")\n";
+          out << "Error: --emit-" << names[k] << "-select serial " << id << " out of range (count=" << n_live
+              << ", serials 0.." << (n_live == 0 ? 0 : n_live - 1) << ")\n";
           out << SigSpec::kUsage << '\n';
           return core::kExitUsage;
         }
       }
       if (requested[k] && k > 0 && !cli::signal_channels_fit(outs[k]->serials.size())) {
-        out << "Error: --emit-" << names[k] << "-select needs "
-            << (outs[k]->serials.size() + 1) << " channels, transport holds "
-            << link::kMaxChannels << '\n';
+        out << "Error: --emit-" << names[k] << "-select needs " << (outs[k]->serials.size() + 1)
+            << " channels, transport holds " << link::kMaxChannels << '\n';
         out << SigSpec::kUsage << '\n';
         return core::kExitUsage;
       }
@@ -759,16 +774,14 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
         continue;
       }
       if (!cli::signal_channels_fit(n_live)) {
-        out << "Error: --emit-" << names[k] << " needs " << (n_live + 1)
-            << " channels, transport holds " << link::kMaxChannels
-            << " (subscribe with --emit-" << names[k] << "-select)\n";
+        out << "Error: --emit-" << names[k] << " needs " << (n_live + 1) << " channels, transport holds "
+            << link::kMaxChannels << " (subscribe with --emit-" << names[k] << "-select)\n";
         out << SigSpec::kUsage << '\n';
         return core::kExitUsage;
       }
     }
     if (emit_ros && !ros_sampling.select_given && !cli::signal_channels_fit(n_live)) {
-      out << "Error: --emit-ros needs " << (n_live + 1)
-          << " channels, transport holds " << link::kMaxChannels
+      out << "Error: --emit-ros needs " << (n_live + 1) << " channels, transport holds " << link::kMaxChannels
           << " (subscribe with --emit-ros-select)\n";
       out << SigSpec::kUsage << '\n';
       return core::kExitUsage;
@@ -776,16 +789,15 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
     if (ros_sampling.select_given) {
       for (std::uint64_t id : ros_sampling.serials) {
         if (id >= static_cast<std::uint64_t>(n_live)) {
-          out << "Error: --emit-ros-select serial " << id
-              << " out of range (count=" << n_live << ", serials 0.." << (n_live == 0 ? 0 : n_live - 1)
-              << ")\n";
+          out << "Error: --emit-ros-select serial " << id << " out of range (count=" << n_live << ", serials 0.."
+              << (n_live == 0 ? 0 : n_live - 1) << ")\n";
           out << SigSpec::kUsage << '\n';
           return core::kExitUsage;
         }
       }
       if (emit_ros && !cli::signal_channels_fit(ros_sampling.serials.size())) {
-        out << "Error: --emit-ros-select needs " << (ros_sampling.serials.size() + 1)
-            << " channels, transport holds " << link::kMaxChannels << '\n';
+        out << "Error: --emit-ros-select needs " << (ros_sampling.serials.size() + 1) << " channels, transport holds "
+            << link::kMaxChannels << '\n';
         out << SigSpec::kUsage << '\n';
         return core::kExitUsage;
       }
@@ -795,8 +807,8 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
     const auto n_live = static_cast<std::uint64_t>(sig_count < 0 ? 0 : sig_count);
     for (std::uint64_t id : uart_sampling.serials) {
       if (id >= n_live) {
-        out << "Error: --emit-uart-select serial " << id << " out of range (count=" << n_live
-            << ", serials 0.." << (n_live == 0 ? 0 : n_live - 1) << ")\n";
+        out << "Error: --emit-uart-select serial " << id << " out of range (count=" << n_live << ", serials 0.."
+            << (n_live == 0 ? 0 : n_live - 1) << ")\n";
         out << SigSpec::kUsage << '\n';
         return core::kExitUsage;
       }
@@ -855,8 +867,7 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
     if (!link::parse_endpoint(*udp_endpoint).ok()) {
       return usage_error(out, "invalid UDP endpoint (want host:port)");
     }
-    udp.emplace(*udp_endpoint, cfg.solver, &link::frame_from_signal_snapshot,
-                static_cast<std::size_t>(udp_budget));
+    udp.emplace(*udp_endpoint, cfg.solver, &link::frame_from_signal_snapshot, static_cast<std::size_t>(udp_budget));
     if (!udp->ok()) {
       out << "Error: cannot open UDP '" << *udp_endpoint << "'\n";
       return core::kExitRuntime;
@@ -910,8 +921,7 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
       // Root namespace (like examples/ros2_bridge.cpp): the bridge forms
       // absolute topics/services itself (`/<ns>/...`, passed relative
       // here), so `ros2 topic/service list` shows them verbatim.
-      ros_node = std::make_shared<rclcpp::Node>(
-          std::string(o.ros_node ? *o.ros_node : "wengine"));
+      ros_node = std::make_shared<rclcpp::Node>(std::string(o.ros_node ? *o.ros_node : "wengine"));
     } catch (...) {
       out << "Error: cannot initialize ROS node\n";
       return core::kExitRuntime;
@@ -920,15 +930,12 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
   if (emit_ros) {
     ros2::BridgeConfig ros_cfg;
     ros2::cli_options::make_bridge_config(
-        ros_cfg, o.ros_node ? *o.ros_node : "", o.ros_ns ? *o.ros_ns : "",
-        o.ros_signal_stem ? *o.ros_signal_stem : "",
-        o.ros_particle_stem ? *o.ros_particle_stem : "", ros_qos,
-        !ros_per_serial_flag);
+        ros_cfg, o.ros_node ? *o.ros_node : "", o.ros_ns ? *o.ros_ns : "", o.ros_signal_stem ? *o.ros_signal_stem : "",
+        o.ros_particle_stem ? *o.ros_particle_stem : "", ros_qos, !ros_per_serial_flag);
     ros_transport.emplace(*ros_node, ros_cfg);
     ros_pub.emplace(ros_cfg, *ros_transport);
     if (!ros_pub->ok()) {
-      out << "Error: ROS publish failed (" << ros2::signals_block_topic(ros_cfg)
-          << " unavailable)\n";
+      out << "Error: ROS publish failed (" << ros2::signals_block_topic(ros_cfg) << " unavailable)\n";
       return core::kExitRuntime;
     }
   }
@@ -1060,8 +1067,7 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
   {
     const std::span<core::ISolver *> extra(extra_arr.data(), n_extra);
     const bool has_lua = solvers::contains_lua_solver(extra);
-    const core::Status built =
-        solvers::ConfiguredRun::build(cfg, extra, has_lua, run, nullptr);
+    const core::Status built = solvers::ConfiguredRun::build(cfg, extra, has_lua, run, nullptr);
     if (!built.ok()) {
       out << "Error: simulation step failed\n";
       if (lua_solver && !lua_solver->last_error().empty()) {
@@ -1168,8 +1174,7 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
   }
 #ifdef WENGINE_HAS_RCLCPP
   else if (control_ros) {
-    control_run_id =
-        static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+    control_run_id = static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
   }
 #endif
   const bool has_control = ctl.has_value() || uctl.has_value()
@@ -1324,15 +1329,10 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
 #else
   const bool has_live = shm || tcp || udp || uart;
 #endif
-  const double sample_rate_hz =
-      (dt > 0.0 && emit_every > 0)
-          ? 1.0 / (dt * static_cast<double>(emit_every))
-          : 0.0;
+  const double sample_rate_hz = (dt > 0.0 && emit_every > 0) ? 1.0 / (dt * static_cast<double>(emit_every)) : 0.0;
   const auto wall_start = std::chrono::steady_clock::now();
   auto wall_elapsed_s = [&] {
-    return std::chrono::duration<double>(std::chrono::steady_clock::now() -
-                                         wall_start)
-        .count();
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - wall_start).count();
   };
   std::uint64_t done = 0;
   cli::progress_begin(total_steps);
@@ -1349,8 +1349,7 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
         const auto now = std::chrono::steady_clock::now();
         if (std::chrono::duration<double>(now - last_report).count() >= 1.0) {
           last_report = now;
-          print_live_health(run.state().step_index, shm, tcp, udp, uart_live,
-                            wall_elapsed_s(), sample_rate_hz);
+          print_live_health(run.state().step_index, shm, tcp, udp, uart_live, wall_elapsed_s(), sample_rate_hz);
         }
       }
     };
@@ -1367,7 +1366,8 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
 #endif
           ;
     };
-    st = solvers::paced::run_paced<solvers::paced::SteadyClock>(run, total_steps, rate_hz, 1, epoch, paced_stop, idle, paced_stats, before_chunk);
+    st = solvers::paced::run_paced<solvers::paced::SteadyClock>(run, total_steps, rate_hz, 1, epoch, paced_stop, idle,
+                                                                paced_stats, before_chunk);
     done = paced_stats.steps_done;
     cli::progress_update(done);
   } else if (has_control) {
@@ -1478,11 +1478,9 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
     return core::kExitRuntime;
   }
 
-  out << "sig run: kind=" << signal::kKindNames[static_cast<std::size_t>(params.kind)]
-      << '\n';
+  out << "sig run: kind=" << signal::kKindNames[static_cast<std::size_t>(params.kind)] << '\n';
   if (is_expr) {
-    out << "expr: '" << *o_sig_expr << "' (" << static_cast<unsigned>(params.expr.size)
-        << " nodes)\n";
+    out << "expr: '" << *o_sig_expr << "' (" << static_cast<unsigned>(params.expr.size) << " nodes)\n";
   }
   if (is_table) {
     out << "table: " << *o_sig_table << " (" << cfg.signal.table.size() << " points)\n";
@@ -1491,14 +1489,13 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
     out << "lua: " << *o_sig_lua << " (" << cfg.signal.lua.size() << " bytes)\n";
   }
   if (forever || done < total_steps) {
-    out << "steps: interrupted by " << (plot_quit ? "window close" : "Ctrl-C") << " at "
-        << s.step_index << " x " << dt << "s -> t=" << s.sim_time << "s\n";
+    out << "steps: interrupted by " << (plot_quit ? "window close" : "Ctrl-C") << " at " << s.step_index << " x " << dt
+        << "s -> t=" << s.sim_time << "s\n";
   } else {
     out << "steps: " << steps << " x " << dt << "s -> t=" << s.sim_time << "s\n";
   }
   if (paced) {
-    out << "paced: rate=" << rate_hz << "Hz steps=" << paced_stats.steps_done
-        << " late=" << paced_stats.late_steps
+    out << "paced: rate=" << rate_hz << "Hz steps=" << paced_stats.steps_done << " late=" << paced_stats.late_steps
         << " max_late_us=" << paced_stats.max_late_s * 1.0e6 << '\n';
   }
   out << "signals: " << s.signals.live_count << '\n';
@@ -1507,11 +1504,10 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
       continue;
     }
     const std::size_t kind_idx = s.signals.kind[i];
-    const std::string_view kind_name =
-        kind_idx < signal::kKindNames.size() ? signal::kKindNames[kind_idx] : "?";
+    const std::string_view kind_name = kind_idx < signal::kKindNames.size() ? signal::kKindNames[kind_idx] : "?";
     const auto qty = static_cast<signal::QuantityId>(s.signals.quantity[i]);
-    out << "s" << s.signals.serial[i] << ": " << kind_name << " value=" << s.signals.value[i]
-        << ' ' << signal::quantity_suffix(qty) << '\n';
+    out << "s" << s.signals.serial[i] << ": " << kind_name << " value=" << s.signals.value[i] << ' '
+        << signal::quantity_suffix(qty) << '\n';
   }
   if (sig_csv) {
     if (!sig_csv->flush().ok()) {
@@ -1535,15 +1531,12 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
   if (shm) {
     if (!shm->ok()) {
       out << "Error: SHM publish failed on '" << shm->name() << "' ("
-          << link::format_publisher_health(shm->stats(), shm->status(),
-                                           shm->last_errno(), 0, 0, 0)
-          << ")\n";
+          << link::format_publisher_health(shm->stats(), shm->status(), shm->last_errno(), 0, 0, 0) << ")\n";
       return core::kExitRuntime;
     }
     out << "shm: " << shm->name() << " (" << shm->stats().published << " frames";
     if (emit_health) {
-      out << ", " << link::format_publisher_health(shm->stats(), shm->status(),
-                                                   shm->last_errno(), 0, 0, 0);
+      out << ", " << link::format_publisher_health(shm->stats(), shm->status(), shm->last_errno(), 0, 0, 0);
     }
     if (shm_sampling.select_given) {
       out << ", select=" << cli::format_emit_select(shm_sampling.serials);
@@ -1562,20 +1555,19 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
     const std::uint64_t pending = tcp->has_pending_frame() ? 1 : 0;
     if (!tcp_finish.ok() || tcp->has_pending_frame() || !tcp->ok()) {
       out << "Error: TCP publish incomplete on '" << tcp->endpoint() << "' ("
-          << link::format_publisher_health(tcp->stats(), tcp->status(),
-                                           tcp->last_errno(), pending,
+          << link::format_publisher_health(tcp->stats(), tcp->status(), tcp->last_errno(), pending,
                                            tcp->pending_bytes(), pending)
           << ")\n";
       return core::kExitRuntime;
     }
     out << "tcp: " << tcp->endpoint() << " (" << tcp->stats().published << " frames, "
-        << tcp->stats().dropped_over_bound + tcp->stats().dropped_send +
-               tcp->stats().dropped_pending_blocked + tcp->stats().dropped_queue_full
+        << tcp->stats().dropped_over_bound + tcp->stats().dropped_send + tcp->stats().dropped_pending_blocked +
+               tcp->stats().dropped_queue_full
         << " dropped";
     if (emit_health) {
-      out << ", " << link::format_publisher_health(tcp->stats(), tcp->status(),
-                                                   tcp->last_errno(), pending,
-                                                   tcp->pending_bytes(), 0);
+      out << ", "
+          << link::format_publisher_health(tcp->stats(), tcp->status(), tcp->last_errno(), pending,
+                                           tcp->pending_bytes(), 0);
     }
     if (tcp_sampling.select_given) {
       out << ", select=" << cli::format_emit_select(tcp_sampling.serials);
@@ -1593,19 +1585,16 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
   if (udp) {
     if (!udp->ok()) {
       out << "Error: UDP publish failed on '" << udp->endpoint() << "' ("
-          << link::format_publisher_health(udp->stats(), udp->status(),
-                                           udp->last_errno(), 0, 0, 0)
-          << " budget=" << udp->payload_budget()
-          << " need=" << udp->last_over_bound_bytes() << ")\n";
+          << link::format_publisher_health(udp->stats(), udp->status(), udp->last_errno(), 0, 0, 0)
+          << " budget=" << udp->payload_budget() << " need=" << udp->last_over_bound_bytes() << ")\n";
       return core::kExitRuntime;
     }
     out << "udp: " << udp->endpoint() << " (" << udp->stats().published << " frames, "
-        << udp->stats().dropped_over_bound + udp->stats().dropped_send +
-               udp->stats().dropped_pending_blocked + udp->stats().dropped_queue_full
+        << udp->stats().dropped_over_bound + udp->stats().dropped_send + udp->stats().dropped_pending_blocked +
+               udp->stats().dropped_queue_full
         << " dropped, budget=" << udp->payload_budget();
     if (emit_health) {
-      out << ", " << link::format_publisher_health(udp->stats(), udp->status(),
-                                                   udp->last_errno(), 0, 0, 0);
+      out << ", " << link::format_publisher_health(udp->stats(), udp->status(), udp->last_errno(), 0, 0, 0);
     }
     if (udp_sampling.select_given) {
       out << ", select=" << cli::format_emit_select(udp_sampling.serials);
@@ -1623,19 +1612,16 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
   if (uart) {
     if (!uart->ok()) {
       out << "Error: UART publish failed on '" << uart->device() << "' ("
-          << link::format_publisher_health(uart->stats(), uart->status(),
-                                           uart->last_errno(), 0, 0, 0)
-          << " mode=" << (uart->mode() == link::uart::UartMode::kCobs ? "cobs" : "ascii")
-          << " baud=" << uart->baud() << ")\n";
+          << link::format_publisher_health(uart->stats(), uart->status(), uart->last_errno(), 0, 0, 0)
+          << " mode=" << (uart->mode() == link::uart::UartMode::kCobs ? "cobs" : "ascii") << " baud=" << uart->baud()
+          << ")\n";
       return core::kExitRuntime;
     }
-    out << "uart: " << uart->device() << " (" << uart->stats().published << " frames, "
-        << uart->lines_written() << " lines, " << uart->lines_dropped() << " lines dropped"
-        << ", mode=" << (uart->mode() == link::uart::UartMode::kCobs ? "cobs" : "ascii")
-        << " baud=" << uart->baud();
+    out << "uart: " << uart->device() << " (" << uart->stats().published << " frames, " << uart->lines_written()
+        << " lines, " << uart->lines_dropped() << " lines dropped"
+        << ", mode=" << (uart->mode() == link::uart::UartMode::kCobs ? "cobs" : "ascii") << " baud=" << uart->baud();
     if (emit_health) {
-      out << ", " << link::format_publisher_health(uart->stats(), uart->status(),
-                                                   uart->last_errno(), 0, 0, 0);
+      out << ", " << link::format_publisher_health(uart->stats(), uart->status(), uart->last_errno(), 0, 0, 0);
     }
     if (uart_sampling.select_given) {
       out << ", select=" << cli::format_emit_select(uart_sampling.serials);
@@ -1655,17 +1641,15 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
     const ros2::BridgeConfig &bcfg = ros_pub->config();
     if (!ros_pub->ok()) {
       out << "Error: ROS publish failed on '" << ros2::signals_block_topic(bcfg) << "' ("
-          << link::format_publisher_health(ros_pub->stats(), ros_pub->status(), 0, 0, 0, 0)
-          << ")\n";
+          << link::format_publisher_health(ros_pub->stats(), ros_pub->status(), 0, 0, 0, 0) << ")\n";
       return core::kExitRuntime;
     }
     out << "ros: " << ros2::grouped_signals_topic(bcfg);
     if (bcfg.grouped_signals) {
       out << " + " << ros2::signals_block_topic(bcfg);
     }
-    out << " (grouped=" << (bcfg.grouped_signals ? "yes" : "no")
-        << ", qos=" << ros2::cli_options::qos_name(bcfg.qos) << ", "
-        << ros_pub->stats().published << " frames";
+    out << " (grouped=" << (bcfg.grouped_signals ? "yes" : "no") << ", qos=" << ros2::cli_options::qos_name(bcfg.qos)
+        << ", " << ros_pub->stats().published << " frames";
     if (emit_health) {
       out << ", " << link::format_publisher_health(ros_pub->stats(), ros_pub->status(), 0, 0, 0, 0);
     }
@@ -1685,24 +1669,20 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
 #endif
   if (ctl) {
     ctl->flush();
-    out << "control: " << ctl->endpoint() << " (applied=" << ctl_bus.applied()
-        << " readonly=" << ctl_bus.readonly() << " rejected=" << ctl_bus.rejected()
-        << " clients=" << ctl->stats().accepted << ")\n";
+    out << "control: " << ctl->endpoint() << " (applied=" << ctl_bus.applied() << " readonly=" << ctl_bus.readonly()
+        << " rejected=" << ctl_bus.rejected() << " clients=" << ctl->stats().accepted << ")\n";
   }
   if (uctl) {
     uctl->flush();
-    out << "control-uart: " << uart_port->device() << " (malformed="
-        << uctl->malformed() << " commands=" << uctl->commands_rx()
-        << " responses=" << uctl->responses_tx()
+    out << "control-uart: " << uart_port->device() << " (malformed=" << uctl->malformed()
+        << " commands=" << uctl->commands_rx() << " responses=" << uctl->responses_tx()
         << " dropped=" << uctl->responses_dropped() << ")\n";
   }
 #ifdef WENGINE_HAS_RCLCPP
   if (ros_ctl) {
-    out << "control-ros: /" << (o.ros_ns ? *o.ros_ns : "wengine")
-        << " (services=" << ros_ctl->service_count()
-        << " enqueued=" << ros_ctl->enqueued() << " refused=" << ros_ctl->refused()
-        << " applied=" << ctl_bus.applied() << " readonly=" << ctl_bus.readonly()
-        << " rejected=" << ctl_bus.rejected() << ")\n";
+    out << "control-ros: /" << (o.ros_ns ? *o.ros_ns : "wengine") << " (services=" << ros_ctl->service_count()
+        << " enqueued=" << ros_ctl->enqueued() << " refused=" << ros_ctl->refused() << " applied=" << ctl_bus.applied()
+        << " readonly=" << ctl_bus.readonly() << " rejected=" << ctl_bus.rejected() << ")\n";
   }
 #endif
   if (plot) {
@@ -1711,11 +1691,15 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
   return core::kExitOk;
 }
 
+} // namespace
+
 // SIG-6 per-source family: thin TCP clients of the SIG-10 control plane
 // (same verbs the server drains: LIST/ADD/SET/START/STOP/DROP). Each mode
 // connects to a live `sig run --control-tcp <host:port>`, sends its lines,
 // and prints the server verdicts. Unit-suffixed values (3.3V, 1kHz) parse
 // at this frontend edge — the wire carries SI doubles only.
+
+namespace {
 
 [[nodiscard]] std::string fmt_wire_f64(double v) {
   char buf[32];
@@ -1729,15 +1713,13 @@ int run_batch(ArgCursor &args, std::ostream &out, std::span<const std::string_vi
 }
 
 [[nodiscard]] bool is_ok_verdict(std::string_view line) noexcept {
-  return line.size() >= 2 && line.substr(0, 2) == "OK" &&
-         (line.size() == 2 || line[2] == ' ');
+  return line.size() >= 2 && line.substr(0, 2) == "OK" && (line.size() == 2 || line[2] == ' ');
 }
 
 // One command line against the server: send, read the single-line verdict,
 // print it. False on transport failure (sticky client status) — the caller
 // reports the connection error.
-bool control_transact(link::ControlClient &ctl, const std::string &line, std::ostream &out,
-                      bool &ok_out) {
+bool control_transact(link::ControlClient &ctl, const std::string &line, std::ostream &out, bool &ok_out) {
   if (!ctl.send_line(line)) {
     return false;
   }
@@ -1750,8 +1732,8 @@ bool control_transact(link::ControlClient &ctl, const std::string &line, std::os
   return true;
 }
 
-int run_control(ArgCursor &args, std::ostream &out, std::string_view mode,
-                std::span<const std::string_view> pos, const SigCliOptions &o) {
+int run_control(ArgCursor &args, std::ostream &out, std::string_view mode, std::span<const std::string_view> pos,
+                const SigCliOptions &o) {
   // Batch/transport values belong to sig run (taken before dispatch so bare
   // words never read as positionals — rejected here, never ignored).
   if (has_batch_options(o)) {
@@ -1834,8 +1816,7 @@ int run_control(ArgCursor &args, std::ostream &out, std::string_view mode,
 
   // Quantity-aware value parsing through the units-owned tables (the same
   // dimensional firewall as the batch run: "2mA" as volts fails here).
-  auto take_qty = [&](std::optional<std::string_view> v, const char *what,
-                      double &slot) -> bool {
+  auto take_qty = [&](std::optional<std::string_view> v, const char *what, double &slot) -> bool {
     if (v) {
       const auto p = parse_quantity_value(quantity, *v);
       if (!p.ok()) {
@@ -1848,8 +1829,7 @@ int run_control(ArgCursor &args, std::ostream &out, std::string_view mode,
     return true;
   };
   auto take_num = [&](std::optional<std::string_view> v, const char *what,
-                      core::Result<double> (*parse)(std::string_view),
-                      double &slot) -> bool {
+                      core::Result<double> (*parse)(std::string_view), double &slot) -> bool {
     if (v) {
       const auto p = parse(*v);
       if (!p.ok()) {
@@ -1873,8 +1853,7 @@ int run_control(ArgCursor &args, std::ostream &out, std::string_view mode,
     double phase = params.phase_rad;
     double duty = params.duty;
     if (!take_num(o_sig_freq, "signal frequency", parse_frequency, freq) ||
-        !take_qty(o_sig_amp, "signal amplitude", amp) ||
-        !take_qty(o_sig_offset, "signal offset", offset) ||
+        !take_qty(o_sig_amp, "signal amplitude", amp) || !take_qty(o_sig_offset, "signal offset", offset) ||
         !take_num(o_sig_phase, "signal phase", parse_double, phase) ||
         !take_num(o_sig_duty, "signal duty", parse_double, duty)) {
       return core::kExitUsage;
@@ -1911,8 +1890,7 @@ int run_control(ArgCursor &args, std::ostream &out, std::string_view mode,
       std::string_view tail = *o_sig_operands;
       while (!tail.empty()) {
         const std::size_t comma = tail.find(',');
-        const std::string_view item =
-            (comma == std::string_view::npos) ? tail : tail.substr(0, comma);
+        const std::string_view item = (comma == std::string_view::npos) ? tail : tail.substr(0, comma);
         const auto p = parse_i64(item);
         if (!p.ok() || p.value < 0) {
           return usage_error(out, "invalid operands (want e.g. 0,2,5)");
@@ -1949,9 +1927,8 @@ int run_control(ArgCursor &args, std::ostream &out, std::string_view mode,
       return usage_error(out, "invalid signal params (finite values, freq > 0, duty in 0..1)");
     }
     // One ADD line (EXPR last: the rest of the line is program text).
-    std::string line =
-        "ADD " + std::string(signal::kKindNames[static_cast<std::size_t>(kind)]) + " " +
-        std::string(signal::quantity_suffix(quantity));
+    std::string line = "ADD " + std::string(signal::kKindNames[static_cast<std::size_t>(kind)]) + " " +
+                       std::string(signal::quantity_suffix(quantity));
     if (o_sig_freq) {
       line += " FREQ " + fmt_wire_f64(freq);
     }
@@ -1982,8 +1959,7 @@ int run_control(ArgCursor &args, std::ostream &out, std::string_view mode,
     }
     lines.push_back(std::move(line));
   } else if (mode == "set") {
-    if (!o_sig_freq && !o_sig_amp && !o_sig_offset && !o_sig_phase && !o_sig_duty &&
-        !o_sig_seed && !o_sig_quantity) {
+    if (!o_sig_freq && !o_sig_amp && !o_sig_offset && !o_sig_phase && !o_sig_duty && !o_sig_seed && !o_sig_quantity) {
       return usage_error(out, "set needs at least one --sig-* parameter");
     }
     if (o_sig_kind || o_sig_operands || o_sig_expr) {
@@ -1996,8 +1972,7 @@ int run_control(ArgCursor &args, std::ostream &out, std::string_view mode,
     double phase = 0.0;
     double duty = 0.0;
     if (!take_num(o_sig_freq, "signal frequency", parse_frequency, freq) ||
-        !take_qty(o_sig_amp, "signal amplitude", amp) ||
-        !take_qty(o_sig_offset, "signal offset", offset) ||
+        !take_qty(o_sig_amp, "signal amplitude", amp) || !take_qty(o_sig_offset, "signal offset", offset) ||
         !take_num(o_sig_phase, "signal phase", parse_double, phase) ||
         !take_num(o_sig_duty, "signal duty", parse_double, duty)) {
       return core::kExitUsage;
@@ -2026,27 +2001,26 @@ int run_control(ArgCursor &args, std::ostream &out, std::string_view mode,
       lines.push_back("SET " + id + " SEED " + std::to_string(p.value));
     }
     if (o_sig_quantity) {
-      lines.push_back("SET " + id + " QUANTITY " +
-                      std::string(signal::quantity_suffix(quantity)));
+      lines.push_back("SET " + id + " QUANTITY " + std::string(signal::quantity_suffix(quantity)));
     }
   } else if (mode == "list") {
-    if (o_sig_kind || o_sig_freq || o_sig_amp || o_sig_offset || o_sig_phase || o_sig_duty ||
-        o_sig_seed || o_sig_quantity || o_sig_operands || o_sig_expr) {
+    if (o_sig_kind || o_sig_freq || o_sig_amp || o_sig_offset || o_sig_phase || o_sig_duty || o_sig_seed ||
+        o_sig_quantity || o_sig_operands || o_sig_expr) {
       return usage_error(out, "list takes no signal options");
     }
     lines.emplace_back("LIST");
   } else {
     // start/stop/drop: single verb line over the stable serial.
-    if (o_sig_kind || o_sig_freq || o_sig_amp || o_sig_offset || o_sig_phase || o_sig_duty ||
-        o_sig_seed || o_sig_quantity || o_sig_operands || o_sig_expr) {
+    if (o_sig_kind || o_sig_freq || o_sig_amp || o_sig_offset || o_sig_phase || o_sig_duty || o_sig_seed ||
+        o_sig_quantity || o_sig_operands || o_sig_expr) {
       return usage_error(out, "start/stop/drop take no signal options");
     }
     const std::string verb = mode == "start" ? "START" : (mode == "stop" ? "STOP" : "DROP");
     lines.push_back(verb + " " + std::to_string(serial));
   }
 
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), SigSpec::kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, SigSpec::kUsage);
   }
 
   link::ControlClient ctl(*o_ctl);
@@ -2075,9 +2049,7 @@ int run_control(ArgCursor &args, std::ostream &out, std::string_view mode,
     if (verdict.substr(0, kPrefix.size()) != kPrefix) {
       return core::kExitRuntime; // ERR verdict (e.g. rejected) already printed
     }
-    const auto count =
-        parse_i64(std::string_view(verdict.data() + kPrefix.size(),
-                                   verdict.size() - kPrefix.size()));
+    const auto count = parse_i64(std::string_view(verdict.data() + kPrefix.size(), verdict.size() - kPrefix.size()));
     if (!count.ok() || count.value < 0) {
       out << "Error: bad LIST response on '" << ctl.endpoint() << "'\n";
       return core::kExitRuntime;
@@ -2103,6 +2075,8 @@ int run_control(ArgCursor &args, std::ostream &out, std::string_view mode,
   }
   return all_ok ? core::kExitOk : core::kExitRuntime;
 }
+
+} // namespace
 
 int SigSpec::run(ArgCursor &args, std::ostream &out) {
   if (args.take_flag({"--help", "-h"})) {

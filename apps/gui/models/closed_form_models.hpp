@@ -37,8 +37,7 @@ namespace cf_detail {
 
 [[nodiscard]] inline std::string_view trim(std::string_view s) noexcept {
   s = cli::trim_front(s);
-  while (!s.empty() &&
-         (s.back() == ' ' || s.back() == '\t' || s.back() == '\n' || s.back() == '\r')) {
+  while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\n' || s.back() == '\r')) {
     s.remove_suffix(1);
   }
   return s;
@@ -57,8 +56,7 @@ using Parser = core::Result<double> (*)(std::string_view) noexcept;
   }
   const core::Result<double> p = parse(t);
   if (!p.ok()) {
-    error = std::string("invalid ") + what + " '" + std::string(t) + "' (" +
-            std::string(p.error) + ")";
+    error = std::string("invalid ") + what + " '" + std::string(t) + "' (" + std::string(p.error) + ")";
     return false;
   }
   slot = p.value;
@@ -116,7 +114,14 @@ struct OhmModel {
 
 // ------------------------------------------------------------------ s0
 struct S0Model {
-  enum Mode : int { Rate, Power, Energy, Pulses, Convert, Full };
+  enum Mode : int {
+    Rate,
+    Power,
+    Energy,
+    Pulses,
+    Convert,
+    Full
+  };
   int mode = Rate;
   std::string power;
   std::string freq;
@@ -147,16 +152,13 @@ struct S0Model {
     if (!cf_detail::parse_field(power, "power", &cli::parse_power, power_w, out.error)) {
       return out;
     }
-    if (!cf_detail::parse_field(freq, "frequency", &cli::parse_frequency, freq_hz,
-                                out.error)) {
+    if (!cf_detail::parse_field(freq, "frequency", &cli::parse_frequency, freq_hz, out.error)) {
       return out;
     }
-    if (!cf_detail::parse_field(pulses, "pulse count", &cli::parse_pulses, pulses_n,
-                                out.error)) {
+    if (!cf_detail::parse_field(pulses, "pulse count", &cli::parse_pulses, pulses_n, out.error)) {
       return out;
     }
-    if (!cf_detail::parse_field(const_c, "meter constant", &cli::parse_meter_const,
-                                const_c_v, out.error)) {
+    if (!cf_detail::parse_field(const_c, "meter constant", &cli::parse_meter_const, const_c_v, out.error)) {
       return out;
     }
     if (!cf_detail::parse_field(time, "time", &cli::parse_time, time_s, out.error)) {
@@ -250,8 +252,7 @@ struct S0Model {
         const double ej = *power_w * *time_s;
         text << "P = " << *power_w << " W\n";
         text << "t = " << *time_s << " s\n";
-        text << "N = " << S::pulses_from_power_time(*power_w, *time_s, *const_c_v)
-             << " imp\n";
+        text << "N = " << S::pulses_from_power_time(*power_w, *time_s, *const_c_v) << " imp\n";
         text << "E = " << S::joules_to_kwh(ej) << " kWh\n";
         text << "E = " << ej << " J\n";
       }
@@ -299,8 +300,16 @@ struct S0Model {
 
 // ------------------------------------------------------------------ i2c
 struct I2cModel {
-  enum Mode : int { Pullup, Series, Full };
-  enum Speed : int { Std, Fast, Fmp };
+  enum Mode : int {
+    Pullup,
+    Series,
+    Full
+  };
+  enum Speed : int {
+    Std,
+    Fast,
+    Fmp
+  };
   int mode = Pullup;
   int speed = Fast;
   std::string vdd;
@@ -326,8 +335,7 @@ struct I2cModel {
     std::optional<double> rp_ohm;
     std::optional<double> rs_ohm;
     if (!cf_detail::parse_field(vdd, "VDD", &cli::parse_voltage, vdd_v, out.error) ||
-        !cf_detail::parse_field(cb, "bus capacitance", &cli::parse_capacitance, cb_f,
-                                out.error) ||
+        !cf_detail::parse_field(cb, "bus capacitance", &cli::parse_capacitance, cb_f, out.error) ||
         !cf_detail::parse_field(vol, "VOL", &cli::parse_voltage, vol_v, out.error) ||
         !cf_detail::parse_field(iol, "IOL", &cli::parse_current, iol_a, out.error) ||
         !cf_detail::parse_field(tr, "rise time", &cli::parse_time, tr_s, out.error) ||
@@ -374,15 +382,13 @@ struct I2cModel {
     }
 
     std::ostringstream text;
-    text << "limits: " << speed_label << " (tr " << tr_si * 1e9 << " ns, tf "
-         << lim.tf_max_s * 1e9 << " ns, VOL " << vol_si << " V, IOL " << iol_si * 1e3
-         << " mA, Cbmax " << lim.cb_max_f * 1e12 << " pF)\n";
+    text << "limits: " << speed_label << " (tr " << tr_si * 1e9 << " ns, tf " << lim.tf_max_s * 1e9 << " ns, VOL "
+         << vol_si << " V, IOL " << iol_si * 1e3 << " mA, Cbmax " << lim.cb_max_f * 1e12 << " pF)\n";
     text << "VDD = " << *vdd_v << " V, Cb = " << *cb_f * 1e12 << " pF\n";
     if (*cb_f > lim.cb_max_f) {
       text << "WARN: Cb exceeds mode maximum (" << lim.cb_max_f * 1e12 << " pF)\n";
     }
-    const auto pull =
-        S::solve_pullup(*vdd_v, *cb_f, tr_si, vol_si, iol_si, rp_ohm.value_or(0.0));
+    const auto pull = S::solve_pullup(*vdd_v, *cb_f, tr_si, vol_si, iol_si, rp_ohm.value_or(0.0));
     std::ostringstream pull_text;
     pull_text << "Rp(min) = " << pull.rp_min_ohm << " Ohm\n";
     pull_text << "Rp(max) = " << pull.rp_max_ohm << " Ohm\n";
@@ -393,10 +399,10 @@ struct I2cModel {
     }
     if (pull.rp_used_ohm > 0.0) {
       pull_text << "Rp used = " << pull.rp_used_ohm << " Ohm\n";
-      pull_text << "tr @Rp = " << pull.actual_tr_s * 1e9 << " ns (limit " << tr_si * 1e9
-                 << " ns) " << (pull.tr_ok ? "OK" : "FAIL") << '\n';
-      pull_text << "I static = " << pull.static_current_a * 1e3 << " mA (limit "
-                 << iol_si * 1e3 << " mA) " << (pull.iol_ok ? "OK" : "FAIL") << '\n';
+      pull_text << "tr @Rp = " << pull.actual_tr_s * 1e9 << " ns (limit " << tr_si * 1e9 << " ns) "
+                << (pull.tr_ok ? "OK" : "FAIL") << '\n';
+      pull_text << "I static = " << pull.static_current_a * 1e3 << " mA (limit " << iol_si * 1e3 << " mA) "
+                << (pull.iol_ok ? "OK" : "FAIL") << '\n';
       pull_text << "P static = " << pull.static_power_w * 1e3 << " mW per line\n";
     }
     if (mode == Pullup) {
@@ -418,30 +424,28 @@ struct I2cModel {
       text << pull_text.str();
       return out;
     }
-    const auto ser = S::solve_series(*vdd_v, vol_si, iol_si, rp_used, *cb_f, tr_si,
-                                     lim.tf_max_s, rs_ohm.value_or(-1.0));
+    const auto ser =
+        S::solve_series(*vdd_v, vol_si, iol_si, rp_used, *cb_f, tr_si, lim.tf_max_s, rs_ohm.value_or(-1.0));
     std::ostringstream ser_text;
     ser_text << "Rs(max, LOW) = " << ser.rs_max_low_ohm << " Ohm\n";
     ser_text << "Rs(max, rise) = " << ser.rs_max_rise_ohm << " Ohm\n";
-    ser_text << "Rs(max) = " << ser.rs_max_ohm << " Ohm"
-              << (ser.feasible ? "" : " INFEASIBLE") << '\n';
+    ser_text << "Rs(max) = " << ser.rs_max_ohm << " Ohm" << (ser.feasible ? "" : " INFEASIBLE") << '\n';
     if (!rs_ohm) {
       ser_text << "Rs assumed = " << ser.rs_used_ohm << " Ohm (max in spec)\n";
     }
-    ser_text << "VOL(bus) = " << ser.vol_at_bus_v << " V, VIL margin = "
-              << ser.vil_margin_v << " V " << (ser.low_ok ? "OK" : "FAIL") << '\n';
-    ser_text << "tr @Rp+Rs = " << ser.tr_with_rs_s * 1e9 << " ns "
-              << (ser.rise_ok ? "OK" : "FAIL") << '\n';
-    ser_text << "tf est = " << ser.tf_est_s * 1e9 << " ns (limit " << lim.tf_max_s * 1e9
-              << " ns) " << (ser.fall_ok ? "OK" : "FAIL") << '\n';
+    ser_text << "VOL(bus) = " << ser.vol_at_bus_v << " V, VIL margin = " << ser.vil_margin_v << " V "
+             << (ser.low_ok ? "OK" : "FAIL") << '\n';
+    ser_text << "tr @Rp+Rs = " << ser.tr_with_rs_s * 1e9 << " ns " << (ser.rise_ok ? "OK" : "FAIL") << '\n';
+    ser_text << "tf est = " << ser.tf_est_s * 1e9 << " ns (limit " << lim.tf_max_s * 1e9 << " ns) "
+             << (ser.fall_ok ? "OK" : "FAIL") << '\n';
     if (mode == Series) {
       out.ok = true;
       text << ser_text.str();
       out.text = text.str();
       return out;
     }
-    const bool pass = pull.feasible && pull.tr_ok && pull.iol_ok && ser.low_ok &&
-                      ser.rise_ok && ser.fall_ok && *cb_f <= lim.cb_max_f;
+    const bool pass =
+        pull.feasible && pull.tr_ok && pull.iol_ok && ser.low_ok && ser.rise_ok && ser.fall_ok && *cb_f <= lim.cb_max_f;
     text << pull_text.str();
     text << ser_text.str();
     text << "summary: " << (pass ? "PASS" : "FAIL") << '\n';

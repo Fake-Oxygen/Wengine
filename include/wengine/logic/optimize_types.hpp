@@ -94,7 +94,8 @@ struct OptimizeOptions {
       return core::Result<OptTarget>::success(OptTarget::kNand);
     }
   } else if (text.size() == 3) {
-    const bool nor = (text[0] == 'N' || text[0] == 'n') && (text[1] == 'O' || text[1] == 'o') && (text[2] == 'R' || text[2] == 'r');
+    const bool nor =
+        (text[0] == 'N' || text[0] == 'n') && (text[1] == 'O' || text[1] == 'o') && (text[2] == 'R' || text[2] == 'r');
     if (nor) {
       return core::Result<OptTarget>::success(OptTarget::kNor);
     }
@@ -122,9 +123,9 @@ enum class BuildError : std::uint8_t {
   /** @brief Internal wiring error (emit-map gap, bad indices). */
   kWiring = 2, // internal wiring error (emit-map gap, bad indices)
   /** @brief Topology error inside post-cleanup. */
-  kTopo = 3,   // topology error inside post-cleanup
+  kTopo = 3, // topology error inside post-cleanup
   /** @brief Internal iteration bound. */
-  kIter = 4,   // internal iteration bound
+  kIter = 4, // internal iteration bound
 };
 
 /**

@@ -49,7 +49,7 @@ inline constexpr std::size_t kHelloBytes = sizeof(TcpHello);
 void sleep_ms(int ms) noexcept {
   timeval tv{};
   tv.tv_sec = ms / 1000;
-  tv.tv_usec = (ms % 1000) * 1000;
+  tv.tv_usec = static_cast<suseconds_t>(ms % 1000) * 1000;
   (void)::select(0, nullptr, nullptr, nullptr, &tv);
 }
 
@@ -61,7 +61,7 @@ bool wait_writable(int fd, int timeout_ms) noexcept {
   FD_SET(fd, &wfds);
   timeval tv{};
   tv.tv_sec = timeout_ms / 1000;
-  tv.tv_usec = (timeout_ms % 1000) * 1000;
+  tv.tv_usec = static_cast<suseconds_t>(timeout_ms % 1000) * 1000;
   return ::select(fd + 1, nullptr, &wfds, nullptr, &tv) > 0;
 }
 
@@ -79,8 +79,7 @@ TcpBlockWorker::TcpBlockWorker(TcpWorkerConfig cfg) : cfg_(std::move(cfg)) {
   }
   run_id_ = socket_internal::make_run_id();
   int err = 0;
-  fd_ = socket_internal::open_connected(ep.value, SOCK_STREAM,
-                                        socket_internal::kConnectTimeoutMs, err);
+  fd_ = socket_internal::open_connected(ep.value, SOCK_STREAM, socket_internal::kConnectTimeoutMs, err);
   if (fd_ < 0) {
     last_errno_.store(err, std::memory_order_release);
     sticky_.store(core::StatusCode::kInternal, std::memory_order_release);
@@ -96,8 +95,7 @@ TcpBlockWorker::TcpBlockWorker(TcpWorkerConfig cfg) : cfg_(std::move(cfg)) {
   unsigned char hello[kHelloBytes]{};
   std::memcpy(hello, &hello_msg, sizeof(hello_msg));
   std::size_t sent = 0;
-  const socket_internal::SendResult r =
-      socket_internal::send_all(fd_, hello, sizeof(hello), sent, err);
+  const socket_internal::SendResult r = socket_internal::send_all(fd_, hello, sizeof(hello), sent, err);
   if (r != socket_internal::SendResult::kComplete) {
     last_errno_.store(err, std::memory_order_release);
     sticky_.store(core::StatusCode::kInternal, std::memory_order_release);
@@ -138,8 +136,8 @@ void TcpBlockWorker::on_snapshot(const world::Snapshot &snapshot) {
     }
   }
   const auto t1 = std::chrono::steady_clock::now();
-  const std::uint64_t ns = static_cast<std::uint64_t>(
-      std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count());
+  const std::uint64_t ns =
+      static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count());
   callback_count_.fetch_add(1, std::memory_order_relaxed);
   callback_total_ns_.fetch_add(ns, std::memory_order_relaxed);
   const std::uint64_t prev_max = callback_max_ns_.load(std::memory_order_relaxed);
@@ -236,8 +234,7 @@ TcpWorkerHealth TcpBlockWorker::health() const noexcept {
   h.callback_count = callback_count_.load(std::memory_order_relaxed);
   h.callback_ns_total = callback_total_ns_.load(std::memory_order_relaxed);
   h.callback_ns_max = callback_max_ns_.load(std::memory_order_relaxed);
-  h.worker_alive =
-      worker_started_.load(std::memory_order_acquire) && !stop_.load(std::memory_order_acquire);
+  h.worker_alive = worker_started_.load(std::memory_order_acquire) && !stop_.load(std::memory_order_acquire);
   const std::uint64_t pending = pending_bytes_.load(std::memory_order_acquire);
   h.has_pending = pending != 0;
   h.pending_bytes = static_cast<std::size_t>(pending);
@@ -278,15 +275,14 @@ void TcpBlockWorker::worker_loop() noexcept {
       }
       int err = 0;
       std::size_t sent = 0;
-      const socket_internal::SendResult r = socket_internal::send_all(
-          fd_, wire.data() + pending_off, pending_total - pending_off, sent, err);
+      const socket_internal::SendResult r =
+          socket_internal::send_all(fd_, wire.data() + pending_off, pending_total - pending_off, sent, err);
       pending_off += sent;
       pending_bytes_.store(pending_total - pending_off, std::memory_order_release);
       if (r == socket_internal::SendResult::kComplete) {
         published_blocks_.fetch_add(1, std::memory_order_relaxed);
         published_samples_.fetch_add(pending_samples, std::memory_order_relaxed);
-        bytes_accepted_.fetch_add(static_cast<std::uint64_t>(pending_total),
-                                  std::memory_order_relaxed);
+        bytes_accepted_.fetch_add(static_cast<std::uint64_t>(pending_total), std::memory_order_relaxed);
         pending_off = 0;
         pending_total = 0;
         pending_samples = 0;
@@ -309,8 +305,7 @@ void TcpBlockWorker::worker_loop() noexcept {
       while (queue_.try_pop(newest)) {
         if (any) {
           coalesced_blocks_.fetch_add(1, std::memory_order_relaxed);
-          coalesced_samples_.fetch_add(static_cast<std::uint64_t>(block.steps.size()),
-                                       std::memory_order_relaxed);
+          coalesced_samples_.fetch_add(static_cast<std::uint64_t>(block.steps.size()), std::memory_order_relaxed);
         }
         block = std::move(newest);
         any = true;
@@ -328,8 +323,7 @@ void TcpBlockWorker::worker_loop() noexcept {
     held_samples_.store(samples, std::memory_order_release);
     std::size_t rec_len = 0;
     const core::Status est =
-        sample::encode_block(block, cfg_.domain, run_id_, send_seq + 1, wire.data() + 4,
-                             wire.size() - 4, rec_len);
+        sample::encode_block(block, cfg_.domain, run_id_, send_seq + 1, wire.data() + 4, wire.size() - 4, rec_len);
     if (!est.ok()) {
       // Builder-sealed blocks always fit; a foreign over-bound push is
       // loud and sticky like every transport's encode refusal.
@@ -341,8 +335,7 @@ void TcpBlockWorker::worker_loop() noexcept {
     const std::size_t total = 4 + rec_len;
     int err = 0;
     std::size_t sent = 0;
-    const socket_internal::SendResult r =
-        socket_internal::send_all(fd_, wire.data(), total, sent, err);
+    const socket_internal::SendResult r = socket_internal::send_all(fd_, wire.data(), total, sent, err);
     if (r == socket_internal::SendResult::kComplete) {
       ++send_seq;
       published_blocks_.fetch_add(1, std::memory_order_relaxed);

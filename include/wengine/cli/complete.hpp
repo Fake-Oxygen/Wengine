@@ -55,8 +55,7 @@ inline constexpr std::array<std::string_view, 3> kBuiltinCommands{{"help", "exit
  *       `help` second position completes its command argument, the rest
  *       delegates to the target command own complete().
  */
-std::vector<std::string> complete_line(std::string_view buf, std::size_t cursor,
-                                       std::span<const CommandDef> cmds);
+std::vector<std::string> complete_line(std::string_view buf, std::size_t cursor, std::span<const CommandDef> cmds);
 
 // Longest common byte prefix of all candidates (empty when none).
 /**

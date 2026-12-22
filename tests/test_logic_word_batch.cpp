@@ -34,13 +34,9 @@ Slot add_ok(Netlist &nl, GateKind kind, std::uint8_t fanin) {
   return added.value;
 }
 
-void wire_ok(Netlist &nl, Slot drv, Slot sink, std::uint8_t input) {
-  assert(logic::wire(nl, drv, sink, input).ok());
-}
+void wire_ok(Netlist &nl, Slot drv, Slot sink, std::uint8_t input) { assert(logic::wire(nl, drv, sink, input).ok()); }
 
-PinRef pin(Slot s, std::uint8_t i) {
-  return PinRef{.slot = s, .is_output = false, .input = i};
-}
+PinRef pin(Slot s, std::uint8_t i) { return PinRef{.slot = s, .is_output = false, .input = i}; }
 
 // Full-sweep agreement for one netlist: every full batch via
 // eval_block_words, every slice via eval_block_word, every truth row
@@ -63,8 +59,7 @@ void check_batch_parity(Netlist &nl) {
   const std::size_t tail = need % kW;
   for (std::size_t b = 0; b < nb; ++b) {
     const auto base = static_cast<std::uint64_t>(b * kW);
-    assert(logic::eval_block_words(nl, base,
-                                   std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
+    assert(logic::eval_block_words(nl, base, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
                                    std::span<std::uint64_t>(batch.data(), nout * kW))
                .ok());
     if (b == 0) {
@@ -76,8 +71,7 @@ void check_batch_parity(Netlist &nl) {
       }
       // Repeat determinism: the same batch twice is bit-identical.
       std::vector<std::uint64_t> again(nout == 0 ? 1 : nout * kW, 0);
-      assert(logic::eval_block_words(nl, base,
-                                     std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
+      assert(logic::eval_block_words(nl, base, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
                                      std::span<std::uint64_t>(again.data(), nout * kW))
                  .ok());
       for (std::size_t i = 0; i < nout * kW; ++i) {
@@ -151,7 +145,7 @@ void check_batch_parity(Netlist &nl) {
 void test_all_kinds_fanin8() {
   // All 8 combinational kinds at fan-in 8 (256 rows, 4 words: exactly
   // one full batch) plus NOT/BUF single-input slices.
-  const GateKind kinds[6] = {GateKind::kAnd, GateKind::kOr, GateKind::kNand,
+  const GateKind kinds[6] = {GateKind::kAnd, GateKind::kOr,  GateKind::kNand,
                              GateKind::kNor, GateKind::kXor, GateKind::kXnor};
   for (std::size_t k = 0; k < 6; ++k) {
     Netlist nl;
@@ -279,7 +273,7 @@ void test_sequential_fallthrough() {
   check_batch_parity(nl);
 }
 
-void test_degenerate() {  // Empty netlist: the single slice evaluates; no full batch exists
+void test_degenerate() { // Empty netlist: the single slice evaluates; no full batch exists
   // (lanes 1..3 are out of range), so the batch entry refuses loudly.
   {
     Netlist nl;
@@ -417,11 +411,9 @@ void check_both_refuse(Netlist &nl, std::uint64_t word_base) {
   std::vector<std::uint64_t> single(nout == 0 ? 1 : nout, 0);
   std::vector<std::uint64_t> scratchW(n == 0 ? 1 : n * kW, 0);
   std::vector<std::uint64_t> batch(nout == 0 ? 1 : nout * kW, 0);
-  const auto s1 = logic::eval_block_word(nl, word_base,
-                                         std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
+  const auto s1 = logic::eval_block_word(nl, word_base, std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
                                          std::span<std::uint64_t>(single.data(), nout));
-  const auto sW = logic::eval_block_words(nl, word_base,
-                                          std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
+  const auto sW = logic::eval_block_words(nl, word_base, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
                                           std::span<std::uint64_t>(batch.data(), nout * kW));
   assert(!s1.ok() && !sW.ok());
   assert(s1.code == sW.code);

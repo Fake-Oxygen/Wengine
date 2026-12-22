@@ -54,8 +54,7 @@ int make_listener(std::uint16_t &port_out) {
   addr.sin_family = AF_INET;
   addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   addr.sin_port = 0;
-  if (::bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) != 0 ||
-      ::listen(fd, 8) != 0) {
+  if (::bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) != 0 || ::listen(fd, 8) != 0) {
     ::close(fd);
     return -1;
   }
@@ -68,9 +67,7 @@ int make_listener(std::uint16_t &port_out) {
   return fd;
 }
 
-std::string endpoint_for(std::uint16_t port) {
-  return "127.0.0.1:" + std::to_string(port);
-}
+std::string endpoint_for(std::uint16_t port) { return "127.0.0.1:" + std::to_string(port); }
 
 bool recv_all(int fd, unsigned char *buf, std::size_t len) {
   std::size_t got = 0;
@@ -103,20 +100,18 @@ core::RunConfig signal_cfg(double dt, std::uint64_t steps, std::uint64_t count =
 // Conservation from tcp_worker.hpp (block units; exact at rest). Drained
 // rest additionally balances samples exactly.
 void check_conservation(const link::TcpWorkerHealth &h, bool drained) {
-  assert(h.queue.pushed_blocks == h.published_blocks + h.dropped_send +
-                                        h.coalesced_blocks + h.abandoned_blocks +
-                                        h.queued_blocks + h.held_blocks);
+  assert(h.queue.pushed_blocks == h.published_blocks + h.dropped_send + h.coalesced_blocks + h.abandoned_blocks +
+                                      h.queued_blocks + h.held_blocks);
   if (drained) {
     assert(h.queued_blocks == 0 && h.held_blocks == 0);
-    assert(h.queue.pushed_samples == h.published_samples + h.dropped_send_samples +
-                                          h.coalesced_samples + h.abandoned_samples);
+    assert(h.queue.pushed_samples ==
+           h.published_samples + h.dropped_send_samples + h.coalesced_samples + h.abandoned_samples);
   }
 }
 
 // Rebuild the exact sealed-block stream the worker must have produced from
 // the recorded snapshots (same builder config the worker used).
-std::vector<link::sample::SampleBlock> sealed_stream(
-    const std::vector<world::Snapshot> &snaps) {
+std::vector<link::sample::SampleBlock> sealed_stream(const std::vector<world::Snapshot> &snaps) {
   link::sample::SampleBlockBuilder builder;
   std::vector<link::sample::SampleBlock> out;
   for (const world::Snapshot &s : snaps) {
@@ -152,15 +147,11 @@ void test_stream_decoder() {
 
   std::array<unsigned char, 65507> enc{};
   std::size_t frame_len = 0;
-  assert(link::compact::encode_record(frame, "signal", 11, 3, enc.data(), enc.size(),
-                                      frame_len)
-             .ok());
+  assert(link::compact::encode_record(frame, "signal", 11, 3, enc.data(), enc.size(), frame_len).ok());
   std::size_t block_len = 0;
   // NOTE: enc is reused; copy each record out before the next encode.
   const std::vector<unsigned char> frame_rec(enc.data(), enc.data() + frame_len);
-  assert(link::sample::encode_block(block, "signal", 11, 7, enc.data(), enc.size(),
-                                    block_len)
-             .ok());
+  assert(link::sample::encode_block(block, "signal", 11, 7, enc.data(), enc.size(), block_len).ok());
   const std::vector<unsigned char> block_rec(enc.data(), enc.data() + block_len);
 
   std::vector<unsigned char> stream;
@@ -267,9 +258,7 @@ void test_ordered_loopback_exact() {
   check_conservation(h, true);
 
   world::State ref_state;
-  assert(solvers::run_headless(signal_cfg(0.01, 200),
-                               std::span<emit::ISink *>{}, ref_state)
-             .ok());
+  assert(solvers::run_headless(signal_cfg(0.01, 200), std::span<emit::ISink *>{}, ref_state).ok());
   assert(final_state == ref_state);
   ::close(peer);
   ::close(listen_fd);
@@ -344,8 +333,7 @@ void test_latest_coalesces_under_pressure() {
         return;
       }
       if (!dec.records.empty() && newest != nullptr &&
-          dec.records.back().kind == link::compact::RecordKind::kSampleBlock &&
-          dec.records.back().block == *newest) {
+          dec.records.back().kind == link::compact::RecordKind::kSampleBlock && dec.records.back().block == *newest) {
         return; // newest sealed block arrived; nothing was sealed after it
       }
     }
@@ -442,8 +430,7 @@ void test_stalled_sibling_isolation() {
 
   // B drains concurrently so only A feels backpressure. The reader stops
   // after exactly the sealed-block count below (deterministic from steps).
-  constexpr std::size_t kExpectBlocks =
-      static_cast<std::size_t>((kSteps + 63) / 64);
+  constexpr std::size_t kExpectBlocks = static_cast<std::size_t>((kSteps + 63) / 64);
   std::vector<unsigned char> bytes_b;
   std::atomic<std::size_t> decoded_b{0};
   std::atomic<bool> hello_b_ok{false};
@@ -499,16 +486,14 @@ void test_stalled_sibling_isolation() {
   assert(ha_mid.queue.dropped_blocks == 0); // queue absorbs the burst by sizing
   assert(ha_mid.queued_blocks + ha_mid.held_blocks > 0);
   assert(!worker_a.finish(100).ok()); // still stalled: deadline, not sticky
-  assert(worker_a.ok()); // deadline never poisons
+  assert(worker_a.ok());              // deadline never poisons
   worker_a.shutdown();
   const link::TcpWorkerHealth ha = worker_a.health();
   assert(ha.abandoned_blocks > 0); // remainder reported, never lost silently
   check_conservation(ha, true);
 
   world::State ref_state;
-  assert(solvers::run_headless(signal_cfg(0.001, kSteps, kSources),
-                               std::span<emit::ISink *>{}, ref_state)
-             .ok());
+  assert(solvers::run_headless(signal_cfg(0.001, kSteps, kSources), std::span<emit::ISink *>{}, ref_state).ok());
   assert(final_state == ref_state); // networking never touches numerics
   ::close(peer_a);
   ::close(peer_b);

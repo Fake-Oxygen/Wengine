@@ -64,14 +64,18 @@ namespace wengine::solvers {
  * 550 pF, 10x drive strength). High-speed mode is intentionally not a
  * preset (UM10204 section 5 uses switched current-source pull-ups).
  */
-enum class I2cMode : int { Standard, Fast, FastPlus };
+enum class I2cMode : int {
+  Standard,
+  Fast,
+  FastPlus
+};
 
 /** @brief Per-mode timing and drive limits (UM10204 Tables 9-10 rows). */
 struct I2cModeLimits {
-  double tr_max_s{0.0};  /**< @brief SDA/SCL rise-time limit, in seconds. */
-  double tf_max_s{0.0};  /**< @brief SDA/SCL fall-time limit, in seconds. */
-  double cb_max_f{0.0};  /**< @brief Maximum bus capacitance, in farads. */
-  double iol_a{0.0};     /**< @brief Driver LOW-level sink capability, in amperes. */
+  double tr_max_s{0.0}; /**< @brief SDA/SCL rise-time limit, in seconds. */
+  double tf_max_s{0.0}; /**< @brief SDA/SCL fall-time limit, in seconds. */
+  double cb_max_f{0.0}; /**< @brief Maximum bus capacitance, in farads. */
+  double iol_a{0.0};    /**< @brief Driver LOW-level sink capability, in amperes. */
 };
 
 /**
@@ -99,9 +103,7 @@ struct I2cModeLimits {
  * @param[in] vdd_v supply voltage, in volts.
  * @return 0.4 V when VDD > 2 V, else 0.2*VDD (UM10204 Table 9 style).
  */
-[[nodiscard]] constexpr double i2c_default_vol_v(double vdd_v) noexcept {
-  return vdd_v > 2.0 ? 0.4 : 0.2 * vdd_v;
-}
+[[nodiscard]] constexpr double i2c_default_vol_v(double vdd_v) noexcept { return vdd_v > 2.0 ? 0.4 : 0.2 * vdd_v; }
 
 // Default IOL: mode capability, except 2 mA for VDD <= 2 V (non-Fast-plus).
 /**
@@ -128,22 +130,22 @@ struct I2cPullupResult {
   double rp_min_ohm{0.0};
   /** @brief Rise-time upper bound tr / (0.8473 * Cb), in ohms. */
   double rp_max_ohm{0.0};
-  bool feasible{false}; /**< @brief rp_min <= rp_max. */
-  double rp_rec_ohm{0.0}; /**< @brief Geometric mean recommendation (0 when infeasible), in ohms. */
-  double rp_e12_ohm{0.0}; /**< @brief Nearest E12 to rec (0 when infeasible), in ohms. */
-  double rp_used_ohm{0.0}; /**< @brief Evaluated value: explicit choice or E12, in ohms. */
-  double actual_tr_s{0.0}; /**< @brief Rise time at rp_used, in seconds. */
+  bool feasible{false};         /**< @brief rp_min <= rp_max. */
+  double rp_rec_ohm{0.0};       /**< @brief Geometric mean recommendation (0 when infeasible), in ohms. */
+  double rp_e12_ohm{0.0};       /**< @brief Nearest E12 to rec (0 when infeasible), in ohms. */
+  double rp_used_ohm{0.0};      /**< @brief Evaluated value: explicit choice or E12, in ohms. */
+  double actual_tr_s{0.0};      /**< @brief Rise time at rp_used, in seconds. */
   double static_current_a{0.0}; /**< @brief (VDD - VOL) / Rp when the line is held LOW, in amperes. */
-  double static_power_w{0.0}; /**< @brief (VDD - VOL)^2 / Rp per line, in watts. */
-  bool tr_ok{false}; /**< @brief actual_tr <= tr limit. */
-  bool iol_ok{false}; /**< @brief static_current <= IOL. */
+  double static_power_w{0.0};   /**< @brief (VDD - VOL)^2 / Rp per line, in watts. */
+  bool tr_ok{false};            /**< @brief actual_tr <= tr limit. */
+  bool iol_ok{false};           /**< @brief static_current <= IOL. */
 };
 
 /** @brief Series-resistor (Rs) check result for one chosen Rs (all SI units). */
 struct I2cSeriesResult {
-  double rs_max_low_ohm{0.0}; /**< @brief LOW-level margin bound, in ohms. */
+  double rs_max_low_ohm{0.0};  /**< @brief LOW-level margin bound, in ohms. */
   double rs_max_rise_ohm{0.0}; /**< @brief Rise-time budget bound (Rp(max) - Rp), in ohms. */
-  double rs_max_ohm{0.0}; /**< @brief Min of both bounds — may be negative (infeasible), in ohms. */
+  double rs_max_ohm{0.0};      /**< @brief Min of both bounds — may be negative (infeasible), in ohms. */
   /** @brief True when rs_max is non-negative. */
   bool feasible{false};
   /** @brief Evaluated value: explicit choice or the automatic maximum, in ohms. */
@@ -151,7 +153,7 @@ struct I2cSeriesResult {
   double vol_at_bus_v{0.0}; /**< @brief VOL(driver) + IOL*Rs as seen on the bus, in volts. */
   double vil_margin_v{0.0}; /**< @brief 0.3*VDD - vol_at_bus (>= 0 required), in volts. */
   double tr_with_rs_s{0.0}; /**< @brief Rise time 0.8473*(Rp + Rs)*Cb, in seconds. */
-  double tf_est_s{0.0}; /**< @brief Fall estimate 0.8473*(Ron + Rs)*Cb with Ron = VOL/IOL, in seconds. */
+  double tf_est_s{0.0};     /**< @brief Fall estimate 0.8473*(Ron + Rs)*Cb with Ron = VOL/IOL, in seconds. */
   /** @brief LOW level meets VIL at the bus. */
   bool low_ok{false};
   /** @brief Rise time with Rs meets the tr limit. */
@@ -181,7 +183,18 @@ public:
 
   /** @brief E12 preferred series mantissas used for the resistor snap. */
   static constexpr std::array<double, 12> kE12{{
-      1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2,
+      1.0,
+      1.2,
+      1.5,
+      1.8,
+      2.2,
+      2.7,
+      3.3,
+      3.9,
+      4.7,
+      5.6,
+      6.8,
+      8.2,
   }};
 
   // ------------------------------------------------------------ primitives
@@ -192,10 +205,8 @@ public:
    * @param[in] iol_a LOW-level sink capability, in amperes.
    * @return Rp(min) = (VDD - VOL) / IOL, in ohms; infinity when IOL is 0.
    */
-  [[nodiscard]] static constexpr double rp_min_ohm(double vdd_v, double vol_v,
-                                                   double iol_a) noexcept {
-    return iol_a == 0.0 ? std::numeric_limits<double>::infinity()
-                        : (vdd_v - vol_v) / iol_a;
+  [[nodiscard]] static constexpr double rp_min_ohm(double vdd_v, double vol_v, double iol_a) noexcept {
+    return iol_a == 0.0 ? std::numeric_limits<double>::infinity() : (vdd_v - vol_v) / iol_a;
   }
 
   /**
@@ -205,8 +216,7 @@ public:
    * @return Rp(max) = tr / (0.8473 * Cb), in ohms; infinity when Cb is 0.
    */
   [[nodiscard]] static constexpr double rp_max_ohm(double tr_s, double cb_f) noexcept {
-    return cb_f == 0.0 ? std::numeric_limits<double>::infinity()
-                       : tr_s / (kRiseFactor * cb_f);
+    return cb_f == 0.0 ? std::numeric_limits<double>::infinity() : tr_s / (kRiseFactor * cb_f);
   }
 
   /**
@@ -226,10 +236,8 @@ public:
    * @param[in] rp_ohm pull-up resistance, in ohms.
    * @return (VDD - VOL) / Rp, in amperes; infinity when Rp is 0.
    */
-  [[nodiscard]] static constexpr double static_current_a(double vdd_v, double vol_v,
-                                                         double rp_ohm) noexcept {
-    return rp_ohm == 0.0 ? std::numeric_limits<double>::infinity()
-                         : (vdd_v - vol_v) / rp_ohm;
+  [[nodiscard]] static constexpr double static_current_a(double vdd_v, double vol_v, double rp_ohm) noexcept {
+    return rp_ohm == 0.0 ? std::numeric_limits<double>::infinity() : (vdd_v - vol_v) / rp_ohm;
   }
 
   /**
@@ -239,8 +247,7 @@ public:
    * @param[in] rp_ohm pull-up resistance, in ohms.
    * @return (VDD - VOL)^2 / Rp per line, in watts; infinity when Rp is 0.
    */
-  [[nodiscard]] static constexpr double static_power_w(double vdd_v, double vol_v,
-                                                       double rp_ohm) noexcept {
+  [[nodiscard]] static constexpr double static_power_w(double vdd_v, double vol_v, double rp_ohm) noexcept {
     if (rp_ohm == 0.0) {
       return std::numeric_limits<double>::infinity();
     }
@@ -270,9 +277,7 @@ public:
    * @param[in] b second factor.
    * @return sqrt(a*b); 0.0 when either factor is non-positive.
    */
-  [[nodiscard]] static constexpr double geometric_mean(double a, double b) noexcept {
-    return sqrt_newton(a * b);
-  }
+  [[nodiscard]] static constexpr double geometric_mean(double a, double b) noexcept { return sqrt_newton(a * b); }
 
   // Nearest E12 value (0 for non-positive input).
   /**
@@ -346,9 +351,8 @@ public:
    * @return Fully evaluated corner: bounds, recommendation, used value,
    *         actual timing/current/power, and tr_ok / iol_ok verdicts.
    */
-  [[nodiscard]] static constexpr I2cPullupResult
-  solve_pullup(double vdd_v, double cb_f, double tr_s, double vol_v, double iol_a,
-               double rp_choice_ohm = 0.0) noexcept {
+  [[nodiscard]] static constexpr I2cPullupResult solve_pullup(double vdd_v, double cb_f, double tr_s, double vol_v,
+                                                              double iol_a, double rp_choice_ohm = 0.0) noexcept {
     I2cPullupResult r{};
     r.rp_min_ohm = rp_min_ohm(vdd_v, vol_v, iol_a);
     r.rp_max_ohm = rp_max_ohm(tr_s, cb_f);
@@ -391,16 +395,14 @@ public:
    *         used value, bus-visible VOL, VIL margin, timing estimates,
    *         and low_ok / rise_ok / fall_ok verdicts.
    */
-  [[nodiscard]] static constexpr I2cSeriesResult
-  solve_series(double vdd_v, double vol_v, double iol_a, double rp_used_ohm, double cb_f,
-               double tr_s, double tf_max_s, double rs_choice_ohm = -1.0) noexcept {
+  [[nodiscard]] static constexpr I2cSeriesResult solve_series(double vdd_v, double vol_v, double iol_a,
+                                                              double rp_used_ohm, double cb_f, double tr_s,
+                                                              double tf_max_s, double rs_choice_ohm = -1.0) noexcept {
     I2cSeriesResult r{};
     const double vil = kVilFactor * vdd_v;
-    r.rs_max_low_ohm = iol_a == 0.0 ? std::numeric_limits<double>::infinity()
-                                    : (vil - vol_v) / iol_a;
+    r.rs_max_low_ohm = iol_a == 0.0 ? std::numeric_limits<double>::infinity() : (vil - vol_v) / iol_a;
     r.rs_max_rise_ohm = rp_max_ohm(tr_s, cb_f) - rp_used_ohm;
-    r.rs_max_ohm =
-        r.rs_max_low_ohm < r.rs_max_rise_ohm ? r.rs_max_low_ohm : r.rs_max_rise_ohm;
+    r.rs_max_ohm = r.rs_max_low_ohm < r.rs_max_rise_ohm ? r.rs_max_low_ohm : r.rs_max_rise_ohm;
     r.feasible = r.rs_max_ohm >= 0.0;
     r.rs_used_ohm = rs_choice_ohm >= 0.0 ? rs_choice_ohm : (r.feasible ? r.rs_max_ohm : 0.0);
     r.vol_at_bus_v = vol_v + iol_a * r.rs_used_ohm;
@@ -426,10 +428,8 @@ public:
   [[nodiscard]] static constexpr units::Value<units::ElectricResistance>
   rp_min(units::Value<units::ElectricPotential> vdd, units::Value<units::ElectricPotential> vol,
          units::Value<units::ElectricCurrent> iol) noexcept {
-    return iol.get() == 0.0
-               ? units::Value<units::ElectricResistance>(
-                     std::numeric_limits<double>::infinity())
-               : (vdd - vol) / iol;
+    return iol.get() == 0.0 ? units::Value<units::ElectricResistance>(std::numeric_limits<double>::infinity())
+                            : (vdd - vol) / iol;
   }
 
   /**
@@ -450,9 +450,8 @@ public:
    * @param[in] cb total bus capacitance (SI farads).
    * @return 0.8473 * Rp * Cb as a time quantity (SI seconds).
    */
-  [[nodiscard]] static constexpr units::Value<units::Time>
-  rise_time(units::Value<units::ElectricResistance> rp,
-            units::Value<units::Capacitance> cb) noexcept {
+  [[nodiscard]] static constexpr units::Value<units::Time> rise_time(units::Value<units::ElectricResistance> rp,
+                                                                     units::Value<units::Capacitance> cb) noexcept {
     return units::Value<units::Time>(rise_time_s(rp.get(), cb.get()));
   }
 };

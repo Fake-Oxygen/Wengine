@@ -34,9 +34,7 @@ namespace {
 constexpr logic::LogicValue kL = logic::LogicValue::kLow;
 constexpr logic::LogicValue kH = logic::LogicValue::kHigh;
 
-bool contains(const std::string &hay, const std::string &needle) {
-  return hay.find(needle) != std::string::npos;
-}
+bool contains(const std::string &hay, const std::string &needle) { return hay.find(needle) != std::string::npos; }
 
 std::string read_file(const std::string &path) {
   std::ifstream f(path, std::ios::binary);
@@ -44,9 +42,7 @@ std::string read_file(const std::string &path) {
   return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
 }
 
-std::string example(const char *name) {
-  return std::string(WENGINE_LOGIC_EXAMPLE_DIR) + "/vhdl/" + name;
-}
+std::string example(const char *name) { return std::string(WENGINE_LOGIC_EXAMPLE_DIR) + "/vhdl/" + name; }
 
 [[nodiscard]] logic::Netlist parse_ok(std::string_view text) {
   logic::Netlist nl{};
@@ -138,12 +134,11 @@ void test_concurrent_full_adder() {
                                "end architecture rtl;\n");
   assert(nl.live_count == 8); // XOR+BUF, XOR+BUF, AND+AND+OR+BUF
   assert(driver_wires(nl) == 7);
-  assert(logic::block_input_count(nl) == 3); // a, b, cin
+  assert(logic::block_input_count(nl) == 3);  // a, b, cin
   assert(logic::block_output_count(nl) == 2); // sum, carry
   // Hand-derived: sum = a^b^cin, carry = majority(a,b,cin).
   const std::vector<logic::LogicValue> ins[8] = {
-      {kL, kL, kL}, {kL, kL, kH}, {kL, kH, kL}, {kL, kH, kH},
-      {kH, kL, kL}, {kH, kL, kH}, {kH, kH, kL}, {kH, kH, kH},
+      {kL, kL, kL}, {kL, kL, kH}, {kL, kH, kL}, {kL, kH, kH}, {kH, kL, kL}, {kH, kL, kH}, {kH, kH, kL}, {kH, kH, kH},
   };
   const std::vector<logic::LogicValue> want[8] = {
       {kL, kL}, {kH, kL}, {kH, kL}, {kL, kH}, {kH, kL}, {kL, kH}, {kL, kH}, {kH, kH},
@@ -220,8 +215,8 @@ void test_unused_initialized_signal_hidden() {
                                 "begin\n"
                                 "  y <= a and vdd and '1';\n"
                                 "end architecture rtl;\n");
-  assert(nl2.live_count == 4); // NOT(const1), AND(a, vdd), AND(prev, const), BUF
-  assert(logic::block_input_count(nl2) == 1); // constants are not block inputs
+  assert(nl2.live_count == 4);                 // NOT(const1), AND(a, vdd), AND(prev, const), BUF
+  assert(logic::block_input_count(nl2) == 1);  // constants are not block inputs
   assert(logic::block_output_count(nl2) == 1); // y only, no phantom NOT output
   const std::vector<logic::LogicValue> r0{kL}, w0{kL};
   const std::vector<logic::LogicValue> r1{kH}, w1{kH};
@@ -260,7 +255,7 @@ void test_output_tap() {
                                "  y <= a and a;\n"
                                "  z <= y and a;\n"
                                "end architecture rtl;\n");
-  assert(nl.live_count == 5); // AND+BUF (y), AND+BUF (z), BUF (tap)
+  assert(nl.live_count == 5);                // AND+BUF (y), AND+BUF (z), BUF (tap)
   assert(logic::block_input_count(nl) == 1); // a tied across three pins
   assert(logic::block_output_count(nl) == 2);
   const std::vector<logic::LogicValue> r1{kH}, w11{kH, kH};
@@ -295,35 +290,34 @@ void test_unread_driven_signal_hidden() {
 
 void test_refusals() {
   const std::string head = "entity m is port (a : in std_logic; y : out std_logic); end entity m;\n"; // line 1
-  const std::string arch = "architecture rtl of m is\nbegin\n";                                        // lines 2-3
+  const std::string arch = "architecture rtl of m is\nbegin\n";                                       // lines 2-3
 
   expect_err("hello\n", "line 1:", "expected 'entity'");
-  expect_err("entity m is generic (n : integer); port (a : in std_logic); end entity m;\n", "line 1:",
-             "generic clauses");
-  expect_err("entity m is port (a : in std_logic_vector(7 downto 0); y : out std_logic); end entity m;\n", "line 1:",
-             "vectors");
-  expect_err("entity m is port (a : inout std_logic; y : out std_logic); end entity m;\n", "line 1:",
-             "'inout' ports");
-  expect_err("entity m is port (a : in std_logic; y : out std_logic); end entity other;\n", "line 1:",
-             "does not match");
+  expect_err("entity m is generic (n : integer); port (a : in std_logic); end entity m;\n",
+             "line 1:", "generic clauses");
+  expect_err("entity m is port (a : in std_logic_vector(7 downto 0); y : out std_logic); end entity m;\n",
+             "line 1:", "vectors");
+  expect_err("entity m is port (a : inout std_logic; y : out std_logic); end entity m;\n", "line 1:", "'inout' ports");
+  expect_err("entity m is port (a : in std_logic; y : out std_logic); end entity other;\n",
+             "line 1:", "does not match");
   expect_err(head, "line 2:", "expected 'architecture'");
-  expect_err(head + "architecture rtl of other is\nbegin\n  y <= a;\nend architecture rtl;\n", "line 2:",
-             "but the entity is");
+  expect_err(head + "architecture rtl of other is\nbegin\n  y <= a;\nend architecture rtl;\n",
+             "line 2:", "but the entity is");
   expect_err(head + arch + "  y <= q;\nend architecture rtl;\n", "line 4:", "undeclared net 'q'");
   expect_err(head + arch + "  y <= a;\n  y <= a;\nend architecture rtl;\n", "line 5:", "already has a driver");
   expect_err(head + "architecture rtl of m is\n  signal w : std_logic;\nbegin\n  y <= w and a;\n"
                     "end architecture rtl;\n",
              "line 5:", "read but never driven");
   expect_err("entity m is port (a : in std_logic; y : out std_logic; z : out std_logic); end entity m;\n" + arch +
-               "  y <= a;\nend architecture rtl;\n",
+                 "  y <= a;\nend architecture rtl;\n",
              "line 1:", "output port 'z' is never driven");
   expect_err("entity m is port (a : in std_logic; b : in std_logic; y : out std_logic); end entity m;\n" + arch +
-               "  y <= a;\nend architecture rtl;\n",
+                 "  y <= a;\nend architecture rtl;\n",
              "line 1:", "input port 'b' is never read");
   expect_err(head + arch + "  p: process is\n  begin\n    y <= a;\n  end process p;\nend architecture rtl;\n",
              "line 4:", "unsupported construct 'p: process'");
   expect_err("entity m is port (a, b, c : in std_logic; y : out std_logic); end entity m;\n" + arch +
-               "  y <= a or b and c;\nend architecture rtl;\n",
+                 "  y <= a or b and c;\nend architecture rtl;\n",
              "line 4:", "without parentheses");
   expect_err(head + arch + "  y <= a and 'X';\nend architecture rtl;\n", "line 4:", "x/z literals");
   expect_err(head + arch + "  y <= a and 1;\nend architecture rtl;\n", "line 4:", "numeric literals");
@@ -332,8 +326,8 @@ void test_refusals() {
   expect_err(head + "architecture rtl of m is\n  signal w : std_logic := \"abc;\nbegin\n  y <= a;\n"
                     "end architecture rtl;\n",
              "line 3:", "unterminated string");
-  expect_err(head + arch + "  u1 : foo_gate port map (a => a, y => y);\nend architecture rtl;\n", "line 4:",
-             "undeclared component 'foo_gate'");
+  expect_err(head + arch + "  u1 : foo_gate port map (a => a, y => y);\nend architecture rtl;\n",
+             "line 4:", "undeclared component 'foo_gate'");
   expect_err(head + "architecture rtl of m is\n  component foo_gate is\n"
                     "    port (a : in std_logic; y : out std_logic);\n  end component foo_gate;\nbegin\n"
                     "  y <= a;\nend architecture rtl;\n",
@@ -342,30 +336,30 @@ void test_refusals() {
                                "    port (a : in std_logic; b : in std_logic; y : out std_logic);\n"
                                "  end component xor_gate;\n";
   expect_err(head + "architecture rtl of m is\n" + xor_decl +
-               "begin\n  u1 : xor_gate port map (a => a, y => y);\nend architecture rtl;\n",
+                 "begin\n  u1 : xor_gate port map (a => a, y => y);\nend architecture rtl;\n",
              "line 7:", "leaves port 'b' unassociated");
   expect_err(head + "architecture rtl of m is\n" + xor_decl +
-               "begin\n  u1 : xor_gate port map (a => a, a => a, b => a, y => y);\nend architecture rtl;\n",
+                 "begin\n  u1 : xor_gate port map (a => a, a => a, b => a, y => y);\nend architecture rtl;\n",
              "line 7:", "duplicate association");
-  expect_err(head + "architecture rtl of m is\n" + xor_decl + "begin\n  u1 : xor_gate port map (a, y);\n"
-                                                              "end architecture rtl;\n",
+  expect_err(head + "architecture rtl of m is\n" + xor_decl +
+                 "begin\n  u1 : xor_gate port map (a, y);\n"
+                 "end architecture rtl;\n",
              "line 7:", "association(s)");
   expect_err(head + "architecture rtl of m is\n  component and_gate is\n"
                     "    port (a : in std_logic; y : out std_logic);\n  end component and_gate;\nbegin\n"
                     "  y <= a;\nend architecture rtl;\n",
              "line 3:", "input port(s)");
-  const std::string cycle_text =
-      "entity c is port (x : out std_logic; y : out std_logic); end entity c;\n"
-      "architecture rtl of c is\n"
-      "  signal w : std_logic;\n"
-      "begin\n"
-      "  w <= x;\n"
-      "  x <= w;\n"
-      "  y <= w;\n"
-      "end architecture rtl;\n";
+  const std::string cycle_text = "entity c is port (x : out std_logic; y : out std_logic); end entity c;\n"
+                                 "architecture rtl of c is\n"
+                                 "  signal w : std_logic;\n"
+                                 "begin\n"
+                                 "  w <= x;\n"
+                                 "  x <= w;\n"
+                                 "  y <= w;\n"
+                                 "end architecture rtl;\n";
   expect_err(cycle_text, "line 6:", "combinational cycle");
-  expect_err(head + arch + "  y <= a;\nend architecture rtl;\nentity n is end entity n;\n", "line 6:",
-             "exactly one entity/architecture pair");
+  expect_err(head + arch + "  y <= a;\nend architecture rtl;\nentity n is end entity n;\n",
+             "line 6:", "exactly one entity/architecture pair");
 }
 
 // --- verb layer ---------------------------------------------------------------

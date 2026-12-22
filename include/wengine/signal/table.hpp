@@ -53,15 +53,15 @@ namespace wengine::signal {
  * @note No unit suffixes in tables; quantity-suffixed text lives at CLI/GUI edges only.
  */
 struct TablePoint {
-/** @brief Source time in SI seconds; strictly increasing across the table. */
+  /** @brief Source time in SI seconds; strictly increasing across the table. */
   double t = 0.0;
-/** @brief Sample value in SI (V or A per the source quantity). */
+  /** @brief Sample value in SI (V or A per the source quantity). */
   double v = 0.0;
 
-/**
- * @brief Field-wise equality.
- * @return true when time and value compare equal.
- */
+  /**
+   * @brief Field-wise equality.
+   * @return true when time and value compare equal.
+   */
   bool operator==(const TablePoint &) const noexcept = default;
 };
 
@@ -98,13 +98,14 @@ namespace table_detail {
 
 // Structural validation for point spans (configure edge, batch driver,
 // loaded blobs): non-empty, bounded, finite, strictly increasing times.
-[[nodiscard]] inline core::Status
-/**
- * @brief Structural validation for point spans (configure edge, batch driver, loaded blobs).
- * @param[in] pts points to gate: non-empty, bounded, finite, strictly increasing times.
- * @return kOk, or kInvalidArgument on any violation.
- */
-validate_table_points(std::span<const TablePoint> pts) noexcept {
+[[nodiscard]] inline core::
+    Status
+    /**
+     * @brief Structural validation for point spans (configure edge, batch driver, loaded blobs).
+     * @param[in] pts points to gate: non-empty, bounded, finite, strictly increasing times.
+     * @return kOk, or kInvalidArgument on any violation.
+     */
+    validate_table_points(std::span<const TablePoint> pts) noexcept {
   if (pts.empty() || pts.size() > kMaxTablePoints) {
     return {core::StatusCode::kInvalidArgument};
   }
@@ -129,9 +130,7 @@ validate_table_points(std::span<const TablePoint> pts) noexcept {
  * @return kOk, or kInvalidArgument with the reason in error.
  * @note Write doubles with max_digits10 for bit-exact replay.
  */
-[[nodiscard]] inline core::Status parse_table_csv(std::istream &in,
-                                                 std::vector<TablePoint> &out,
-                                                 std::string &error) {
+[[nodiscard]] inline core::Status parse_table_csv(std::istream &in, std::vector<TablePoint> &out, std::string &error) {
   out.clear();
   error.clear();
   const auto invalid = [&](const std::string &msg) {
@@ -167,16 +166,14 @@ validate_table_points(std::span<const TablePoint> pts) noexcept {
     double t = 0.0;
     double v = 0.0;
     if (!table_detail::parse_double_field(std::string_view(line.data(), comma), t) ||
-        !table_detail::parse_double_field(
-            std::string_view(line.data() + comma + 1, line.size() - comma - 1), v)) {
+        !table_detail::parse_double_field(std::string_view(line.data() + comma + 1, line.size() - comma - 1), v)) {
       return invalid("malformed table row on line " + std::to_string(line_no));
     }
     if (have_prev && !(t > prev_t)) {
       return invalid("table time not increasing on line " + std::to_string(line_no));
     }
     if (out.size() >= kMaxTablePoints) {
-      return invalid("too many table points (max " + std::to_string(kMaxTablePoints) +
-                     ")");
+      return invalid("too many table points (max " + std::to_string(kMaxTablePoints) + ")");
     }
     out.push_back(TablePoint{t, v});
     prev_t = t;
@@ -200,8 +197,8 @@ validate_table_points(std::span<const TablePoint> pts) noexcept {
  * otherwise linear interpolation in fixed order; clamps (holds first/last) outside the span.
  * @note Binary search over unique brackets: the result is independent of the search method.
  */
-[[nodiscard]] inline double eval_table(std::span<const double> times,
-                                      std::span<const double> values, double t) noexcept {
+[[nodiscard]] inline double eval_table(std::span<const double> times, std::span<const double> values,
+                                       double t) noexcept {
   const std::size_t n = times.size();
   if (n == 0 || values.size() != n) {
     return 0.0; // unreachable: solver guards empty ranges loudly

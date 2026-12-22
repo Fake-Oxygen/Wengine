@@ -22,9 +22,7 @@ using namespace wengine;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 void test_model_defaults() {
   // Empty fields mean defaults (CLI-missing-option semantics).
@@ -240,26 +238,16 @@ void test_controller_verb_parity() {
   assert(sim.set_config(cfg).ok());
 
   solvers::ConfiguredRun ref_run;
-  assert(solvers::ConfiguredRun::build(cfg, std::span<core::ISolver *>{},
-                                       false, ref_run, nullptr)
-             .ok());
+  assert(solvers::ConfiguredRun::build(cfg, std::span<core::ISolver *>{}, false, ref_run, nullptr).ok());
   solvers::ControlBus ref_bus{7};
   const std::uint32_t ref_ch = ref_bus.add_channel();
-  auto ref_drain = [&] {
-    return ref_bus.drain(ref_run.state(), ref_run.state().step_index);
-  };
+  auto ref_drain = [&] { return ref_bus.drain(ref_run.state(), ref_run.state().step_index); };
 
   // Timed session: (step to drain before, verb line). Serials are
   // deterministic: batch sine is 0, ADDs mint 1, 2, 3 in order.
   const std::vector<std::pair<std::uint64_t, std::string>> session = {
-      {2, "ADD sine U FREQ 2 AMP 3"},
-      {4, "SET 1 AMP 5"},
-      {5, "STOP 1"},
-      {7, "START 1"},
-      {8, "ADD expression U EXPR 2*t+1"},
-      {9, "ADD sum U OPS 0,1"},
-      {10, "SET 0 FREQ 4"},
-      {12, "DROP 2"},
+      {2, "ADD sine U FREQ 2 AMP 3"},     {4, "SET 1 AMP 5"},       {5, "STOP 1"},        {7, "START 1"},
+      {8, "ADD expression U EXPR 2*t+1"}, {9, "ADD sum U OPS 0,1"}, {10, "SET 0 FREQ 4"}, {12, "DROP 2"},
   };
   std::size_t cursor = 0;
   for (std::uint64_t step = 0; step < 15; ++step) {

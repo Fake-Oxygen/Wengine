@@ -178,8 +178,8 @@ struct PoolNeeds {
  * @param[in] target Conversion target.
  * @return kNone on success; kBudget/kWiring on exhaustion or gaps.
  */
-[[nodiscard]] inline BuildError create_networks(const Netlist &nl, const bool *reach, const Constness *clabel, ConvertCtx &ctx,
-                                                 Slot *emit_map, OptTarget target) noexcept {
+[[nodiscard]] inline BuildError create_networks(const Netlist &nl, const bool *reach, const Constness *clabel,
+                                                ConvertCtx &ctx, Slot *emit_map, OptTarget target) noexcept {
   for (Slot s = 0; s < slot_count(nl); ++s) {
     if (!nl.slots[s].live || !reach[s]) {
       continue;
@@ -267,11 +267,11 @@ struct PoolNeeds {
  *            bytes): first fresh input per source leader.
  * @return kNone on success; kWiring on emit-map gaps or bad indices.
  */
-[[nodiscard]] inline BuildError wire_pending(Netlist &out, ConvertCtx &ctx, const std::vector<PendingWire> &pend, const Slot *emit_map,
-                                             bool structural_tie_duplicates, std::span<Slot> tie_first_fresh,
+[[nodiscard]] inline BuildError wire_pending(Netlist &out, ConvertCtx &ctx, const std::vector<PendingWire> &pend,
+                                             const Slot *emit_map, bool structural_tie_duplicates,
+                                             std::span<Slot> tie_first_fresh,
                                              std::span<std::uint8_t> tie_first_input) noexcept {
-  if (tie_first_fresh.size() < slot_count(out) * kMaxInputs ||
-      tie_first_input.size() < slot_count(out) * kMaxInputs) {
+  if (tie_first_fresh.size() < slot_count(out) * kMaxInputs || tie_first_input.size() < slot_count(out) * kMaxInputs) {
     return BuildError::kWiring;
   }
   for (std::size_t i = 0; i < slot_count(out) * kMaxInputs; ++i) {
@@ -331,7 +331,8 @@ struct PoolNeeds {
  * @param[in] emit_map Orig-to-fresh map.
  * @param[in] target Conversion target (single-gate mirror rule).
  */
-inline void restore_masks(const Netlist &nl, Netlist &out, const bool *reach, const Slot *emit_map, OptTarget target) noexcept {
+inline void restore_masks(const Netlist &nl, Netlist &out, const bool *reach, const Slot *emit_map,
+                          OptTarget target) noexcept {
   for (Slot s = 0; s < slot_count(nl); ++s) {
     if (!nl.slots[s].live || !reach[s]) {
       continue;
@@ -340,7 +341,8 @@ inline void restore_masks(const Netlist &nl, Netlist &out, const bool *reach, co
     // networks route ignored originals through the pool (wired, no mark).
     const Gate &g = nl.slots[s];
     const Slot o = emit_map[s];
-    const bool single_gate_network = (g.kind == GateKind::kNand && target == OptTarget::kNand) || (g.kind == GateKind::kNor && target == OptTarget::kNor);
+    const bool single_gate_network = (g.kind == GateKind::kNand && target == OptTarget::kNand) ||
+                                     (g.kind == GateKind::kNor && target == OptTarget::kNor);
     if (single_gate_network) {
       out.slots[o].ignored_mask = g.ignored_mask;
     }
@@ -378,12 +380,11 @@ inline void restore_masks(const Netlist &nl, Netlist &out, const bool *reach, co
  *            flats) for remove_gate's tie-detach sweep.
  * @return kNone on success; kTopo/kIter on topology or bound failures.
  */
-[[nodiscard]] inline BuildError post_cleanup(Netlist &out, const Netlist &nl, const bool *reach,
-                                             const Slot *emit_map, OptTarget target,
-                                             std::span<bool> post_roots, std::span<bool> post_feeds,
+[[nodiscard]] inline BuildError post_cleanup(Netlist &out, const Netlist &nl, const bool *reach, const Slot *emit_map,
+                                             OptTarget target, std::span<bool> post_roots, std::span<bool> post_feeds,
                                              std::span<bool> keep, std::span<Slot> stack,
-                                             std::span<std::size_t> tie_survivors,
-                                             std::span<std::uint64_t> buckets, std::span<Slot> bhead, std::span<Slot> bnext) {
+                                             std::span<std::size_t> tie_survivors, std::span<std::uint64_t> buckets,
+                                             std::span<Slot> bhead, std::span<Slot> bnext) {
   if (post_roots.size() < slot_count(out) || post_feeds.size() < slot_count(out) || buckets.size() < slot_count(out) ||
       bhead.size() < slot_count(out) || bnext.size() < slot_count(out)) {
     return BuildError::kTopo;
@@ -451,10 +452,8 @@ inline void restore_masks(const Netlist &nl, Netlist &out, const bool *reach, co
  *         scale); kTopo on topology errors (reported loudly once by
  *         optimize()).
  */
-[[nodiscard]] inline BuildError finish_o2(Netlist &out, Netlist &src_nl,
-                                          OptTarget target, Netlist &min_buf,
-                                          std::span<LogicValue> resolved,
-                                          std::span<LogicValue> gate_out) {
+[[nodiscard]] inline BuildError finish_o2(Netlist &out, Netlist &src_nl, OptTarget target, Netlist &min_buf,
+                                          std::span<LogicValue> resolved, std::span<LogicValue> gate_out) {
   {
     if (try_minimized_o2(src_nl, target, min_buf, resolved, gate_out)) {
       const Slot g_struct = out.live_count;

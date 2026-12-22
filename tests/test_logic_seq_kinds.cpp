@@ -126,10 +126,9 @@ void test_parse_sequential() {
 
 void test_round_trip() {
   constexpr GateKind kAll[] = {
-      GateKind::kAnd, GateKind::kOr, GateKind::kNand, GateKind::kNor,
-      GateKind::kXor, GateKind::kXnor, GateKind::kNot, GateKind::kBuf,
-      GateKind::kTbuf, GateKind::kDff, GateKind::kDlatch, GateKind::kJk,
-      GateKind::kT, GateKind::kSrlatch,
+      GateKind::kAnd,    GateKind::kOr,  GateKind::kNand, GateKind::kNor,     GateKind::kXor,
+      GateKind::kXnor,   GateKind::kNot, GateKind::kBuf,  GateKind::kTbuf,    GateKind::kDff,
+      GateKind::kDlatch, GateKind::kJk,  GateKind::kT,    GateKind::kSrlatch,
   };
   for (GateKind k : kAll) {
     const std::string_view name = logic::gate_kind_name(k);

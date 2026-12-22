@@ -96,8 +96,8 @@ __global__ void truth_kernel(const std::uint8_t *__restrict__ kind, const std::u
                              const std::uint32_t *__restrict__ sel, const std::uint32_t *__restrict__ order,
                              std::uint64_t *__restrict__ gate, std::uint64_t word_base, std::size_t stride,
                              std::size_t begin, std::size_t width, std::size_t wavesz) {
-  const std::size_t tid =
-      static_cast<std::size_t>(blockIdx.x) * static_cast<std::size_t>(blockDim.x) + static_cast<std::size_t>(threadIdx.x);
+  const std::size_t tid = static_cast<std::size_t>(blockIdx.x) * static_cast<std::size_t>(blockDim.x) +
+                          static_cast<std::size_t>(threadIdx.x);
   const std::size_t li = tid / wavesz;
   const std::size_t lane = tid % wavesz;
   if (li >= width) {
@@ -158,10 +158,10 @@ __global__ void truth_kernel(const std::uint8_t *__restrict__ kind, const std::u
 // coalesced. Bit31 of the selector is the NQ flag (matches the frozen
 // ~gate_scratch convention for exposed sequential NQ outputs).
 __global__ void emit_kernel(const std::uint32_t *__restrict__ outsel, std::size_t nout,
-                            const std::uint64_t *__restrict__ gate, std::uint64_t *__restrict__ out,
-                            std::size_t stride, std::size_t wavesz) {
-  const std::size_t tid =
-      static_cast<std::size_t>(blockIdx.x) * static_cast<std::size_t>(blockDim.x) + static_cast<std::size_t>(threadIdx.x);
+                            const std::uint64_t *__restrict__ gate, std::uint64_t *__restrict__ out, std::size_t stride,
+                            std::size_t wavesz) {
+  const std::size_t tid = static_cast<std::size_t>(blockIdx.x) * static_cast<std::size_t>(blockDim.x) +
+                          static_cast<std::size_t>(threadIdx.x);
   const std::size_t lane = tid / (nout == 0 ? 1 : nout);
   const std::size_t o = (nout == 0) ? 0 : (tid % nout);
   if (o >= nout || lane >= wavesz) {
@@ -181,9 +181,7 @@ __global__ void emit_kernel(const std::uint32_t *__restrict__ outsel, std::size_
 // image after e.g. a pull change.
 class EpochHash {
 public:
-  void u8(std::uint8_t v) noexcept {
-    hash_ = (hash_ ^ static_cast<std::uint64_t>(v)) * kPrime;
-  }
+  void u8(std::uint8_t v) noexcept { hash_ = (hash_ ^ static_cast<std::uint64_t>(v)) * kPrime; }
   void u32(std::uint32_t v) noexcept {
     for (int b = 0; b < 4; ++b) {
       u8(static_cast<std::uint8_t>((v >> (static_cast<unsigned>(b) * 8u)) & 0xFFu));
@@ -194,9 +192,7 @@ public:
       u8(static_cast<std::uint8_t>((v >> (static_cast<unsigned>(b) * 8u)) & 0xFFULL));
     }
   }
-  [[nodiscard]] std::uint64_t digest() const noexcept {
-    return hash_;
-  }
+  [[nodiscard]] std::uint64_t digest() const noexcept { return hash_; }
 
 private:
   static constexpr std::uint64_t kPrime = 1099511628211ULL;
@@ -431,7 +427,7 @@ template <typename T>
   st.img_n = n;
   st.img_levels = 0;
   topo::detail::for_each_level_range(nl.topo_order.data(), nl.topo_order.size(), nl.topo_level.data(),
-                                    [&](std::size_t, std::size_t) noexcept { ++st.img_levels; });
+                                     [&](std::size_t, std::size_t) noexcept { ++st.img_levels; });
   st.img_nout = st.h_outsel.size();
   return core::Status::success();
 }
@@ -458,7 +454,7 @@ bool available() noexcept {
 }
 
 core::Status run_bulk(Netlist &nl, std::uint64_t word_first, std::uint64_t word_count,
-                       std::span<std::uint64_t> block_outputs) {
+                      std::span<std::uint64_t> block_outputs) {
   std::lock_guard<std::mutex> lk(state_mutex());
   DeviceState &st = state();
   if (!st.present) {
@@ -486,8 +482,7 @@ core::Status run_bulk(Netlist &nl, std::uint64_t word_first, std::uint64_t word_
   const std::size_t n_inputs = block_input_count(nl);
   if (n_inputs < 31 && word_count > 0) {
     const std::size_t need = bit_words_for_inputs(n_inputs);
-    if (word_first >= static_cast<std::uint64_t>(need) ||
-        word_count > static_cast<std::uint64_t>(need) - word_first) {
+    if (word_first >= static_cast<std::uint64_t>(need) || word_count > static_cast<std::uint64_t>(need) - word_first) {
       return core::Status::failure(core::StatusCode::kInvalidArgument);
     }
   }
@@ -539,8 +534,7 @@ core::Status run_bulk(Netlist &nl, std::uint64_t word_first, std::uint64_t word_
     const std::uint64_t wbase = word_first + done;
     bool launch_ok = true;
     topo::detail::for_each_level_range(
-        nl.topo_order.data(), nl.topo_order.size(), nl.topo_level.data(),
-        [&](std::size_t begin, std::size_t end) {
+        nl.topo_order.data(), nl.topo_order.size(), nl.topo_level.data(), [&](std::size_t begin, std::size_t end) {
           if (!launch_ok) {
             return;
           }
@@ -562,8 +556,8 @@ core::Status run_bulk(Netlist &nl, std::uint64_t word_first, std::uint64_t word_
     if (n_outputs > 0 && curz > 0) {
       const std::size_t threads = n_outputs * curz;
       const std::size_t grid = (threads + kBlock - 1) / kBlock;
-      emit_kernel<<<static_cast<unsigned>(grid), kBlock, 0, st.stream>>>(st.d_outsel, n_outputs, st.d_gate,
-                                                                         st.d_out, stride, curz);
+      emit_kernel<<<static_cast<unsigned>(grid), kBlock, 0, st.stream>>>(st.d_outsel, n_outputs, st.d_gate, st.d_out,
+                                                                         stride, curz);
       if (hipGetLastError() != hipSuccess) {
         return core::Status::failure(core::StatusCode::kInternal);
       }

@@ -40,15 +40,14 @@ namespace wengine::gui {
 struct SignalBuild {
   bool ok = false;
   core::RunConfig cfg; // solver=signal, particles=0, section set when ok
-  std::string error; // reason when !ok (CLI-parity message)
+  std::string error;   // reason when !ok (CLI-parity message)
 };
 
 namespace signal_detail {
 
 [[nodiscard]] inline std::string_view trim(std::string_view s) noexcept {
   s = cli::trim_front(s);
-  while (!s.empty() &&
-         (s.back() == ' ' || s.back() == '\t' || s.back() == '\n' || s.back() == '\r')) {
+  while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\n' || s.back() == '\r')) {
     s.remove_suffix(1);
   }
   return s;
@@ -62,13 +61,13 @@ struct SignalModel {
   std::string freq = "1";
   std::string amp = "1";
   std::string offset; // default 0
-  std::string phase; // default 0
+  std::string phase;  // default 0
   std::string duty = "0.5";
   std::string seed = "1";
   std::string quantity = "U";
   std::string count = "1";
-  std::string expr; // expression source text (kind=expression only)
-  std::string table_csv; // table CSV document text (kind=table only)
+  std::string expr;       // expression source text (kind=expression only)
+  std::string table_csv;  // table CSV document text (kind=table only)
   std::string lua_script; // Lua script text (kind=lua only)
   std::string dt = "0.01";
   std::string steps = "100";
@@ -82,14 +81,12 @@ struct SignalModel {
     };
     const std::string_view kind_t = signal_detail::trim(kind);
     const std::string_view qty_t = signal_detail::trim(quantity);
-    const auto kind_r =
-        signal::parse_kind(kind_t.empty() ? "sine" : kind_t);
+    const auto kind_r = signal::parse_kind(kind_t.empty() ? "sine" : kind_t);
     if (!kind_r.ok()) {
       return fail("unknown signal kind (want sine|square|triangle|saw|dc|pulse|noise|sum|"
                   "expression|table)");
     }
-    const auto qty_r =
-        signal::parse_quantity(qty_t.empty() ? "U" : qty_t);
+    const auto qty_r = signal::parse_quantity(qty_t.empty() ? "U" : qty_t);
     if (!qty_r.ok()) {
       return fail("unknown signal quantity (want U|I)");
     }
@@ -98,13 +95,11 @@ struct SignalModel {
     p.quantity = qty_r.value;
 
     auto need = [&](const std::string &field, const char *what, const char *dflt,
-                    core::Result<double> (*parse)(std::string_view),
-                    double &slot) -> bool {
+                    core::Result<double> (*parse)(std::string_view), double &slot) -> bool {
       const std::string_view t = signal_detail::trim(field);
       const auto r = parse(t.empty() ? dflt : t);
       if (!r.ok()) {
-        out.error = std::string("invalid ") + what + " '" + std::string(t) + "' (" +
-                    std::string(r.error) + ")";
+        out.error = std::string("invalid ") + what + " '" + std::string(t) + "' (" + std::string(r.error) + ")";
         return false;
       }
       slot = r.value;
@@ -112,34 +107,28 @@ struct SignalModel {
     };
     // Amp/offset parse against the stamped quantity (the dimensional
     // firewall: "2mA" as volts fails here, exactly like the CLI).
-    auto need_qty = [&](const std::string &field, const char *what, const char *dflt,
-                        double &slot) -> bool {
+    auto need_qty = [&](const std::string &field, const char *what, const char *dflt, double &slot) -> bool {
       const std::string_view t = signal_detail::trim(field);
-      const auto r = cli::parse_quantity_value(
-          p.quantity, t.empty() ? std::string_view(dflt) : t);
+      const auto r = cli::parse_quantity_value(p.quantity, t.empty() ? std::string_view(dflt) : t);
       if (!r.ok()) {
-        out.error = std::string("invalid ") + what + " '" + std::string(t) + "' (" +
-                    std::string(r.error) + ")";
+        out.error = std::string("invalid ") + what + " '" + std::string(t) + "' (" + std::string(r.error) + ")";
         return false;
       }
       slot = r.value;
       return true;
     };
-    auto need_i64 = [&](const std::string &field, const char *what, const char *dflt,
-                        long long &slot) -> bool {
+    auto need_i64 = [&](const std::string &field, const char *what, const char *dflt, long long &slot) -> bool {
       const std::string_view t = signal_detail::trim(field);
       const auto r = cli::parse_i64(t.empty() ? std::string_view(dflt) : t);
       if (!r.ok()) {
-        out.error = std::string("invalid ") + what + " '" + std::string(t) + "' (" +
-                    std::string(r.error) + ")";
+        out.error = std::string("invalid ") + what + " '" + std::string(t) + "' (" + std::string(r.error) + ")";
         return false;
       }
       slot = r.value;
       return true;
     };
     if (!need(freq, "signal frequency", "1", cli::parse_frequency, p.freq_hz) ||
-        !need_qty(amp, "signal amplitude", "1", p.amp) ||
-        !need_qty(offset, "signal offset", "0", p.offset) ||
+        !need_qty(amp, "signal amplitude", "1", p.amp) || !need_qty(offset, "signal offset", "0", p.offset) ||
         !need(phase, "signal phase", "0", cli::parse_double, p.phase_rad) ||
         !need(duty, "signal duty", "0.5", cli::parse_double, p.duty)) {
       return out;
@@ -149,18 +138,15 @@ struct SignalModel {
     long long steps_v = 100;
     long long emit_v = 1;
     double dt_v = 0.01;
-    if (!need_i64(seed, "signal seed", "1", seed_v) ||
-        !need_i64(count, "signal count", "1", count_v) ||
-        !need_i64(steps, "steps", "100", steps_v) ||
-        !need_i64(emit_every, "emit stride", "1", emit_v)) {
+    if (!need_i64(seed, "signal seed", "1", seed_v) || !need_i64(count, "signal count", "1", count_v) ||
+        !need_i64(steps, "steps", "100", steps_v) || !need_i64(emit_every, "emit stride", "1", emit_v)) {
       return out;
     }
     {
       const std::string_view t = signal_detail::trim(dt);
       const auto r = cli::parse_time(t.empty() ? "0.01" : t);
       if (!r.ok()) {
-        return fail("invalid time step '" + std::string(t) + "' (" +
-                    std::string(r.error) + ")");
+        return fail("invalid time step '" + std::string(t) + "' (" + std::string(r.error) + ")");
       }
       dt_v = r.value;
     }
@@ -204,16 +190,14 @@ struct SignalModel {
       }
       const auto r = signal::parse_expression(t);
       if (!r.ok()) {
-        return fail("invalid expression '" + std::string(t) + "' (" + std::string(r.error) +
-                    ")");
+        return fail("invalid expression '" + std::string(t) + "' (" + std::string(r.error) + ")");
       }
       p.expr = r.value;
     } else if (!signal_detail::trim(expr).empty()) {
       return fail("expression text needs kind=expression");
     }
     p.seed = static_cast<std::uint64_t>(seed_v < 0 ? 0 : seed_v);
-    if (seed_v < 0 || count_v < 0 || steps_v < 1 || !(dt_v > 0.0) || emit_v < 0 ||
-        !signal::validate_params(p).ok()) {
+    if (seed_v < 0 || count_v < 0 || steps_v < 1 || !(dt_v > 0.0) || emit_v < 0 || !signal::validate_params(p).ok()) {
       return fail("invalid signal params (freq > 0, duty in 0..1, "
                   "seed/count/stride >= 0, steps >= 1, dt > 0)");
     }

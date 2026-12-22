@@ -1,3 +1,5 @@
+#include "logic/common.hpp"
+
 #include "wengine/cli/commands.hpp"
 #include "wengine/cli/logic_registry.hpp"
 #include "wengine/cli/status.hpp"
@@ -43,7 +45,10 @@ int LogicSpec::run(ArgCursor &args, std::ostream &out) {
       print_verbs(out);
       return core::kExitOk;
     }
-    return unexpected_error(out, *args.first_remaining(), kUsage);
+    if (const auto stray = args.first_remaining()) {
+      return unexpected_error(out, *stray, kUsage);
+    }
+    return usage_error(out, "logic needs a verb", kUsage);
   }
   // Session control has no meaning one-shot: loud hint, never silent.
   if (verb == "back" || verb == "exit" || verb == "quit") {
@@ -67,7 +72,8 @@ int LogicSpec::run(ArgCursor &args, std::ostream &out) {
   return rc;
 }
 
-void LogicSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                         std::vector<std::string> &out) {
   complete_verbs<logic::LogicRegistry>(prior_args, partial, out);
 }
 
@@ -144,15 +150,18 @@ int LogicHelpSpec::run(ArgCursor &args, std::ostream &out) {
       out << kName << " - " << kDescription << "\nUsage:\n" << kUsage << '\n';
       return core::kExitOk;
     }
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+    if (const auto stray = args.first_remaining()) {
+      return cli::unexpected_error(out, *stray, kUsage);
+    }
+    return cli::usage_error(out, "logic needs a verb", kUsage);
   }
   const CommandDef *def = LogicRegistry::find(*verb);
   if (def == nullptr) {
     out << "Error: unknown logic command '" << *verb << "'\n";
     return core::kExitRuntime;
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), def->usage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, def->usage);
   }
   out << def->name << " - " << def->description << '\n';
   if (!def->usage.empty()) {
@@ -161,7 +170,8 @@ int LogicHelpSpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicHelpSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicHelpSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                             std::vector<std::string> &out) {
   if (!prior_args.empty()) {
     return;
   }
@@ -177,13 +187,14 @@ int LogicBackSpec::run(ArgCursor &args, std::ostream &out) {
     out << kName << " - " << kDescription << "\nUsage:\n" << kUsage << '\n';
     return core::kExitOk;
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   return kExitSubShell; // session loop pops; one-shot maps to a hint (see LogicSpec)
 }
 
-void LogicBackSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicBackSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                             std::vector<std::string> &out) {
   (void)prior_args;
   if (partial.empty()) {
     return; // `back` takes no arguments; nothing to complete

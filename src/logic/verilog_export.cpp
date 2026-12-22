@@ -23,9 +23,7 @@ namespace {
   return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
 }
 
-[[nodiscard]] bool is_ident_char(char c) noexcept {
-  return is_ident_start(c) || (c >= '0' && c <= '9') || c == '$';
-}
+[[nodiscard]] bool is_ident_char(char c) noexcept { return is_ident_start(c) || (c >= '0' && c <= '9') || c == '$'; }
 
 // Shape-only simple-identifier test (keyword-ness is separate).
 [[nodiscard]] bool is_plain_ident(std::string_view name) noexcept {
@@ -46,19 +44,128 @@ namespace {
 // plain identifier when bare.
 [[nodiscard]] bool is_verilog_keyword(std::string_view name) noexcept {
   constexpr std::string_view kKeywords[] = {
-      "always", "and", "assign", "automatic", "begin", "buf", "bufif0", "bufif1", "case", "casex",
-      "casez", "cell", "cmos", "config", "deassign", "default", "defparam", "design", "disable", "edge",
-      "else", "end", "endcase", "endconfig", "endfunction", "endgenerate", "endmodule", "endprimitive",
-      "endspecify", "endtable", "endtask", "event", "for", "force", "forever", "fork", "function",
-      "generate", "genvar", "highz0", "highz1", "if", "ifnone", "initial", "inout", "input", "instance",
-      "integer", "join", "large", "liblist", "library", "localparam", "logic", "macromodule", "medium",
-      "module", "nand", "negedge", "nmos", "nor", "noshowcancelled", "not", "notif0", "notif1", "or",
-      "output", "parameter", "pmos", "posedge", "primitive", "pull0", "pull1", "pulldown", "pullup",
-      "pulsestyle_onevent", "pulsestyle_ondetect", "rcmos", "real", "realtime", "reg", "release",
-      "repeat", "rnmos", "rpmos", "rtran", "rtranif0", "rtranif1", "scalared", "showcancelled", "signed",
-      "small", "specify", "specparam", "strong0", "strong1", "supply0", "supply1", "table", "task", "time",
-      "tran", "tranif0", "tranif1", "tri", "tri0", "tri1", "triand", "trior", "trireg", "unsigned", "use",
-      "uwire", "vectored", "wait", "wand", "weak0", "weak1", "while", "wor", "xnor", "xor",
+      "always",
+      "and",
+      "assign",
+      "automatic",
+      "begin",
+      "buf",
+      "bufif0",
+      "bufif1",
+      "case",
+      "casex",
+      "casez",
+      "cell",
+      "cmos",
+      "config",
+      "deassign",
+      "default",
+      "defparam",
+      "design",
+      "disable",
+      "edge",
+      "else",
+      "end",
+      "endcase",
+      "endconfig",
+      "endfunction",
+      "endgenerate",
+      "endmodule",
+      "endprimitive",
+      "endspecify",
+      "endtable",
+      "endtask",
+      "event",
+      "for",
+      "force",
+      "forever",
+      "fork",
+      "function",
+      "generate",
+      "genvar",
+      "highz0",
+      "highz1",
+      "if",
+      "ifnone",
+      "initial",
+      "inout",
+      "input",
+      "instance",
+      "integer",
+      "join",
+      "large",
+      "liblist",
+      "library",
+      "localparam",
+      "logic",
+      "macromodule",
+      "medium",
+      "module",
+      "nand",
+      "negedge",
+      "nmos",
+      "nor",
+      "noshowcancelled",
+      "not",
+      "notif0",
+      "notif1",
+      "or",
+      "output",
+      "parameter",
+      "pmos",
+      "posedge",
+      "primitive",
+      "pull0",
+      "pull1",
+      "pulldown",
+      "pullup",
+      "pulsestyle_onevent",
+      "pulsestyle_ondetect",
+      "rcmos",
+      "real",
+      "realtime",
+      "reg",
+      "release",
+      "repeat",
+      "rnmos",
+      "rpmos",
+      "rtran",
+      "rtranif0",
+      "rtranif1",
+      "scalared",
+      "showcancelled",
+      "signed",
+      "small",
+      "specify",
+      "specparam",
+      "strong0",
+      "strong1",
+      "supply0",
+      "supply1",
+      "table",
+      "task",
+      "time",
+      "tran",
+      "tranif0",
+      "tranif1",
+      "tri",
+      "tri0",
+      "tri1",
+      "triand",
+      "trior",
+      "trireg",
+      "unsigned",
+      "use",
+      "uwire",
+      "vectored",
+      "wait",
+      "wand",
+      "weak0",
+      "weak1",
+      "while",
+      "wor",
+      "xnor",
+      "xor",
   };
   for (const std::string_view kw : kKeywords) {
     if (name == kw) {
@@ -119,17 +226,13 @@ namespace {
   return s;
 }
 
-[[nodiscard]] std::string stem_of(const Netlist &nl, Slot slot) {
-  return lower_ascii(display_name(nl, slot));
-}
+[[nodiscard]] std::string stem_of(const Netlist &nl, Slot slot) { return lower_ascii(display_name(nl, slot)); }
 
 [[nodiscard]] std::string output_net_of(const Netlist &nl, Slot slot) {
   return stem_of(nl, slot) + (is_sequential_kind(nl.slots[slot].kind) ? "_q" : "_y");
 }
 
-[[nodiscard]] std::string nq_net_of(const Netlist &nl, Slot slot) {
-  return stem_of(nl, slot) + "_nq";
-}
+[[nodiscard]] std::string nq_net_of(const Netlist &nl, Slot slot) { return stem_of(nl, slot) + "_nq"; }
 
 // Input-pin stem: sequential pins keep their table names (`dff1_clk`,
 // `jk1_j`); combinational pins are numbered (`and1_in1`).
@@ -230,18 +333,18 @@ private:
   std::string &out_;
   std::string &err_;
 
-  std::vector<Term> terms_{};              // slot * kMaxInputs + input
-  std::vector<std::string> shared_net_{};  // flat -> raw shared-wire name ("" = none)
+  std::vector<Term> terms_{};             // slot * kMaxInputs + input
+  std::vector<std::string> shared_net_{}; // flat -> raw shared-wire name ("" = none)
   std::vector<AttachAssign> attach_assigns_{};
   std::vector<MonWire> mon_wires_{};
   std::vector<std::string> mon_names_{}; // flat -> materialized sensitivity wire ("" = none)
-  std::vector<char> nq_needed_{};         // per slot
-  std::vector<char> q_is_port_{};         // per slot (Q/Y port, from block_interface)
-  std::vector<char> nq_is_port_{};        // per slot (from block_interface)
-  std::vector<PinRef> in_pins_{};         // block inputs in BlockInterface order
-  std::vector<PinRef> out_pins_{};        // block outputs in BlockInterface order
-  std::vector<Slot> in_pos_{};            // (slot,input) -> block-input ordinal (tied members share)
-  std::vector<std::string> in_ports_{};   // raw names, block order (shared-marked pins filtered)
+  std::vector<char> nq_needed_{};        // per slot
+  std::vector<char> q_is_port_{};        // per slot (Q/Y port, from block_interface)
+  std::vector<char> nq_is_port_{};       // per slot (from block_interface)
+  std::vector<PinRef> in_pins_{};        // block inputs in BlockInterface order
+  std::vector<PinRef> out_pins_{};       // block outputs in BlockInterface order
+  std::vector<Slot> in_pos_{};           // (slot,input) -> block-input ordinal (tied members share)
+  std::vector<std::string> in_ports_{};  // raw names, block order (shared-marked pins filtered)
   struct OutPort {
     std::string name{};
     bool is_reg = false;
@@ -255,13 +358,9 @@ private:
     return false;
   }
 
-  [[nodiscard]] const Term &term(Slot slot, std::uint8_t input) const {
-    return terms_[tie_flat(slot, input)];
-  }
+  [[nodiscard]] const Term &term(Slot slot, std::uint8_t input) const { return terms_[tie_flat(slot, input)]; }
 
-  [[nodiscard]] std::string term_text(const Term &t) const {
-    return t.is_const ? t.text : escape_id(t.text);
-  }
+  [[nodiscard]] std::string term_text(const Term &t) const { return t.is_const ? t.text : escape_id(t.text); }
 
   // Driver terminal for one span attachment (NQ reads take the inverter
   // net and mark it needed; the caller enumerates attachments only via

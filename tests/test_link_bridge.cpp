@@ -49,8 +49,7 @@ std::vector<world::Snapshot> make_snaps() {
   return snaps;
 }
 
-void write_log(const std::string &path,
-               const std::vector<world::Snapshot> &snaps) {
+void write_log(const std::string &path, const std::vector<world::Snapshot> &snaps) {
   std::remove(path.c_str());
   emit::CsvSink csv(path);
   assert(csv.ok());
@@ -91,15 +90,15 @@ void test_parse_roundtrip() {
 
 void test_parse_rejects() {
   const char *bad[] = {
-      "", // missing header
-      "step,time,slot,x,y,vx\n", // short header
-      "step,time,slot,x,y,vx,vy\n1,0.01,0,1.0,2.0\n", // short row
-      "step,time,slot,x,y,vx,vy\n1,0.01,0,1,2,3,4,5\n", // long row
-      "step,time,slot,x,y,vx,vy\n1,abc,0,1,2,3,4\n", // non-numeric
-      "step,time,slot,x,y,vx,vy\n-1,0.01,0,1,2,3,4\n", // negative step
-      "step,time,slot,x,y,vx,vy\n+1,0.01,0,1,2,3,4\n", // plus-prefixed step
-      "step,time,slot,x,y,vx,vy\n1,0.01,0,1.5x,2,3,4\n", // trailing garbage
-      "step,time,slot,x,y,vx,vy\n1,0.01,0,1,2,3,4\n\n", // empty line
+      "",                                                               // missing header
+      "step,time,slot,x,y,vx\n",                                        // short header
+      "step,time,slot,x,y,vx,vy\n1,0.01,0,1.0,2.0\n",                   // short row
+      "step,time,slot,x,y,vx,vy\n1,0.01,0,1,2,3,4,5\n",                 // long row
+      "step,time,slot,x,y,vx,vy\n1,abc,0,1,2,3,4\n",                    // non-numeric
+      "step,time,slot,x,y,vx,vy\n-1,0.01,0,1,2,3,4\n",                  // negative step
+      "step,time,slot,x,y,vx,vy\n+1,0.01,0,1,2,3,4\n",                  // plus-prefixed step
+      "step,time,slot,x,y,vx,vy\n1,0.01,0,1.5x,2,3,4\n",                // trailing garbage
+      "step,time,slot,x,y,vx,vy\n1,0.01,0,1,2,3,4\n\n",                 // empty line
       "step,time,slot,x,y,vx,vy\n5,0.05,0,1,2,3,4\n3,0.03,0,1,2,3,4\n", // decreasing
       "step,time,slot,x,y,vx,vy\n1,0.01,0,1,2,3,4\n1,0.02,1,5,6,7,8\n", // time drift
       "step,time,slot,x,y,vx,vy\n1,0.01,0,1,2,3,4\n1,0.01,2,5,6,7,8\n", // slot gap
@@ -154,8 +153,7 @@ void test_csv_bus_csv_roundtrip() {
   assert(emit::parse_csv_log(in, parsed, error).ok());
   assert(parsed.size() == 2);
 
-  const std::string seg =
-      "/wengine-test-bridge-" + std::to_string(::getpid());
+  const std::string seg = "/wengine-test-bridge-" + std::to_string(::getpid());
   link::ShmPublisher pub(seg, "projectile");
   assert(pub.ok());
   link::ShmReader reader(seg);

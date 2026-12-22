@@ -26,8 +26,8 @@ int LogicUntieSpec::run(ArgCursor &args, std::ostream &out) {
   if (!pin_text_arg) {
     return cli::usage_error(out, "untie needs a pin (e.g. untie NAND1.1)", kUsage);
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   Netlist &nl = workspace();
   const auto pin = wengine::logic::parse_pin(nl, *pin_text_arg);
@@ -54,7 +54,8 @@ int LogicUntieSpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicUntieSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicUntieSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                              std::vector<std::string> &out) {
   if (!partial.empty() && partial.front() == '-') {
     constexpr std::string_view kOpts[] = {"--help", "-h"};
     support::push_matches(partial, kOpts, out);

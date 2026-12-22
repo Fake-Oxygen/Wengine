@@ -148,11 +148,11 @@ struct Collected {
 // kReplayOrder in yaml_store.cpp.
 
 struct SectionSpec {
-  const char *name;       // e.g. "gates"
-  bool optional;          // shared/pulls only: absent means empty
+  const char *name;        // e.g. "gates"
+  bool optional;           // shared/pulls only: absent means empty
   const char *missing_err; // presence refusal when required (nullptr if optional)
-  const char *seq_err;    // e.g. "'gates:' must read a sequence"
-  const char *row_err;    // non-map row shape diagnostic
+  const char *seq_err;     // e.g. "'gates:' must read a sequence"
+  const char *row_err;     // non-map row shape diagnostic
   // Shape-guard + row loop for one section; row_err comes from the table.
   bool (*collect)(const YAML::Node &sec, Collected &out, const char *row_err, std::string &err);
   // Whole-section engine-seam replay into tmp (clocks: nullptr — the
@@ -181,6 +181,7 @@ extern const SectionSpec kSections[6];
 [[nodiscard]] bool validate_topology(Netlist &tmp, std::string &err);
 // Per-slot power-on values + pinned-clock set-equality against the
 // derived domains.
-[[nodiscard]] bool apply_inits_and_validate_clocks(const Collected &in, const Netlist &tmp, std::vector<LogicValue> &inits, std::string &err);
+[[nodiscard]] bool apply_inits_and_validate_clocks(const Collected &in, const Netlist &tmp,
+                                                   std::vector<LogicValue> &inits, std::string &err);
 
 } // namespace wengine::logic::yaml::detail

@@ -37,10 +37,10 @@
 #include "wengine/logic/adjacency.hpp"
 #include "wengine/logic/eval.hpp"
 #include "wengine/logic/netlist.hpp"
-#include "wengine/logic/optimize_types.hpp"
 #include "wengine/logic/optimize_barrier.hpp"
 #include "wengine/logic/optimize_exact.hpp"
 #include "wengine/logic/optimize_skip.hpp"
+#include "wengine/logic/optimize_types.hpp"
 #include "wengine/logic/shared_net.hpp"
 #include "wengine/logic/types.hpp"
 
@@ -59,7 +59,7 @@ namespace detail {
  *
  * @param[in,out] nl Netlist whose fanout counters are rebuilt in place.
  */
- inline void recount_fanout(Netlist &nl) noexcept {
+inline void recount_fanout(Netlist &nl) noexcept {
   for (Slot s = 0; s < slot_count(nl); ++s) {
     nl.slots[s].output_fanout = 0;
   }
@@ -99,7 +99,7 @@ namespace detail {
  * @param[in] slot Slot to retag.
  * @param[in] kind New kind.
  */
- inline void retag(Netlist &nl, Slot slot, GateKind kind) noexcept {
+inline void retag(Netlist &nl, Slot slot, GateKind kind) noexcept {
   const std::uint8_t ord = kind_ordinal(kind);
   Gate &g = nl.slots[slot];
   g.kind = kind;
@@ -118,7 +118,7 @@ namespace detail {
  * @param[in] nl Netlist to classify (topology must be compiled).
  * @param[out] label Per-slot Constness labels (caller-owned).
  */
- inline void classify(const Netlist &nl, Constness *label) noexcept {
+inline void classify(const Netlist &nl, Constness *label) noexcept {
   for (Slot s = 0; s < slot_count(nl); ++s) {
     label[s] = Constness::kV;
   }
@@ -212,7 +212,8 @@ namespace detail {
  * @return True when any gate was removed.
  */
 
-inline bool dce_pass(Netlist &nl, const bool *is_root, std::span<bool> keep, std::span<Slot> stack, std::span<std::size_t> tie_survivors) noexcept {
+inline bool dce_pass(Netlist &nl, const bool *is_root, std::span<bool> keep, std::span<Slot> stack,
+                     std::span<std::size_t> tie_survivors) noexcept {
   if (keep.size() < slot_count(nl)) {
     return false;
   }
@@ -405,8 +406,8 @@ inline bool bypass_pass(Netlist &nl, const bool *feeds_seq, std::span<std::size_
  *       false at once).
  */
 
-inline bool drop_inputs(Netlist &nl, Slot s, Constness *label, const Constness *ic, bool drop_any,
-                         Constness drop_c, bool flip, std::span<std::size_t> tie_survivors) noexcept {
+inline bool drop_inputs(Netlist &nl, Slot s, Constness *label, const Constness *ic, bool drop_any, Constness drop_c,
+                        bool flip, std::span<std::size_t> tie_survivors) noexcept {
   Gate &g = nl.slots[s];
   if (is_frozen_kind(g.kind)) {
     return false; // opaque barrier: sequential gates are never re-typed
@@ -513,7 +514,8 @@ inline bool drop_inputs(Netlist &nl, Slot s, Constness *label, const Constness *
  *       dropped; constant roots collapse to canonical AND/NAND form.
  */
 
-inline bool const_fold_pass(Netlist &nl, const bool *is_root, std::span<Constness> labels, std::span<std::size_t> tie_survivors) noexcept {
+inline bool const_fold_pass(Netlist &nl, const bool *is_root, std::span<Constness> labels,
+                            std::span<std::size_t> tie_survivors) noexcept {
   if (labels.size() < slot_count(nl)) {
     return false;
   }
@@ -605,7 +607,8 @@ inline bool const_fold_pass(Netlist &nl, const bool *is_root, std::span<Constnes
       // load-bearing shape (see const_fold skip)
     }
     if (labels[s] == Constness::kC0) {
-      const bool canonical = g.kind == GateKind::kAnd && g.input_count == 2 && g.ignored_mask == 0x03u && g.drivers[0] == kNoDriver && g.drivers[1] == kNoDriver;
+      const bool canonical = g.kind == GateKind::kAnd && g.input_count == 2 && g.ignored_mask == 0x03u &&
+                             g.drivers[0] == kNoDriver && g.drivers[1] == kNoDriver;
       if (!canonical) {
         detach_slot_ties(nl, s, tie_survivors);
         // Adjacency (016): every driver below clears — detach first.
@@ -624,9 +627,8 @@ inline bool const_fold_pass(Netlist &nl, const bool *is_root, std::span<Constnes
         changed = true;
       }
     } else if (labels[s] == Constness::kC1) {
-      const bool canonical = g.kind == GateKind::kNand && g.input_count == 2 &&
-                             g.ignored_mask == 0x03u && g.drivers[0] == kNoDriver &&
-                             g.drivers[1] == kNoDriver;
+      const bool canonical = g.kind == GateKind::kNand && g.input_count == 2 && g.ignored_mask == 0x03u &&
+                             g.drivers[0] == kNoDriver && g.drivers[1] == kNoDriver;
       if (!canonical) {
         detach_slot_ties(nl, s, tie_survivors);
         // Adjacency (016): every driver below clears — detach first.
@@ -792,7 +794,6 @@ inline bool fusion_sweep(Netlist &nl, const bool *feeds_seq, std::span<std::size
   }
   return changed;
 }
-
 
 } // namespace detail
 

@@ -90,13 +90,15 @@ struct SeqState {
     if (live_count != o.live_count || next_serial != o.next_serial) {
       return false;
     }
-    return prefix_equal_inert(q, o.q, LogicValue::kLow) && prefix_equal_inert(valid, o.valid, std::uint8_t{0}) && prefix_equal_inert(serial, o.serial, std::uint64_t{0});
+    return prefix_equal_inert(q, o.q, LogicValue::kLow) && prefix_equal_inert(valid, o.valid, std::uint8_t{0}) &&
+           prefix_equal_inert(serial, o.serial, std::uint64_t{0});
   }
 
- private:
+private:
   // Common-prefix equality with an all-`inert` tail on the longer side.
   template <typename T>
-  [[nodiscard]] static bool prefix_equal_inert(const std::vector<T> &a, const std::vector<T> &b, const T &inert) noexcept {
+  [[nodiscard]] static bool prefix_equal_inert(const std::vector<T> &a, const std::vector<T> &b,
+                                               const T &inert) noexcept {
     const std::size_t n = a.size() < b.size() ? a.size() : b.size();
     for (std::size_t i = 0; i < n; ++i) {
       if (!(a[i] == b[i])) {
@@ -182,7 +184,8 @@ struct SeqScratch {
    *         (`n * kMaxInputs` for resolved).
    */
   [[nodiscard]] core::Status validate(std::size_t n) const noexcept {
-    if (resolved.size() < n * kMaxInputs || comb_order.size() < n || gate_out.size() < n || next_q.size() < n || forced_q.size() < n || force.size() < n) {
+    if (resolved.size() < n * kMaxInputs || comb_order.size() < n || gate_out.size() < n || next_q.size() < n ||
+        forced_q.size() < n || force.size() < n) {
       return core::Status::failure(core::StatusCode::kInvalidArgument);
     }
     return core::Status::success();
@@ -238,7 +241,8 @@ inline void init_seq_state(SeqState &st, const Netlist &nl) {
   // impossible failure loud-adjacent instead of indexing short vectors.
   if (!ensure_seq_state(st, n)) {
     return;
-  }  for (Slot s = 0; s < n; ++s) {
+  }
+  for (Slot s = 0; s < n; ++s) {
     const Gate &g = nl.slots[s];
     const bool want = g.live && is_sequential_kind(g.kind);
     const bool have = st.valid[s] != 0;

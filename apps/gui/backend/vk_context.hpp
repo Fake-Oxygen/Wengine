@@ -22,8 +22,7 @@ namespace wengine::gui::backend {
 
 void check_vk_result(VkResult err);
 
-void setup_vulkan(const char *const *instance_extensions,
-                  std::uint32_t instance_extension_count);
+void setup_vulkan(const char *const *instance_extensions, std::uint32_t instance_extension_count);
 void setup_vulkan_window(VkSurfaceKHR surface, int width, int height);
 
 // Resize handshake: request on SDL_WINDOWEVENT_RESIZED, then apply with

@@ -75,37 +75,31 @@ int main(int argc, char **argv) {
   // SDL2 does not load the Vulkan loader lazily for the extension query:
   // the explicit LoadLibrary call must come first.
   if (SDL_Vulkan_LoadLibrary(nullptr) != 0) {
-    std::fprintf(stderr, "SDL_Vulkan_LoadLibrary failed: %s\n",
-                 SDL_GetError());
+    std::fprintf(stderr, "SDL_Vulkan_LoadLibrary failed: %s\n", SDL_GetError());
     SDL_Quit();
     return 1;
   }
 
   // Instance extensions required by the SDL2 Vulkan backend.
   unsigned int sdl_ext_count = 0;
-  if (SDL_Vulkan_GetInstanceExtensions(nullptr, &sdl_ext_count, nullptr) ==
-      SDL_FALSE) {
-    std::fprintf(stderr, "SDL_Vulkan_GetInstanceExtensions count failed: %s\n",
-                 SDL_GetError());
+  if (SDL_Vulkan_GetInstanceExtensions(nullptr, &sdl_ext_count, nullptr) == SDL_FALSE) {
+    std::fprintf(stderr, "SDL_Vulkan_GetInstanceExtensions count failed: %s\n", SDL_GetError());
     SDL_Vulkan_UnloadLibrary();
     SDL_Quit();
     return 1;
   }
   std::vector<const char *> extensions(sdl_ext_count);
-  if (SDL_Vulkan_GetInstanceExtensions(
-          nullptr, &sdl_ext_count,
-          sdl_ext_count > 0 ? extensions.data() : nullptr) == SDL_FALSE) {
-    std::fprintf(stderr, "SDL_Vulkan_GetInstanceExtensions failed: %s\n",
-                 SDL_GetError());
+  if (SDL_Vulkan_GetInstanceExtensions(nullptr, &sdl_ext_count, sdl_ext_count > 0 ? extensions.data() : nullptr) ==
+      SDL_FALSE) {
+    std::fprintf(stderr, "SDL_Vulkan_GetInstanceExtensions failed: %s\n", SDL_GetError());
     SDL_Vulkan_UnloadLibrary();
     SDL_Quit();
     return 1;
   }
   wengine::gui::backend::setup_vulkan(extensions.data(), sdl_ext_count);
 
-  SDL_Window *window = SDL_CreateWindow(
-      "WEngine", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1600, 900,
-      SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+  SDL_Window *window = SDL_CreateWindow("WEngine", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1600, 900,
+                                        SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
   if (window == nullptr) {
     std::fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
     wengine::gui::backend::cleanup_vulkan();
@@ -115,8 +109,7 @@ int main(int argc, char **argv) {
   }
 
   VkSurfaceKHR surface = VK_NULL_HANDLE;
-  if (SDL_Vulkan_CreateSurface(window, wengine::gui::backend::handles().instance,
-                               &surface) == SDL_FALSE) {
+  if (SDL_Vulkan_CreateSurface(window, wengine::gui::backend::handles().instance, &surface) == SDL_FALSE) {
     std::fprintf(stderr, "SDL_Vulkan_CreateSurface failed\n");
     SDL_DestroyWindow(window);
     wengine::gui::backend::cleanup_vulkan();
@@ -137,8 +130,7 @@ int main(int argc, char **argv) {
                             // this at an XDG config path.
   ImGui::StyleColorsDark();
 
-  const wengine::gui::backend::VulkanHandles vk =
-      wengine::gui::backend::handles();
+  const wengine::gui::backend::VulkanHandles vk = wengine::gui::backend::handles();
   ImGui_ImplSDL2_InitForVulkan(window);
   ImGui_ImplVulkan_InitInfo init_info{};
   init_info.Instance = vk.instance;
@@ -166,9 +158,7 @@ int main(int argc, char **argv) {
   std::array<wengine::core::ISolver *, 1> lua_extra{&lua_runtime};
   wengine::gui::SimController sim;
   sim.set_script_error(&lua_runtime.last_error());
-  (void)sim.set_config(sim.config(),
-                       std::span<wengine::core::ISolver *>(lua_extra.data(),
-                                                           lua_extra.size()),
+  (void)sim.set_config(sim.config(), std::span<wengine::core::ISolver *>(lua_extra.data(), lua_extra.size()),
                        /*has_lua_runtime=*/true);
   wengine::gui::SimPanel sim_panel;
   sim_panel.sync_from(sim.config());
@@ -202,8 +192,7 @@ int main(int argc, char **argv) {
       ImGui_ImplSDL2_ProcessEvent(&event);
       if (event.type == SDL_QUIT) {
         done = true;
-      } else if (event.type == SDL_WINDOWEVENT &&
-                 event.window.windowID == SDL_GetWindowID(window)) {
+      } else if (event.type == SDL_WINDOWEVENT && event.window.windowID == SDL_GetWindowID(window)) {
         if (event.window.event == SDL_WINDOWEVENT_CLOSE) {
           done = true;
         } else if (event.window.event == SDL_WINDOWEVENT_MINIMIZED) {
@@ -234,8 +223,7 @@ int main(int argc, char **argv) {
       last_csv_cursor = replay.count();
     }
     if (mode == wengine::gui::SourceMode::kInProcess && sim.playing()) {
-      const wengine::core::Status advance_st =
-          sim.advance_frame(static_cast<double>(io.DeltaTime));
+      const wengine::core::Status advance_st = sim.advance_frame(static_cast<double>(io.DeltaTime));
       if (!advance_st.ok()) {
         sim.set_playing(false);
       }
@@ -244,8 +232,7 @@ int main(int argc, char **argv) {
     // Adapt once per frame at the engine/GUI boundary: every view below
     // consumes link::Frames, never Snapshots.
     recorder.set_solver(sim.config().solver);
-    const wengine::link::Frame inprocess_frame =
-        wengine::gui::adapt_frame(sim.snapshot(), sim.config().solver);
+    const wengine::link::Frame inprocess_frame = wengine::gui::adapt_frame(sim.snapshot(), sim.config().solver);
 
     // External sources feed the same views through the same history; with
     // no data yet the views show their empty states.
@@ -316,8 +303,7 @@ int main(int argc, char **argv) {
 
     ImGui::Render();
     ImDrawData *draw_data = ImGui::GetDrawData();
-    const bool minimized =
-        (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) != 0U;
+    const bool minimized = (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) != 0U;
     if (!minimized) {
       wengine::gui::backend::frame_render(draw_data);
       wengine::gui::backend::frame_present();

@@ -25,9 +25,7 @@ using wengine::cli::tokenize_into;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 // Golden closed form for the defaults (v0 = (10, 10), g = 9.81,
 // dt = 0.01, n = 100, semi-implicit Euler; vx is constant, only y bends):
@@ -80,7 +78,7 @@ void test_holes_skipped_and_determinism() {
   const wengine::core::Runner r2 = drive();
   assert(r1.state() == r2.state());
   assert(!r1.state().particles.has(1));
-  assert(r1.state().particles.pos_x[1] == 1.0); // untouched hole
+  assert(r1.state().particles.pos_x[1] == 1.0);            // untouched hole
   assert(near(r1.state().particles.pos_x[0], 10.0 * 0.1)); // vx const: x = v*t
 }
 
@@ -128,8 +126,7 @@ void test_cli_golden() {
 void test_cli_csv() {
   const std::string path = "/tmp/wengine_test_sim.csv";
   std::remove(path.c_str());
-  const auto [rc, s] =
-      run_sim("run --steps 10 --dt 10ms --particles 2 --emit-csv " + path + " --emit-every 5");
+  const auto [rc, s] = run_sim("run --steps 10 --dt 10ms --particles 2 --emit-csv " + path + " --emit-every 5");
   assert(rc == 0);
   assert(s.find("csv: " + path + " (4 rows)") != std::string::npos);
 
@@ -220,16 +217,13 @@ void test_cli_shm() {
   // is covered in test_link_shm through the same run_headless path; the
   // segment is unlinked when the command's publisher dies, so there is
   // nothing to read back here by design).
-  const std::string seg =
-      "/wengine-test-sim-" + std::to_string(::getpid());
-  const auto [rc, s] =
-      run_sim("run --steps 10 --particles 1 --emit-shm " + seg);
+  const std::string seg = "/wengine-test-sim-" + std::to_string(::getpid());
+  const auto [rc, s] = run_sim("run --steps 10 --particles 1 --emit-shm " + seg);
   assert(rc == 0);
   // Default output stays concise; the per-cause breakdown needs --emit-health.
   assert(s.find("shm: " + seg + " (10 frames)") != std::string::npos);
   assert(s.find("attempted=") == std::string::npos);
-  const auto [rc_h, s_h] =
-      run_sim("run --steps 10 --particles 1 --emit-shm " + seg + " --emit-health");
+  const auto [rc_h, s_h] = run_sim("run --steps 10 --particles 1 --emit-shm " + seg + " --emit-health");
   assert(rc_h == 0);
   assert(s_h.find("shm: " + seg + " (10 frames, attempted=10") != std::string::npos);
   assert(s_h.find("published_local=10") != std::string::npos);
@@ -239,8 +233,8 @@ void test_cli_shm() {
   assert(s_h.find("disabled=0") != std::string::npos);
   assert(s_h.find("local acceptance only") != std::string::npos);
   // CSV + SHM fan out together through one run.
-  const auto [rc2, s2] = run_sim("run --steps 4 --emit-every 2 --emit-shm " + seg +
-                                 " --emit-csv /tmp/wengine_test_sim_shm.csv");
+  const auto [rc2, s2] =
+      run_sim("run --steps 4 --emit-every 2 --emit-shm " + seg + " --emit-csv /tmp/wengine_test_sim_shm.csv");
   assert(rc2 == 0);
   assert(s2.find("shm: " + seg + " (2 frames)") != std::string::npos);
   assert(s2.find("csv: /tmp/wengine_test_sim_shm.csv (2 rows)") != std::string::npos);
@@ -273,10 +267,8 @@ void test_cli_signal() {
   }
   // Sine smoke: 1 Hz at default dt, plus current stamping.
   {
-    const auto [rc, s] =
-        run_sig("run --sig-kind sine --sig-freq 1Hz --sig-amp 2V --steps 10 --dt 10ms");
-    assert(rc == 0 && s.find("s0: sine value=") != std::string::npos &&
-           s.find(" U") != std::string::npos);
+    const auto [rc, s] = run_sig("run --sig-kind sine --sig-freq 1Hz --sig-amp 2V --steps 10 --dt 10ms");
+    assert(rc == 0 && s.find("s0: sine value=") != std::string::npos && s.find(" U") != std::string::npos);
   }
   {
     const auto [rc, s] = run_sig("run --sig-kind dc --sig-offset 50mA --sig-quantity I "
@@ -287,15 +279,13 @@ void test_cli_signal() {
   {
     const auto [rc, s] = run_sig("run --sig-kind square --sig-freq 50Hz --sig-amp 5V "
                                  "--sig-duty 0.25 --sig-count 2 --steps 3 --dt 1ms");
-    assert(rc == 0 && s.find("signals: 2") != std::string::npos &&
-           s.find("s1: square value=5 U") != std::string::npos);
+    assert(rc == 0 && s.find("signals: 2") != std::string::npos && s.find("s1: square value=5 U") != std::string::npos);
   }
   // Signals CSV log carries the full stream for replay (D2b-A).
   {
     const std::string path = "/tmp/wengine_test_sim_sig.csv";
     std::remove(path.c_str());
-    const auto [rc, s] =
-        run_sig("run --sig-kind dc --sig-offset 1V --steps 4 --emit-csv " + path);
+    const auto [rc, s] = run_sig("run --sig-kind dc --sig-offset 1V --steps 4 --emit-csv " + path);
     assert(rc == 0);
     assert(s.find("csv: " + path + " (4 rows)") != std::string::npos);
     std::ifstream in(path);
@@ -315,8 +305,7 @@ void test_cli_signal() {
   assert(run_sig("run --emit-udp :9000").first == 2);
   {
     const auto [rc, s] = run_sim("run --solver signal --steps 2");
-    assert(rc == 0 && s.find("solver=signal") != std::string::npos &&
-           s.find("signals: 1") != std::string::npos &&
+    assert(rc == 0 && s.find("solver=signal") != std::string::npos && s.find("signals: 1") != std::string::npos &&
            s.find("s0: sine value=") != std::string::npos);
   }
   // sig usage errors: missing mode, bad vocab, bad ranges, stray positionals.
@@ -327,14 +316,13 @@ void test_cli_signal() {
   assert(run_sig("run --sig-freq 0Hz").first == 2);
   assert(run_sig("run --sig-duty 2 --sig-kind square").first == 2);
   assert(run_sig("run --sig-seed -1").first == 2);
-  assert(run_sig("run --sig-kind sum --steps 2").first == 2); // batch rejects sums
-  assert(run_sig("run --sig-kind expression --steps 2").first == 2); // needs --sig-expr
-  assert(run_sig("run --sig-kind table --steps 2").first == 2); // needs --sig-table
-  assert(run_sig("run --sig-kind sine --sig-expr 't'").first == 2); // cross-kind
-  assert(run_sig("run --sig-kind sine --sig-table x.csv").first == 2); // cross-kind
+  assert(run_sig("run --sig-kind sum --steps 2").first == 2);              // batch rejects sums
+  assert(run_sig("run --sig-kind expression --steps 2").first == 2);       // needs --sig-expr
+  assert(run_sig("run --sig-kind table --steps 2").first == 2);            // needs --sig-table
+  assert(run_sig("run --sig-kind sine --sig-expr 't'").first == 2);        // cross-kind
+  assert(run_sig("run --sig-kind sine --sig-table x.csv").first == 2);     // cross-kind
   assert(run_sig("run --sig-kind expression --sig-expr '2+'").first == 2); // bad math
-  assert(run_sig("run --sig-kind expression --sig-expr 't' --sig-table x.csv").first ==
-         2);
+  assert(run_sig("run --sig-kind expression --sig-expr 't' --sig-table x.csv").first == 2);
   assert(run_sig("run --steps 0").first == 2);
   // Expression golden through the CLI: 2*t+1, dt 100ms, 2 steps -> t = 0.2.
   {
@@ -351,8 +339,7 @@ void test_cli_signal() {
       std::ofstream out(path);
       out << "time,value\n0,1.0\n1,3.0\n";
     }
-    const auto [rc, s] =
-        run_sig("run --sig-kind table --sig-table " + path + " --steps 5 --dt 100ms");
+    const auto [rc, s] = run_sig("run --sig-kind table --sig-table " + path + " --steps 5 --dt 100ms");
     assert(rc == 0);
     assert(s.find("sig run: kind=table") != std::string::npos);
     assert(s.find("table: " + path + " (2 points)") != std::string::npos);
@@ -360,8 +347,7 @@ void test_cli_signal() {
     std::remove(path.c_str());
   }
   // Missing table file is a runtime failure, never a crash.
-  assert(run_sig("run --sig-kind table --sig-table /tmp/wengine-no-such-table.csv").first ==
-         1);
+  assert(run_sig("run --sig-kind table --sig-table /tmp/wengine-no-such-table.csv").first == 1);
   // Lua golden through the CLI: scripted sine at t = 0.2 s (2 steps x 0.1 s).
   {
     const std::string path = "/tmp/wengine_test_sim_sig.lua";
@@ -369,8 +355,7 @@ void test_cli_signal() {
       std::ofstream out(path);
       out << "return 2*math.sin(2*math.pi*t)\n";
     }
-    const auto [rc, s] =
-        run_sig("run --sig-kind lua --sig-lua " + path + " --steps 200 --dt 1ms");
+    const auto [rc, s] = run_sig("run --sig-kind lua --sig-lua " + path + " --steps 200 --dt 1ms");
     assert(rc == 0);
     assert(s.find("sig run: kind=lua") != std::string::npos);
     assert(s.find("lua: " + path + " (") != std::string::npos);
@@ -410,14 +395,12 @@ void test_cli_signal() {
   // Default output stays concise; --emit-health adds the per-cause breakdown.
   {
     const std::string seg = "/wengine-test-sim-sig-" + std::to_string(::getpid());
-    const auto [rc, s] = run_sig("run --sig-kind dc --sig-offset 1V --steps 5 --emit-shm " +
-                                 seg);
+    const auto [rc, s] = run_sig("run --sig-kind dc --sig-offset 1V --steps 5 --emit-shm " + seg);
     assert(rc == 0);
     assert(s.find("shm: " + seg + " (5 frames)") != std::string::npos);
     assert(s.find("attempted=") == std::string::npos);
     const auto [rc_h, s_h] =
-        run_sig("run --sig-kind dc --sig-offset 1V --steps 5 --emit-shm " + seg +
-                " --emit-health");
+        run_sig("run --sig-kind dc --sig-offset 1V --steps 5 --emit-shm " + seg + " --emit-health");
     assert(rc_h == 0);
     assert(s_h.find("shm: " + seg + " (5 frames, attempted=5") != std::string::npos);
     assert(s_h.find("published_local=5") != std::string::npos);
@@ -431,8 +414,7 @@ void test_cli_per_output_sampling() {
     const std::string path = "/tmp/wengine_test_sim_stride.csv";
     std::remove(path.c_str());
     const auto [rc, s] =
-        run_sig("run --sig-kind dc --sig-offset 1V --steps 6 --emit-csv " + path +
-                " --emit-csv-stride 2");
+        run_sig("run --sig-kind dc --sig-offset 1V --steps 6 --emit-csv " + path + " --emit-csv-stride 2");
     assert(rc == 0);
     assert(s.find("stride=2") != std::string::npos);
     std::ifstream in(path);
@@ -443,7 +425,7 @@ void test_cli_per_output_sampling() {
     while (std::getline(in, line)) {
       rows.push_back(line);
     }
-    assert(rows.size() == 3);  // steps 2,4,6 (decimation aliases bandwidth)
+    assert(rows.size() == 3); // steps 2,4,6 (decimation aliases bandwidth)
     assert(rows[0].rfind("2,", 0) == 0);
     assert(rows[1].rfind("4,", 0) == 0);
     assert(rows[2].rfind("6,", 0) == 0);
@@ -453,9 +435,8 @@ void test_cli_per_output_sampling() {
   {
     const std::string path = "/tmp/wengine_test_sim_select.csv";
     std::remove(path.c_str());
-    const auto [rc, s] =
-        run_sig("run --sig-kind dc --sig-offset 1V --sig-count 3 --steps 2 --emit-csv " +
-                path + " --emit-csv-select 0,2");
+    const auto [rc, s] = run_sig("run --sig-kind dc --sig-offset 1V --sig-count 3 --steps 2 --emit-csv " + path +
+                                 " --emit-csv-select 0,2");
     assert(rc == 0);
     assert(s.find("select=0,2") != std::string::npos);
     std::ifstream in(path);
@@ -466,15 +447,14 @@ void test_cli_per_output_sampling() {
     while (std::getline(in, line)) {
       rows.push_back(line);
     }
-    assert(rows.size() == 4);  // 2 steps x 2 serials
+    assert(rows.size() == 4); // 2 steps x 2 serials
     for (const std::string &r : rows) {
       // CSV columns: step,time,sig_id,value,quantity — check sig_id exactly.
       const std::size_t c1 = r.find(',');
       const std::size_t c2 = r.find(',', c1 + 1);
       const std::size_t c3 = r.find(',', c2 + 1);
       const std::size_t c4 = r.find(',', c3 + 1);
-      assert(c1 != std::string::npos && c2 != std::string::npos &&
-             c3 != std::string::npos && c4 != std::string::npos);
+      assert(c1 != std::string::npos && c2 != std::string::npos && c3 != std::string::npos && c4 != std::string::npos);
       const std::string id = r.substr(c2 + 1, c3 - c2 - 1);
       assert(id == "0" || id == "2");
     }
@@ -484,9 +464,8 @@ void test_cli_per_output_sampling() {
   {
     const std::string path = "/tmp/wengine_test_sim_both.csv";
     std::remove(path.c_str());
-    const auto [rc, s] =
-        run_sig("run --sig-kind dc --sig-offset 1V --steps 12 --emit-every 2 --emit-csv " +
-                path + " --emit-csv-stride 3");
+    const auto [rc, s] = run_sig("run --sig-kind dc --sig-offset 1V --steps 12 --emit-every 2 --emit-csv " + path +
+                                 " --emit-csv-stride 3");
     assert(rc == 0);
     std::ifstream in(path);
     std::string header;
@@ -506,8 +485,8 @@ void test_cli_per_output_sampling() {
     const std::string full = "/tmp/wengine_test_sim_full.csv";
     const std::string seg = "/wengine-test-sim-samp-" + std::to_string(::getpid());
     std::remove(full.c_str());
-    const auto [rc1, s1] = run_sig("run --sig-kind dc --sig-offset 2V --steps 6 --emit-csv " +
-                                   full + " --emit-shm " + seg + " --emit-shm-stride 3");
+    const auto [rc1, s1] = run_sig("run --sig-kind dc --sig-offset 2V --steps 6 --emit-csv " + full + " --emit-shm " +
+                                   seg + " --emit-shm-stride 3");
     assert(rc1 == 0);
     assert(s1.find("csv: " + full + " (6 rows") != std::string::npos);
     assert(s1.find("shm: " + seg) != std::string::npos);
@@ -521,7 +500,7 @@ void test_cli_per_output_sampling() {
     while (std::getline(in, line)) {
       ++n_rows;
     }
-    assert(n_rows == 6);  // recorder stayed complete while live decimated
+    assert(n_rows == 6); // recorder stayed complete while live decimated
     std::remove(full.c_str());
     const auto [rc2, s2] = run_sig("run --sig-kind dc --sig-offset 2V --steps 6");
     assert(rc2 == 0);
@@ -533,8 +512,7 @@ void test_cli_per_output_sampling() {
   {
     const std::string path = "/tmp/wengine_test_sim_muted.csv";
     std::remove(path.c_str());
-    const auto [rc, s] = run_sig("run --sig-kind dc --steps 3 --emit-csv " + path +
-                                 " --emit-csv-stride 0");
+    const auto [rc, s] = run_sig("run --sig-kind dc --steps 3 --emit-csv " + path + " --emit-csv-stride 0");
     assert(rc == 0);
     assert(s.find("dropped=3") != std::string::npos);
     std::ifstream in(path);
@@ -564,33 +542,26 @@ void test_cli_per_output_sampling() {
   {
     // An indivisible over-budget record fails loudly with the need=
     // diagnostic (dc source: sig.count + sig.0.U = 84 + 18 + 16 = 118 > 100).
-    const auto [rc, s] = run_sig(
-        "run --sig-kind dc --steps 2 --emit-udp 127.0.0.1:9 --emit-udp-budget 100");
+    const auto [rc, s] = run_sig("run --sig-kind dc --steps 2 --emit-udp 127.0.0.1:9 --emit-udp-budget 100");
     assert(rc == 1);
     assert(s.find("budget=100") != std::string::npos);
     assert(s.find("need=118") != std::string::npos);
   }
-  assert(run_sig("run --sig-kind dc --steps 2 --emit-csv /tmp/x.csv --emit-csv-select 5").first ==
-         2);
+  assert(run_sig("run --sig-kind dc --steps 2 --emit-csv /tmp/x.csv --emit-csv-select 5").first == 2);
   {
     const std::string path = "/tmp/wengine_test_sim_dup.csv";
-    assert(run_sig("run --sig-kind dc --sig-count 3 --steps 2 --emit-csv " + path +
-                   " --emit-csv-select 0,0")
-               .first == 2);
-    assert(run_sig("run --sig-kind dc --steps 2 --emit-csv " + path +
-                   " --emit-csv-select ' '")
-               .first == 2);
-    assert(run_sig("run --sig-kind dc --steps 2 --emit-csv " + path +
-                   " --emit-csv-stride -1")
-               .first == 2);
+    assert(run_sig("run --sig-kind dc --sig-count 3 --steps 2 --emit-csv " + path + " --emit-csv-select 0,0").first ==
+           2);
+    assert(run_sig("run --sig-kind dc --steps 2 --emit-csv " + path + " --emit-csv-select ' '").first == 2);
+    assert(run_sig("run --sig-kind dc --steps 2 --emit-csv " + path + " --emit-csv-stride -1").first == 2);
   }
   {
     const std::string seg = "/wengine-test-sim-cap-" + std::to_string(::getpid());
     // 70 sources need 71 channels > 64: unfiltered transport refuses fast.
     assert(run_sig("run --sig-kind dc --sig-count 70 --steps 2 --emit-shm " + seg).first == 2);
     // ...but a fitting subset is accepted.
-    const auto [rc, s] = run_sig("run --sig-kind dc --sig-count 70 --steps 2 --emit-shm " +
-                                 seg + " --emit-shm-select 0,1,2");
+    const auto [rc, s] =
+        run_sig("run --sig-kind dc --sig-count 70 --steps 2 --emit-shm " + seg + " --emit-shm-select 0,1,2");
     assert(rc == 0);
     assert(s.find("select=0,1,2") != std::string::npos);
   }
@@ -600,8 +571,7 @@ void test_cli_per_output_sampling() {
   {
     const std::string path = "/tmp/wengine_test_sim_pstride.csv";
     std::remove(path.c_str());
-    const auto [rc, s] =
-        run_sim("run --steps 4 --particles 1 --emit-csv " + path + " --emit-csv-stride 2");
+    const auto [rc, s] = run_sim("run --steps 4 --particles 1 --emit-csv " + path + " --emit-csv-stride 2");
     assert(rc == 0);
     assert(s.find("stride=2") != std::string::npos);
     assert(s.find("csv: " + path + " (2 rows") != std::string::npos);
@@ -643,8 +613,7 @@ void test_cli_ros() {
   assert(run_sig("run --sig-kind dc --sig-count 2 --steps 2 --emit-ros --emit-ros-select 5").first == 2);
   assert(run_sig("run --sig-kind dc --sig-count 70 --steps 2 --emit-ros").first == 2);
   {
-    const auto [rc, s] =
-        run_sig("run --sig-kind dc --sig-count 70 --steps 2 --emit-ros --emit-ros-select 0,1");
+    const auto [rc, s] = run_sig("run --sig-kind dc --sig-count 70 --steps 2 --emit-ros --emit-ros-select 0,1");
     assert(rc != 2); // fitting subset passes validation (publish verdict below)
   }
   // Batch/transport options never leak into the per-source family.
@@ -666,8 +635,7 @@ void test_cli_ros() {
   }
   {
     const auto [rc, s] = run_sig("--help");
-    assert(rc == 0 && s.find("--emit-ros") != std::string::npos &&
-           s.find("--ros-per-serial") != std::string::npos);
+    assert(rc == 0 && s.find("--emit-ros") != std::string::npos && s.find("--ros-per-serial") != std::string::npos);
   }
 #ifdef WENGINE_HAS_RCLCPP
   // Live publish (ROS build): best-effort topics, no daemon needed.
@@ -678,9 +646,8 @@ void test_cli_ros() {
     assert(s.find("qos=latest") != std::string::npos);
   }
   {
-    const auto [rc, s] = run_sig(
-        "run --sig-kind dc --sig-count 2 --steps 4 --emit-ros --emit-ros-select 1 "
-        "--emit-ros-stride 2 --ros-per-serial --ros-qos reliable --ros-ns bench");
+    const auto [rc, s] = run_sig("run --sig-kind dc --sig-count 2 --steps 4 --emit-ros --emit-ros-select 1 "
+                                 "--emit-ros-stride 2 --ros-per-serial --ros-qos reliable --ros-ns bench");
     assert(rc == 0);
     assert(s.find("ros: /bench/signals (") != std::string::npos);
     assert(s.find("grouped=no") != std::string::npos);

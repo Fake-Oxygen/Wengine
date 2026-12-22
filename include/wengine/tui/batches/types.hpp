@@ -36,7 +36,10 @@ namespace wengine::tui::batches {
  *       the composed argv line's command word; it never touches engine
  *       state.
  */
-enum class BatchKind : int { kSim = 0, kSig };
+enum class BatchKind : int {
+  kSim = 0,
+  kSig
+};
 
 /**
  * @brief Number of registered run builders (one per BatchKind).
@@ -169,7 +172,7 @@ struct BatchDef {
   /**
    * @brief CLI subcommand the composed line runs (always "run").
    */
-  std::string_view mode;    // always "run"
+  std::string_view mode; // always "run"
   /**
    * @brief One-line description (from the CLI spec; shown in the F4
    *        browser).
@@ -228,18 +231,14 @@ struct BatchDef {
  *
  * @return The single-table order U, I (matches `signal::kQuantities`).
  */
-[[nodiscard]] inline std::vector<std::string> quantity_names() {
-  return {"U", "I"};
-}
+[[nodiscard]] inline std::vector<std::string> quantity_names() { return {"U", "I"}; }
 
 /**
  * @brief UART wire modes for `--emit-uart-mode`.
  *
  * @return The CLI-accepted spellings ascii, cobs.
  */
-[[nodiscard]] inline std::vector<std::string> uart_modes() {
-  return {"ascii", "cobs"};
-}
+[[nodiscard]] inline std::vector<std::string> uart_modes() { return {"ascii", "cobs"}; }
 
 /**
  * @brief ROS delivery classes for `--ros-qos`.
@@ -247,9 +246,7 @@ struct BatchDef {
  * @return latest (latest-state viewing) and reliable (ordered sample
  *         streaming), per the delivery policy in docs/delivery.md.
  */
-[[nodiscard]] inline std::vector<std::string> ros_qos_modes() {
-  return {"latest", "reliable"};
-}
+[[nodiscard]] inline std::vector<std::string> ros_qos_modes() { return {"latest", "reliable"}; }
 
 namespace detail {
 
@@ -346,8 +343,8 @@ namespace detail {
  *         sentinel when nothing matches and no fallback is declared
  *         (callers guard with a size check).
  */
-[[nodiscard]] inline std::size_t batch_profile_index(
-    const BatchDef &def, const std::vector<std::string> &values) noexcept {
+[[nodiscard]] inline std::size_t batch_profile_index(const BatchDef &def,
+                                                     const std::vector<std::string> &values) noexcept {
   std::size_t fallback = def.profiles.size();
   if (def.profiles.empty() || values.empty()) {
     return fallback;
@@ -372,7 +369,8 @@ namespace detail {
  * @return The active profile's `default_selected`; an empty set when no
  *         profile matches and no fallback is declared.
  */
-[[nodiscard]] inline ArgSet batch_profile_default_selection(const BatchDef &def, const std::vector<std::string> &values) {
+[[nodiscard]] inline ArgSet batch_profile_default_selection(const BatchDef &def,
+                                                            const std::vector<std::string> &values) {
   const std::size_t index = batch_profile_index(def, values);
   return index < def.profiles.size() ? def.profiles[index].default_selected : ArgSet{};
 }
@@ -389,7 +387,8 @@ namespace detail {
  *         active but a requirement is unselected; `kInactive` when the
  *         profile never activates it.
  */
-[[nodiscard]] inline ArgumentState argument_state(const BatchArgument &argument, const ArgSet &selected, const BatchProfile &profile) {
+[[nodiscard]] inline ArgumentState argument_state(const BatchArgument &argument, const ArgSet &selected,
+                                                  const BatchProfile &profile) {
   if (!(profile.active_mask & argument.bit).any()) {
     return ArgumentState::kInactive;
   }
@@ -442,7 +441,8 @@ namespace detail {
  * @return True when the named field is a flag, its slot is selected, and
  *         its value enables it per the bare-flag truth table.
  */
-[[nodiscard]] inline bool field_flag_set(const BatchDef &def, const std::vector<std::string> &values, std::string_view key, const ArgSet &selected) {
+[[nodiscard]] inline bool field_flag_set(const BatchDef &def, const std::vector<std::string> &values,
+                                         std::string_view key, const ArgSet &selected) {
   for (std::size_t i = 0; i < def.fields.size() && i < values.size(); ++i) {
     if (def.fields[i].key == key && def.fields[i].flag) {
       for (const BatchArgument &argument : def.arguments) {
@@ -469,7 +469,8 @@ namespace detail {
  * @param[in] selected Currently selected argument slots.
  * @return True when the `--forever` flag field is set.
  */
-[[nodiscard]] inline bool wants_async(const BatchDef &def, const std::vector<std::string> &values, const ArgSet &selected) {
+[[nodiscard]] inline bool wants_async(const BatchDef &def, const std::vector<std::string> &values,
+                                      const ArgSet &selected) {
   return field_flag_set(def, values, "--forever", selected);
 }
 
@@ -483,7 +484,8 @@ namespace detail {
  * @return True when the named flag field is set under the
  *         everything-selected default.
  */
-[[nodiscard]] inline bool field_flag_set(const BatchDef &def, const std::vector<std::string> &values, std::string_view key) {
+[[nodiscard]] inline bool field_flag_set(const BatchDef &def, const std::vector<std::string> &values,
+                                         std::string_view key) {
   return field_flag_set(def, values, key, detail::all_arguments(def));
 }
 
@@ -516,7 +518,8 @@ namespace detail {
  *         field, `key value` (bare flags emit the key alone), with values
  *         quoted per `quote_token` when needed.
  */
-[[nodiscard]] inline std::string compose_line(const BatchDef &def, const std::vector<std::string> &values, const ArgSet &selected_arguments) {
+[[nodiscard]] inline std::string compose_line(const BatchDef &def, const std::vector<std::string> &values,
+                                              const ArgSet &selected_arguments) {
   std::string line(def.command);
   line.push_back(' ');
   line += def.mode;
@@ -578,7 +581,8 @@ namespace detail {
  *       value-dependent vocabularies; currently unused). New enum
  *       arguments only declare `choices`, never pane logic.
  */
-[[nodiscard]] inline std::vector<std::string> batch_field_choices(const BatchDef &def, std::size_t field_index, const std::vector<std::string> & /*values*/) {
+[[nodiscard]] inline std::vector<std::string> batch_field_choices(const BatchDef &def, std::size_t field_index,
+                                                                  const std::vector<std::string> & /*values*/) {
   if (field_index >= def.fields.size()) {
     return {};
   }
@@ -610,7 +614,8 @@ namespace detail {
  * @return True when `batch_field_choices` yields options; false means
  *         Space keeps its typing meaning.
  */
-[[nodiscard]] inline bool batch_field_has_choices(const BatchDef &def, std::size_t field_index, const std::vector<std::string> &values) {
+[[nodiscard]] inline bool batch_field_has_choices(const BatchDef &def, std::size_t field_index,
+                                                  const std::vector<std::string> &values) {
   return !batch_field_choices(def, field_index, values).empty();
 }
 

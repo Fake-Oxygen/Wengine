@@ -23,7 +23,8 @@ int LogicSetDelaySpec::run(ArgCursor &args, std::ostream &out) {
     return core::kExitOk;
   }
   std::vector<std::string_view> pos;
-  if (!support::take_positionals(args, out, kUsage, pos, 2, 2, "set-delay needs GATE and VALUE (e.g. set-delay AND1 1.5ns)",
+  if (!support::take_positionals(args, out, kUsage, pos, 2, 2,
+                                 "set-delay needs GATE and VALUE (e.g. set-delay AND1 1.5ns)",
                                  /*include_options=*/true)) {
     return core::kExitUsage;
   }
@@ -45,7 +46,8 @@ int LogicSetDelaySpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicSetDelaySpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicSetDelaySpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                                 std::vector<std::string> &out) {
   if (!partial.empty() && partial.front() == '-') {
     constexpr std::string_view kOpts[] = {"--help", "-h"};
     support::push_matches(partial, kOpts, out);

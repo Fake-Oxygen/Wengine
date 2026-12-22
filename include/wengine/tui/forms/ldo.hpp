@@ -55,9 +55,7 @@ namespace wengine::tui::forms::definitions {
           argument("rth", "Thermal resistance", 6, 6),
           argument("tjmax", "Tj limit", 7, 7),
       },
-      {profile("ldo", {},
-               {rule(bit(0) | bit(1) | bit(2),
-                     bit(3) | bit(4) | bit(5) | bit(6) | bit(7))},
+      {profile("ldo", {}, {rule(bit(0) | bit(1) | bit(2), bit(3) | bit(4) | bit(5) | bit(6) | bit(7))},
                bit(0) | bit(1) | bit(2))},
   };
 }

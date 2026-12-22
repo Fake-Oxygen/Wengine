@@ -12,8 +12,8 @@
 #include "wengine/emit/signal_sink.hpp"
 #include "wengine/link/frame.hpp"
 #include "wengine/logic/netlist.hpp"
-#include "wengine/logic/topo.hpp"
 #include "wengine/logic/seq_state.hpp"
+#include "wengine/logic/topo.hpp"
 #include "wengine/logic/types.hpp"
 #include "wengine/solvers/projectile.hpp"
 #include "wengine/solvers/sequential.hpp"
@@ -29,9 +29,7 @@
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 wengine::world::Snapshot make_snap(std::uint64_t step) {
   wengine::world::Snapshot s;
@@ -48,8 +46,7 @@ void test_registry() {
   // One entry per solver adapter; update with each new domain.
   static_assert(std::tuple_size_v<decltype(wengine::gui::kFrameSources)> == 3);
   const wengine::world::Snapshot s = make_snap(3);
-  const wengine::link::Frame via_reg =
-      wengine::gui::adapt_frame(s, "projectile");
+  const wengine::link::Frame via_reg = wengine::gui::adapt_frame(s, "projectile");
   const wengine::link::Frame direct = wengine::link::frame_from_snapshot(s);
   assert(via_reg == direct);
   // Unknown names fall back to the particle mapping; the signal domain
@@ -86,8 +83,7 @@ void test_registry() {
 }
 
 void test_default_channel() {
-  const wengine::link::Frame f =
-      wengine::link::frame_from_snapshot(make_snap(1));
+  const wengine::link::Frame f = wengine::link::frame_from_snapshot(make_snap(1));
   assert(wengine::gui::default_channel(f) == "p0.y");
   wengine::link::Frame g;
   g.channels.push_back({"V(out)", 3.3});
@@ -105,8 +101,7 @@ void test_default_channel() {
 void test_fit_bounds() {
   using wengine::gui::graphs_detail::fit_bounds;
   // 5% padding on each side.
-  const wengine::gui::graphs_detail::Bounds b =
-      fit_bounds({{{0.0F, 0.0F}, {10.0F, 20.0F}}});
+  const wengine::gui::graphs_detail::Bounds b = fit_bounds({{{0.0F, 0.0F}, {10.0F, 20.0F}}});
   assert(near(b.x0, -0.5) && near(b.x1, 10.5));
   assert(near(b.y0, -1.0) && near(b.y1, 21.0));
   // Degenerate single point pads by +-1.
@@ -118,9 +113,7 @@ void test_fit_bounds() {
   assert(e.x0 == 0.0 && e.x1 == 1.0 && e.y0 == 0.0 && e.y1 == 1.0);
 }
 
-wengine::link::Frame make_frame(std::uint64_t step) {
-  return wengine::link::frame_from_snapshot(make_snap(step));
-}
+wengine::link::Frame make_frame(std::uint64_t step) { return wengine::link::frame_from_snapshot(make_snap(step)); }
 
 void test_history_ring_and_reset() {
   wengine::gui::FrameHistory h;
@@ -193,7 +186,7 @@ void test_csv_exactness() {
     assert(*end == '\0');
     assert(step == f.step);
     assert(got[0] == f.time);
-    assert(got[1] == 0.0); // single particle: slot 0
+    assert(got[1] == 0.0);                  // single particle: slot 0
     assert(got[2] == 0.0 && got[3] == 0.0); // identity: index 0, gen 0
     assert(!f.items.empty());
     assert(f.items[0].has_identity);
@@ -242,8 +235,7 @@ void test_signals_csv_exactness() {
   assert(wengine::emit::parse_signals_log(in, snaps, error).ok());
   assert(snaps.size() == history.size());
   for (std::size_t k = 0; k < snaps.size(); ++k) {
-    const wengine::link::Frame want =
-        wengine::link::frame_from_signal_snapshot(snaps[k]);
+    const wengine::link::Frame want = wengine::link::frame_from_signal_snapshot(snaps[k]);
     assert(want == history.frames()[k]);
   }
   assert(history.frames().back().channels.size() == 2);
@@ -277,8 +269,7 @@ void test_logic_csv_exactness() {
     runner.state().netlist = nl;
     wengine::logic::init_seq_state(runner.state().seq, runner.state().netlist);
     runner.state().seq_inputs.push_back(wengine::logic::LogicValue::kHigh);
-    runner.state().seq_outputs.assign(wengine::logic::block_output_count(nl),
-                                      wengine::logic::LogicValue::kLow);
+    runner.state().seq_outputs.assign(wengine::logic::block_output_count(nl), wengine::logic::LogicValue::kLow);
     wengine::emit::LogicCsvSink csv(path);
     assert(csv.ok());
     runner.add_sink(csv);
@@ -295,8 +286,7 @@ void test_logic_csv_exactness() {
   assert(wengine::emit::parse_logic_log(in, snaps, error).ok());
   assert(snaps.size() == history.size());
   for (std::size_t k = 0; k < snaps.size(); ++k) {
-    const wengine::link::Frame want =
-        wengine::link::frame_from_logic_snapshot(snaps[k]);
+    const wengine::link::Frame want = wengine::link::frame_from_logic_snapshot(snaps[k]);
     assert(want == history.frames()[k]);
   }
   assert(history.frames().back().channels.size() == 2);

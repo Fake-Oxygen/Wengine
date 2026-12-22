@@ -80,8 +80,7 @@ using Clock = std::chrono::steady_clock;
 
 std::uint64_t elapsed_ms(const Clock::time_point &since) {
   return static_cast<std::uint64_t>(
-      std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - since)
-          .count());
+      std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - since).count());
 }
 
 int run_play(int argc, char **argv) {
@@ -202,8 +201,7 @@ int run_record(int argc, char **argv) {
     }
     if (st != AttachState::kMissing && st != AttachState::kUnready) {
       if (err != 0) {
-        std::cerr << "Error: cannot attach to segment '" << segment
-                  << "': " << std::strerror(err) << "\n";
+        std::cerr << "Error: cannot attach to segment '" << segment << "': " << std::strerror(err) << "\n";
       } else {
         std::cerr << "Error: cannot attach to segment '" << segment << "'\n";
       }
@@ -246,8 +244,7 @@ int run_record(int argc, char **argv) {
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(kPollMs));
   }
-  std::cout << "recorded " << shown << " frames to '" << csv_path << "' (missed "
-            << lag.missed << ")\n";
+  std::cout << "recorded " << shown << " frames to '" << csv_path << "' (missed " << lag.missed << ")\n";
   return 0;
 }
 

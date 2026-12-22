@@ -43,13 +43,12 @@ struct OhmSpec {
   /**
    * @brief Full usage text (printed with usage errors and `--help`).
    */
-  static constexpr std::string_view kUsage =
-      "ohm [U] [I]\n"
-      "  ohm 12.4V 0.54A\n"
-      "  ohm --u 12.4V --i 0.54A\n"
-      "  ohm --u 12V --r 4Ohm      (solve from U+R)\n"
-      "  ohm --i 2A --r 5Ohm       (solve from I+R)\n"
-      "  ohm --help";
+  static constexpr std::string_view kUsage = "ohm [U] [I]\n"
+                                             "  ohm 12.4V 0.54A\n"
+                                             "  ohm --u 12.4V --i 0.54A\n"
+                                             "  ohm --u 12V --r 4Ohm      (solve from U+R)\n"
+                                             "  ohm --i 2A --r 5Ohm       (solve from I+R)\n"
+                                             "  ohm --help";
 
   /**
    * @brief Solve the resistor from any two of U/I/R.
@@ -65,7 +64,8 @@ struct OhmSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates appended without trailing space.
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -83,18 +83,17 @@ struct S0Spec {
   /**
    * @brief Full usage text (printed with usage errors and `--help`).
    */
-  static constexpr std::string_view kUsage =
-      "s0 <mode> [options]   (C = meter constant in imp/kWh)\n"
-      "  s0 convert --const 1000imp/kWh\n"
-      "  s0 rate --power 2kW --const 1000imp/kWh\n"
-      "  s0 power --freq 0.555Hz --const 1000imp/kWh\n"
-      "  s0 energy --pulses 500 --const 1000imp/kWh\n"
-      "  s0 pulses --power 2kW --time 1h --const 1000imp/kWh\n"
-      "  s0 pulses --energy 2kWh --const 1000imp/kWh\n"
-      "  s0 full --u 230V --i 10A [--pf 1.0] --const 1000imp/kWh [--time 1h]\n"
-      "Modes can also be the first positional: s0 rate 2kW ...\n"
-      "Units: W/kW, J/Ws/kJ/Wh/kWh, Hz/kHz, s/ms/min/h,\n"
-      "  imp/kWh (also imp/Wh, imp/J == imp/Ws), pulses as bare/imp.";
+  static constexpr std::string_view kUsage = "s0 <mode> [options]   (C = meter constant in imp/kWh)\n"
+                                             "  s0 convert --const 1000imp/kWh\n"
+                                             "  s0 rate --power 2kW --const 1000imp/kWh\n"
+                                             "  s0 power --freq 0.555Hz --const 1000imp/kWh\n"
+                                             "  s0 energy --pulses 500 --const 1000imp/kWh\n"
+                                             "  s0 pulses --power 2kW --time 1h --const 1000imp/kWh\n"
+                                             "  s0 pulses --energy 2kWh --const 1000imp/kWh\n"
+                                             "  s0 full --u 230V --i 10A [--pf 1.0] --const 1000imp/kWh [--time 1h]\n"
+                                             "Modes can also be the first positional: s0 rate 2kW ...\n"
+                                             "Units: W/kW, J/Ws/kJ/Wh/kWh, Hz/kHz, s/ms/min/h,\n"
+                                             "  imp/kWh (also imp/Wh, imp/J == imp/Ws), pulses as bare/imp.";
 
   /**
    * @brief Convert between S0 meter quantities (rate/power/energy/pulses).
@@ -129,15 +128,14 @@ struct I2cSpec {
   /**
    * @brief Full usage text (printed with usage errors and `--help`).
    */
-  static constexpr std::string_view kUsage =
-      "i2c <mode> --vdd <V> --cb <F> [options]   (NXP UM10204 section 7.1)\n"
-      "  i2c pullup --vdd 3.3V --cb 200pF [--speed fast] [--rp 1.5kOhm]\n"
-      "  i2c series --vdd 3.3V --cb 200pF --rp 1.5kOhm [--rs 100Ohm]\n"
-      "  i2c full   --vdd 3.3V --cb 200pF [--rp 1.5kOhm] [--rs 100Ohm]\n"
-      "Speeds: std (100 kHz), fast (400 kHz, default), fmp (1 MHz).\n"
-      "Overrides: --vol <V>, --iol <A>, --tr <s>. Hs-mode not sized\n"
-      "(UM10204 section 5 uses current-source pull-ups, not resistors).\n"
-      "Units: V, F/pF/nF/uF, s/ns/us, A/mA, Ohm/kOhm.";
+  static constexpr std::string_view kUsage = "i2c <mode> --vdd <V> --cb <F> [options]   (NXP UM10204 section 7.1)\n"
+                                             "  i2c pullup --vdd 3.3V --cb 200pF [--speed fast] [--rp 1.5kOhm]\n"
+                                             "  i2c series --vdd 3.3V --cb 200pF --rp 1.5kOhm [--rs 100Ohm]\n"
+                                             "  i2c full   --vdd 3.3V --cb 200pF [--rp 1.5kOhm] [--rs 100Ohm]\n"
+                                             "Speeds: std (100 kHz), fast (400 kHz, default), fmp (1 MHz).\n"
+                                             "Overrides: --vol <V>, --iol <A>, --tr <s>. Hs-mode not sized\n"
+                                             "(UM10204 section 5 uses current-source pull-ups, not resistors).\n"
+                                             "Units: V, F/pF/nF/uF, s/ns/us, A/mA, Ohm/kOhm.";
 
   /**
    * @brief Size I2C resistors (pull-up Rp, series Rs, or the full bus).
@@ -481,7 +479,8 @@ struct SigSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates appended without trailing space.
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -529,7 +528,8 @@ struct LdoSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates appended without trailing space.
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -547,17 +547,16 @@ struct LedSpec {
   /**
    * @brief Full usage text (printed with usage errors and `--help`).
    */
-  static constexpr std::string_view kUsage =
-      "led --vs <V> --vf <V> --if <A> [options]   (generic LED resistor)\n"
-      "  led --vs 5V --vf 2V --if 20mA\n"
-      "  led --vs 5V --vf 3.2V --if 20mA --rs 100Ohm   (evaluate Rs at hand)\n"
-      "  led --vs 5V --vf 2V --if 20mA --prating 0.25W (resistor power check)\n"
-      "Options: --rs <Ohm> (explicit resistor, default: nearest E12 pick),\n"
-      "  --prating <W> (resistor power rating for PASS/FAIL; default none).\n"
-      "  Units: V/mV/kV, A/mA/uA, Ohm/kOhm, W/mW.\n"
-      "Core identities: headroom = VS - VF (> 0 required),\n"
-      "  Rs = headroom / IF, IF' = headroom / Rs_used,\n"
-      "  Pres = headroom * IF', Pled = VF * IF', eff = VF / VS.";
+  static constexpr std::string_view kUsage = "led --vs <V> --vf <V> --if <A> [options]   (generic LED resistor)\n"
+                                             "  led --vs 5V --vf 2V --if 20mA\n"
+                                             "  led --vs 5V --vf 3.2V --if 20mA --rs 100Ohm   (evaluate Rs at hand)\n"
+                                             "  led --vs 5V --vf 2V --if 20mA --prating 0.25W (resistor power check)\n"
+                                             "Options: --rs <Ohm> (explicit resistor, default: nearest E12 pick),\n"
+                                             "  --prating <W> (resistor power rating for PASS/FAIL; default none).\n"
+                                             "  Units: V/mV/kV, A/mA/uA, Ohm/kOhm, W/mW.\n"
+                                             "Core identities: headroom = VS - VF (> 0 required),\n"
+                                             "  Rs = headroom / IF, IF' = headroom / Rs_used,\n"
+                                             "  Pres = headroom * IF', Pled = VF * IF', eff = VF / VS.";
 
   /**
    * @brief Size an LED series resistor (or evaluate one at hand).
@@ -574,7 +573,8 @@ struct LedSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates appended without trailing space.
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -616,7 +616,8 @@ struct IcSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates appended without trailing space.
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 /**
@@ -658,7 +659,8 @@ struct LogicSpec {
    * @param[in] partial Partial token under the cursor.
    * @param[out] out Candidates appended without trailing space.
    */
-  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out);
 };
 
 } // namespace wengine::cli::commands

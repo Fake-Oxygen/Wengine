@@ -14,8 +14,8 @@
 // so every button label carries a ##suffix (ImGui IDs default to labels;
 // bare duplicates across panels sharing a window misbehave).
 
-#include "imgui.h"
 #include "controllers/external_source.hpp"
+#include "imgui.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -59,8 +59,7 @@ struct SourcePanel {
       } else {
         const link::LagStats &lag = shm.lag();
         ImGui::TextDisabled("attached: %llu received, %llu missed (max gap %llu)",
-                            static_cast<unsigned long long>(lag.received),
-                            static_cast<unsigned long long>(lag.missed),
+                            static_cast<unsigned long long>(lag.received), static_cast<unsigned long long>(lag.missed),
                             static_cast<unsigned long long>(lag.max_gap));
       }
       // Same-name publisher restarts need an explicit re-attach (POSIX fd

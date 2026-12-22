@@ -166,8 +166,8 @@ inline void draw_text(SDL_Renderer *ren, const char *s, int x, int y, int scale,
 
 // Faux-bold: double strike offset by one scaled pixel. Chunky at 5x7,
 // still crisp.
-inline void draw_text_bold(SDL_Renderer *ren, const char *s, int x, int y, int scale, unsigned char r,
-                           unsigned char g, unsigned char b) noexcept {
+inline void draw_text_bold(SDL_Renderer *ren, const char *s, int x, int y, int scale, unsigned char r, unsigned char g,
+                           unsigned char b) noexcept {
   draw_text(ren, s, x, y, scale, r, g, b);
   draw_text(ren, s, x + scale, y, scale, r, g, b);
 }
@@ -279,10 +279,10 @@ inline void fill_poly(SDL_Renderer *ren, const std::vector<Pt> &poly) noexcept {
 
 [[nodiscard]] inline Pt qbez(Pt a, Pt c, Pt b, double t) noexcept {
   const double u = 1.0 - t;
-  const double x = u * u * static_cast<double>(a.x) + 2.0 * u * t * static_cast<double>(c.x) +
-                   t * t * static_cast<double>(b.x);
-  const double y = u * u * static_cast<double>(a.y) + 2.0 * u * t * static_cast<double>(c.y) +
-                   t * t * static_cast<double>(b.y);
+  const double x =
+      u * u * static_cast<double>(a.x) + 2.0 * u * t * static_cast<double>(c.x) + t * t * static_cast<double>(b.x);
+  const double y =
+      u * u * static_cast<double>(a.y) + 2.0 * u * t * static_cast<double>(c.y) + t * t * static_cast<double>(b.y);
   return Pt{static_cast<int>(std::lround(x)), static_cast<int>(std::lround(y))};
 }
 

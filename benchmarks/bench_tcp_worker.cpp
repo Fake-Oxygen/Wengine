@@ -49,10 +49,8 @@ using Clock = std::chrono::steady_clock;
 double cpu_seconds() {
   rusage ru{};
   ::getrusage(RUSAGE_SELF, &ru);
-  return static_cast<double>(ru.ru_utime.tv_sec) +
-         static_cast<double>(ru.ru_utime.tv_usec) / 1e6 +
-         static_cast<double>(ru.ru_stime.tv_sec) +
-         static_cast<double>(ru.ru_stime.tv_usec) / 1e6;
+  return static_cast<double>(ru.ru_utime.tv_sec) + static_cast<double>(ru.ru_utime.tv_usec) / 1e6 +
+         static_cast<double>(ru.ru_stime.tv_sec) + static_cast<double>(ru.ru_stime.tv_usec) / 1e6;
 }
 
 std::string compiler_string() {
@@ -85,8 +83,7 @@ int make_tcp_listener(std::uint16_t &port) {
   addr.sin_family = AF_INET;
   addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   addr.sin_port = 0;
-  if (::bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) != 0 ||
-      ::listen(fd, 8) != 0) {
+  if (::bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) != 0 || ::listen(fd, 8) != 0) {
     ::close(fd);
     return -1;
   }
@@ -129,8 +126,7 @@ struct FloodResult {
   std::uint64_t last_step = 0;
 };
 
-void verify_stream(const std::vector<unsigned char> &bytes, std::size_t sources,
-                   FloodResult &res) {
+void verify_stream(const std::vector<unsigned char> &bytes, std::size_t sources, FloodResult &res) {
   wengine::link::StreamDecode dec;
   if (!wengine::link::decode_stream(bytes.data(), bytes.size(), "bench", dec).ok()) {
     ++res.value_errors;
@@ -154,8 +150,7 @@ void verify_stream(const std::vector<unsigned char> &bytes, std::size_t sources,
       }
       res.last_step = b.steps[k];
       for (std::size_t c = 0; c < sources; ++c) {
-        const double want =
-            10.0 * static_cast<double>(b.steps[k]) + static_cast<double>(c);
+        const double want = 10.0 * static_cast<double>(b.steps[k]) + static_cast<double>(c);
         if (b.values[k * sources + c] != want) {
           ++res.value_errors;
         }
@@ -174,8 +169,7 @@ int run_flood(std::uint64_t snapshots, std::size_t sources, bool latest) {
   wengine::link::TcpWorkerConfig cfg;
   cfg.endpoint = "127.0.0.1:" + std::to_string(port);
   cfg.domain = "bench";
-  cfg.mode = latest ? wengine::link::TcpWorkerMode::kLatest
-                    : wengine::link::TcpWorkerMode::kOrdered;
+  cfg.mode = latest ? wengine::link::TcpWorkerMode::kLatest : wengine::link::TcpWorkerMode::kOrdered;
   // Absorb the whole flood: the bench measures steady cost, not drops
   // (drop behavior is covered in test_tcp_worker).
   cfg.queue.max_slots = static_cast<std::size_t>(snapshots / 64 + 32);
@@ -201,8 +195,7 @@ int run_flood(std::uint64_t snapshots, std::size_t sources, bool latest) {
     wengine::link::TcpHello hello{};
     std::size_t got = 0;
     while (got < sizeof(hello)) {
-      const ssize_t n =
-          ::recv(peer, reinterpret_cast<unsigned char *>(&hello) + got, sizeof(hello) - got, 0);
+      const ssize_t n = ::recv(peer, reinterpret_cast<unsigned char *>(&hello) + got, sizeof(hello) - got, 0);
       if (n <= 0) {
         return;
       }
@@ -232,8 +225,7 @@ int run_flood(std::uint64_t snapshots, std::size_t sources, bool latest) {
     const auto s0 = Clock::now();
     worker.on_snapshot(tick);
     const auto s1 = Clock::now();
-    callback_us.push_back(
-        std::chrono::duration<double, std::micro>(s1 - s0).count());
+    callback_us.push_back(std::chrono::duration<double, std::micro>(s1 - s0).count());
   }
   const double wall = std::chrono::duration<double>(Clock::now() - t0).count();
   const double cpu = cpu_seconds() - c0;
@@ -250,22 +242,17 @@ int run_flood(std::uint64_t snapshots, std::size_t sources, bool latest) {
   std::sort(callback_us.begin(), callback_us.end());
   verify_stream(bytes, sources, res);
   const wengine::link::TcpWorkerHealth h = worker.health();
-  const double recv_samples_per_s =
-      wall > 0.0 ? static_cast<double>(res.samples) / wall : 0.0;
-  std::cout << "scenario=flood mode=" << (latest ? "latest" : "ordered")
-            << " snapshots=" << snapshots << " sources=" << sources << "\n";
-  std::cout << "callback_us: count=" << callback_us.size()
-            << " p50=" << percentile_sorted(callback_us, 0.5)
-            << " max=" << percentile_sorted(callback_us, 1.0)
-            << " worker_max_ns=" << h.callback_ns_max << "\n";
+  const double recv_samples_per_s = wall > 0.0 ? static_cast<double>(res.samples) / wall : 0.0;
+  std::cout << "scenario=flood mode=" << (latest ? "latest" : "ordered") << " snapshots=" << snapshots
+            << " sources=" << sources << "\n";
+  std::cout << "callback_us: count=" << callback_us.size() << " p50=" << percentile_sorted(callback_us, 0.5)
+            << " max=" << percentile_sorted(callback_us, 1.0) << " worker_max_ns=" << h.callback_ns_max << "\n";
   std::cout << "wall_s=" << wall << " cpu_s=" << cpu << " bytes=" << bytes.size() << "\n";
-  std::cout << "received: blocks=" << res.blocks << " samples=" << res.samples
-            << " value_errors=" << res.value_errors << " step_gaps=" << res.step_gaps
-            << " goodput_samples_per_s=" << recv_samples_per_s << "\n";
+  std::cout << "received: blocks=" << res.blocks << " samples=" << res.samples << " value_errors=" << res.value_errors
+            << " step_gaps=" << res.step_gaps << " goodput_samples_per_s=" << recv_samples_per_s << "\n";
   std::cout << "worker: attempted=" << h.attempted << " published=" << h.published_blocks
-            << " queue_full=" << h.queue.dropped_blocks
-            << " coalesced=" << h.coalesced_blocks << " send_drops=" << h.dropped_send
-            << " over_bound=" << h.dropped_over_bound
+            << " queue_full=" << h.queue.dropped_blocks << " coalesced=" << h.coalesced_blocks
+            << " send_drops=" << h.dropped_send << " over_bound=" << h.dropped_over_bound
             << " finish=" << (finish_st.ok() ? "ok" : "FAIL") << "\n";
   // Latest mode coalesces by design (gaps expected, counted); ordered must
   // be gap-free into its absorbent queue.
@@ -328,8 +315,7 @@ int run_engine(std::uint64_t steps) {
   std::this_thread::sleep_for(std::chrono::milliseconds(100)); // worker start settle
   const double c0 = cpu_seconds();
   const auto t0 = Clock::now();
-  const auto run_st =
-      wengine::solvers::run_headless(run_cfg, sinks, final_state);
+  const auto run_st = wengine::solvers::run_headless(run_cfg, sinks, final_state);
   const double wall = std::chrono::duration<double>(Clock::now() - t0).count();
   const double cpu = cpu_seconds() - c0;
   const auto finish_st = worker.finish(30000);
@@ -340,8 +326,7 @@ int run_engine(std::uint64_t steps) {
   ::close(listen_fd);
 
   wengine::world::State ref_state;
-  const auto ref_st = wengine::solvers::run_headless(
-      run_cfg, std::span<wengine::emit::ISink *>{}, ref_state);
+  const auto ref_st = wengine::solvers::run_headless(run_cfg, std::span<wengine::emit::ISink *>{}, ref_state);
 
   // The reader accumulated the 40-byte hello first; split past it for
   // exact block accounting (a hello-prefixed blob is not a record stream).
@@ -356,8 +341,7 @@ int run_engine(std::uint64_t steps) {
     hello_ok = wengine::link::check_tcp_hello(hello, "bench").ok();
     wengine::link::StreamDecode blocks;
     if (wengine::link::decode_stream(bytes.data() + sizeof(wengine::link::TcpHello),
-                                     bytes.size() - sizeof(wengine::link::TcpHello),
-                                     "bench", blocks)
+                                     bytes.size() - sizeof(wengine::link::TcpHello), "bench", blocks)
             .ok()) {
       records = std::move(blocks.records);
     }
@@ -377,17 +361,15 @@ int run_engine(std::uint64_t steps) {
   const wengine::link::TcpWorkerHealth h = worker.health();
   std::cout << "scenario=engine steps=" << steps << "\n";
   std::cout << "run=" << (run_st.ok() ? "ok" : "FAIL") << " ref=" << (ref_st.ok() ? "ok" : "FAIL")
-            << " state_equal=" << (final_state == ref_state ? "yes" : "NO")
-            << " wall_s=" << wall << " cpu_s=" << cpu << "\n";
-  std::cout << "stream: blocks=" << records.size() << " samples=" << stream_samples
-            << " step_gaps=" << gaps << " last_step=" << last_step << "\n";
+            << " state_equal=" << (final_state == ref_state ? "yes" : "NO") << " wall_s=" << wall << " cpu_s=" << cpu
+            << "\n";
+  std::cout << "stream: blocks=" << records.size() << " samples=" << stream_samples << " step_gaps=" << gaps
+            << " last_step=" << last_step << "\n";
   std::cout << "worker: attempted=" << h.attempted << " published=" << h.published_blocks
-            << " queue_full=" << h.queue.dropped_blocks
-            << " callback_max_ns=" << h.callback_ns_max
+            << " queue_full=" << h.queue.dropped_blocks << " callback_max_ns=" << h.callback_ns_max
             << " finish=" << (finish_st.ok() ? "ok" : "FAIL") << "\n";
-  const bool ok = run_st.ok() && ref_st.ok() && final_state == ref_state && gaps == 0 &&
-                  stream_samples == steps && h.queue.dropped_blocks == 0 && hello_ok &&
-                  finish_st.ok();
+  const bool ok = run_st.ok() && ref_st.ok() && final_state == ref_state && gaps == 0 && stream_samples == steps &&
+                  h.queue.dropped_blocks == 0 && hello_ok && finish_st.ok();
   return ok ? 0 : 1;
 }
 

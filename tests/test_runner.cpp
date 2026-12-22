@@ -18,9 +18,7 @@ using namespace wengine;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-12) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-12) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 // Dummy stepped solver: counts calls, records order, spawns one particle
 // per step so shared-state mutation is visible to all solvers.
@@ -196,13 +194,13 @@ void test_failure_latch() {
   assert(runner.state().step_index == 0 && runner.state().sim_time == 0.0);
   assert(mut.calls == 1 && fail.calls == 1);
   assert(runner.state().particles.pos_x[e.index] == 1.0); // partial kept
-  assert(sink.snaps.empty()); // failed step emits nothing
+  assert(sink.snaps.empty());                             // failed step emits nothing
 
   for (int k = 0; k < 3; ++k) {
     const core::Status retry = runner.run(1);
     assert(!retry.ok() && retry.code == first.code);
   }
-  assert(mut.calls == 1 && fail.calls == 1); // nothing invoked again
+  assert(mut.calls == 1 && fail.calls == 1);              // nothing invoked again
   assert(runner.state().particles.pos_x[e.index] == 1.0); // frozen
   assert(sink.snaps.empty());
   assert(!runner.run(0).ok()); // latch covers even no-op calls

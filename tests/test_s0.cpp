@@ -20,16 +20,13 @@ using wengine::cli::tokenize_into;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-9) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 void test_conversions() {
   // 1000 imp/kWh <-> 1 imp/Wh <-> 3600 J/imp <-> 1 Wh/imp.
   assert(near(S0PulseSolver::imp_per_kwh_to_imp_per_wh(1000.0), 1.0));
   assert(near(S0PulseSolver::imp_per_kwh_to_imp_per_j(1000.0), 1000.0 / 3600000.0));
-  assert(near(S0PulseSolver::imp_per_kwh_to_imp_per_ws(1000.0),
-              S0PulseSolver::imp_per_kwh_to_imp_per_j(1000.0)));
+  assert(near(S0PulseSolver::imp_per_kwh_to_imp_per_ws(1000.0), S0PulseSolver::imp_per_kwh_to_imp_per_j(1000.0)));
   assert(near(S0PulseSolver::imp_per_kwh_to_j_per_imp(1000.0), 3600.0));
   assert(near(S0PulseSolver::imp_per_kwh_to_wh_per_imp(1000.0), 1.0));
   assert(near(S0PulseSolver::imp_per_kwh_to_kwh_per_imp(1000.0), 0.001));
@@ -48,8 +45,7 @@ void test_forward_inverse() {
   assert(near(S0PulseSolver::frequency_hz(2000.0, 1000.0), 2000.0 * 1000.0 / 3600000.0));
   assert(near(S0PulseSolver::period_s(2000.0, 1000.0), 1.8));
   // Inverse: f -> P round-trip.
-  assert(near(S0PulseSolver::power_w_from_frequency(0.5555555555555556, 1000.0), 2000.0,
-              1e-6));
+  assert(near(S0PulseSolver::power_w_from_frequency(0.5555555555555556, 1000.0), 2000.0, 1e-6));
   // Pulses in 1 h at 2 kW: E = 2 kWh -> 2000 imp.
   assert(near(S0PulseSolver::pulses_from_power_time(2000.0, 3600.0, 1000.0), 2000.0));
   assert(near(S0PulseSolver::pulses_from_energy_kwh(2.0, 1000.0), 2000.0));
@@ -64,8 +60,7 @@ void test_forward_inverse() {
   assert(near(S0PulseSolver::power_w_from_ui(230.0, 10.0, 0.9), 2070.0));
 
   // Compile-time proof (key for perf: solver is constexpr).
-  static_assert(S0PulseSolver::frequency_hz(2000.0, 1000.0) ==
-                2000.0 * 1000.0 / 3600000.0);
+  static_assert(S0PulseSolver::frequency_hz(2000.0, 1000.0) == 2000.0 * 1000.0 / 3600000.0);
   static_assert(S0PulseSolver::imp_per_kwh_to_wh_per_imp(1000.0) == 1.0);
   static_assert(S0PulseSolver::pulses_from_energy_kwh(2.0, 1000.0) == 2000.0);
 }

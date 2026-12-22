@@ -21,7 +21,7 @@ namespace {
   // Local-acceptance estimate (names + SI doubles + clocks), the
   // bytes_accepted leg of the shared accounting. Remote receipt is
   // unknown without a receiver LagStats (see delivery.md).
-  std::uint64_t bytes = 16; // step + sim_time
+  std::uint64_t bytes = 16;                                      // step + sim_time
   bytes += static_cast<std::uint64_t>(block.serial.size()) * 17; // serial + value + quantity
   for (const auto &ch : particles.channels) {
     bytes += static_cast<std::uint64_t>(ch.name.size()) + 8;
@@ -65,8 +65,7 @@ void RosPublisher::on_snapshot(const world::Snapshot &snapshot) {
     return;
   }
   // Shared over-bound gate (LinkFrame parity, loud never truncated).
-  if (staging_block_.serial.size() > kMaxRosSignals ||
-      staging_particles_.items.size() > kMaxRosParticles) {
+  if (staging_block_.serial.size() > kMaxRosSignals || staging_particles_.items.size() > kMaxRosParticles) {
     ++stats_.dropped_over_bound;
     status_ = {core::StatusCode::kOutOfRange};
     return;
@@ -105,9 +104,8 @@ void RosPublisher::on_snapshot(const world::Snapshot &snapshot) {
     } else {
       const std::size_t n = staging_block_.serial.size();
       for (std::size_t k = 0; k < n; ++k) {
-        outcome = transport_->publish_one(staging_block_.serial[k], staging_block_.value[k],
-                                          staging_block_.quantity[k], staging_block_.step,
-                                          staging_block_.sim_time);
+        outcome = transport_->publish_one(staging_block_.serial[k], staging_block_.value[k], staging_block_.quantity[k],
+                                          staging_block_.step, staging_block_.sim_time);
         if (outcome != TransportOutcome::kAccepted) {
           break;
         }
@@ -124,7 +122,8 @@ void RosPublisher::on_snapshot(const world::Snapshot &snapshot) {
     if (config_.grouped_signals) {
       stats_.bytes_accepted += estimated_grouped_bytes(staging_block_, staging_particles_);
     } else {
-      stats_.bytes_accepted += static_cast<std::uint64_t>(staging_block_.serial.size()) * estimated_one_bytes(staging_particles_);
+      stats_.bytes_accepted +=
+          static_cast<std::uint64_t>(staging_block_.serial.size()) * estimated_one_bytes(staging_particles_);
     }
     return;
   }

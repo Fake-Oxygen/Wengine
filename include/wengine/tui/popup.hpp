@@ -32,7 +32,8 @@ namespace wengine::tui {
  *         `width`/`max_rows` is 0. Overflow ends the last row with a
  *         loud `+N more` note instead of silently dropping names.
  */
-[[nodiscard]] inline std::vector<std::string> wrap_popup_lines(const std::vector<std::string> &names, std::size_t width, std::size_t max_rows) {
+[[nodiscard]] inline std::vector<std::string> wrap_popup_lines(const std::vector<std::string> &names, std::size_t width,
+                                                               std::size_t max_rows) {
   std::vector<std::string> rows;
   if (max_rows == 0 || width == 0 || names.empty()) {
     return rows;

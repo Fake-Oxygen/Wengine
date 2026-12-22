@@ -38,9 +38,7 @@ using namespace wengine;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps = 1e-12) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps = 1e-12) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 // Open pty pair: master for the test peer, slave path for the publisher.
 struct Pty {
@@ -49,9 +47,7 @@ struct Pty {
   Pty() = default;
   Pty(const Pty &) = delete;
   Pty &operator=(const Pty &) = delete;
-  Pty(Pty &&o) noexcept : master(o.master), slave(std::move(o.slave)) {
-    o.master = -1;
-  }
+  Pty(Pty &&o) noexcept : master(o.master), slave(std::move(o.slave)) { o.master = -1; }
   ~Pty() {
     if (master >= 0) {
       ::close(master);
@@ -104,8 +100,7 @@ void write_all(int fd, const std::string &s) {
   }
 }
 
-world::Snapshot one_signal(std::uint64_t step, double time, std::uint64_t serial,
-                           double value) {
+world::Snapshot one_signal(std::uint64_t step, double time, std::uint64_t serial, double value) {
   world::Snapshot s;
   s.sim_time = time;
   s.step_index = step;
@@ -153,8 +148,7 @@ void test_cobs_exact() {
   const std::string wire = read_available(pty.master);
   assert(!wire.empty() && wire.back() == '\0');
   // Exactly one frame: decode, check the 'S' type + line bytes.
-  const auto d =
-      cobs_decode(std::string_view(wire.data(), wire.size() - 1));
+  const auto d = cobs_decode(std::string_view(wire.data(), wire.size() - 1));
   assert(d.ok() && d.value == "S3,0.5,4,1.25,U");
 }
 
@@ -254,9 +248,7 @@ void test_flood_drops_without_stall() {
   }
   assert(pub.ok());
   assert(pub.lines_dropped() > 0);
-  assert(pub.stats().attempted ==
-         pub.stats().published + pub.stats().dropped_send +
-             pub.stats().disabled_after_error);
+  assert(pub.stats().attempted == pub.stats().published + pub.stats().dropped_send + pub.stats().disabled_after_error);
   // Drain to a clean fd for the next test using this pty (none do).
   (void)read_available(pty.master, 100);
 }
@@ -266,17 +258,25 @@ void test_cli_soak_and_summary() {
   Pty pty = open_pty();
   // 2000 steps at dt=10us, every 100th emitted: 20 lines over the wire,
   // each sample-exact against the 1 Hz sine closed form.
-  std::array<std::string_view, 12> t{"run", "--sig-kind", "sine", "--steps", "2000",
-                                     "--dt", "10us", "--emit-every", "100", "--emit-uart",
-                                     std::string_view(pty.slave.data(), pty.slave.size()), "x"};
+  std::array<std::string_view, 12> t{"run",
+                                     "--sig-kind",
+                                     "sine",
+                                     "--steps",
+                                     "2000",
+                                     "--dt",
+                                     "10us",
+                                     "--emit-every",
+                                     "100",
+                                     "--emit-uart",
+                                     std::string_view(pty.slave.data(), pty.slave.size()),
+                                     "x"};
   std::span<const std::string_view> args{t.data(), 11};
   ArgCursor cur{args};
   std::ostringstream out;
   const int rc = cli::commands::SigSpec::run(cur, out);
   assert(rc == 0);
   const std::string text = out.str();
-  assert(text.find("uart: " + pty.slave + " (20 frames, 20 lines, 0 lines dropped") !=
-         std::string::npos);
+  assert(text.find("uart: " + pty.slave + " (20 frames, 20 lines, 0 lines dropped") != std::string::npos);
   const std::string wire = read_available(pty.master);
   std::vector<std::string> lines;
   std::size_t begin = 0;
@@ -308,18 +308,23 @@ void test_cli_control_uart_smoke() {
   using wengine::cli::ArgCursor;
   Pty pty = open_pty();
   // No peer traffic: deterministic summary with zero commands applied.
-  std::array<std::string_view, 10> t{"run", "--sig-kind", "sine", "--steps", "5",
+  std::array<std::string_view, 10> t{"run",
+                                     "--sig-kind",
+                                     "sine",
+                                     "--steps",
+                                     "5",
                                      "--emit-uart",
                                      std::string_view(pty.slave.data(), pty.slave.size()),
-                                     "--control-uart", "--emit-uart-mode", "cobs"};
+                                     "--control-uart",
+                                     "--emit-uart-mode",
+                                     "cobs"};
   std::span<const std::string_view> args{t.data(), t.size()};
   ArgCursor cur{args};
   std::ostringstream out;
   const int rc = cli::commands::SigSpec::run(cur, out);
   assert(rc == 0);
   const std::string text = out.str();
-  assert(text.find("control-uart: " + pty.slave + " (malformed=0 commands=0") !=
-         std::string::npos);
+  assert(text.find("control-uart: " + pty.slave + " (malformed=0 commands=0") != std::string::npos);
   // COBS stream frames still arrived (5 'S' frames).
   const std::string wire = read_available(pty.master);
   std::size_t frames = 0;
@@ -343,12 +348,12 @@ void test_cli_usage_errors() {
     const int rc = cli::commands::SimSpec::run(cur, out);
     return rc;
   };
-  assert(run({"run", "--control-uart"}) == 2); // needs --emit-uart
+  assert(run({"run", "--control-uart"}) == 2);           // needs --emit-uart
   assert(run({"run", "--emit-uart-mode", "cobs"}) == 2); // needs --emit-uart
   assert(run({"run", "--emit-uart", "/dev/pts/99", "--emit-uart-mode", "binary"}) == 2);
-  assert(run({"run", "--emit-uart", "/dev/ttyUSB0,12345"}) == 2); // bad baud
-  assert(run({"run", "--emit-uart", "/nonexistent-tty-xyz"}) == 1); // open fails
-  assert(sim({"run", "--emit-uart", "/dev/pts/99"}) == 2); // projectile: not signal
+  assert(run({"run", "--emit-uart", "/dev/ttyUSB0,12345"}) == 2);             // bad baud
+  assert(run({"run", "--emit-uart", "/nonexistent-tty-xyz"}) == 1);           // open fails
+  assert(sim({"run", "--emit-uart", "/dev/pts/99"}) == 2);                    // projectile: not signal
   assert(sim({"run", "--solver", "signal", "--emit-uart-select", "7"}) == 2); // serial 7
 }
 

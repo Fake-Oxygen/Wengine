@@ -1,9 +1,9 @@
 // test_world: world State — spawn/despawn, snapshot/fill/select parity,
 // signal-pool and retained-copy fill, save/load round-trip and corrupt-input
 // refusal, and determinism. Guards state-ownership regressions.
+#include "wengine/signal/types.hpp"
 #include "wengine/world/serialize.hpp"
 #include "wengine/world/state.hpp"
-#include "wengine/signal/types.hpp"
 
 #include <cassert>
 #include <cstdint>
@@ -47,7 +47,7 @@ void test_registry() {
   assert(!reg.alive(world::Entity{99, 0})); // foreign index
 
   assert(reg.despawn(b));
-  assert(!reg.alive(b)); // stale handle never aliases
+  assert(!reg.alive(b));   // stale handle never aliases
   assert(!reg.despawn(b)); // double despawn
   assert(reg.alive_count() == 2);
 
@@ -203,8 +203,7 @@ void test_select_into_matches_select() {
 
   world::Snapshot buf;
   world::select_signals_into(s, std::span<const std::uint64_t>(want, 2), buf);
-  const world::Snapshot owned =
-      world::select_signals(s, std::span<const std::uint64_t>(want, 2));
+  const world::Snapshot owned = world::select_signals(s, std::span<const std::uint64_t>(want, 2));
   assert(buf == owned); // slot order, not request order
   assert(buf.signal_count() == 2);
   assert(buf.sig_serial[0] == 0 && buf.sig_serial[1] == 2);

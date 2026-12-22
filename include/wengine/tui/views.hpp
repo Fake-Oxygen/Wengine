@@ -38,29 +38,29 @@ namespace wengine::tui::views {
  *       `src/tui/panes_settings.cpp`): the draw layer installs these when
  *       color is allowed; the model never touches ncurses.
  */
-inline constexpr int kPassPair = 4;    // green text: PASS / OK verdicts
+inline constexpr int kPassPair = 4; // green text: PASS / OK verdicts
 /**
  * @brief ncurses color-pair id for FAIL/Error/WARN lines (red text).
  */
-inline constexpr int kFailPair = 5;    // red text: FAIL / Error / WARN
+inline constexpr int kFailPair = 5; // red text: FAIL / Error / WARN
 /**
  * @brief ncurses color-pair id for echoed `> ` input lines (cyan text).
  */
-inline constexpr int kPromptPair = 6;  // cyan text: echoed `> ` input lines
+inline constexpr int kPromptPair = 6; // cyan text: echoed `> ` input lines
 /**
  * @brief ncurses color-pair id for the floating-panel body (theme accent
  *        block).
  */
-inline constexpr int kDialogPair = 8;  // floating-panel body (theme accent block)
+inline constexpr int kDialogPair = 8; // floating-panel body (theme accent block)
 /**
  * @brief ncurses color-pair id for the selected option (inverted accent
  *        block).
  */
-inline constexpr int kDialogSelPair = 9;  // selected option (inverted accent block)
+inline constexpr int kDialogSelPair = 9; // selected option (inverted accent block)
 /**
  * @brief ncurses color-pair id for the drop shadow (solid black block).
  */
-inline constexpr int kDialogShadowPair = 10;  // drop shadow (solid black block)
+inline constexpr int kDialogShadowPair = 10; // drop shadow (solid black block)
 
 /**
  * @brief One captured-text line's highlight class.
@@ -73,7 +73,14 @@ inline constexpr int kDialogShadowPair = 10;  // drop shadow (solid black block)
  *       cap note. Usage doc lines mentioning PASS/FAIL together stay
  *       unhighlighted.
  */
-enum class LineKind : int { kNormal = 0, kPrompt, kPass, kFail, kError, kTruncation };
+enum class LineKind : int {
+  kNormal = 0,
+  kPrompt,
+  kPass,
+  kFail,
+  kError,
+  kTruncation
+};
 
 /**
  * @brief Classify one captured line for highlighting.
@@ -118,16 +125,16 @@ enum class LineKind : int { kNormal = 0, kPrompt, kPass, kFail, kError, kTruncat
  */
 [[nodiscard]] inline int color_pair_for(LineKind kind) noexcept {
   switch (kind) {
-    case LineKind::kPass:
-      return kPassPair;
-    case LineKind::kFail:
-    case LineKind::kError:
-      return kFailPair;
-    case LineKind::kPrompt:
-      return kPromptPair;
-    case LineKind::kNormal:
-    case LineKind::kTruncation:
-      return 0;
+  case LineKind::kPass:
+    return kPassPair;
+  case LineKind::kFail:
+  case LineKind::kError:
+    return kFailPair;
+  case LineKind::kPrompt:
+    return kPromptPair;
+  case LineKind::kNormal:
+  case LineKind::kTruncation:
+    return 0;
   }
   return 0;
 }
@@ -198,7 +205,8 @@ enum class LineKind : int { kNormal = 0, kPrompt, kPass, kFail, kError, kTruncat
  * @return Indices (into `lines`) of matching rows in order; empty when
  *         the query is empty or absent.
  */
-[[nodiscard]] inline std::vector<std::size_t> find_matches(const std::vector<std::string> &lines, std::string_view query) {
+[[nodiscard]] inline std::vector<std::size_t> find_matches(const std::vector<std::string> &lines,
+                                                           std::string_view query) {
   std::vector<std::size_t> out;
   if (query.empty()) {
     return out;
@@ -220,7 +228,8 @@ enum class LineKind : int { kNormal = 0, kPrompt, kPass, kFail, kError, kTruncat
  * @return (offset, length) spans of each non-overlapping occurrence;
  *         empty when the query is empty or absent.
  */
-[[nodiscard]] inline std::vector<std::pair<std::size_t, std::size_t>> match_spans(std::string_view line, std::string_view query) {
+[[nodiscard]] inline std::vector<std::pair<std::size_t, std::size_t>> match_spans(std::string_view line,
+                                                                                  std::string_view query) {
   std::vector<std::pair<std::size_t, std::size_t>> out;
   if (query.empty()) {
     return out;
@@ -378,7 +387,8 @@ struct Wrapped {
   }
   const std::size_t last = first + visible < total ? first + visible : total;
   const std::size_t pct = (last * 100) / total;
-  return std::to_string(first + 1) + "-" + std::to_string(last) + "/" + std::to_string(total) + " (" + std::to_string(pct) + "%)";
+  return std::to_string(first + 1) + "-" + std::to_string(last) + "/" + std::to_string(total) + " (" +
+         std::to_string(pct) + "%)";
 }
 
 /**
@@ -415,4 +425,4 @@ inline bool save_lines(const std::vector<std::string> &lines, const std::string 
   return true;
 }
 
-}  // namespace wengine::tui::views
+} // namespace wengine::tui::views

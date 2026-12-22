@@ -50,8 +50,7 @@ struct FakeTransport : public RosTransport {
     return o;
   }
 
-  TransportOutcome publish_grouped(const SignalBlock &block,
-                                   const Frame &particles) noexcept override {
+  TransportOutcome publish_grouped(const SignalBlock &block, const Frame &particles) noexcept override {
     const TransportOutcome o = next();
     if (o != TransportOutcome::kAccepted) {
       return o;
@@ -60,8 +59,8 @@ struct FakeTransport : public RosTransport {
     return o;
   }
 
-  TransportOutcome publish_one(std::uint64_t serial, double value, std::uint8_t quantity,
-                               std::uint64_t step, double sim_time) noexcept override {
+  TransportOutcome publish_one(std::uint64_t serial, double value, std::uint8_t quantity, std::uint64_t step,
+                               double sim_time) noexcept override {
     const TransportOutcome o = next();
     if (o != TransportOutcome::kAccepted) {
       return o;
@@ -80,8 +79,7 @@ struct FakeTransport : public RosTransport {
   }
 };
 
-wengine::world::State make_state_two_sources(wengine::world::Entity &e0,
-                                             wengine::world::Entity &e1) {
+wengine::world::State make_state_two_sources(wengine::world::Entity &e0, wengine::world::Entity &e1) {
   wengine::world::State st;
   e0 = st.spawn_entity();
   e1 = st.spawn_entity();

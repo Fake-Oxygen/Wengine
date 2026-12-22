@@ -26,19 +26,18 @@ namespace wengine::emit {
  */
 class ConsoleSink : public ISink {
 public:
-/**
- * @brief Attach to a stream.
- * @param[in,out] out destination stream (must outlive the sink; never owned).
- */
+  /**
+   * @brief Attach to a stream.
+   * @param[in,out] out destination stream (must outlive the sink; never owned).
+   */
   explicit ConsoleSink(std::ostream &out = std::cout) : out_(&out) {}
 
-/**
- * @brief Print one line for the snapshot.
- * @param[in] s emitted snapshot.
- */
+  /**
+   * @brief Print one line for the snapshot.
+   * @param[in] s emitted snapshot.
+   */
   void on_snapshot(const world::Snapshot &s) override {
-    (*out_) << "step " << s.step_index << " t " << s.sim_time << "s particles "
-            << s.particle_count() << '\n';
+    (*out_) << "step " << s.step_index << " t " << s.sim_time << "s particles " << s.particle_count() << '\n';
   }
 
 private:

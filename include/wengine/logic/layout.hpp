@@ -97,9 +97,9 @@ struct WireRoute {
  */
 struct Schematic {
   /** @brief Placed gates in slot order. */
-  std::vector<Placed> gates;     // slot order
+  std::vector<Placed> gates; // slot order
   /** @brief Routed wires: destination slot order, then input index. */
-  std::vector<WireRoute> wires;  // destination slot order, then input index
+  std::vector<WireRoute> wires; // destination slot order, then input index
   /** @brief Level-column count (0 for the empty/error schematic). */
   int levels = 0;
   /** @brief Canvas width in layout units. */

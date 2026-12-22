@@ -28,7 +28,8 @@ void draw_scrollback_pane(State &s) {
       break;
     }
     const std::size_t logical = wrapped.logical_for_row[idx];
-    const views::LineKind kind = logical < s.scrollback.size() ? views::classify_line(s.scrollback[logical]) : views::LineKind::kNormal;
+    const views::LineKind kind =
+        logical < s.scrollback.size() ? views::classify_line(s.scrollback[logical]) : views::LineKind::kNormal;
     const int pair = views::color_pair_for(kind);
     if (s.use_color && pair != 0) {
       (void)attron(COLOR_PAIR(pair));
@@ -99,8 +100,8 @@ void draw_choice_popup(State &s) {
   // reverse video.
   const bool rich = s.use_color && COLOR_PAIRS > views::kDialogShadowPair;
 
-  constexpr std::size_t kPad = 2;   // breathing room at each panel edge
-  constexpr std::size_t kMark = 2;  // "> " selection marker
+  constexpr std::size_t kPad = 2;  // breathing room at each panel edge
+  constexpr std::size_t kMark = 2; // "> " selection marker
   constexpr std::string_view kFooter = "Up/Down move - Enter pick - Esc cancel";
   std::size_t content = s.choice.title.size();
   for (const auto &o : s.choice.options) {
@@ -117,7 +118,8 @@ void draw_choice_popup(State &s) {
     box_w = max_w;
   }
   const std::size_t text_w = box_w > kPad * 2 + kMark ? box_w - kPad * 2 - kMark : std::size_t{1};
-  const std::size_t max_visible = static_cast<std::size_t>(rows) > 12 ? static_cast<std::size_t>(rows - 12) : std::size_t{1};
+  const std::size_t max_visible =
+      static_cast<std::size_t>(rows) > 12 ? static_cast<std::size_t>(rows - 12) : std::size_t{1};
   const std::size_t total = s.choice.options.size();
   const std::size_t visible = total < max_visible ? total : max_visible;
   std::size_t top = 0;
@@ -175,11 +177,12 @@ void draw_choice_popup(State &s) {
     const bool current = idx == s.choice.selected;
     const std::string row_text = (current ? "> " : "  ") + label;
     if (rich) {
-      paint_span(y0 + 2 + static_cast<int>(i), x0, std::string(kPad, ' ') + row_text, box_w,
-                 true, current ? views::kDialogSelPair : views::kDialogPair, current ? A_BOLD : 0);
+      paint_span(y0 + 2 + static_cast<int>(i), x0, std::string(kPad, ' ') + row_text, box_w, true,
+                 current ? views::kDialogSelPair : views::kDialogPair, current ? A_BOLD : 0);
     } else {
       // Mono modal: the panel is inverted, the pick inverts back out.
-      paint_span(y0 + 2 + static_cast<int>(i), x0, std::string(kPad, ' ') + row_text, box_w, false, 0, current ? A_BOLD : A_REVERSE);
+      paint_span(y0 + 2 + static_cast<int>(i), x0, std::string(kPad, ' ') + row_text, box_w, false, 0,
+                 current ? A_BOLD : A_REVERSE);
     }
   }
 
@@ -272,7 +275,8 @@ void draw_frame(State &s) {
     } else {
       prog = "starting...";
     }
-    status = "running `" + s.async.line() + "` " + prog + " (" + std::to_string(static_cast<int>(s.async.elapsed_s())) + "s) -- Ctrl-C cancels";
+    status = "running `" + s.async.line() + "` " + prog + " (" + std::to_string(static_cast<int>(s.async.elapsed_s())) +
+             "s) -- Ctrl-C cancels";
     if (s.overlay == Overlay::kNone) {
       const std::size_t width = s.cols > 1 ? static_cast<std::size_t>(s.cols - 1) : std::size_t{1};
       const std::size_t page = s.out_rows > 0 ? static_cast<std::size_t>(s.out_rows) : std::size_t{1};
@@ -287,7 +291,8 @@ void draw_frame(State &s) {
       }
     }
     if (!s.search_query.empty() && !s.search_matches.empty()) {
-      status += "  match " + std::to_string(s.search_sel + 1) + "/" + std::to_string(s.search_matches.size()) + " for `" + s.search_query + "` (n/N)";
+      status += "  match " + std::to_string(s.search_sel + 1) + "/" + std::to_string(s.search_matches.size()) +
+                " for `" + s.search_query + "` (n/N)";
     }
   } else {
     status = "rc=" + std::to_string(s.last_rc) + "  " + s.status_msg;
@@ -362,25 +367,25 @@ void draw_frame(State &s) {
       }
       const int frow = dynamic ? s.form_cursor_row : 3 + static_cast<int>(s.form_field);
       const int fcol = static_cast<int>(prefix.size() + (s.form_col - foff));
-      if (dynamic && s.form_active_pane == 1) {
+      if ((dynamic && s.form_active_pane == 1) || !(frow >= 1 && frow < rows - 2)) {
         (void)wmove(stdscr, rows - 1, static_cast<int>(kPrompt.size() + (s.cursor - offset)));
-      } else if (frow >= 1 && frow < rows - 2) {
+      } else {
         const int max_col = dynamic ? cols / 2 - 1 : cols - 1;
         (void)wmove(stdscr, frow, fcol < max_col ? fcol : max_col);
-      } else {
-        (void)wmove(stdscr, rows - 1, static_cast<int>(kPrompt.size() + (s.cursor - offset)));
       }
     } else {
       (void)wmove(stdscr, rows - 1, static_cast<int>(kPrompt.size() + (s.cursor - offset)));
     }
-  } else if (s.overlay == Overlay::kBatch && s.open_batch >= 0 && static_cast<std::size_t>(s.open_batch) < s.batch_defs.size()) {
+  } else if (s.overlay == Overlay::kBatch && s.open_batch >= 0 &&
+             static_cast<std::size_t>(s.open_batch) < s.batch_defs.size()) {
     // Focus stays in the active builder field; the viewport scrolls via
     // batch_top (see draw), so the cursor row is relative to it.
     const std::size_t sbi = static_cast<std::size_t>(s.open_batch);
     const batches::BatchDef &cdef = s.batch_defs[sbi];
     if (s.batch_field < cdef.fields.size()) {
       const auto &ff = cdef.fields[s.batch_field];
-      const std::string prefix = "  " + std::string(ff.label) + " " + std::string(ff.key) + ": " + (ff.flag ? "[flag] " : "");
+      const std::string prefix =
+          "  " + std::string(ff.label) + " " + std::string(ff.key) + ": " + (ff.flag ? "[flag] " : "");
       const std::string &fval = s.batch_vals[sbi][s.batch_field];
       const bool dynamic = !cdef.profiles.empty() && !cdef.arguments.empty();
       const std::size_t editor_width = dynamic ? static_cast<std::size_t>(cols / 2) : static_cast<std::size_t>(cols);
@@ -398,13 +403,11 @@ void draw_frame(State &s) {
       const std::size_t top = s.batch_top[sbi] <= s.batch_field ? s.batch_top[sbi] : s.batch_field;
       const int frow = dynamic ? s.batch_cursor_row : 3 + static_cast<int>(s.batch_field - top);
       const int fcol = static_cast<int>(prefix.size() + (s.batch_col - foff));
-      if (dynamic && s.batch_active_pane == 1) {
+      if ((dynamic && s.batch_active_pane == 1) || !(frow >= 1 && frow < rows - 2)) {
         (void)wmove(stdscr, rows - 1, static_cast<int>(kPrompt.size() + (s.cursor - offset)));
-      } else if (frow >= 1 && frow < rows - 2) {
+      } else {
         const int max_col = dynamic ? cols / 2 - 1 : cols - 1;
         (void)wmove(stdscr, frow, fcol < max_col ? fcol : max_col);
-      } else {
-        (void)wmove(stdscr, rows - 1, static_cast<int>(kPrompt.size() + (s.cursor - offset)));
       }
     } else {
       (void)wmove(stdscr, rows - 1, static_cast<int>(kPrompt.size() + (s.cursor - offset)));

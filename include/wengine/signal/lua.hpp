@@ -92,7 +92,7 @@ namespace wengine::lua {
  * @note Single-threaded like the Runner; solvers are non-copyable.
  */
 struct LuaConfig {
-/** @brief Instruction budget per source per step; 0 rejects. Wall-clock is never a budget. */
+  /** @brief Instruction budget per source per step; 0 rejects. Wall-clock is never a budget. */
   std::uint32_t max_instructions = 65536; // per source per step; 0 = reject
 };
 
@@ -106,53 +106,53 @@ struct LuaConfig {
  */
 class LuaSignalSolver : public core::ISolver {
 public:
-/** @brief Solver registry name. */
+  /** @brief Solver registry name. */
   static constexpr std::string_view kName = "lua";
 
-/**
- * @brief Construct the solver with an instruction budget.
- * @param[in] cfg budget configuration (see LuaConfig).
- */
+  /**
+   * @brief Construct the solver with an instruction budget.
+   * @param[in] cfg budget configuration (see LuaConfig).
+   */
   explicit LuaSignalSolver(LuaConfig cfg = {});
-/** @brief Destructor (owns the isolated interpreter state). */
+  /** @brief Destructor (owns the isolated interpreter state). */
   ~LuaSignalSolver() override;
-/** @brief Non-copyable (single-threaded interpreter ownership). */
+  /** @brief Non-copyable (single-threaded interpreter ownership). */
   LuaSignalSolver(const LuaSignalSolver &) = delete;
-/** @brief Non-copyable (see constructor). */
+  /** @brief Non-copyable (see constructor). */
   LuaSignalSolver &operator=(const LuaSignalSolver &) = delete;
-/** @brief Non-movable (interpreter state is pinned to the instance). */
+  /** @brief Non-movable (interpreter state is pinned to the instance). */
   LuaSignalSolver(LuaSignalSolver &&) = delete;
-/** @brief Non-movable (see move constructor). */
+  /** @brief Non-movable (see move constructor). */
   LuaSignalSolver &operator=(LuaSignalSolver &&) = delete;
 
-/**
- * @brief Solver registry name.
- * @return kName ("lua").
- */
+  /**
+   * @brief Solver registry name.
+   * @return kName ("lua").
+   */
   [[nodiscard]] std::string_view name() const noexcept override { return kName; }
 
-/**
- * @brief Evaluate every live kLua slot in slot order for one fixed step.
- * @param[in,out] s live simulation state (kLua slots evaluated first, so sums read fresh values).
- * @param[in] dt fixed step in seconds.
- * @return kOk, or kInvalidArgument when a script fails loudly (runtime error, wrong
- * type, non-finite result, instruction-budget overrun; time/index frozen like a
- * failing expression).
- */
+  /**
+   * @brief Evaluate every live kLua slot in slot order for one fixed step.
+   * @param[in,out] s live simulation state (kLua slots evaluated first, so sums read fresh values).
+   * @param[in] dt fixed step in seconds.
+   * @return kOk, or kInvalidArgument when a script fails loudly (runtime error, wrong
+   * type, non-finite result, instruction-budget overrun; time/index frozen like a
+   * failing expression).
+   */
   core::Status step(world::State &s, double dt) noexcept override;
 
   // Last script failure, human-readable (for CLI/GUI display after a failed
   // step; empty when the last step succeeded). Frontend-owned inquiry —
   // never consulted on the hot path.
-/**
- * @brief Last script failure, human-readable, for CLI/GUI display after a failed step.
- * @return Failure text; empty when the last step succeeded.
- * @note Frontend-owned inquiry, never consulted on the hot path.
- */
+  /**
+   * @brief Last script failure, human-readable, for CLI/GUI display after a failed step.
+   * @return Failure text; empty when the last step succeeded.
+   * @note Frontend-owned inquiry, never consulted on the hot path.
+   */
   [[nodiscard]] const std::string &last_error() const noexcept;
-/** @brief Successful evaluations, ever. @return Count of successful script evaluations. */
+  /** @brief Successful evaluations, ever. @return Count of successful script evaluations. */
   [[nodiscard]] std::uint64_t evals() const noexcept; // successful evals, ever
-/** @brief Failed evaluations, ever. @return Count of failed script evaluations. */
+  /** @brief Failed evaluations, ever. @return Count of failed script evaluations. */
   [[nodiscard]] std::uint64_t failures() const noexcept; // failed evals, ever
 
 private:
@@ -160,13 +160,14 @@ private:
   std::unique_ptr<Impl> impl_;
 };
 
-[[nodiscard]] inline std::unique_ptr<LuaSignalSolver>
-/**
- * @brief Factory for the Lua extra solver.
- * @param[in] cfg budget configuration (see LuaConfig).
- * @return Owning pointer to a LuaSignalSolver.
- */
-create_lua_solver(LuaConfig cfg = {}) {
+[[nodiscard]] inline std::
+    unique_ptr<LuaSignalSolver>
+    /**
+     * @brief Factory for the Lua extra solver.
+     * @param[in] cfg budget configuration (see LuaConfig).
+     * @return Owning pointer to a LuaSignalSolver.
+     */
+    create_lua_solver(LuaConfig cfg = {}) {
   return std::make_unique<LuaSignalSolver>(cfg);
 }
 
@@ -193,8 +194,7 @@ create_lua_solver(LuaConfig cfg = {}) {
  * @param[in] t_now current simulation time in seconds.
  * @return kOk, or kInvalidArgument on failure (nothing is attached and the pool is untouched).
  */
-[[nodiscard]] core::Status configure_lua_source(world::Entity e, world::Signals &pool,
-                                               std::string_view script,
-                                               signal::QuantityId quantity, double t_now);
+[[nodiscard]] core::Status configure_lua_source(world::Entity e, world::Signals &pool, std::string_view script,
+                                                signal::QuantityId quantity, double t_now);
 
 } // namespace wengine::lua

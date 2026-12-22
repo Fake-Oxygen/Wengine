@@ -14,7 +14,12 @@ namespace wengine::cli::commands {
 
 namespace {
 
-enum class Kind : int { kBare, kVoltage, kCurrent, kResistance };
+enum class Kind : int {
+  kBare,
+  kVoltage,
+  kCurrent,
+  kResistance
+};
 
 [[nodiscard]] constexpr bool ends_with(std::string_view s, std::string_view suf) noexcept {
   return s.size() >= suf.size() && s.substr(s.size() - suf.size()) == suf;
@@ -83,8 +88,7 @@ int OhmSpec::run(ArgCursor &args, std::ostream &out) {
   std::string_view mode{};
   if (from) {
     mode = *from;
-    if (mode != "ui" && mode != "iu" && mode != "ur" && mode != "ru" &&
-        mode != "ir" && mode != "ri") {
+    if (mode != "ui" && mode != "iu" && mode != "ur" && mode != "ru" && mode != "ir" && mode != "ri") {
       out << "Error: --from must be one of ui|ur|ir (got '" << mode << "')\n";
       return core::kExitUsage;
     }
@@ -103,8 +107,8 @@ int OhmSpec::run(ArgCursor &args, std::ostream &out) {
   }
 
   // Any leftover tokens are unknown options (e.g. --typo).
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
 
   auto assign_bare = [&](std::string_view tok) -> bool {
@@ -223,8 +227,12 @@ int OhmSpec::run(ArgCursor &args, std::ostream &out) {
       return core::kExitUsage;
     }
     st = solvers::OhmLawSolver::solve_from_ur(V{*u_si}, R{*r_si});
-  } else {
+  } else if (i_si && r_si) {
     st = solvers::OhmLawSolver::solve_from_ir(I{*i_si}, R{*r_si});
+  } else {
+    out << "Error: provide exactly 2 of U/I/R (got " << given << ")\n";
+    out << kUsage << '\n';
+    return core::kExitUsage;
   }
 
   out << "U = " << st.voltage.get() << " V\n";
@@ -237,16 +245,31 @@ int OhmSpec::run(ArgCursor &args, std::ostream &out) {
 namespace {
 
 constexpr std::array<std::string_view, 13> kOhmOptions{{
-    "--voltage", "--volt", "--u", "-U", "--current", "--i", "-I", "--resistance", "--r",
-    "-R", "--from", "--help", "-h",
+    "--voltage",
+    "--volt",
+    "--u",
+    "-U",
+    "--current",
+    "--i",
+    "-I",
+    "--resistance",
+    "--r",
+    "-R",
+    "--from",
+    "--help",
+    "-h",
 }};
 
 constexpr std::array<std::string_view, 6> kFromValues{{
-    "ui", "ur", "ir", "iu", "ru", "ri",
+    "ui",
+    "ur",
+    "ir",
+    "iu",
+    "ru",
+    "ri",
 }};
 
-void push_matches(std::string_view partial,
-                  std::span<const std::string_view> options, std::vector<std::string> &out) {
+void push_matches(std::string_view partial, std::span<const std::string_view> options, std::vector<std::string> &out) {
   for (std::string_view o : options) {
     if (o.substr(0, partial.size()) == partial) {
       out.emplace_back(o);

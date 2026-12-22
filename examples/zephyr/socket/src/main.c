@@ -42,8 +42,7 @@ static int recv_all(int fd, uint8_t *buf, size_t len) {
 }
 
 static uint32_t rd_u32le(const uint8_t *p) {
-  return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
-         ((uint32_t)p[3] << 24);
+  return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
 int main(void) {
@@ -59,14 +58,12 @@ int main(void) {
   struct zsock_addrinfo hints;
   char port[8];
 
-  printk("wengine: socket sample -> %s:%d\n", CONFIG_WENGINE_HOST,
-         CONFIG_WENGINE_PORT);
+  printk("wengine: socket sample -> %s:%d\n", CONFIG_WENGINE_HOST, CONFIG_WENGINE_PORT);
   memset(&hints, 0, sizeof(hints));
   hints.ai_family = AF_INET;
   hints.ai_socktype = SOCK_STREAM;
   snprintf(port, sizeof(port), "%d", CONFIG_WENGINE_PORT);
-  if (zsock_getaddrinfo(CONFIG_WENGINE_HOST, port, &hints, &ai) != 0 ||
-      ai == NULL) {
+  if (zsock_getaddrinfo(CONFIG_WENGINE_HOST, port, &hints, &ai) != 0 || ai == NULL) {
     printk("wengine: DNS/resolve failed\n");
     return 0;
   }
@@ -85,8 +82,7 @@ int main(void) {
   zsock_freeaddrinfo(ai);
   /* Hello gate: magic "WLT2" + exact schema + NUL-terminated,
    * non-empty domain (same wording as the C++/Python readers). */
-  if (recv_all(fd, hello, sizeof(hello)) != 0 || rd_u32le(hello) != 0x32544C57u ||
-      rd_u32le(hello + 4) != 2u) {
+  if (recv_all(fd, hello, sizeof(hello)) != 0 || rd_u32le(hello) != 0x32544C57u || rd_u32le(hello + 4) != 2u) {
     printk("wengine: hello refused (magic/schema)\n");
     zsock_close(fd);
     return 0;
@@ -110,8 +106,7 @@ int main(void) {
     uint32_t c;
     int derr;
     if (recv_all(fd, lenbuf, sizeof(lenbuf)) != 0) {
-      printk("wengine: stream closed (frames=%llu missed=%llu refused=%llu)\n",
-             frames, missed, refused);
+      printk("wengine: stream closed (frames=%llu missed=%llu refused=%llu)\n", frames, missed, refused);
       break;
     }
     reclen = rd_u32le(lenbuf);
@@ -139,8 +134,7 @@ int main(void) {
     }
     first = 0;
     last_seq = fr.frame_seq;
-    printk("frame seq=%llu step=%llu t=%f ch=%u\n", fr.frame_seq, fr.step_index,
-           fr.sim_time, fr.n_channels);
+    printk("frame seq=%llu step=%llu t=%f ch=%u\n", fr.frame_seq, fr.step_index, fr.sim_time, fr.n_channels);
     for (c = 0; c < fr.n_channels; c++) {
       /* Display is float-rounded; the wire doubles stay bit-exact. */
       printk("  %s = %f\n", fr.ch[c].name, fr.ch[c].value);

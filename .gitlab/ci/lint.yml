@@ -55,11 +55,10 @@ format:check:
       - ci-format-files.txt
       - ci-format.log
 
-# Full-tree fallback for pipelines without a diff base (schedule/tag):
-# report-only until the tree is formatted, so tags are never blocked.
+# Full-tree gate for pipelines without a diff base (schedule/tag):
+# blocking, the whole tracked tree is format-clean.
 format:check:full:
   extends: .format-template
-  allow_failure: true
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_COMMIT_TAG

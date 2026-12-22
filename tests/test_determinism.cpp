@@ -27,9 +27,7 @@
 
 namespace {
 
-constexpr bool near(double a, double b, double eps) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 void spawn(wengine::core::Runner &runner, double x, double y, double vx, double vy) {
   wengine::world::Entity e = runner.state().spawn_entity();
@@ -55,12 +53,11 @@ wengine::core::Runner drive(double dt, std::uint64_t steps) {
 //   y = 100*10*0.01 - 9.81*0.01^2*100*101/2 = 5.04595
 void test_fixed_dt_golden() {
   const wengine::core::Runner runner = drive(0.01, 100);
-  const wengine::world::Snapshot snap =
-      wengine::world::take_snapshot(runner.state());
-  assert(snap.step_index == 100);         // exact: integer clock
-  assert(snap.particle_count() == 1);     // exact: population count
+  const wengine::world::Snapshot snap = wengine::world::take_snapshot(runner.state());
+  assert(snap.step_index == 100);          // exact: integer clock
+  assert(snap.particle_count() == 1);      // exact: population count
   assert(near(snap.sim_time, 1.0, 1e-12)); // 100 accumulations of 0.01
-  assert(snap.vel_x[0] == 10.0);          // exact: solver never writes vel_x
+  assert(snap.vel_x[0] == 10.0);           // exact: solver never writes vel_x
   assert(near(snap.pos_x[0], 10.0, 1e-9));
   assert(near(snap.pos_y[0], 5.04595, 1e-9));
   assert(near(snap.vel_y[0], 0.19, 1e-9));
@@ -71,8 +68,7 @@ void test_repeat_exact() {
   const wengine::core::Runner r1 = drive(0.01, 100);
   const wengine::core::Runner r2 = drive(0.01, 100);
   assert(r1.state() == r2.state());
-  assert(wengine::world::take_snapshot(r1.state()) ==
-         wengine::world::take_snapshot(r2.state()));
+  assert(wengine::world::take_snapshot(r1.state()) == wengine::world::take_snapshot(r2.state()));
   assert(r1.state().sim_time == r2.state().sim_time); // exact FP equality
 }
 
@@ -169,14 +165,12 @@ void test_dt_sensitivity() {
   // form: y = 200*10*0.005 - 9.81*0.005^2*200*201/2 = 5.070475.
   // The 0.024525 gap to the dt = 0.01 golden is integration error O(dt),
   // not a determinism violation: identical inputs still repeat exactly.
-  const wengine::world::Snapshot fine =
-      wengine::world::take_snapshot(drive(0.005, 200).state());
-  const wengine::world::Snapshot coarse =
-      wengine::world::take_snapshot(drive(0.01, 100).state());
+  const wengine::world::Snapshot fine = wengine::world::take_snapshot(drive(0.005, 200).state());
+  const wengine::world::Snapshot coarse = wengine::world::take_snapshot(drive(0.01, 100).state());
   assert(fine.step_index == 200 && coarse.step_index == 100);
   assert(near(fine.pos_y[0], 5.070475, 1e-9));
   assert(near(fine.pos_y[0] - coarse.pos_y[0], 0.024525, 1e-9));
-  assert(fine.pos_y[0] != coarse.pos_y[0]); // dt changes the answer
+  assert(fine.pos_y[0] != coarse.pos_y[0]);                       // dt changes the answer
   assert(drive(0.005, 200).state() == drive(0.005, 200).state()); // yet repeats
 }
 

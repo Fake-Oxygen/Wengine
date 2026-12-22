@@ -154,16 +154,14 @@ BusRig make_bus() {
 void test_contention_counted() {
   BusRig r = make_bus();
   logic::SolveDiag diag{};
-  const logic::LogicValue agree[3] = {logic::LogicValue::kLow, logic::LogicValue::kLow,
-                                      logic::LogicValue::kLow};
+  const logic::LogicValue agree[3] = {logic::LogicValue::kLow, logic::LogicValue::kLow, logic::LogicValue::kLow};
   logic::LogicValue out[1] = {logic::LogicValue::kLow};
   const std::span<const logic::LogicValue> ain(agree, 3);
   const std::span<logic::LogicValue> aout(out, 1);
   assert(logic::solve(r.nl, ain, aout, &diag).ok());
   assert(aout[0] == logic::LogicValue::kHigh); // {H,H} consensus
   assert(diag.per_net[r.flat] == 0);
-  const logic::LogicValue fight[3] = {logic::LogicValue::kLow, logic::LogicValue::kHigh,
-                                      logic::LogicValue::kLow};
+  const logic::LogicValue fight[3] = {logic::LogicValue::kLow, logic::LogicValue::kHigh, logic::LogicValue::kLow};
   const std::span<const logic::LogicValue> fin(fight, 3);
   for (int k = 0; k < 3; ++k) {
     assert(!logic::solve(r.nl, fin, aout, &diag).ok()); // X at the consumer, loud
@@ -184,8 +182,7 @@ void test_contention_deterministic_and_unsaved() {
   std::vector<logic::LogicValue> inits(logic::slot_count(r.nl), logic::LogicValue::kLow);
   std::string before;
   logic::yaml::save_text(r.nl, inits, before);
-  const logic::LogicValue fight[3] = {logic::LogicValue::kLow, logic::LogicValue::kHigh,
-                                      logic::LogicValue::kLow};
+  const logic::LogicValue fight[3] = {logic::LogicValue::kLow, logic::LogicValue::kHigh, logic::LogicValue::kLow};
   const std::span<const logic::LogicValue> fin(fight, 3);
   logic::LogicValue out[1] = {logic::LogicValue::kLow};
   const std::span<logic::LogicValue> aout(out, 1);
@@ -238,9 +235,8 @@ void test_optimizer_freezes_shared() {
       logic::LogicValue got[1] = {logic::LogicValue::kLow};
       const bool wok =
           logic::solve(nl, std::span<const logic::LogicValue>(in, 2), std::span<logic::LogicValue>(want, 1)).ok();
-      const bool gok = logic::solve(opt, std::span<const logic::LogicValue>(in, 2),
-                                    std::span<logic::LogicValue>(got, 1))
-                           .ok();
+      const bool gok =
+          logic::solve(opt, std::span<const logic::LogicValue>(in, 2), std::span<logic::LogicValue>(got, 1)).ok();
       assert(wok == gok);
       if (wok) {
         assert(want[0] == got[0]);
@@ -279,19 +275,19 @@ void test_step_counts_shared() {
   logic::SeqState st{};
   logic::init_seq_state(st, r.nl);
   logic::SolveDiag diag{};
-  const logic::LogicValue agree[4] = {logic::LogicValue::kLow, logic::LogicValue::kLow,
-                                      logic::LogicValue::kLow, logic::LogicValue::kLow};
+  const logic::LogicValue agree[4] = {logic::LogicValue::kLow, logic::LogicValue::kLow, logic::LogicValue::kLow,
+                                      logic::LogicValue::kLow};
   logic::LogicValue out[1] = {logic::LogicValue::kLow};
   assert(logic::seq_step_filtered(r.nl, st, std::span<const logic::LogicValue>(agree, 4),
                                   std::span<logic::LogicValue>(out, 1), nullptr, 0, &diag)
              .ok());
   assert(diag.per_net[r.flat] == 0);
-  const logic::LogicValue fight[4] = {logic::LogicValue::kLow, logic::LogicValue::kHigh,
-                                      logic::LogicValue::kLow, logic::LogicValue::kLow};
+  const logic::LogicValue fight[4] = {logic::LogicValue::kLow, logic::LogicValue::kHigh, logic::LogicValue::kLow,
+                                      logic::LogicValue::kLow};
   assert(!logic::seq_step_filtered(r.nl, st, std::span<const logic::LogicValue>(fight, 4),
-                                    std::span<logic::LogicValue>(out, 1), nullptr, 0, &diag)
+                                   std::span<logic::LogicValue>(out, 1), nullptr, 0, &diag)
               .ok());
-  assert(diag.per_net[r.flat] == 1); // phase-1 resolution counted, then loud
+  assert(diag.per_net[r.flat] == 1);                 // phase-1 resolution counted, then loud
   assert(st.q[d.value] == logic::LogicValue::kHigh); // failed step: state untouched (H from the agreeing step)
   // (b) Shared input directly on a flop D pin: the snapshot site counts.
   logic::Netlist nl2{};
@@ -307,18 +303,16 @@ void test_step_counts_shared() {
   logic::init_seq_state(st2, nl2);
   logic::SolveDiag diag2{};
   const std::size_t dflat = logic::tie_flat(f.value, 0);
-  const logic::LogicValue ok_in[3] = {logic::LogicValue::kLow, logic::LogicValue::kLow,
-                                      logic::LogicValue::kLow};
+  const logic::LogicValue ok_in[3] = {logic::LogicValue::kLow, logic::LogicValue::kLow, logic::LogicValue::kLow};
   logic::LogicValue out2[1] = {logic::LogicValue::kLow};
   assert(logic::seq_step_filtered(nl2, st2, std::span<const logic::LogicValue>(ok_in, 3),
                                   std::span<logic::LogicValue>(out2, 1), nullptr, 0, &diag2)
              .ok());
   assert(diag2.per_net[dflat] == 0);
   assert(st2.q[f.value] == logic::LogicValue::kHigh); // D=H captured
-  const logic::LogicValue bad_in[3] = {logic::LogicValue::kLow, logic::LogicValue::kHigh,
-                                       logic::LogicValue::kLow};
+  const logic::LogicValue bad_in[3] = {logic::LogicValue::kLow, logic::LogicValue::kHigh, logic::LogicValue::kLow};
   assert(!logic::seq_step_filtered(nl2, st2, std::span<const logic::LogicValue>(bad_in, 3),
-                                    std::span<logic::LogicValue>(out2, 1), nullptr, 0, &diag2)
+                                   std::span<logic::LogicValue>(out2, 1), nullptr, 0, &diag2)
               .ok());
   assert(diag2.per_net[dflat] == 1); // snapshot resolution counted, then loud
 }
@@ -346,7 +340,8 @@ void test_shared_span_wide() {
   // {L,L,L,L} -> L; {H,H,H,H} -> H.
   assert(logic::resolve_input(nl, o.value, 0, gate_out.data(), resolved.data(), out) && out == logic::LogicValue::kLow);
   gate_out[a.value] = gate_out[b.value] = gate_out[c.value] = gate_out[d.value] = logic::LogicValue::kHigh;
-  assert(logic::resolve_input(nl, o.value, 0, gate_out.data(), resolved.data(), out) && out == logic::LogicValue::kHigh);
+  assert(logic::resolve_input(nl, o.value, 0, gate_out.data(), resolved.data(), out) &&
+         out == logic::LogicValue::kHigh);
   // Any low+high mix -> X, regardless of position.
   gate_out[c.value] = logic::LogicValue::kLow;
   assert(!logic::resolve_input(nl, o.value, 0, gate_out.data(), resolved.data(), out));
@@ -356,7 +351,8 @@ void test_shared_span_wide() {
   // Drop to 3 attachments: {H,H,H} -> H; {H,H,L} -> X.
   assert(logic::unwire(nl, o.value, 0).ok()); // promotes b; span {H,H,H}
   gate_out[b.value] = gate_out[c.value] = gate_out[d.value] = logic::LogicValue::kHigh;
-  assert(logic::resolve_input(nl, o.value, 0, gate_out.data(), resolved.data(), out) && out == logic::LogicValue::kHigh);
+  assert(logic::resolve_input(nl, o.value, 0, gate_out.data(), resolved.data(), out) &&
+         out == logic::LogicValue::kHigh);
   gate_out[d.value] = logic::LogicValue::kLow;
   assert(!logic::resolve_input(nl, o.value, 0, gate_out.data(), resolved.data(), out));
   // Counts are order-independent: same value multiset attached in
@@ -386,17 +382,15 @@ void test_shared_span_wide() {
   assert(logic::wire(rev, r1.value, ro.value, 0).ok());
   assert(logic::wire(rev, rb.value, ro.value, 1).ok());
   // Same driver-value multiset {H, L, H} in both orders.
-  const logic::LogicValue in[4] = {logic::LogicValue::kLow, logic::LogicValue::kHigh,
-                                   logic::LogicValue::kLow, logic::LogicValue::kLow};
+  const logic::LogicValue in[4] = {logic::LogicValue::kLow, logic::LogicValue::kHigh, logic::LogicValue::kLow,
+                                   logic::LogicValue::kLow};
   logic::LogicValue trash[1] = {logic::LogicValue::kLow};
   logic::SolveDiag df{};
   logic::SolveDiag dr{};
-  assert(!logic::solve(fwd, std::span<const logic::LogicValue>(in, 4),
-                       std::span<logic::LogicValue>(trash, 1), &df)
-              .ok());
-  assert(!logic::solve(rev, std::span<const logic::LogicValue>(in, 4),
-                       std::span<logic::LogicValue>(trash, 1), &dr)
-              .ok());
+  assert(
+      !logic::solve(fwd, std::span<const logic::LogicValue>(in, 4), std::span<logic::LogicValue>(trash, 1), &df).ok());
+  assert(
+      !logic::solve(rev, std::span<const logic::LogicValue>(in, 4), std::span<logic::LogicValue>(trash, 1), &dr).ok());
   const std::size_t fflat = logic::tie_flat(fo.value, 0);
   const std::size_t rflat = logic::tie_flat(ro.value, 0);
   assert(df.per_net[fflat] == 1 && dr.per_net[rflat] == 1);

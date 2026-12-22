@@ -117,9 +117,7 @@ struct Pass {
 // --- Adapters (one per pass; thin, behavior-identical) -----------------------
 
 /** @brief BUF/double-NOT bypass adapter. */
-inline bool pass_bypass(Netlist &nl, PassCtx &ctx) noexcept {
-  return bypass_pass(nl, ctx.feeds, ctx.ties);
-}
+inline bool pass_bypass(Netlist &nl, PassCtx &ctx) noexcept { return bypass_pass(nl, ctx.feeds, ctx.ties); }
 
 /** @brief De Morgan fusion adapter (no-op unless want_fuse). */
 inline bool pass_fusion(Netlist &nl, PassCtx &ctx) noexcept {
@@ -194,8 +192,7 @@ inline bool pass_double_inv(Netlist &nl, PassCtx &ctx) noexcept {
  * @return kNone on convergence; kTopo on topology defects, kIter on
  *         iteration-bound exhaustion.
  */
-[[nodiscard]] inline BuildError run_fixpoint(Netlist &nl, const Pass *passes, std::size_t npass,
-                                             PassCtx &ctx) {
+[[nodiscard]] inline BuildError run_fixpoint(Netlist &nl, const Pass *passes, std::size_t npass, PassCtx &ctx) {
   constexpr std::size_t kMaxItersBase = 16;
   bool feeds_stale = true;
   std::size_t iter = 0;

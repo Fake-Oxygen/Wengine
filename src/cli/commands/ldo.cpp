@@ -1,6 +1,6 @@
+#include "wengine/solvers/ldo.hpp"
 #include "wengine/cli/commands.hpp"
 #include "wengine/cli/status.hpp"
-#include "wengine/solvers/ldo.hpp"
 
 #include <array>
 #include <limits>
@@ -15,9 +15,7 @@ namespace wengine::cli::commands {
 
 namespace {
 
-int usage_error(std::ostream &out, std::string_view msg) {
-  return cli::usage_error(out, msg, LdoSpec::kUsage);
-}
+int usage_error(std::ostream &out, std::string_view msg) { return cli::usage_error(out, msg, LdoSpec::kUsage); }
 
 void push_matches(std::string_view partial, std::span<const std::string_view> options, std::vector<std::string> &out) {
   for (std::string_view o : options) {
@@ -28,7 +26,16 @@ void push_matches(std::string_view partial, std::span<const std::string_view> op
 }
 
 constexpr std::array<std::string_view, 10> kLdoOptions{{
-    "--vin", "--vout", "--iout", "--iq", "--vdo", "--ta", "--rth", "--tjmax", "--help", "-h",
+    "--vin",
+    "--vout",
+    "--iout",
+    "--iq",
+    "--vdo",
+    "--ta",
+    "--rth",
+    "--tjmax",
+    "--help",
+    "-h",
 }};
 
 } // namespace
@@ -114,8 +121,8 @@ int LdoSpec::run(ArgCursor &args, std::ostream &out) {
   if (auto p = args.next_positional()) {
     return cli::unexpected_error(out, *p, kUsage);
   }
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
 
   if (!vin_v || !vout_v || !iout_a) {
@@ -143,12 +150,11 @@ int LdoSpec::run(ArgCursor &args, std::ostream &out) {
   const auto r = S::solve(*vin_v, *vout_v, *iout_a, iq_a, vdo_v, ta_c, rth_cpw, tjmax_c);
 
   out << "VIN = " << *vin_v << " V, VOUT = " << *vout_v << " V, IOUT = " << *iout_a << " A\n";
-  out << "headroom = " << r.headroom_v << " V (min VIN " << r.vin_min_v << " V for Vdo "
-      << vdo_v << " V) " << (r.dropout_ok ? "OK" : "FAIL") << '\n';
+  out << "headroom = " << r.headroom_v << " V (min VIN " << r.vin_min_v << " V for Vdo " << vdo_v << " V) "
+      << (r.dropout_ok ? "OK" : "FAIL") << '\n';
   out << "IIN = " << r.iin_a << " A (Iq " << iq_a << " A)\n";
   out << "POUT = " << r.pout_w << " W, PIN = " << r.pin_w << " W\n";
-  out << "P pass = " << r.p_pass_w << " W, P q = " << r.p_q_w << " W, P total = " << r.p_total_w
-      << " W\n";
+  out << "P pass = " << r.p_pass_w << " W, P q = " << r.p_q_w << " W, P total = " << r.p_total_w << " W\n";
   if (r.pin_w == 0.0) {
     out << "eff = N/A (no input power)\n";
   } else {
@@ -164,7 +170,8 @@ int LdoSpec::run(ArgCursor &args, std::ostream &out) {
   return r.pass ? core::kExitOk : core::kExitRuntime;
 }
 
-void LdoSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LdoSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                       std::vector<std::string> &out) {
   (void)prior_args;
   // All options take numeric values: complete option names only.
   if (!partial.empty() && partial.front() == '-') {

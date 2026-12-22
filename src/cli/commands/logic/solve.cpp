@@ -31,8 +31,8 @@ int LogicSolveSpec::run(ArgCursor &args, std::ostream &out) {
     from_vals.push_back(*f);
   }
   const bool with_delays = args.take_flag({support::kWithDelaysFlag});
-  if (args.has_remaining()) {
-    return cli::unexpected_error(out, *args.first_remaining(), kUsage);
+  if (const auto stray = args.first_remaining()) {
+    return cli::unexpected_error(out, *stray, kUsage);
   }
   Netlist &nl = workspace();
   std::vector<PinRef> in_pins;

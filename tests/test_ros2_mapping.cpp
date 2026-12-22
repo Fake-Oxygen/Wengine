@@ -119,8 +119,7 @@ void test_ros_cli_options() {
   assert(cfg.signal_topic_stem == "signals" && cfg.particle_topic_stem == "particles");
   assert(cfg.qos == QosClass::kLatestState && cfg.grouped_signals);
   assert(wengine::ros2::is_valid_config(cfg));
-  cli::make_bridge_config(cfg, "talker", "bench", "sig", "pts",
-                           QosClass::kSampleStream, false);
+  cli::make_bridge_config(cfg, "talker", "bench", "sig", "pts", QosClass::kSampleStream, false);
   assert(cfg.node_name == "talker" && cfg.ns == "bench");
   assert(cfg.signal_topic_stem == "sig" && cfg.particle_topic_stem == "pts");
   assert(cfg.qos == QosClass::kSampleStream && !cfg.grouped_signals);

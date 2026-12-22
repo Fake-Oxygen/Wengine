@@ -49,7 +49,7 @@
 namespace wengine::gui {
 
 class SimController {
- public:
+public:
   // Local control-bus provenance id (answers HELLO from the panel verbs;
   // never enters simulation state, so it cannot perturb determinism).
   static constexpr std::uint64_t kGuiRunId = 1;
@@ -80,13 +80,11 @@ class SimController {
   // reject, exactly like the headless driver). Defaults preserve the
   // runtime-free behavior. Panels forward extras()/has_lua_runtime() on
   // every edit so batch tweaks never silently drop the runtime.
-  core::Status set_config(const core::RunConfig &cfg,
-                          std::span<core::ISolver *> extra = {},
+  core::Status set_config(const core::RunConfig &cfg, std::span<core::ISolver *> extra = {},
                           bool has_lua_runtime = false) {
     solvers::ConfiguredRun next;
     std::string message;
-    const core::Status st = solvers::ConfiguredRun::build(
-        cfg, extra, has_lua_runtime, next, &message);
+    const core::Status st = solvers::ConfiguredRun::build(cfg, extra, has_lua_runtime, next, &message);
     if (!st.ok()) {
       error_ = message.empty() ? "invalid config" : message;
       last_status_ = st;
@@ -113,9 +111,7 @@ class SimController {
   // still fail the step loudly through the normal Status path.
   void set_script_error(const std::string *text) noexcept { script_error_ = text; }
 
-  [[nodiscard]] std::string script_error() const {
-    return (script_error_ != nullptr) ? *script_error_ : std::string{};
-  }
+  [[nodiscard]] std::string script_error() const { return (script_error_ != nullptr) ? *script_error_ : std::string{}; }
 
   // Rebuild from the current (already validated) config plus the stored
   // extras/flag. Step index and clock return to 0; transport keeps its
@@ -125,8 +121,7 @@ class SimController {
     solvers::ConfiguredRun next;
     std::string message;
     const core::Status st = solvers::ConfiguredRun::build(
-        config_, std::span<core::ISolver *>(extras_.data(), extras_.size()),
-        has_lua_runtime_, next, &message);
+        config_, std::span<core::ISolver *>(extras_.data(), extras_.size()), has_lua_runtime_, next, &message);
     if (!st.ok()) {
       error_ = message.empty() ? "signal setup failed" : message;
       last_status_ = st;
@@ -149,18 +144,12 @@ class SimController {
 
   // Drain the local queue against the live state at the current step.
   // Empty-queue drains are no-ops (verb-free runs stay bit-identical).
-  solvers::DrainStats drain_commands() {
-    return bus_.drain(run_.state(), run_.state().step_index);
-  }
+  solvers::DrainStats drain_commands() { return bus_.drain(run_.state(), run_.state().step_index); }
 
   // Collect and clear the local channel's pending verdict lines.
-  [[nodiscard]] std::vector<std::string> take_responses() {
-    return bus_.take_responses(0);
-  }
+  [[nodiscard]] std::vector<std::string> take_responses() { return bus_.take_responses(0); }
 
-  [[nodiscard]] const std::vector<solvers::AppliedCommand> &command_log() const noexcept {
-    return bus_.log();
-  }
+  [[nodiscard]] const std::vector<solvers::AppliedCommand> &command_log() const noexcept { return bus_.log(); }
 
   // Advance exactly `steps` fixed steps (single-step = run_exact(1)).
   // Deterministic: identical call sequences give identical states. The bus
@@ -202,8 +191,7 @@ class SimController {
       const std::uint64_t done = run_.state().step_index;
       if (done < config_.steps) {
         const std::uint64_t remaining = config_.steps - done;
-        const double budget_dt =
-            static_cast<double>(remaining) * config_.loop.dt;
+        const double budget_dt = static_cast<double>(remaining) * config_.loop.dt;
         if (frame_dt_seconds > budget_dt) {
           frame_dt_seconds = budget_dt;
         }
@@ -240,17 +228,13 @@ class SimController {
     return std::span<core::ISolver *>(extras_.data(), extras_.size());
   }
   [[nodiscard]] bool has_lua_runtime() const noexcept { return has_lua_runtime_; }
-  [[nodiscard]] const world::State &state() const noexcept {
-    return run_.state();
-  }
+  [[nodiscard]] const world::State &state() const noexcept { return run_.state(); }
   // Independent deep copy: safe to hold across rebuilds and frames.
-  [[nodiscard]] world::Snapshot snapshot() const {
-    return world::take_snapshot(run_.state());
-  }
+  [[nodiscard]] world::Snapshot snapshot() const { return world::take_snapshot(run_.state()); }
   [[nodiscard]] bool ok() const noexcept { return last_status_.ok(); }
   [[nodiscard]] const std::string &error() const noexcept { return error_; }
 
- private:
+private:
   core::RunConfig config_{};
   // Shared builder output: owns the primary solver + initialized Runner.
   // Caller-owned extras (borrowed) + the Lua-runtime flag, stored on every

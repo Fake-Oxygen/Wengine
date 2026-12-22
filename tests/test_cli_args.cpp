@@ -9,8 +9,8 @@
 #include "wengine/cli/shell.hpp"
 #include "wengine/cli/subshell.hpp"
 #include "wengine/logic/eval.hpp"
-#include "wengine/logic/topo.hpp"
 #include "wengine/logic/layout.hpp"
+#include "wengine/logic/topo.hpp"
 
 #include <array>
 #include <cassert>
@@ -370,9 +370,8 @@ void test_completion() {
   // Command names (registry + builtins).
   {
     const auto c = complete_line("", 0, all);
-    assert(has(c, "ohm") && has(c, "s0") && has(c, "i2c") && has(c, "ldo") &&
-           has(c, "led") && has(c, "sim") && has(c, "sig") && has(c, "ic") &&
-           has(c, "logic") && has(c, "help") && has(c, "exit") && has(c, "quit"));
+    assert(has(c, "ohm") && has(c, "s0") && has(c, "i2c") && has(c, "ldo") && has(c, "led") && has(c, "sim") &&
+           has(c, "sig") && has(c, "ic") && has(c, "logic") && has(c, "help") && has(c, "exit") && has(c, "quit"));
   }
   assert(complete_line("o", 1, all) == std::vector<std::string>{"ohm"});
   {
@@ -412,8 +411,7 @@ void test_completion() {
     const auto c = complete_line("ohm --from ", 11, all);
     assert(c.size() == 6 && has(c, "ui") && has(c, "ir"));
   }
-  assert(complete_line("ohm --from=u", 12, all) ==
-         (std::vector<std::string>{"--from=ui", "--from=ur"}));
+  assert(complete_line("ohm --from=u", 12, all) == (std::vector<std::string>{"--from=ui", "--from=ur"}));
   assert(complete_line("ohm 12V", 7, all).empty()); // numeric positional
 
   // S0 modes and options.
@@ -438,9 +436,8 @@ void test_completion() {
   // LDO options (named-options only: values are numeric, nothing to complete).
   {
     const auto c = complete_line("ldo --", 6, all);
-    assert(has(c, "--vin") && has(c, "--vout") && has(c, "--iout") &&
-           has(c, "--iq") && has(c, "--vdo") && has(c, "--ta") && has(c, "--rth") &&
-           has(c, "--tjmax"));
+    assert(has(c, "--vin") && has(c, "--vout") && has(c, "--iout") && has(c, "--iq") && has(c, "--vdo") &&
+           has(c, "--ta") && has(c, "--rth") && has(c, "--tjmax"));
   }
   {
     const auto c = complete_line("ldo --v", 7, all);
@@ -451,8 +448,7 @@ void test_completion() {
   // LED options (named-options only: values are numeric, nothing to complete).
   {
     const auto c = complete_line("led --", 6, all);
-    assert(has(c, "--vs") && has(c, "--vf") && has(c, "--if") && has(c, "--rs") &&
-           has(c, "--prating"));
+    assert(has(c, "--vs") && has(c, "--vf") && has(c, "--if") && has(c, "--rs") && has(c, "--prating"));
   }
   {
     const auto c = complete_line("led --v", 7, all);
@@ -472,32 +468,26 @@ void test_completion() {
   assert(complete_line("sim ", 4, all) == std::vector<std::string>{"run"});
   {
     const auto c = complete_line("sim --", 6, all);
-    assert(has(c, "--steps") && has(c, "--dt") && has(c, "--emit-csv") &&
-           has(c, "--emit-shm") && has(c, "--emit-tcp") &&
-           has(c, "--emit-udp") && has(c, "--emit-every") &&
-           has(c, "--emit-shm-stride") && has(c, "--emit-shm-select") &&
-           has(c, "--emit-udp-budget") && has(c, "--emit-health") && has(c, "--solver") &&
-           has(c, "--emit-ros") && has(c, "--emit-ros-stride") &&
-           has(c, "--emit-ros-select") && has(c, "--ros-node") &&
-           has(c, "--ros-ns") && has(c, "--ros-signal-stem") &&
-           has(c, "--ros-particle-stem") && has(c, "--ros-qos") &&
-           has(c, "--ros-grouped") && has(c, "--ros-per-serial") &&
-           has(c, "--paced") && has(c, "--rate"));
+    assert(has(c, "--steps") && has(c, "--dt") && has(c, "--emit-csv") && has(c, "--emit-shm") &&
+           has(c, "--emit-tcp") && has(c, "--emit-udp") && has(c, "--emit-every") && has(c, "--emit-shm-stride") &&
+           has(c, "--emit-shm-select") && has(c, "--emit-udp-budget") && has(c, "--emit-health") &&
+           has(c, "--solver") && has(c, "--emit-ros") && has(c, "--emit-ros-stride") && has(c, "--emit-ros-select") &&
+           has(c, "--ros-node") && has(c, "--ros-ns") && has(c, "--ros-signal-stem") && has(c, "--ros-particle-stem") &&
+           has(c, "--ros-qos") && has(c, "--ros-grouped") && has(c, "--ros-per-serial") && has(c, "--paced") &&
+           has(c, "--rate"));
   }
   assert(complete_line("sim run --steps 10", 18, all).empty()); // numeric value
   {
     const std::vector<std::string> want{"projectile", "signal", "logic"};
     assert(complete_line("sim run --solver ", 17, all) == want);
   }
-  assert(complete_line("sim run --solver=p", 18, all) ==
-         std::vector<std::string>{"--solver=projectile"});
-  assert(complete_line("sim run --solver=s", 18, all) ==
-         std::vector<std::string>{"--solver=signal"});
+  assert(complete_line("sim run --solver=p", 18, all) == std::vector<std::string>{"--solver=projectile"});
+  assert(complete_line("sim run --solver=s", 18, all) == std::vector<std::string>{"--solver=signal"});
   // Sig modes, options, and kind/quantity vocabularies.
   {
     const auto c = complete_line("sig ", 4, all);
-    assert(c.size() == 7 && has(c, "run") && has(c, "list") && has(c, "add") &&
-           has(c, "set") && has(c, "start") && has(c, "stop") && has(c, "drop"));
+    assert(c.size() == 7 && has(c, "run") && has(c, "list") && has(c, "add") && has(c, "set") && has(c, "start") &&
+           has(c, "stop") && has(c, "drop"));
   }
   assert(complete_line("sig l", 5, all) == std::vector<std::string>{"list"});
   {
@@ -506,33 +496,25 @@ void test_completion() {
   }
   {
     const auto c = complete_line("sig --", 6, all);
-    assert(has(c, "--steps") && has(c, "--dt") && has(c, "--emit-csv") &&
-           has(c, "--emit-shm") && has(c, "--emit-tcp") && has(c, "--emit-udp") &&
-           has(c, "--emit-every") && has(c, "--emit-csv-stride") &&
-           has(c, "--emit-shm-select") && has(c, "--emit-udp-budget") &&
-           has(c, "--emit-health") && has(c, "--forever") &&
-           has(c, "--control-tcp") && has(c, "--control-uart") &&
-           has(c, "--control-ros") && has(c, "--emit-uart") && has(c, "--emit-uart-mode") &&
-           has(c, "--emit-uart-stride") && has(c, "--emit-uart-select") &&
-           has(c, "--emit-ros") && has(c, "--emit-ros-stride") &&
-           has(c, "--emit-ros-select") && has(c, "--ros-node") &&
-           has(c, "--ros-ns") && has(c, "--ros-signal-stem") &&
-           has(c, "--ros-particle-stem") && has(c, "--ros-qos") &&
-           has(c, "--ros-grouped") && has(c, "--ros-per-serial") &&
-           has(c, "--paced") && has(c, "--rate") && has(c, "--plot") && has(c, "--sig-kind") &&
-           has(c, "--sig-freq") && has(c, "--sig-quantity") && has(c, "--sig-count") &&
-           has(c, "--sig-expr") && has(c, "--sig-table") && has(c, "--sig-lua") &&
-           has(c, "--sig-operands"));
+    assert(has(c, "--steps") && has(c, "--dt") && has(c, "--emit-csv") && has(c, "--emit-shm") &&
+           has(c, "--emit-tcp") && has(c, "--emit-udp") && has(c, "--emit-every") && has(c, "--emit-csv-stride") &&
+           has(c, "--emit-shm-select") && has(c, "--emit-udp-budget") && has(c, "--emit-health") &&
+           has(c, "--forever") && has(c, "--control-tcp") && has(c, "--control-uart") && has(c, "--control-ros") &&
+           has(c, "--emit-uart") && has(c, "--emit-uart-mode") && has(c, "--emit-uart-stride") &&
+           has(c, "--emit-uart-select") && has(c, "--emit-ros") && has(c, "--emit-ros-stride") &&
+           has(c, "--emit-ros-select") && has(c, "--ros-node") && has(c, "--ros-ns") && has(c, "--ros-signal-stem") &&
+           has(c, "--ros-particle-stem") && has(c, "--ros-qos") && has(c, "--ros-grouped") &&
+           has(c, "--ros-per-serial") && has(c, "--paced") && has(c, "--rate") && has(c, "--plot") &&
+           has(c, "--sig-kind") && has(c, "--sig-freq") && has(c, "--sig-quantity") && has(c, "--sig-count") &&
+           has(c, "--sig-expr") && has(c, "--sig-table") && has(c, "--sig-lua") && has(c, "--sig-operands"));
   }
   {
-    const std::vector<std::string> want{"sine",     "square",   "triangle", "saw",
-                                        "dc",       "pulse",    "noise",    "sum",
-                                        "expression", "table",  "lua"};
+    const std::vector<std::string> want{"sine",  "square", "triangle",   "saw",   "dc", "pulse",
+                                        "noise", "sum",    "expression", "table", "lua"};
     assert(complete_line("sig run --sig-kind ", 19, all) == want);
   }
   {
-    const std::vector<std::string> want{"--sig-kind=sine", "--sig-kind=square",
-                                        "--sig-kind=saw", "--sig-kind=sum"};
+    const std::vector<std::string> want{"--sig-kind=sine", "--sig-kind=square", "--sig-kind=saw", "--sig-kind=sum"};
     assert(complete_line("sig run --sig-kind=s", 20, all) == want);
   }
   {
@@ -549,14 +531,12 @@ void test_completion() {
     assert(complete_line("sim run --ros-qos ", 18, all) == want);
     assert(complete_line("sig run --ros-qos ", 18, all) == want);
   }
-  assert(complete_line("sig run --ros-qos=l", 19, all) ==
-         std::vector<std::string>{"--ros-qos=latest"});
-  assert(complete_line("sim run --ros-qos=r", 19, all) ==
-         std::vector<std::string>{"--ros-qos=reliable"});
+  assert(complete_line("sig run --ros-qos=l", 19, all) == std::vector<std::string>{"--ros-qos=latest"});
+  assert(complete_line("sim run --ros-qos=r", 19, all) == std::vector<std::string>{"--ros-qos=reliable"});
   {
     const auto c = complete_line("sim --", 6, all);
-    assert(has(c, "--emit-uart") && has(c, "--emit-uart-mode") &&
-           has(c, "--emit-uart-stride") && has(c, "--emit-uart-select"));
+    assert(has(c, "--emit-uart") && has(c, "--emit-uart-mode") && has(c, "--emit-uart-stride") &&
+           has(c, "--emit-uart-select"));
   }
   assert(complete_line("help ", 5, all).size() == complete_line("", 0, all).size());
   assert(complete_line("help o", 6, all) == std::vector<std::string>{"ohm"});
@@ -608,8 +588,7 @@ void test_shell_headless() {
   // REPL parity: same command via line and via argv agrees byte-for-byte.
   {
     std::ostringstream a, b;
-    const std::array<std::string_view, 4> argv{"s0", "convert", "--const",
-                                               "1000imp/kWh"};
+    const std::array<std::string_view, 4> argv{"s0", "convert", "--const", "1000imp/kWh"};
     assert(sh.execute("s0 convert --const 1000imp/kWh", a) == 0);
     assert(sh.execute_argv(argv, b) == 0);
     assert(a.str() == b.str());
@@ -649,7 +628,7 @@ void test_history() {
   assert(h.empty());
   assert(h.add("ohm 12V 3A"));
   assert(h.add("s0 rate --power 2kW --const 1000imp/kWh"));
-  assert(!h.add(""));                            // empty ignored
+  assert(!h.add(""));                                        // empty ignored
   assert(!h.add("s0 rate --power 2kW --const 1000imp/kWh")); // dup ignored
   assert(h.size() == 2);
   assert(h.add("a") && h.add("b")); // over capacity: drops oldest
@@ -812,11 +791,11 @@ void test_logic_session() {
     const auto all = CliRegistry::all();
     const auto verbs = complete_line("logic ", 6, all);
     assert(has(verbs, "help") && has(verbs, "back"));
-    assert(has(verbs, "add") && has(verbs, "list") && has(verbs, "wire") &&
-           has(verbs, "unwire") && has(verbs, "unshare") && has(verbs, "remove") && has(verbs, "ignore") &&
-           has(verbs, "use") && has(verbs, "tie") && has(verbs, "untie") && has(verbs, "reset") && has(verbs, "solve") &&
-           has(verbs, "truth") && has(verbs, "optimize") && has(verbs, "draw") &&
-           has(verbs, "save") && has(verbs, "load") && has(verbs, "export") && has(verbs, "step") && has(verbs, "poke") &&
+    assert(has(verbs, "add") && has(verbs, "list") && has(verbs, "wire") && has(verbs, "unwire") &&
+           has(verbs, "unshare") && has(verbs, "remove") && has(verbs, "ignore") && has(verbs, "use") &&
+           has(verbs, "tie") && has(verbs, "untie") && has(verbs, "reset") && has(verbs, "solve") &&
+           has(verbs, "truth") && has(verbs, "optimize") && has(verbs, "draw") && has(verbs, "save") &&
+           has(verbs, "load") && has(verbs, "export") && has(verbs, "step") && has(verbs, "poke") &&
            has(verbs, "peek") && has(verbs, "pull") && has(verbs, "unpull") && has(verbs, "set-delay") &&
            has(verbs, "unset-delay") && has(verbs, "import-verilog") && has(verbs, "export-verilog") &&
            has(verbs, "import-vhdl"));
@@ -919,9 +898,9 @@ void test_logic_verbs() {
     assert(rc == 0);
     assert(s.find("wired AND1.Y -> NOT1.1") != std::string::npos);
   }
-  assert(run("logic wire OR1.1 NOT1.1").first == 2); // occupied
+  assert(run("logic wire OR1.1 NOT1.1").first == 2);  // occupied
   assert(run("logic wire NOT1.Y NOT1.1").first == 2); // occupied (same)
-  assert(run("logic wire AND1.Y").first == 2); // missing TO
+  assert(run("logic wire AND1.Y").first == 2);        // missing TO
   assert(run("logic wire AND1.Y NOT1.1 extra").first == 2);
   assert(run("logic wire AND1.1 NOT1.1").first == 2); // FROM must be Y
   assert(run("logic wire AND1.Y AND1.1").first == 2); // self-loop cycle
@@ -1725,15 +1704,15 @@ void test_logic_verbs() {
              "    ignore: [2]\n"
              "    ignore_output: false\n"
              "    delay_ps: 0\n"
-              "  - {id: NOT1, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
-              "wires:\n"
-              "  - {from: AND1.Y, to: NOT1.1}\n"
-              "ties:\n"
-              "clocks:\n"
-              "meta:\n"
-              "  tool: wengine-logic\n";
-       }
-       assert(run(std::string("logic load ") + edit).first == 0);
+             "  - {id: NOT1, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
+             "wires:\n"
+             "  - {from: AND1.Y, to: NOT1.1}\n"
+             "ties:\n"
+             "clocks:\n"
+             "meta:\n"
+             "  tool: wengine-logic\n";
+      }
+      assert(run(std::string("logic load ") + edit).first == 0);
       const std::string y3 = "/tmp/wengine_logic_ws_e.yaml";
       std::remove(y3.c_str());
       assert(run(std::string("logic save ") + y3).first == 0);
@@ -1751,13 +1730,13 @@ void test_logic_verbs() {
              "gates:\n"
              "  - {id: AND1, kind: and, inputs: 3, ignore: [2], ignore_output: false, delay_ps: 0}\n"
              "  - {id: NOT1, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n"
-              "wires:\n"
-              "  - {from: AND1.Y, to: NOT1.1}\n"
-              "  - {from: AND1.Y, to: NOT1.1}\n"
-              "ties:\n"
-              "clocks:\n"
-              "meta:\n"
-              "  tool: wengine-logic\n";
+             "wires:\n"
+             "  - {from: AND1.Y, to: NOT1.1}\n"
+             "  - {from: AND1.Y, to: NOT1.1}\n"
+             "ties:\n"
+             "clocks:\n"
+             "meta:\n"
+             "  tool: wengine-logic\n";
       }
       auto [rc, s] = run(std::string("logic load ") + dup);
       assert(rc == 1);
@@ -1770,8 +1749,8 @@ void test_logic_verbs() {
       {
         std::ofstream f(unk, std::ios::binary | std::ios::trunc);
         assert(!!f);
-         f << "version: 1\ngates:\n  - {id: AND1, kind: frobnicate, inputs: 2, ignore: [], "
-              "ignore_output: false, delay_ps: 0}\nwires:\nties:\nclocks:\nmeta:\n  tool: wengine-logic\n";
+        f << "version: 1\ngates:\n  - {id: AND1, kind: frobnicate, inputs: 2, ignore: [], "
+             "ignore_output: false, delay_ps: 0}\nwires:\nties:\nclocks:\nmeta:\n  tool: wengine-logic\n";
       }
       auto [rc, s] = run(std::string("logic load ") + unk);
       assert(rc == 1);
@@ -1858,7 +1837,7 @@ void test_logic_verbs() {
     assert(run("logic wire NOT1.Y NAND1.1").first == 2); // unknown gate anyway
     assert(run("logic add NOT").first == 0);
     assert(run("logic wire NOT1.Y NAND1.1").first == 2); // tied destination
-    assert(run("logic ignore NAND1.1").first == 2); // tied
+    assert(run("logic ignore NAND1.1").first == 2);      // tied
     assert(run("logic untie NAND1.1").first == 0);
     assert(run("logic wire NOT1.Y NAND1.1").first == 0); // untied: wiring works
     // Rebuild cleanly: reset, wire, then tie on wired fails.
@@ -1868,8 +1847,8 @@ void test_logic_verbs() {
     assert(run("logic wire NAND1.Y NOT1.1").first == 0);
     assert(run("logic tie NAND1.1 NAND1.2").first == 0);
     assert(run("logic tie NAND1.1 NOT1.1").first == 2); // wired
-    assert(run("logic untie NOT1.1").first == 2); // wired
-    assert(run("logic ignore NOT1.1").first == 0); // wired ignore is allowed (mark only)
+    assert(run("logic untie NOT1.1").first == 2);       // wired
+    assert(run("logic ignore NOT1.1").first == 0);      // wired ignore is allowed (mark only)
     assert(run("logic use NOT1.1").first == 0);
     // save/load round-trip incl. ties is byte-identical.
     {
@@ -1941,8 +1920,7 @@ void test_logic_verbs() {
     wengine::logic::Netlist &ws = logic::workspace();
     assert(wengine::logic::topo::compile(ws, wengine::logic::EdgeFilter::kAll).ok());
     const wengine::logic::Schematic sc = wengine::logic::layout_schematic(ws);
-    assert(s.find("(" + std::to_string(sc.width * 2) + "x" + std::to_string(sc.height * 2) + ")") !=
-           std::string::npos);
+    assert(s.find("(" + std::to_string(sc.width * 2) + "x" + std::to_string(sc.height * 2) + ")") != std::string::npos);
     std::ifstream f(bmp, std::ios::binary);
     assert(!!f);
     char magic[2] = {};
@@ -1979,8 +1957,7 @@ void test_logic_verbs() {
     wengine::logic::Netlist &ws = logic::workspace();
     assert(wengine::logic::topo::compile(ws, wengine::logic::EdgeFilter::kAll).ok());
     const wengine::logic::Schematic sc = wengine::logic::layout_schematic(ws);
-    assert(s.find("(" + std::to_string(sc.width * 2) + "x" + std::to_string(sc.height * 2) + ")") !=
-           std::string::npos);
+    assert(s.find("(" + std::to_string(sc.width * 2) + "x" + std::to_string(sc.height * 2) + ")") != std::string::npos);
     std::ifstream f(bmp, std::ios::binary);
     assert(!!f);
     char magic[2] = {};
@@ -2022,8 +1999,8 @@ void test_logic_verbs() {
       const std::uint32_t mid_x = static_cast<std::uint32_t>((p.x + 38) * 2);
       const std::uint32_t left_x = static_cast<std::uint32_t>((p.x + 10) * 2);
       const std::uint32_t mid_y = static_cast<std::uint32_t>((p.y + 28) * 2);
-      assert(is_dark(mid_x, top_y));   // rectangle top edge
-      assert(is_dark(left_x, mid_y));  // rectangle left edge
+      assert(is_dark(mid_x, top_y));  // rectangle top edge
+      assert(is_dark(left_x, mid_y)); // rectangle left edge
     }
     // Clock wedge: DFF1 CLK anchor at row 2/6 (layout y = box.y + 18);
     // the wedge apex sits just inside the box at box.x + 9.
@@ -2173,8 +2150,8 @@ void test_logic_verbs() {
   }
   assert(run("logic export --truth /tmp/wengine_a.csv").first == 2); // missing schema
   assert(run("logic export --schema /tmp/wengine_a.yaml").first == 2);
-  assert(run("logic export --truth /tmp/wengine_a.csv --schema /tmp/wengine_a.yaml --bmp /tmp/wengine_a.txt")
-             .first == 2); // --bmp needs .bmp
+  assert(run("logic export --truth /tmp/wengine_a.csv --schema /tmp/wengine_a.yaml --bmp /tmp/wengine_a.txt").first ==
+         2); // --bmp needs .bmp
   // 018: bad worker counts are usage errors (checked before any export work).
   assert(run("logic export --truth /tmp/wengine_a.csv --schema /tmp/wengine_a.yaml --workers 0").first == 2);
   assert(run("logic export --truth /tmp/wengine_a.csv --schema /tmp/wengine_a.yaml --workers abc").first == 2);
@@ -2655,8 +2632,7 @@ void test_sim_logic_seq() {
 
   // Happy path: T=High toggles every step (1,0,1,0 over 4 steps).
   {
-    auto [rc, s] = run("sim run --solver logic --seq-file " + ws +
-                       " --steps 4 --seq-from T1.T=1 --emit-csv " + csv);
+    auto [rc, s] = run("sim run --solver logic --seq-file " + ws + " --steps 4 --seq-from T1.T=1 --emit-csv " + csv);
     assert(rc == 0);
     assert(s.find("solver=logic") != std::string::npos);
     const std::string log = read_file(csv);
@@ -2687,8 +2663,7 @@ void test_sim_logic_seq() {
     assert(run("logic add DFF --inputs 5").first == 0);
     assert(run("logic ignore DFF1.CLK").first == 0);
     assert(run(std::string("logic save ") + ff).first == 0);
-    auto [rc, s] =
-        run("sim run --solver logic --seq-file " + ff + " --steps 1 --seq-from DFF1.D=1 --emit-csv " + fc);
+    auto [rc, s] = run("sim run --solver logic --seq-file " + ff + " --steps 1 --seq-from DFF1.D=1 --emit-csv " + fc);
     assert(rc == 0);
     const std::string log = read_file(fc);
     assert(log.find(",1\n") != std::string::npos); // Q followed D: EN read High

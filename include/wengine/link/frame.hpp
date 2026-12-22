@@ -40,26 +40,27 @@ namespace wengine::link {
 
 /**
  * @brief One generic spatial glyph: position, optional velocity, glyph hints, and stable particle identity.
- * @note Positions/velocities are plain doubles in engine units; dimensional checks live at the engine edge, not in the carrier.
+ * @note Positions/velocities are plain doubles in engine units; dimensional checks live at the engine edge, not in the
+ * carrier.
  */
 struct FrameItem {
-/** @brief X position (engine length units). */
+  /** @brief X position (engine length units). */
   double x = 0.0;
-/** @brief Y position (engine length units). */
+  /** @brief Y position (engine length units). */
   double y = 0.0;
-/** @brief Z position (engine length units; 0 for 2D domains). */
+  /** @brief Z position (engine length units; 0 for 2D domains). */
   double z = 0.0;
-/** @brief X velocity (engine velocity units; meaningful only when has_velocity is true). */
+  /** @brief X velocity (engine velocity units; meaningful only when has_velocity is true). */
   double vx = 0.0;
-/** @brief Y velocity (engine velocity units; meaningful only when has_velocity is true). */
+  /** @brief Y velocity (engine velocity units; meaningful only when has_velocity is true). */
   double vy = 0.0;
-/** @brief Z velocity (engine velocity units; meaningful only when has_velocity is true). */
+  /** @brief Z velocity (engine velocity units; meaningful only when has_velocity is true). */
   double vz = 0.0;
-/** @brief True when vx/vy/vz carry data (false: position-only glyph). */
+  /** @brief True when vx/vy/vz carry data (false: position-only glyph). */
   bool has_velocity = true;
-/** @brief Glyph scale hint (rigid bodies render bigger). */
-  double size = 1.0; // glyph scale hint (rigid bodies render bigger)
-/** @brief Glyph color tag (0 = palette by index; future: heat/color data). */
+  /** @brief Glyph scale hint (rigid bodies render bigger). */
+  double size = 1.0;       // glyph scale hint (rigid bodies render bigger)
+                           /** @brief Glyph color tag (0 = palette by index; future: heat/color data). */
   std::uint32_t color = 0; // 0 = palette by index (future: heat/color data)
   // Stable particle identity (entity slot index + generation, see
   // world/entity.hpp). Set by frame_from_snapshot when the source Snapshot
@@ -67,14 +68,15 @@ struct FrameItem {
   // (UNAVAILABLE) — dense position never substitutes for a stable ID.
   // GUI rendering ignores these fields (glyphs by dense order); trajectory
   // use of the IDs is a separate follow-up.
-/** @brief Stable particle entity slot index (valid only when has_identity is true). */
+  /** @brief Stable particle entity slot index (valid only when has_identity is true). */
   std::uint32_t entity_index = 0;
-/** @brief Stable particle entity generation (valid only when has_identity is true). */
+  /** @brief Stable particle entity generation (valid only when has_identity is true). */
   std::uint32_t entity_generation = 0;
-/** @brief True when entity_index/entity_generation carry identity; false means UNAVAILABLE (dense order never substitutes for a stable id; GUI rendering ignores these fields). */
+  /** @brief True when entity_index/entity_generation carry identity; false means UNAVAILABLE (dense order never
+   * substitutes for a stable id; GUI rendering ignores these fields). */
   bool has_identity = false;
 
-/** @brief Exact field-wise equality. @return True when every field compares equal. */
+  /** @brief Exact field-wise equality. @return True when every field compares equal. */
   bool operator==(const FrameItem &) const noexcept = default;
 };
 
@@ -83,37 +85,39 @@ struct FrameItem {
  * @note Names are stable per source (e.g. `sig.<serial>.U`); order per source is the deterministic slot order.
  */
 struct FrameChannel {
-/** @brief Channel name (owned; stable per source). */
+  /** @brief Channel name (owned; stable per source). */
   std::string name;
-/** @brief Sampled scalar value (SI units of the stamped quantity). */
+  /** @brief Sampled scalar value (SI units of the stamped quantity). */
   double value = 0.0;
 
-/** @brief Exact field-wise equality. @return True when name and value compare equal. */
+  /** @brief Exact field-wise equality. @return True when name and value compare equal. */
   bool operator==(const FrameChannel &) const noexcept = default;
 };
 
 /**
  * @brief Generic frame: simulation clock plus dense items plus named scalar channels.
- * @note The single view-model shared by the wire encoder and the GUI layer; transport evolution must not ripple into views and view needs must never grow this struct for transport reasons.
+ * @note The single view-model shared by the wire encoder and the GUI layer; transport evolution must not ripple into
+ * views and view needs must never grow this struct for transport reasons.
  */
 struct Frame {
-/** @brief Step index copied from the source Snapshot. */
+  /** @brief Step index copied from the source Snapshot. */
   std::uint64_t step = 0;
-/** @brief Simulation time in seconds (SI) copied from the source Snapshot. */
+  /** @brief Simulation time in seconds (SI) copied from the source Snapshot. */
   double time = 0.0;
-/** @brief Dense item list in source slot order. */
+  /** @brief Dense item list in source slot order. */
   std::vector<FrameItem> items;
-/** @brief Scalar channels in stable per-source order. */
+  /** @brief Scalar channels in stable per-source order. */
   std::vector<FrameChannel> channels; // stable order per source
 
-/** @brief Exact field-wise equality. @return True when clock, items and channels compare equal. */
+  /** @brief Exact field-wise equality. @return True when clock, items and channels compare equal. */
   bool operator==(const Frame &) const noexcept = default;
 };
 
 // Domain adapter: Snapshot (or future domain state) -> generic Frame.
 // One per solver; publishers and the GUI registry take it as a parameter
 // so new domains plug in without touching either consumer.
-/** @brief Domain adapter signature: Snapshot (or future domain state) to generic Frame. @note One adapter per solver; publishers and the GUI registry take it as a parameter so new domains plug in without touching either consumer. */
+/** @brief Domain adapter signature: Snapshot (or future domain state) to generic Frame. @note One adapter per solver;
+ * publishers and the GUI registry take it as a parameter so new domains plug in without touching either consumer. */
 using FrameAdapter = Frame (*)(const world::Snapshot &);
 
 // Particle adapter: the only domain adapter today. Preserves dense slot
@@ -125,7 +129,8 @@ using FrameAdapter = Frame (*)(const world::Snapshot &);
 /**
  * @brief Particle domain adapter: Snapshot to generic Frame (the only domain adapter today).
  * @param[in] s source snapshot (dense slot order preserved; identity carried when the snapshot has it).
- * @return Frame with slot-ordered items plus `count`/`p0.*` channels. Allocates in the same cost class as take_snapshot(); never call inside the sim loop.
+ * @return Frame with slot-ordered items plus `count`/`p0.*` channels. Allocates in the same cost class as
+ * take_snapshot(); never call inside the sim loop.
  * @note Snapshots without identity yield items with has_identity false.
  */
 [[nodiscard]] inline Frame frame_from_snapshot(const world::Snapshot &s) {
@@ -169,10 +174,14 @@ using FrameAdapter = Frame (*)(const world::Snapshot &);
 // log. May allocate (vectors); never call inside the sim loop.
 /**
  * @brief Inverse particle adapter for the record path (bus to CSV): Frame items become dense Snapshot slots in order.
- * @param[in] f source frame (step/time carried over; identity carried only when every item has it, else UNAVAILABLE — never fabricated from dense order).
- * @return Snapshot with dense slots; z/vz have no CSV column and are dropped, channels are ignored (CSV is particle-shaped). Within those bounds snapshot_from_frame(frame_from_snapshot(s)) == s, so a bus recording of a CSV playback is byte-identical. May allocate; never call inside the sim loop.
+ * @param[in] f source frame (step/time carried over; identity carried only when every item has it, else UNAVAILABLE —
+ * never fabricated from dense order).
+ * @return Snapshot with dense slots; z/vz have no CSV column and are dropped, channels are ignored (CSV is
+ * particle-shaped). Within those bounds snapshot_from_frame(frame_from_snapshot(s)) == s, so a bus recording of a CSV
+ * playback is byte-identical. May allocate; never call inside the sim loop.
  */
-[[nodiscard]] inline world::Snapshot snapshot_from_frame(const Frame &f) {  world::Snapshot s;
+[[nodiscard]] inline world::Snapshot snapshot_from_frame(const Frame &f) {
+  world::Snapshot s;
   s.step_index = f.step;
   s.sim_time = f.time;
   s.pos_x.reserve(f.items.size());
@@ -211,7 +220,8 @@ using FrameAdapter = Frame (*)(const world::Snapshot &);
 /**
  * @brief Signal adapter (SIG-2): Snapshot signal arrays to generic Frame (one channel per live source, no items).
  * @param[in] s source snapshot (dense signal slot order in, channel order out).
- * @return Frame with a `sig.count` channel plus one `sig.<serial>.<suffix>` channel per live source (suffix per stamped quantity). Deterministic: round-trips are exactly equal. Allocates like the particle adapter.
+ * @return Frame with a `sig.count` channel plus one `sig.<serial>.<suffix>` channel per live source (suffix per stamped
+ * quantity). Deterministic: round-trips are exactly equal. Allocates like the particle adapter.
  */
 [[nodiscard]] inline Frame frame_from_signal_snapshot(const world::Snapshot &s) {
   Frame f;
@@ -221,8 +231,7 @@ using FrameAdapter = Frame (*)(const world::Snapshot &);
   f.channels.push_back({"sig.count", static_cast<double>(s.signal_count())});
   for (std::size_t k = 0; k < s.signal_count(); ++k) {
     const auto qty = static_cast<signal::QuantityId>(s.sig_quantity[k]);
-    std::string name = "sig." + std::to_string(s.sig_serial[k]) + "." +
-                       std::string(signal::quantity_suffix(qty));
+    std::string name = "sig." + std::to_string(s.sig_serial[k]) + "." + std::string(signal::quantity_suffix(qty));
     f.channels.push_back({name, s.sig_value[k]});
   }
   return f;
@@ -236,8 +245,10 @@ using FrameAdapter = Frame (*)(const world::Snapshot &);
 // step, preserving order. Allocates like the adapters above.
 /**
  * @brief Sequential adapter: Snapshot flop arrays to generic Frame (one channel per live flop, no items).
- * @param[in] s source snapshot (dense slot order in, channel order out; serials are NOT ascending after slot recycling — consumers validate uniqueness within a step, preserving order).
- * @return Frame with a `seq.count` channel plus one `seq.<serial>.Q` channel (0/1) per live flop. Allocates like the adapters above.
+ * @param[in] s source snapshot (dense slot order in, channel order out; serials are NOT ascending after slot recycling
+ * — consumers validate uniqueness within a step, preserving order).
+ * @return Frame with a `seq.count` channel plus one `seq.<serial>.Q` channel (0/1) per live flop. Allocates like the
+ * adapters above.
  */
 [[nodiscard]] inline Frame frame_from_logic_snapshot(const world::Snapshot &s) {
   Frame f;

@@ -8,10 +8,10 @@
 // table/lua), paced runs, emit strides/selects, plus the --forever async
 // routing (composed but never executed synchronously).
 
-#include "wengine/tui/batches.hpp"
-#include "wengine/tui/exec.hpp"
 #include "wengine/cli/complete.hpp"
 #include "wengine/cli/shell.hpp"
+#include "wengine/tui/batches.hpp"
+#include "wengine/tui/exec.hpp"
 
 #include <cassert>
 #include <cstdio>
@@ -25,8 +25,7 @@ using namespace wengine;
 
 namespace {
 
-const tui::batches::BatchDef *find_batch(const std::vector<tui::batches::BatchDef> &defs,
-                                         std::string_view cmd) {
+const tui::batches::BatchDef *find_batch(const std::vector<tui::batches::BatchDef> &defs, std::string_view cmd) {
   for (const auto &d : defs) {
     if (d.command == cmd) {
       return &d;
@@ -48,23 +47,22 @@ std::vector<std::string> blank(const tui::batches::BatchDef &def) {
   return std::vector<std::string>(def.fields.size());
 }
 
-void set(std::vector<std::string> &vals, const tui::batches::BatchDef &def,
-         std::string_view key, std::string_view value) {
+void set(std::vector<std::string> &vals, const tui::batches::BatchDef &def, std::string_view key,
+         std::string_view value) {
   const int i = field_index(def, key);
   assert(i >= 0);
   vals[static_cast<std::size_t>(i)] = std::string(value);
 }
 
-void check_parity(tui::TuiExecutor &exec, cli::Shell &shell,
-                  const tui::batches::BatchDef &def, const std::vector<std::string> &vals) {
+void check_parity(tui::TuiExecutor &exec, cli::Shell &shell, const tui::batches::BatchDef &def,
+                  const std::vector<std::string> &vals) {
   const std::string line = tui::batches::compose_line(def, vals);
   assert(!tui::batches::wants_async(def, vals)); // async lines never run here
   std::ostringstream expected;
   const int rc_shell = shell.execute(line, expected);
   const tui::ExecResult got = exec.execute_line(line);
   if (got.rc != rc_shell || got.text != expected.str()) {
-    std::cerr << "parity mismatch for line: " << line << "\n--- shell rc=" << rc_shell
-              << " text:\n"
+    std::cerr << "parity mismatch for line: " << line << "\n--- shell rc=" << rc_shell << " text:\n"
               << expected.str() << "\n--- tui rc=" << got.rc << " text:\n"
               << got.text << "\n";
   }
@@ -78,27 +76,22 @@ std::string tmp(const char *name) { return std::string("/tmp/wengine_") + name; 
 // varies run-to-run even between two headless CLI invocations, so exact
 // text parity is the wrong assertion there. Pin rc parity plus the
 // deterministic lines instead (solver/kind + step budget + paced rate).
-void check_paced_parity(tui::TuiExecutor &exec, cli::Shell &shell,
-                        const tui::batches::BatchDef &def,
-                        const std::vector<std::string> &vals, std::string_view want_rate,
-                        std::string_view want_steps) {
+void check_paced_parity(tui::TuiExecutor &exec, cli::Shell &shell, const tui::batches::BatchDef &def,
+                        const std::vector<std::string> &vals, std::string_view want_rate, std::string_view want_steps) {
   const std::string line = tui::batches::compose_line(def, vals);
   assert(!tui::batches::wants_async(def, vals));
   std::ostringstream expected;
   const int rc_shell = shell.execute(line, expected);
   const tui::ExecResult got = exec.execute_line(line);
   if (got.rc != rc_shell) {
-    std::cerr << "paced rc mismatch for line: " << line << " shell=" << rc_shell
-              << " tui=" << got.rc << "\n";
+    std::cerr << "paced rc mismatch for line: " << line << " shell=" << rc_shell << " tui=" << got.rc << "\n";
   }
   assert(got.rc == rc_shell && got.rc == 0);
   const std::string exp_text = expected.str();
   for (const std::string *text : {&exp_text, &got.text}) {
-    if (text->find(want_rate) == std::string::npos ||
-        text->find(want_steps) == std::string::npos ||
+    if (text->find(want_rate) == std::string::npos || text->find(want_steps) == std::string::npos ||
         text->find("paced: ") == std::string::npos) {
-      std::cerr << "paced output missing markers for line: " << line << "\ntext:\n"
-                << *text << "\n";
+      std::cerr << "paced output missing markers for line: " << line << "\ntext:\n" << *text << "\n";
     }
     assert(text->find(want_rate) != std::string::npos);
     assert(text->find(want_steps) != std::string::npos);
@@ -148,40 +141,101 @@ void test_keys_match_complete_vocab() {
   {
     const auto *sim = find_batch(defs, "sim");
     assert(sim != nullptr);
-    for (std::string_view k : {"--solver", "--steps", "--dt", "--gravity", "--particles",
-                               "--x0", "--y0", "--vx0", "--vy0", "--emit-every",
-                               "--emit-csv", "--emit-csv-stride", "--emit-csv-select",
-                               "--emit-shm", "--emit-shm-stride", "--emit-shm-select",
-                               "--emit-tcp", "--emit-tcp-stride", "--emit-tcp-select",
-                               "--emit-udp", "--emit-udp-stride", "--emit-udp-select",
-                               "--emit-udp-budget", "--emit-uart", "--emit-uart-mode",
-                               "--emit-uart-stride", "--emit-uart-select",
-                               "--emit-ros", "--emit-ros-stride", "--emit-ros-select",
-                               "--ros-node", "--ros-ns", "--ros-signal-stem",
-                               "--ros-particle-stem", "--ros-qos", "--ros-grouped",
-                               "--ros-per-serial", "--paced",
-                               "--rate", "--emit-health"}) {
+    for (std::string_view k : {"--solver",
+                               "--steps",
+                               "--dt",
+                               "--gravity",
+                               "--particles",
+                               "--x0",
+                               "--y0",
+                               "--vx0",
+                               "--vy0",
+                               "--emit-every",
+                               "--emit-csv",
+                               "--emit-csv-stride",
+                               "--emit-csv-select",
+                               "--emit-shm",
+                               "--emit-shm-stride",
+                               "--emit-shm-select",
+                               "--emit-tcp",
+                               "--emit-tcp-stride",
+                               "--emit-tcp-select",
+                               "--emit-udp",
+                               "--emit-udp-stride",
+                               "--emit-udp-select",
+                               "--emit-udp-budget",
+                               "--emit-uart",
+                               "--emit-uart-mode",
+                               "--emit-uart-stride",
+                               "--emit-uart-select",
+                               "--emit-ros",
+                               "--emit-ros-stride",
+                               "--emit-ros-select",
+                               "--ros-node",
+                               "--ros-ns",
+                               "--ros-signal-stem",
+                               "--ros-particle-stem",
+                               "--ros-qos",
+                               "--ros-grouped",
+                               "--ros-per-serial",
+                               "--paced",
+                               "--rate",
+                               "--emit-health"}) {
       assert(field_index(*sim, k) >= 0);
     }
   }
   {
     const auto *sig = find_batch(defs, "sig");
     assert(sig != nullptr);
-    for (std::string_view k : {"--sig-kind", "--sig-freq", "--sig-amp", "--sig-offset",
-                               "--sig-phase", "--sig-duty", "--sig-seed", "--sig-quantity",
-                               "--sig-count", "--sig-expr", "--sig-table", "--sig-lua",
-                               "--steps", "--dt", "--emit-every", "--emit-csv",
-                               "--emit-csv-stride", "--emit-csv-select", "--emit-shm",
-                               "--emit-shm-stride", "--emit-shm-select", "--emit-tcp",
-                               "--emit-tcp-stride", "--emit-tcp-select", "--emit-udp",
-                               "--emit-udp-stride", "--emit-udp-select", "--emit-udp-budget",
-                               "--emit-uart", "--emit-uart-mode", "--emit-uart-stride",
-                               "--emit-uart-select", "--emit-ros", "--emit-ros-stride",
-                               "--emit-ros-select", "--ros-node", "--ros-ns",
-                               "--ros-signal-stem", "--ros-particle-stem", "--ros-qos",
-                               "--ros-grouped", "--ros-per-serial",
-                               "--control-tcp", "--control-uart", "--control-ros",
-                               "--paced", "--rate", "--forever", "--emit-health",
+    for (std::string_view k : {"--sig-kind",
+                               "--sig-freq",
+                               "--sig-amp",
+                               "--sig-offset",
+                               "--sig-phase",
+                               "--sig-duty",
+                               "--sig-seed",
+                               "--sig-quantity",
+                               "--sig-count",
+                               "--sig-expr",
+                               "--sig-table",
+                               "--sig-lua",
+                               "--steps",
+                               "--dt",
+                               "--emit-every",
+                               "--emit-csv",
+                               "--emit-csv-stride",
+                               "--emit-csv-select",
+                               "--emit-shm",
+                               "--emit-shm-stride",
+                               "--emit-shm-select",
+                               "--emit-tcp",
+                               "--emit-tcp-stride",
+                               "--emit-tcp-select",
+                               "--emit-udp",
+                               "--emit-udp-stride",
+                               "--emit-udp-select",
+                               "--emit-udp-budget",
+                               "--emit-uart",
+                               "--emit-uart-mode",
+                               "--emit-uart-stride",
+                               "--emit-uart-select",
+                               "--emit-ros",
+                               "--emit-ros-stride",
+                               "--emit-ros-select",
+                               "--ros-node",
+                               "--ros-ns",
+                               "--ros-signal-stem",
+                               "--ros-particle-stem",
+                               "--ros-qos",
+                               "--ros-grouped",
+                               "--ros-per-serial",
+                               "--control-tcp",
+                               "--control-uart",
+                               "--control-ros",
+                               "--paced",
+                               "--rate",
+                               "--forever",
+                               "--emit-health",
                                "--plot"}) {
       assert(field_index(*sig, k) >= 0);
     }
@@ -205,8 +259,7 @@ void test_registry_driven() {
   for (std::size_t i = 0; i < kinds.size(); ++i) {
     assert(kinds[i] == signal::kKindNames[i]);
   }
-  for (std::string_view want :
-       {"sine", "square", "noise", "sum", "expression", "table", "lua"}) {
+  for (std::string_view want : {"sine", "square", "noise", "sum", "expression", "table", "lua"}) {
     bool found = false;
     for (const auto &k : kinds) {
       found = found || (k == want);
@@ -228,8 +281,7 @@ void test_signal_argument_profiles() {
   assert(sig->arguments.size() == 49);
   assert(sig->profiles.size() == 12);
 
-  const auto profile = [&](std::string_view name)
-      -> const tui::batches::BatchProfile * {
+  const auto profile = [&](std::string_view name) -> const tui::batches::BatchProfile * {
     for (const auto &candidate : sig->profiles) {
       if (candidate.kind == name) {
         return &candidate;
@@ -237,8 +289,7 @@ void test_signal_argument_profiles() {
     }
     return nullptr;
   };
-  const auto argument = [&](std::string_view key)
-      -> const tui::batches::BatchArgument * {
+  const auto argument = [&](std::string_view key) -> const tui::batches::BatchArgument * {
     for (const auto &candidate : sig->arguments) {
       if (sig->fields[candidate.field_index].key == key) {
         return &candidate;
@@ -270,41 +321,31 @@ void test_signal_argument_profiles() {
   const auto *control_ros = argument("--control-ros");
   const auto *forever = argument("--forever");
   const auto *plot = argument("--plot");
-  assert(freq && duty && seed && expr && paced && rate && csv && csv_stride &&
-         emit_ros && ros_stride && ros_node && ros_qos && control_ros &&
-         forever && plot);
+  assert(freq && duty && seed && expr && paced && rate && csv && csv_stride && emit_ros && ros_stride && ros_node &&
+         ros_qos && control_ros && forever && plot);
 
-  assert(tui::batches::argument_state(*freq, sine->default_selected, *sine) ==
-         tui::batches::ArgumentState::kSelected);
-  assert(tui::batches::argument_state(*duty, sine->default_selected, *sine) ==
-         tui::batches::ArgumentState::kInactive);
+  assert(tui::batches::argument_state(*freq, sine->default_selected, *sine) == tui::batches::ArgumentState::kSelected);
+  assert(tui::batches::argument_state(*duty, sine->default_selected, *sine) == tui::batches::ArgumentState::kInactive);
   assert(tui::batches::argument_state(*duty, square->default_selected, *square) ==
          tui::batches::ArgumentState::kAvailable);
   assert(tui::batches::argument_state(*freq, noise->default_selected, *noise) ==
          tui::batches::ArgumentState::kInactive);
   assert(tui::batches::argument_state(*seed, noise->default_selected, *noise) ==
          tui::batches::ArgumentState::kAvailable);
-  assert(tui::batches::argument_state(*expr, expression->default_selected,
-                                      *expression) ==
+  assert(tui::batches::argument_state(*expr, expression->default_selected, *expression) ==
          tui::batches::ArgumentState::kSelected);
   assert(tui::batches::argument_required(*expr, *expression));
 
-  assert(tui::batches::argument_state(*rate, sine->default_selected, *sine) ==
-         tui::batches::ArgumentState::kBlocked);
+  assert(tui::batches::argument_state(*rate, sine->default_selected, *sine) == tui::batches::ArgumentState::kBlocked);
   const auto paced_selected = sine->default_selected | paced->bit;
-  assert(tui::batches::argument_state(*rate, paced_selected, *sine) ==
-         tui::batches::ArgumentState::kAvailable);
-  assert(tui::batches::argument_state(*csv_stride, sine->default_selected,
-                                      *sine) ==
+  assert(tui::batches::argument_state(*rate, paced_selected, *sine) == tui::batches::ArgumentState::kAvailable);
+  assert(tui::batches::argument_state(*csv_stride, sine->default_selected, *sine) ==
          tui::batches::ArgumentState::kBlocked);
-  assert(tui::batches::argument_state(*csv_stride,
-                                      sine->default_selected | csv->bit,
-                                      *sine) ==
+  assert(tui::batches::argument_state(*csv_stride, sine->default_selected | csv->bit, *sine) ==
          tui::batches::ArgumentState::kAvailable);
   // --plot is a runtime flag like --paced: available in every profile,
   // never required, never kind-gated.
-  assert(tui::batches::argument_state(*plot, sine->default_selected, *sine) ==
-         tui::batches::ArgumentState::kAvailable);
+  assert(tui::batches::argument_state(*plot, sine->default_selected, *sine) == tui::batches::ArgumentState::kAvailable);
   // ROS publish layout decimates only behind --emit-ros; --ros-node serves
   // either plane (topics and/or services), so it stays requirement-free;
   // --control-ros is a bare flag like --control-tcp.
@@ -312,9 +353,7 @@ void test_signal_argument_profiles() {
          tui::batches::ArgumentState::kAvailable);
   assert(tui::batches::argument_state(*ros_stride, sine->default_selected, *sine) ==
          tui::batches::ArgumentState::kBlocked);
-  assert(tui::batches::argument_state(*ros_stride,
-                                      sine->default_selected | emit_ros->bit,
-                                      *sine) ==
+  assert(tui::batches::argument_state(*ros_stride, sine->default_selected | emit_ros->bit, *sine) ==
          tui::batches::ArgumentState::kAvailable);
   assert(tui::batches::argument_state(*ros_node, sine->default_selected, *sine) ==
          tui::batches::ArgumentState::kAvailable);
@@ -329,10 +368,8 @@ void test_signal_argument_profiles() {
   auto async_values = blank(*sig);
   set(async_values, *sig, "--sig-kind", "sine");
   set(async_values, *sig, "--forever", "1");
-  assert(!tui::batches::wants_async(*sig, async_values,
-                                    sine->default_selected));
-  assert(tui::batches::wants_async(*sig, async_values,
-                                   sine->default_selected | forever->bit));
+  assert(!tui::batches::wants_async(*sig, async_values, sine->default_selected));
+  assert(tui::batches::wants_async(*sig, async_values, sine->default_selected | forever->bit));
 
   auto values = blank(*sig);
   set(values, *sig, "--sig-kind", "sine");
@@ -353,8 +390,7 @@ void test_sim_argument_profiles() {
   assert(sim->arguments.size() == 39);
   assert(sim->profiles.size() == 3);
 
-  const auto profile = [&](std::string_view name)
-      -> const tui::batches::BatchProfile * {
+  const auto profile = [&](std::string_view name) -> const tui::batches::BatchProfile * {
     for (const auto &candidate : sim->profiles) {
       if (candidate.kind == name) {
         return &candidate;
@@ -362,8 +398,7 @@ void test_sim_argument_profiles() {
     }
     return nullptr;
   };
-  const auto argument = [&](std::string_view key)
-      -> const tui::batches::BatchArgument * {
+  const auto argument = [&](std::string_view key) -> const tui::batches::BatchArgument * {
     for (const auto &candidate : sim->arguments) {
       if (sim->fields[candidate.field_index].key == key) {
         return &candidate;
@@ -392,89 +427,58 @@ void test_sim_argument_profiles() {
   const auto *rate = argument("--rate");
   const auto *steps = argument("--steps");
   const auto *particles = argument("--particles");
-  assert(gravity && uart && uart_mode && csv_select && csv_stride && csv &&
-         emit_ros && ros_stride && ros_select && ros_node && paced && rate &&
-         steps && particles);
+  assert(gravity && uart && uart_mode && csv_select && csv_stride && csv && emit_ros && ros_stride && ros_select &&
+         ros_node && paced && rate && steps && particles);
 
   // --gravity is projectile-only; UART + all -select options are signal-only.
-  assert(tui::batches::argument_state(*gravity, projectile->default_selected,
-                                      *projectile) ==
+  assert(tui::batches::argument_state(*gravity, projectile->default_selected, *projectile) ==
          tui::batches::ArgumentState::kAvailable);
-  assert(tui::batches::argument_state(*gravity, signal->default_selected,
-                                      *signal) ==
+  assert(tui::batches::argument_state(*gravity, signal->default_selected, *signal) ==
          tui::batches::ArgumentState::kInactive);
-  assert(tui::batches::argument_state(*uart, signal->default_selected,
-                                      *signal) ==
+  assert(tui::batches::argument_state(*uart, signal->default_selected, *signal) ==
          tui::batches::ArgumentState::kAvailable);
-  assert(tui::batches::argument_state(*uart, projectile->default_selected,
-                                      *projectile) ==
+  assert(tui::batches::argument_state(*uart, projectile->default_selected, *projectile) ==
          tui::batches::ArgumentState::kInactive);
-  assert(tui::batches::argument_state(*uart_mode, signal->default_selected,
-                                      *signal) ==
+  assert(tui::batches::argument_state(*uart_mode, signal->default_selected, *signal) ==
          tui::batches::ArgumentState::kBlocked);
-  assert(tui::batches::argument_state(*csv_select, signal->default_selected,
-                                      *signal) ==
+  assert(tui::batches::argument_state(*csv_select, signal->default_selected, *signal) ==
          tui::batches::ArgumentState::kBlocked);
-  assert(tui::batches::argument_state(*csv_select,
-                                      signal->default_selected | csv->bit,
-                                      *signal) ==
+  assert(tui::batches::argument_state(*csv_select, signal->default_selected | csv->bit, *signal) ==
          tui::batches::ArgumentState::kAvailable);
-  assert(tui::batches::argument_state(*csv_select,
-                                      projectile->default_selected,
-                                      *projectile) ==
+  assert(tui::batches::argument_state(*csv_select, projectile->default_selected, *projectile) ==
          tui::batches::ArgumentState::kInactive);
 
   // Prerequisite chains match the CLI: stride/select need their output,
   // --rate needs --paced, uart-mode needs --emit-uart.
-  assert(tui::batches::argument_state(*csv_stride,
-                                      projectile->default_selected,
-                                      *projectile) ==
+  assert(tui::batches::argument_state(*csv_stride, projectile->default_selected, *projectile) ==
          tui::batches::ArgumentState::kBlocked);
-  assert(tui::batches::argument_state(*csv_stride,
-                                      projectile->default_selected | csv->bit,
-                                      *projectile) ==
+  assert(tui::batches::argument_state(*csv_stride, projectile->default_selected | csv->bit, *projectile) ==
          tui::batches::ArgumentState::kAvailable);
-  assert(tui::batches::argument_state(*rate, projectile->default_selected,
-                                      *projectile) ==
+  assert(tui::batches::argument_state(*rate, projectile->default_selected, *projectile) ==
          tui::batches::ArgumentState::kBlocked);
-  assert(tui::batches::argument_state(*rate,
-                                      projectile->default_selected | paced->bit,
-                                      *projectile) ==
+  assert(tui::batches::argument_state(*rate, projectile->default_selected | paced->bit, *projectile) ==
          tui::batches::ArgumentState::kAvailable);
-  assert(tui::batches::argument_state(*uart_mode,
-                                      signal->default_selected | uart->bit,
-                                      *signal) ==
+  assert(tui::batches::argument_state(*uart_mode, signal->default_selected | uart->bit, *signal) ==
          tui::batches::ArgumentState::kAvailable);
 
   // ROS topics ride both solvers (particles for projectile); only the
   // serial select is signal-only. Identity/layout options unlock behind
   // --emit-ros, like every other per-output chain.
-  assert(tui::batches::argument_state(*emit_ros, projectile->default_selected,
-                                      *projectile) ==
+  assert(tui::batches::argument_state(*emit_ros, projectile->default_selected, *projectile) ==
          tui::batches::ArgumentState::kAvailable);
-  assert(tui::batches::argument_state(*ros_stride, projectile->default_selected,
-                                      *projectile) ==
+  assert(tui::batches::argument_state(*ros_stride, projectile->default_selected, *projectile) ==
          tui::batches::ArgumentState::kBlocked);
-  assert(tui::batches::argument_state(*ros_stride,
-                                      projectile->default_selected | emit_ros->bit,
-                                      *projectile) ==
+  assert(tui::batches::argument_state(*ros_stride, projectile->default_selected | emit_ros->bit, *projectile) ==
          tui::batches::ArgumentState::kAvailable);
-  assert(tui::batches::argument_state(*ros_select, projectile->default_selected,
-                                      *projectile) ==
+  assert(tui::batches::argument_state(*ros_select, projectile->default_selected, *projectile) ==
          tui::batches::ArgumentState::kInactive);
-  assert(tui::batches::argument_state(*ros_select, signal->default_selected,
-                                      *signal) ==
+  assert(tui::batches::argument_state(*ros_select, signal->default_selected, *signal) ==
          tui::batches::ArgumentState::kBlocked);
-  assert(tui::batches::argument_state(*ros_select,
-                                      signal->default_selected | emit_ros->bit,
-                                      *signal) ==
+  assert(tui::batches::argument_state(*ros_select, signal->default_selected | emit_ros->bit, *signal) ==
          tui::batches::ArgumentState::kAvailable);
-  assert(tui::batches::argument_state(*ros_node, projectile->default_selected,
-                                      *projectile) ==
+  assert(tui::batches::argument_state(*ros_node, projectile->default_selected, *projectile) ==
          tui::batches::ArgumentState::kBlocked);
-  assert(tui::batches::argument_state(*ros_node,
-                                      projectile->default_selected | emit_ros->bit,
-                                      *projectile) ==
+  assert(tui::batches::argument_state(*ros_node, projectile->default_selected | emit_ros->bit, *projectile) ==
          tui::batches::ArgumentState::kAvailable);
 
   // Defaults cover the session prefills (solver=projectile, steps, particles).
@@ -485,13 +489,10 @@ void test_sim_argument_profiles() {
   // Profile switching follows the --solver field, like --sig-kind for sig.
   auto signal_values = blank(*sim);
   set(signal_values, *sim, "--solver", "signal");
-  assert(sim->profiles[tui::batches::batch_profile_index(*sim, signal_values)]
-             .kind == "signal");
+  assert(sim->profiles[tui::batches::batch_profile_index(*sim, signal_values)].kind == "signal");
   auto projectile_values = blank(*sim);
   set(projectile_values, *sim, "--solver", "projectile");
-  assert(
-      sim->profiles[tui::batches::batch_profile_index(*sim, projectile_values)]
-          .kind == "projectile");
+  assert(sim->profiles[tui::batches::batch_profile_index(*sim, projectile_values)].kind == "projectile");
 
   // Mask-filtered composition drops unselected values (gravity set but not
   // chosen stays out of the argv line).
@@ -499,8 +500,7 @@ void test_sim_argument_profiles() {
   set(values, *sim, "--solver", "projectile");
   set(values, *sim, "--steps", "2");
   set(values, *sim, "--gravity", "9.81");
-  assert(tui::batches::compose_line(*sim, values,
-                                    projectile->default_selected) ==
+  assert(tui::batches::compose_line(*sim, values, projectile->default_selected) ==
          "sim run --solver projectile --steps 2");
 }
 
@@ -548,8 +548,7 @@ void test_compose_shapes() {
     set(v, *sim, "--steps", "2");
     set(v, *sim, "--emit-ros", "1");
     set(v, *sim, "--ros-qos", "reliable");
-    assert(tui::batches::compose_line(*sim, v) ==
-           "sim run --solver signal --steps 2 --emit-ros --ros-qos reliable");
+    assert(tui::batches::compose_line(*sim, v) == "sim run --solver signal --steps 2 --emit-ros --ros-qos reliable");
   }
   {
     // ROS service control composes the bare flag (step-sync server).
@@ -557,8 +556,7 @@ void test_compose_shapes() {
     set(v, *sig, "--sig-kind", "sine");
     set(v, *sig, "--control-ros", "1");
     set(v, *sig, "--ros-ns", "bench");
-    assert(tui::batches::compose_line(*sig, v) ==
-           "sig run --sig-kind sine --ros-ns bench --control-ros");
+    assert(tui::batches::compose_line(*sig, v) == "sig run --sig-kind sine --ros-ns bench --control-ros");
   }
   {
     // Paths with spaces quote to one argv token.
@@ -574,8 +572,7 @@ void test_compose_shapes() {
     set(v, *sig, "--sig-kind", "sine");
     set(v, *sig, "--forever", "1");
     assert(tui::batches::wants_async(*sig, v));
-    assert(tui::batches::compose_line(*sig, v) ==
-           "sig run --sig-kind sine --forever");
+    assert(tui::batches::compose_line(*sig, v) == "sig run --sig-kind sine --forever");
     auto w = blank(*sig);
     set(w, *sig, "--sig-kind", "sine");
     set(w, *sig, "--forever", "0");
@@ -772,8 +769,7 @@ void test_parity_matrix() {
     set(v, *sig, "--sig-kind", "sine");
     set(v, *sig, "--plot", "1");
     assert(!tui::batches::wants_async(*sig, v));
-    assert(tui::batches::compose_line(*sig, v) ==
-           "sig run --sig-kind sine --plot");
+    assert(tui::batches::compose_line(*sig, v) == "sig run --sig-kind sine --plot");
     auto w = blank(*sig);
     set(w, *sig, "--sig-kind", "sine");
     set(w, *sig, "--plot", "0");

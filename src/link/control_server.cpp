@@ -46,8 +46,7 @@ std::uint64_t make_run_id() noexcept {
   timespec now{};
   (void)::clock_gettime(CLOCK_MONOTONIC, &now);
   std::uint64_t z = static_cast<std::uint64_t>(::getpid()) * 0x9E3779B97F4A7C15ULL +
-                    static_cast<std::uint64_t>(now.tv_sec) * 1000000000ULL +
-                    static_cast<std::uint64_t>(now.tv_nsec);
+                    static_cast<std::uint64_t>(now.tv_sec) * 1000000000ULL + static_cast<std::uint64_t>(now.tv_nsec);
   z += 0x9E3779B97F4A7C15ULL;
   z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
   z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
@@ -63,8 +62,7 @@ int open_listener(const HostPort &hp, int &err_out) noexcept {
   hints.ai_family = AF_UNSPEC;
   hints.ai_socktype = SOCK_STREAM;
   addrinfo *list = nullptr;
-  if (::getaddrinfo(hp.host.c_str(), port.c_str(), &hints, &list) != 0 ||
-      list == nullptr) {
+  if (::getaddrinfo(hp.host.c_str(), port.c_str(), &hints, &list) != 0 || list == nullptr) {
     err_out = 0;
     return -1;
   }
@@ -78,7 +76,7 @@ int open_listener(const HostPort &hp, int &err_out) noexcept {
     }
     int one = 1;
     (void)::setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one)); // best-effort
-    set_cloexec(fd); // best-effort
+    set_cloexec(fd);                                                     // best-effort
     if (::bind(fd, ai->ai_addr, ai->ai_addrlen) != 0) {
       err_out = errno;
       ::close(fd);
@@ -110,8 +108,7 @@ int open_listener(const HostPort &hp, int &err_out) noexcept {
 } // namespace
 
 ControlServer::ControlServer(std::string_view bind_endpoint, std::uint32_t max_clients)
-    : endpoint_(bind_endpoint.data(), bind_endpoint.size()), max_clients_(max_clients),
-      run_id_(make_run_id()) {
+    : endpoint_(bind_endpoint.data(), bind_endpoint.size()), max_clients_(max_clients), run_id_(make_run_id()) {
   if (max_clients_ < 1 || max_clients_ > 64) {
     status_ = {core::StatusCode::kInvalidArgument};
     return;
@@ -134,9 +131,8 @@ ControlServer::ControlServer(std::string_view bind_endpoint, std::uint32_t max_c
 ControlServer::~ControlServer() { cleanup(); }
 
 ControlServer::ControlServer(ControlServer &&other) noexcept
-    : endpoint_(std::move(other.endpoint_)), max_clients_(other.max_clients_),
-      run_id_(other.run_id_), listen_fd_(other.listen_fd_),
-      slots_(std::move(other.slots_)), live_clients_(other.live_clients_),
+    : endpoint_(std::move(other.endpoint_)), max_clients_(other.max_clients_), run_id_(other.run_id_),
+      listen_fd_(other.listen_fd_), slots_(std::move(other.slots_)), live_clients_(other.live_clients_),
       stats_(other.stats_), status_(other.status_), last_errno_(other.last_errno_) {
   other.listen_fd_ = -1;
   other.live_clients_ = 0;
@@ -256,8 +252,7 @@ void ControlServer::poll(std::vector<ControlSlotLines> &out) {
     }
     // A line-less buffer past the cap can never become valid: refuse it
     // now instead of growing without bound.
-    if (s.inbuf.find('\n') == std::string::npos &&
-        s.inbuf.size() > signal::control::kMaxLineBytes) {
+    if (s.inbuf.find('\n') == std::string::npos && s.inbuf.size() > signal::control::kMaxLineBytes) {
       s.inbuf.clear();
       ++stats_.overlong_dropped;
       const char *msg = "ERR invalid_argument line too long\n";
@@ -326,8 +321,7 @@ bool ControlServer::flush() noexcept {
       continue;
     }
     while (!s.outbuf.empty()) {
-      const ssize_t n =
-          ::send(s.fd, s.outbuf.data(), s.outbuf.size(), MSG_NOSIGNAL); // no SIGPIPE
+      const ssize_t n = ::send(s.fd, s.outbuf.data(), s.outbuf.size(), MSG_NOSIGNAL); // no SIGPIPE
       if (n < 0) {
         const int e = errno;
         if (e == EINTR) {

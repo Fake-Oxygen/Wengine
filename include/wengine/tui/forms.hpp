@@ -12,12 +12,12 @@
 
 #include "wengine/tui/forms/types.hpp"
 
-#include "wengine/tui/forms/ohm.hpp"
-#include "wengine/tui/forms/s0.hpp"
 #include "wengine/tui/forms/i2c.hpp"
+#include "wengine/tui/forms/ic.hpp"
 #include "wengine/tui/forms/ldo.hpp"
 #include "wengine/tui/forms/led.hpp"
-#include "wengine/tui/forms/ic.hpp"
+#include "wengine/tui/forms/ohm.hpp"
+#include "wengine/tui/forms/s0.hpp"
 
 #include <array>
 #include <vector>

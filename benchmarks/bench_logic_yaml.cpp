@@ -192,7 +192,8 @@ int main(int argc, char **argv) {
       std::cout << "bench_logic_yaml: round-trip mismatch at " << n << " gates\n";
       return 1;
     }
-    std::cout << "bench_logic_yaml load: " << n << " gates, " << text.size() << " B, " << load_s << " s, roundtrip=identical\n";
+    std::cout << "bench_logic_yaml load: " << n << " gates, " << text.size() << " B, " << load_s
+              << " s, roundtrip=identical\n";
   }
   return 0;
 }

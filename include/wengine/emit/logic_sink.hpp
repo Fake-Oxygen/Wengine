@@ -45,14 +45,14 @@ namespace wengine::emit {
  * (exact round-trip, == on re-read). Best-effort observer: sticky status, never throws.
  */
 class LogicCsvSink : public ISink {
- public:
-/**
- * @brief Open the log file and write the header.
- * @param[in] path destination file.
- * @param[in] truncate true truncates; false appends (the header is then written only when
- * starting an empty file).
- * @note A failed open is a sticky kInternal status, never a throw.
- */
+public:
+  /**
+   * @brief Open the log file and write the header.
+   * @param[in] path destination file.
+   * @param[in] truncate true truncates; false appends (the header is then written only when
+   * starting an empty file).
+   * @note A failed open is a sticky kInternal status, never a throw.
+   */
   explicit LogicCsvSink(std::string path, bool truncate = true) : path_(std::move(path)) {
     out_.open(path_, truncate ? std::ios::trunc : std::ios::app);
     if (!out_) {
@@ -68,10 +68,10 @@ class LogicCsvSink : public ISink {
     }
   }
 
-/**
- * @brief Append one row per live flop for the snapshot.
- * @param[in] s emitted snapshot.
- */
+  /**
+   * @brief Append one row per live flop for the snapshot.
+   * @param[in] s emitted snapshot.
+   */
   void on_snapshot(const world::Snapshot &s) override {
     if (!status_.ok()) {
       return;
@@ -87,19 +87,19 @@ class LogicCsvSink : public ISink {
     }
   }
 
-/** @brief Sticky health flag. @return true while no I/O failure occurred (state query, not an error return). */
+  /** @brief Sticky health flag. @return true while no I/O failure occurred (state query, not an error return). */
   [[nodiscard]] bool ok() const noexcept { return status_.ok(); }
-/** @brief Sticky status. @return kOk, or kInternal once I/O has failed. */
+  /** @brief Sticky status. @return kOk, or kInternal once I/O has failed. */
   [[nodiscard]] core::Status status() const noexcept { return status_; }
-/** @brief Data rows appended, ever. @return Count of written flop rows. */
+  /** @brief Data rows appended, ever. @return Count of written flop rows. */
   [[nodiscard]] std::size_t rows_written() const noexcept { return rows_; }
-/** @brief Destination file. @return The path passed to the constructor. */
+  /** @brief Destination file. @return The path passed to the constructor. */
   [[nodiscard]] const std::string &path() const noexcept { return path_; }
 
-/**
- * @brief Push buffered rows to the file (for tailing; also happens on close).
- * @return The sticky status (kInternal once I/O has failed).
- */
+  /**
+   * @brief Push buffered rows to the file (for tailing; also happens on close).
+   * @return The sticky status (kInternal once I/O has failed).
+   */
   core::Status flush() {
     if (!status_.ok()) {
       return status_;
@@ -111,7 +111,7 @@ class LogicCsvSink : public ISink {
     return status_;
   }
 
- private:
+private:
   std::string path_;
   std::ofstream out_;
   core::Status status_{};
@@ -125,20 +125,20 @@ class LogicCsvSink : public ISink {
 // need not ascend after slot recycling), time identical across a step's
 // rows (exact ==), value 0/1. Violations are kInvalidArgument with a
 // line-numbered message; `out` is cleared on failure.
-[[nodiscard]] inline core::Status
-/**
- * @brief Replay a LogicCsvSink log back into snapshots, one per step in file order.
- * @param[in] in log stream (byte-exact "step,time,seq_id,value" header).
- * @param[out] out parsed snapshots; cleared on failure.
- * @param[out] error human line-numbered message on failure.
- * @return kOk, or kInvalidArgument for a bad header, non-increasing steps, duplicate
- * seq ids within a step, time differing within a step, or malformed rows (value must be 0/1).
- * @note Steps strictly increase; seq ids are unique per step with file/slot order
- * preserved (serials need not ascend after slot recycling); time is identical
- * across a step's rows (exact ==).
- */
-parse_logic_log(std::istream &in, std::vector<world::Snapshot> &out,
-                std::string &error) {
+[[nodiscard]] inline core::
+    Status
+    /**
+     * @brief Replay a LogicCsvSink log back into snapshots, one per step in file order.
+     * @param[in] in log stream (byte-exact "step,time,seq_id,value" header).
+     * @param[out] out parsed snapshots; cleared on failure.
+     * @param[out] error human line-numbered message on failure.
+     * @return kOk, or kInvalidArgument for a bad header, non-increasing steps, duplicate
+     * seq ids within a step, time differing within a step, or malformed rows (value must be 0/1).
+     * @note Steps strictly increase; seq ids are unique per step with file/slot order
+     * preserved (serials need not ascend after slot recycling); time is identical
+     * across a step's rows (exact ==).
+     */
+    parse_logic_log(std::istream &in, std::vector<world::Snapshot> &out, std::string &error) {
   out.clear();
   error.clear();
   const auto invalid = [&](const std::string &msg) {
@@ -182,10 +182,8 @@ parse_logic_log(std::istream &in, std::vector<world::Snapshot> &out,
     std::uint64_t id = 0;
     std::uint64_t value = 0;
     double time = 0.0;
-    if (!csv_detail::parse_u64_field(fields[0], step) ||
-        !csv_detail::parse_f64_field(fields[1], time) ||
-        !csv_detail::parse_u64_field(fields[2], id) ||
-        !csv_detail::parse_u64_field(fields[3], value) || value > 1) {
+    if (!csv_detail::parse_u64_field(fields[0], step) || !csv_detail::parse_f64_field(fields[1], time) ||
+        !csv_detail::parse_u64_field(fields[2], id) || !csv_detail::parse_u64_field(fields[3], value) || value > 1) {
       return invalid("malformed row on line " + std::to_string(line_no));
     }
     if (!have_step || step != cur_step) {

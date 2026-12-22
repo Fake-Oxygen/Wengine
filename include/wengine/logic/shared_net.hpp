@@ -134,7 +134,8 @@ static_assert(kMaxSharedExtra <= 3, "extra count must fit bits1..2");
   if (slot >= slot_count(nl) || input >= kMaxInputs || !nl.slots[slot].live) {
     return 0;
   }
-  const std::uint8_t primary = (input < nl.slots[slot].input_count && nl.slots[slot].drivers[input] != kNoDriver) ? 1 : 0;
+  const std::uint8_t primary =
+      (input < nl.slots[slot].input_count && nl.slots[slot].drivers[input] != kNoDriver) ? 1 : 0;
   return static_cast<std::uint8_t>(primary + shared_extra_count(nl, slot, input));
 }
 
@@ -182,8 +183,7 @@ static_assert(kMaxSharedExtra <= 3, "extra count must fit bits1..2");
  * @param[in] flat Flat pin index.
  * @param[in] fn Callable invoked as fn(j, driver, inv).
  */
-template <typename Fn>
-inline void for_each_extra(const Netlist &nl, std::size_t flat, Fn &&fn) noexcept {
+template <typename Fn> inline void for_each_extra(const Netlist &nl, std::size_t flat, Fn &&fn) noexcept {
   const std::uint8_t n = shared_extra_flat(nl, flat);
   for (std::uint8_t j = 0; j < n; ++j) {
     fn(j, nl.extra_drivers[flat * kMaxSharedExtra + j], nl.extra_inv[flat * kMaxSharedExtra + j]);
@@ -256,17 +256,20 @@ inline void shared_set_extra_inv(Netlist &nl, std::size_t flat, std::uint8_t j, 
  * @return kOk on append; kInvalidArgument past the cap or on an
  *         out-of-range flat.
  */
-[[nodiscard]] inline core::Status shared_push_extra(Netlist &nl, std::size_t flat, Slot driver, std::uint8_t inv) noexcept {
+[[nodiscard]] inline core::Status shared_push_extra(Netlist &nl, std::size_t flat, Slot driver,
+                                                    std::uint8_t inv) noexcept {
   if (flat >= slot_count(nl) * kMaxInputs) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
-  const std::uint8_t count = static_cast<std::uint8_t>((nl.shared_meta[flat] >> shared_detail::kCountShift) & shared_detail::kCountMask);
+  const std::uint8_t count =
+      static_cast<std::uint8_t>((nl.shared_meta[flat] >> shared_detail::kCountShift) & shared_detail::kCountMask);
   if (count >= kMaxSharedExtra) {
     return core::Status::failure(core::StatusCode::kInvalidArgument); // cap 4: loud, never truncated
   }
   nl.extra_drivers[flat * kMaxSharedExtra + count] = driver;
   nl.extra_inv[flat * kMaxSharedExtra + count] = inv;
-  nl.shared_meta[flat] = static_cast<std::uint8_t>((nl.shared_meta[flat] & shared_detail::kMarkBit) | ((count + 1u) << shared_detail::kCountShift));
+  nl.shared_meta[flat] = static_cast<std::uint8_t>((nl.shared_meta[flat] & shared_detail::kMarkBit) |
+                                                   ((count + 1u) << shared_detail::kCountShift));
   return core::Status::success();
 }
 
@@ -289,13 +292,15 @@ inline bool shared_erase_at(Netlist &nl, std::size_t flat, std::uint8_t j) noexc
     return false;
   }
   for (std::uint8_t k = j; k < static_cast<std::uint8_t>(count - 1u); ++k) {
-    nl.extra_drivers[flat * kMaxSharedExtra + k] = nl.extra_drivers[flat * kMaxSharedExtra + static_cast<std::size_t>(k) + 1];
+    nl.extra_drivers[flat * kMaxSharedExtra + k] =
+        nl.extra_drivers[flat * kMaxSharedExtra + static_cast<std::size_t>(k) + 1];
     nl.extra_inv[flat * kMaxSharedExtra + k] = nl.extra_inv[flat * kMaxSharedExtra + static_cast<std::size_t>(k) + 1];
   }
   const std::size_t tail = flat * kMaxSharedExtra + (count - 1u);
   nl.extra_drivers[tail] = 0;
   nl.extra_inv[tail] = 0;
-  nl.shared_meta[flat] = static_cast<std::uint8_t>((nl.shared_meta[flat] & shared_detail::kMarkBit) | ((count - 1u) << shared_detail::kCountShift));
+  nl.shared_meta[flat] = static_cast<std::uint8_t>((nl.shared_meta[flat] & shared_detail::kMarkBit) |
+                                                   ((count - 1u) << shared_detail::kCountShift));
   return true;
 }
 
@@ -338,13 +343,15 @@ inline bool shared_pop_front(Netlist &nl, std::size_t flat, Slot &driver_out, st
   driver_out = nl.extra_drivers[flat * kMaxSharedExtra + 0];
   inv_out = nl.extra_inv[flat * kMaxSharedExtra + 0];
   for (std::uint8_t j = 0; j < static_cast<std::uint8_t>(count - 1u); ++j) {
-    nl.extra_drivers[flat * kMaxSharedExtra + j] = nl.extra_drivers[flat * kMaxSharedExtra + static_cast<std::size_t>(j) + 1];
+    nl.extra_drivers[flat * kMaxSharedExtra + j] =
+        nl.extra_drivers[flat * kMaxSharedExtra + static_cast<std::size_t>(j) + 1];
     nl.extra_inv[flat * kMaxSharedExtra + j] = nl.extra_inv[flat * kMaxSharedExtra + static_cast<std::size_t>(j) + 1];
   }
   const std::size_t tail = flat * kMaxSharedExtra + (count - 1u);
   nl.extra_drivers[tail] = 0;
   nl.extra_inv[tail] = 0;
-  nl.shared_meta[flat] = static_cast<std::uint8_t>((nl.shared_meta[flat] & shared_detail::kMarkBit) | ((count - 1u) << shared_detail::kCountShift));
+  nl.shared_meta[flat] = static_cast<std::uint8_t>((nl.shared_meta[flat] & shared_detail::kMarkBit) |
+                                                   ((count - 1u) << shared_detail::kCountShift));
   return true;
 }
 

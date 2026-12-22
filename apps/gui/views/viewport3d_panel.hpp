@@ -39,9 +39,7 @@ struct Viewport3dPanel {
       return;
     }
     const ImVec2 origin = ImGui::GetCursorScreenPos();
-    ImGui::InvisibleButton("##view3d", avail,
-                           ImGuiButtonFlags_MouseButtonLeft |
-                               ImGuiButtonFlags_MouseButtonRight);
+    ImGui::InvisibleButton("##view3d", avail, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
     const bool hovered = ImGui::IsItemHovered();
     const ImGuiIO &io = ImGui::GetIO();
     // Follow runs before manual nav: a pan this tick applies on top of the
@@ -52,11 +50,9 @@ struct Viewport3dPanel {
     }
     if (hovered) {
       if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-        camera.orbit(static_cast<double>(io.MouseDelta.x),
-                     static_cast<double>(io.MouseDelta.y));
+        camera.orbit(static_cast<double>(io.MouseDelta.x), static_cast<double>(io.MouseDelta.y));
       } else if (ImGui::IsMouseDown(ImGuiMouseButton_Right)) {
-        camera.pan(static_cast<double>(io.MouseDelta.x),
-                   static_cast<double>(io.MouseDelta.y));
+        camera.pan(static_cast<double>(io.MouseDelta.x), static_cast<double>(io.MouseDelta.y));
       }
       if (io.MouseWheel != 0.0F) {
         camera.zoom(static_cast<double>(io.MouseWheel));
@@ -64,10 +60,8 @@ struct Viewport3dPanel {
     }
 
     ImDrawList *dl = ImGui::GetWindowDrawList();
-    dl->PushClipRect(origin,
-                     ImVec2(origin.x + avail.x, origin.y + avail.y), true);
-    dl->AddRectFilled(origin, ImVec2(origin.x + avail.x, origin.y + avail.y),
-                      IM_COL32(8, 10, 14, 255));
+    dl->PushClipRect(origin, ImVec2(origin.x + avail.x, origin.y + avail.y), true);
+    dl->AddRectFilled(origin, ImVec2(origin.x + avail.x, origin.y + avail.y), IM_COL32(8, 10, 14, 255));
     const double vp_w = static_cast<double>(avail.x);
     const double vp_h = static_cast<double>(avail.y);
     const float ox = origin.x;
@@ -87,11 +81,8 @@ struct Viewport3dPanel {
     }
     constexpr double kAxisLen = 10.0;
     const glm::dvec3 axes_o{0.0, 0.0, 0.0};
-    const glm::dvec3 axes_e[3] = {{kAxisLen, 0.0, 0.0},
-                                  {0.0, kAxisLen, 0.0},
-                                  {0.0, 0.0, kAxisLen}};
-    const std::uint32_t axes_c[3] = {IM_COL32(220, 70, 70, 255),
-                                     IM_COL32(90, 200, 90, 255),
+    const glm::dvec3 axes_e[3] = {{kAxisLen, 0.0, 0.0}, {0.0, kAxisLen, 0.0}, {0.0, 0.0, kAxisLen}};
+    const std::uint32_t axes_c[3] = {IM_COL32(220, 70, 70, 255), IM_COL32(90, 200, 90, 255),
                                      IM_COL32(90, 140, 230, 255)};
     for (std::size_t a = 0; a < 3; ++a) {
       const Camera3d::Screen p0 = camera.project(axes_o, vp_w, vp_h);
@@ -108,10 +99,8 @@ struct Viewport3dPanel {
       order[k] = k;
     }
     std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
-      const Camera3d::Screen pa = camera.project(
-          {frame.items[a].x, frame.items[a].y, frame.items[a].z}, vp_w, vp_h);
-      const Camera3d::Screen pb = camera.project(
-          {frame.items[b].x, frame.items[b].y, frame.items[b].z}, vp_w, vp_h);
+      const Camera3d::Screen pa = camera.project({frame.items[a].x, frame.items[a].y, frame.items[a].z}, vp_w, vp_h);
+      const Camera3d::Screen pb = camera.project({frame.items[b].x, frame.items[b].y, frame.items[b].z}, vp_w, vp_h);
       return pa.depth > pb.depth;
     });
     std::size_t drawn = 0;
@@ -122,15 +111,13 @@ struct Viewport3dPanel {
       if (s.behind) {
         continue;
       }
-      const float r =
-          static_cast<float>(140.0 / (s.depth + 20.0) * it.size);
+      const float r = static_cast<float>(140.0 / (s.depth + 20.0) * it.size);
       const float radius = r < 2.5F ? 2.5F : (r > 9.0F ? 9.0F : r);
       const ImVec2 c = to_screen(s);
       dl->AddCircleFilled(c, radius, item_color(k, it.color));
       if (it.has_velocity) {
-        const Camera3d::Screen tip = camera.project(
-            {p.x + it.vx * 0.5, p.y + it.vy * 0.5, p.z + it.vz * 0.5}, vp_w,
-            vp_h);
+        const Camera3d::Screen tip =
+            camera.project({p.x + it.vx * 0.5, p.y + it.vy * 0.5, p.z + it.vz * 0.5}, vp_w, vp_h);
         if (!tip.behind) {
           dl->AddLine(c, to_screen(tip), IM_COL32(120, 220, 130, 255), 1.5F);
         }
@@ -144,8 +131,7 @@ struct Viewport3dPanel {
     } else {
       ImGui::TextDisabled("%llu items (%llu drawn) | drag orbit, "
                           "right-drag pan, wheel zoom",
-                          static_cast<unsigned long long>(frame.items.size()),
-                          static_cast<unsigned long long>(drawn));
+                          static_cast<unsigned long long>(frame.items.size()), static_cast<unsigned long long>(drawn));
     }
     ImGui::End();
   }

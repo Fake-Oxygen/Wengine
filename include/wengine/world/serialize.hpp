@@ -104,9 +104,7 @@ namespace detail {
  * @param[in] out target stream.
  * @param[in] v byte to write.
  */
-inline void put_u8(std::ostream &out, std::uint8_t v) {
-  out.put(static_cast<char>(v));
-}
+inline void put_u8(std::ostream &out, std::uint8_t v) { out.put(static_cast<char>(v)); }
 
 /**
  * @brief Write a 16-bit value little-endian (serialization detail).
@@ -153,9 +151,7 @@ inline void put_u64_le(std::ostream &out, std::uint64_t v) {
  * @param[in] v value to write; round-trips exactly (max_digits10 is a
  *            CSV concern, binary stores the exact bits).
  */
-inline void put_f64_le(std::ostream &out, double v) {
-  put_u64_le(out, std::bit_cast<std::uint64_t>(v));
-}
+inline void put_f64_le(std::ostream &out, double v) { put_u64_le(out, std::bit_cast<std::uint64_t>(v)); }
 
 /**
  * @brief Read one byte (serialization detail).
@@ -334,8 +330,7 @@ inline bool get_f64_le(std::istream &in, double &v) {
     detail::put_f64_le(out, v);
   }
   detail::put_u32_le(out, static_cast<std::uint32_t>(s.signals.lua_text.size()));
-  out.write(s.signals.lua_text.data(),
-            static_cast<std::streamsize>(s.signals.lua_text.size()));
+  out.write(s.signals.lua_text.data(), static_cast<std::streamsize>(s.signals.lua_text.size()));
   if (!out) {
     return {core::StatusCode::kInternal};
   }
@@ -416,9 +411,9 @@ inline bool get_f64_le(std::istream &in, double &v) {
  *         exhaustion, invalid kinds/quantities/programs, sum operand
  *         rules, netlist topology, sequential member rules, stimulus
  *         and output lengths).
-  * @note Fallback loaders: v6/v5/v4/v3/v2/v1 files still load — v6
-  *       via the fixed 1024-slot stride path (u16 slot fields); the
-  *       sequential pool comes back empty (v5 and older); v4 zeroes
+ * @note Fallback loaders: v6/v5/v4/v3/v2/v1 files still load — v6
+ *       via the fixed 1024-slot stride path (u16 slot fields); the
+ *       sequential pool comes back empty (v5 and older); v4 zeroes
  *       the Lua ranges and leaves the script store empty; v3 zeroes
  *       the expression/table columns and both stores; v2 synthesizes
  *       serials as slot indices and loads empty operand lists; v1
@@ -430,9 +425,7 @@ inline bool get_f64_le(std::istream &in, double &v) {
  */
 [[nodiscard]] inline core::Status load_state(State &s, std::istream &in) {
   s.clear();
-  auto invalid = [] {
-    return core::Status{core::StatusCode::kInvalidArgument};
-  };
+  auto invalid = [] { return core::Status{core::StatusCode::kInvalidArgument}; };
   char magic[4] = {};
   in.read(magic, 4);
   if (!in || magic[0] != 'W' || magic[1] != 'E' || magic[2] != 'N' || magic[3] != 'G') {
@@ -485,17 +478,15 @@ inline bool get_f64_le(std::istream &in, double &v) {
     }
     tmp.particles.present[i] = p;
     tmp.particles.live_count += p;
-    if (!detail::get_f64_le(in, tmp.particles.pos_x[i]) ||
-        !detail::get_f64_le(in, tmp.particles.pos_y[i]) ||
-        !detail::get_f64_le(in, tmp.particles.vel_x[i]) ||
-        !detail::get_f64_le(in, tmp.particles.vel_y[i])) {
+    if (!detail::get_f64_le(in, tmp.particles.pos_x[i]) || !detail::get_f64_le(in, tmp.particles.pos_y[i]) ||
+        !detail::get_f64_le(in, tmp.particles.vel_x[i]) || !detail::get_f64_le(in, tmp.particles.vel_y[i])) {
       return invalid();
     }
   }
   tmp.entities.restore(std::move(gens), std::move(free));
   if (version == 1) {
     logic::pool_store::rebuild_all(tmp.netlist); // bulk load: one seam, then exact
-    s = std::move(tmp); // v1 has no signal section: signals stay empty
+    s = std::move(tmp);                          // v1 has no signal section: signals stay empty
     return core::Status::success();
   }
   std::uint32_t sig_cap = 0;
@@ -534,10 +525,8 @@ inline bool get_f64_le(std::istream &in, double &v) {
     std::uint8_t run = 0;
     std::uint8_t ops = 0;
     if (!detail::get_u8(in, p) || p > 1 || !detail::get_u8(in, kind) ||
-        kind > static_cast<std::uint8_t>(signal::SignalKind::kLua) ||
-        !detail::get_u8(in, qty) ||
-        qty > static_cast<std::uint8_t>(signal::QuantityId::kCurrent) ||
-        !detail::get_u8(in, run) || run > 1) {
+        kind > static_cast<std::uint8_t>(signal::SignalKind::kLua) || !detail::get_u8(in, qty) ||
+        qty > static_cast<std::uint8_t>(signal::QuantityId::kCurrent) || !detail::get_u8(in, run) || run > 1) {
       return invalid();
     }
     if (version >= 3) {
@@ -551,14 +540,10 @@ inline bool get_f64_le(std::istream &in, double &v) {
     tmp.signals.quantity[i] = qty;
     tmp.signals.running[i] = run;
     tmp.signals.op_count[i] = (version >= 3) ? ops : 0;
-    if (!detail::get_f64_le(in, tmp.signals.freq[i]) ||
-        !detail::get_f64_le(in, tmp.signals.amp[i]) ||
-        !detail::get_f64_le(in, tmp.signals.offset[i]) ||
-        !detail::get_f64_le(in, tmp.signals.phase[i]) ||
-        !detail::get_f64_le(in, tmp.signals.duty[i]) ||
-        !detail::get_f64_le(in, tmp.signals.t0[i]) ||
-        !detail::get_f64_le(in, tmp.signals.value[i]) ||
-        !detail::get_u64_le(in, tmp.signals.seed[i]) ||
+    if (!detail::get_f64_le(in, tmp.signals.freq[i]) || !detail::get_f64_le(in, tmp.signals.amp[i]) ||
+        !detail::get_f64_le(in, tmp.signals.offset[i]) || !detail::get_f64_le(in, tmp.signals.phase[i]) ||
+        !detail::get_f64_le(in, tmp.signals.duty[i]) || !detail::get_f64_le(in, tmp.signals.t0[i]) ||
+        !detail::get_f64_le(in, tmp.signals.value[i]) || !detail::get_u64_le(in, tmp.signals.seed[i]) ||
         !detail::get_u64_le(in, tmp.signals.rng[i])) {
       return invalid();
     }
@@ -572,8 +557,7 @@ inline bool get_f64_le(std::istream &in, double &v) {
         tmp.signals.next_serial = serial + 1;
       }
       for (std::size_t k = 0; k < signal::SignalParams::kMaxOps; ++k) {
-        if (!detail::get_u64_le(
-                in, tmp.signals.ops[i * signal::SignalParams::kMaxOps + k])) {
+        if (!detail::get_u64_le(in, tmp.signals.ops[i * signal::SignalParams::kMaxOps + k])) {
           return invalid();
         }
       }
@@ -593,8 +577,7 @@ inline bool get_f64_le(std::istream &in, double &v) {
       tmp.signals.expr_len[i] = expr_len;
       for (std::size_t k = 0; k < signal::kMaxExprNodes; ++k) {
         std::uint8_t op = 0;
-        if (!detail::get_u8(in, op) ||
-            op >= static_cast<std::uint8_t>(signal::ExprOp::kCount)) {
+        if (!detail::get_u8(in, op) || op >= static_cast<std::uint8_t>(signal::ExprOp::kCount)) {
           return invalid();
         }
         tmp.signals.expr_op[i * signal::kMaxExprNodes + k] = op;
@@ -604,14 +587,12 @@ inline bool get_f64_le(std::istream &in, double &v) {
           return invalid();
         }
       }
-      if (!detail::get_u64_le(in, tmp.signals.table_off[i]) ||
-          !detail::get_u64_le(in, tmp.signals.table_len[i]) ||
+      if (!detail::get_u64_le(in, tmp.signals.table_off[i]) || !detail::get_u64_le(in, tmp.signals.table_len[i]) ||
           tmp.signals.table_len[i] > signal::kMaxTablePoints) {
         return invalid();
       }
       if (version >= 5) {
-        if (!detail::get_u64_le(in, tmp.signals.lua_off[i]) ||
-            !detail::get_u64_le(in, tmp.signals.lua_len[i]) ||
+        if (!detail::get_u64_le(in, tmp.signals.lua_off[i]) || !detail::get_u64_le(in, tmp.signals.lua_len[i]) ||
             tmp.signals.lua_len[i] > signal::kMaxLuaScriptBytes) {
           return invalid();
         }
@@ -628,8 +609,7 @@ inline bool get_f64_le(std::istream &in, double &v) {
         signal::ExprProgram prog;
         prog.size = expr_len;
         for (std::size_t k = 0; k < signal::kMaxExprNodes; ++k) {
-          prog.nodes[k].op = static_cast<signal::ExprOp>(
-              tmp.signals.expr_op[i * signal::kMaxExprNodes + k]);
+          prog.nodes[k].op = static_cast<signal::ExprOp>(tmp.signals.expr_op[i * signal::kMaxExprNodes + k]);
           prog.nodes[k].value = tmp.signals.expr_arg[i * signal::kMaxExprNodes + k];
         }
         const bool is_expr = kind == static_cast<std::uint8_t>(signal::SignalKind::kExpression);
@@ -644,15 +624,13 @@ inline bool get_f64_le(std::istream &in, double &v) {
         if (is_table && tmp.signals.table_len[i] == 0) {
           return invalid();
         }
-        if (!is_table &&
-            (tmp.signals.table_len[i] != 0 || tmp.signals.table_off[i] != 0)) {
+        if (!is_table && (tmp.signals.table_len[i] != 0 || tmp.signals.table_off[i] != 0)) {
           return invalid();
         }
         if (is_lua && tmp.signals.lua_len[i] == 0) {
           return invalid();
         }
-        if (!is_lua &&
-            (tmp.signals.lua_len[i] != 0 || tmp.signals.lua_off[i] != 0)) {
+        if (!is_lua && (tmp.signals.lua_len[i] != 0 || tmp.signals.lua_off[i] != 0)) {
           return invalid();
         }
       } else {
@@ -704,8 +682,7 @@ inline bool get_f64_le(std::istream &in, double &v) {
       if (off > store_len || len > store_len - off) {
         return invalid();
       }
-      if (tmp.signals.present[i] != 0 &&
-          tmp.signals.kind[i] == static_cast<std::uint8_t>(signal::SignalKind::kTable)) {
+      if (tmp.signals.present[i] != 0 && tmp.signals.kind[i] == static_cast<std::uint8_t>(signal::SignalKind::kTable)) {
         for (std::uint64_t k = 0; k < len; ++k) {
           const double t = tmp.signals.table_times[off + k];
           const double v = tmp.signals.table_values[off + k];
@@ -763,12 +740,10 @@ inline bool get_f64_le(std::istream &in, double &v) {
       std::uint8_t ignored_mask = 0;
       std::uint8_t ignore_out = 0;
       std::uint8_t ignore_nq = 0;
-      if (!detail::get_u8(in, live) || live > 1 || !detail::get_u8(in, kind) ||
-          !is_known_kind(kind) || !detail::get_u32_le(in, counter) ||
-          !detail::get_u8(in, input_count) || input_count < 1 ||
-          input_count > logic::kMaxInputs || !detail::get_u8(in, ignored_mask) ||
-          !detail::get_u8(in, ignore_out) || ignore_out > 1 ||
-          !detail::get_u8(in, ignore_nq) || ignore_nq > 1) {
+      if (!detail::get_u8(in, live) || live > 1 || !detail::get_u8(in, kind) || !is_known_kind(kind) ||
+          !detail::get_u32_le(in, counter) || !detail::get_u8(in, input_count) || input_count < 1 ||
+          input_count > logic::kMaxInputs || !detail::get_u8(in, ignored_mask) || !detail::get_u8(in, ignore_out) ||
+          ignore_out > 1 || !detail::get_u8(in, ignore_nq) || ignore_nq > 1) {
         return invalid();
       }
       if (live != 0) {
@@ -892,7 +867,8 @@ inline bool get_f64_le(std::istream &in, double &v) {
       std::uint8_t valid = 0;
       std::uint8_t q = 0;
       std::uint64_t serial = 0;
-      if (!detail::get_u8(in, valid) || valid > 1 || !detail::get_u8(in, q) || q > 1 || !detail::get_u64_le(in, serial)) {
+      if (!detail::get_u8(in, valid) || valid > 1 || !detail::get_u8(in, q) || q > 1 ||
+          !detail::get_u64_le(in, serial)) {
         return invalid();
       }
       const bool want = tmp.netlist.slots[slot].live && logic::is_sequential_kind(tmp.netlist.slots[slot].kind);
@@ -964,7 +940,8 @@ inline bool get_f64_le(std::istream &in, double &v) {
       if (!g.live) {
         return invalid();
       }
-      const bool edge_kind = g.kind == logic::GateKind::kDff || g.kind == logic::GateKind::kJk || g.kind == logic::GateKind::kT;
+      const bool edge_kind =
+          g.kind == logic::GateKind::kDff || g.kind == logic::GateKind::kJk || g.kind == logic::GateKind::kT;
       if (!edge_kind) {
         return invalid();
       }
@@ -1015,12 +992,10 @@ inline bool get_f64_le(std::istream &in, double &v) {
       std::uint8_t ignored_mask = 0;
       std::uint8_t ignore_out = 0;
       std::uint8_t ignore_nq = 0;
-      if (!detail::get_u8(in, live) || live > 1 || !detail::get_u8(in, kind) ||
-          !is_known_kind(kind) || !detail::get_u32_le(in, counter) ||
-          !detail::get_u8(in, input_count) || input_count < 1 ||
-          input_count > logic::kMaxInputs || !detail::get_u8(in, ignored_mask) ||
-          !detail::get_u8(in, ignore_out) || ignore_out > 1 ||
-          !detail::get_u8(in, ignore_nq) || ignore_nq > 1) {
+      if (!detail::get_u8(in, live) || live > 1 || !detail::get_u8(in, kind) || !is_known_kind(kind) ||
+          !detail::get_u32_le(in, counter) || !detail::get_u8(in, input_count) || input_count < 1 ||
+          input_count > logic::kMaxInputs || !detail::get_u8(in, ignored_mask) || !detail::get_u8(in, ignore_out) ||
+          ignore_out > 1 || !detail::get_u8(in, ignore_nq) || ignore_nq > 1) {
         return invalid();
       }
       if (live != 0) {
@@ -1044,8 +1019,7 @@ inline bool get_f64_le(std::istream &in, double &v) {
       g.ignore_nq_output = ignore_nq != 0;
       for (std::size_t k = 0; k < logic::kMaxInputs; ++k) {
         std::uint16_t d = 0;
-        if (!detail::get_u16_le(in, d) ||
-            (d != 0xFFFFu && d >= kCheckpointNetlistStride)) {
+        if (!detail::get_u16_le(in, d) || (d != 0xFFFFu && d >= kCheckpointNetlistStride)) {
           return invalid();
         }
         g.drivers[k] = (d == 0xFFFFu) ? logic::kNoDriver : static_cast<logic::Slot>(d);
@@ -1059,8 +1033,7 @@ inline bool get_f64_le(std::istream &in, double &v) {
       }
       for (std::size_t k = 0; k < logic::kMaxInputs; ++k) {
         std::uint16_t rep = 0;
-        if (!detail::get_u16_le(in, rep) ||
-            rep > kCheckpointNetlistStride * logic::kMaxInputs) {
+        if (!detail::get_u16_le(in, rep) || rep > kCheckpointNetlistStride * logic::kMaxInputs) {
           return invalid();
         }
         logic::set_tie_rep_entry(tmp.netlist, static_cast<std::size_t>(slot) * logic::kMaxInputs + k, rep);
@@ -1101,8 +1074,7 @@ inline bool get_f64_le(std::istream &in, double &v) {
         continue;
       }
       for (std::uint8_t i = 0; i < g.input_count; ++i) {
-        const std::size_t flat =
-            static_cast<std::size_t>(slot) * logic::kMaxInputs + i;
+        const std::size_t flat = static_cast<std::size_t>(slot) * logic::kMaxInputs + i;
         const logic::Slot drv = g.drivers[i];
         if (drv != logic::kNoDriver && !tmp.netlist.slots[drv].live) {
           return invalid();
@@ -1134,8 +1106,7 @@ inline bool get_f64_le(std::istream &in, double &v) {
         if (d == logic::kNoDriver) {
           continue;
         }
-        const std::size_t flat =
-            static_cast<std::size_t>(slot) * logic::kMaxInputs + i;
+        const std::size_t flat = static_cast<std::size_t>(slot) * logic::kMaxInputs + i;
         if (tmp.netlist.driver_inv[flat] != 0) {
           ++tmp.netlist.slots[d].nq_fanout;
         } else {
@@ -1155,7 +1126,8 @@ inline bool get_f64_le(std::istream &in, double &v) {
       std::uint8_t valid = 0;
       std::uint8_t q = 0;
       std::uint64_t serial = 0;
-      if (!detail::get_u8(in, valid) || valid > 1 || !detail::get_u8(in, q) || q > 1 || !detail::get_u64_le(in, serial)) {
+      if (!detail::get_u8(in, valid) || valid > 1 || !detail::get_u8(in, q) || q > 1 ||
+          !detail::get_u64_le(in, serial)) {
         return invalid();
       }
       const bool want = tmp.netlist.slots[slot].live && logic::is_sequential_kind(tmp.netlist.slots[slot].kind);
@@ -1179,7 +1151,8 @@ inline bool get_f64_le(std::istream &in, double &v) {
     }
     std::uint64_t next_serial = 0;
     std::uint16_t seq_live = 0;
-    if (!detail::get_u64_le(in, next_serial) || !detail::get_u16_le(in, seq_live) || seq_live > kCheckpointNetlistStride) {
+    if (!detail::get_u64_le(in, next_serial) || !detail::get_u16_le(in, seq_live) ||
+        seq_live > kCheckpointNetlistStride) {
       return invalid();
     }
     std::uint16_t counted_seq = 0;
@@ -1230,7 +1203,8 @@ inline bool get_f64_le(std::istream &in, double &v) {
       if (!g.live) {
         return invalid();
       }
-      const bool edge_kind = g.kind == logic::GateKind::kDff || g.kind == logic::GateKind::kJk || g.kind == logic::GateKind::kT;
+      const bool edge_kind =
+          g.kind == logic::GateKind::kDff || g.kind == logic::GateKind::kJk || g.kind == logic::GateKind::kT;
       if (!edge_kind) {
         return invalid();
       }

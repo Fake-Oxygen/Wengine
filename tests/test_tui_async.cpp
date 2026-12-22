@@ -7,9 +7,9 @@
 // race (atomics only — also run under Clang TSAN), truncation stays loud,
 // and --emit-* files land on disk.
 
-#include "wengine/tui/async.hpp"
 #include "wengine/cli/cancel.hpp"
 #include "wengine/cli/shell.hpp"
+#include "wengine/tui/async.hpp"
 
 #include <cassert>
 #include <chrono>
@@ -64,8 +64,8 @@ void test_parity() {
     const tui::AsyncResult got = wait_result(task);
     const tui::AsyncResult want = sync_run(c);
     if (got.rc != want.rc || got.text != want.text) {
-      std::cerr << "parity mismatch for: " << c << "\n--- want rc=" << want.rc
-                << "\n" << want.text << "\n--- got rc=" << got.rc << "\n"
+      std::cerr << "parity mismatch for: " << c << "\n--- want rc=" << want.rc << "\n"
+                << want.text << "\n--- got rc=" << got.rc << "\n"
                 << got.text << "\n";
     }
     assert(got.rc == want.rc);
@@ -98,9 +98,7 @@ void test_cancel_finite_with_emit_csv() {
   tui::AsyncTask task;
   // Long finite batch with a CSV sink: cancel must leave a coherent partial
   // prefix with the file flushed/closed normally (same CLI path as headless).
-  const std::string line =
-      "sig run --sig-kind sine --sig-freq 10Hz --steps 1000000 --dt 0.1ms --emit-csv " +
-      path;
+  const std::string line = "sig run --sig-kind sine --sig-freq 10Hz --steps 1000000 --dt 0.1ms --emit-csv " + path;
   assert(task.start(line));
   // Let the worker pass validation and begin stepping, then cancel.
   bool saw_active = false;
@@ -190,8 +188,7 @@ void test_emit_csv_unaffected() {
   const std::string path = tmp("wengine_test_tui_async_emit.csv");
   std::remove(path.c_str());
   tui::AsyncTask task;
-  const std::string line =
-      "sig run --sig-kind dc --sig-offset 1V --steps 8 --emit-csv " + path;
+  const std::string line = "sig run --sig-kind dc --sig-offset 1V --steps 8 --emit-csv " + path;
   assert(task.start(line));
   const tui::AsyncResult got = wait_result(task);
   const tui::AsyncResult want = sync_run(line);

@@ -37,10 +37,10 @@
 
 #include "wengine/core/status.hpp"
 #include "wengine/logic/netlist.hpp"
-#include "wengine/logic/optimize_types.hpp"
 #include "wengine/logic/optimize_barrier.hpp"
 #include "wengine/logic/optimize_exact.hpp"
 #include "wengine/logic/optimize_passes.hpp"
+#include "wengine/logic/optimize_types.hpp"
 #include "wengine/logic/types.hpp"
 
 #include <cstddef>
@@ -75,7 +75,7 @@ struct PendingWire {
   /** @brief True routes the shared C0 pool gate (ignored original input). */
   bool use_pool = false; // ignored original input: wire the shared C0 pool gate
   /** @brief Q/NQ polarity of the original sink pin (verbatim seq carry). */
-  std::uint8_t inv = 0;  // Q/NQ polarity of the original sink pin (verbatim seq carry)
+  std::uint8_t inv = 0; // Q/NQ polarity of the original sink pin (verbatim seq carry)
   /** @brief Source tie leader for dangling pins (kNoLeader when wired). */
   std::size_t src_leader = kNoLeader; // source tie leader for dangling pins
 };
@@ -137,7 +137,8 @@ inline Slot fresh_gate(ConvertCtx &ctx, GateKind kind, std::uint8_t n) noexcept 
  * @param[in] fresh Fresh sink slot.
  * @param[in] input_idx Fresh sink input index.
  */
-inline void record_input(ConvertCtx &ctx, const Netlist &src, Slot orig_s, std::uint8_t orig_i, Slot fresh, std::uint8_t input_idx) noexcept {
+inline void record_input(ConvertCtx &ctx, const Netlist &src, Slot orig_s, std::uint8_t orig_i, Slot fresh,
+                         std::uint8_t input_idx) noexcept {
   if (ctx.failed || ctx.pend == nullptr) {
     ctx.failed = true;
     return;
@@ -324,7 +325,8 @@ inline Slot emit_gate(ConvertCtx &ctx, const Netlist &src, Slot s) noexcept {
     // De Morgan: OR under NAND is NAND(~a..), AND under NOR is NOR(~a..);
     // the complemented kinds (NOR under NAND, NAND under NOR) add one
     // output inverter.
-    const bool single_then_not = (g.kind == GateKind::kAnd && is_nand_target) || (g.kind == GateKind::kOr && !is_nand_target);
+    const bool single_then_not =
+        (g.kind == GateKind::kAnd && is_nand_target) || (g.kind == GateKind::kOr && !is_nand_target);
     if (single_then_not) {
       const Slot inner = single();
       if (inner == kNoDriver) {
@@ -332,7 +334,8 @@ inline Slot emit_gate(ConvertCtx &ctx, const Netlist &src, Slot s) noexcept {
       }
       return emit_not_fresh(ctx, inner);
     }
-    const bool complemented = (g.kind == GateKind::kNor && is_nand_target) || (g.kind == GateKind::kNand && !is_nand_target);
+    const bool complemented =
+        (g.kind == GateKind::kNor && is_nand_target) || (g.kind == GateKind::kNand && !is_nand_target);
     {
       const Slot mid = fresh_gate(ctx, u, n);
       if (mid == kNoDriver) {
@@ -441,11 +444,10 @@ inline Slot emit_gate(ConvertCtx &ctx, const Netlist &src, Slot s) noexcept {
   case GateKind::kT:
   case GateKind::kSrlatch:
     return kNoDriver; // opaque barrier: sequential gates travel via emit_seq_verbatim,
-                            // never through conversion; defensive refusal.
+                      // never through conversion; defensive refusal.
   }
   return kNoDriver; // unreachable (all kinds handled); defensive
 }
-
 
 } // namespace detail
 

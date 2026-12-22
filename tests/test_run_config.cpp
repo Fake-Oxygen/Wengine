@@ -24,9 +24,7 @@ using namespace wengine;
 
 namespace {
 
-constexpr bool near(double a, double b, double eps) {
-  return std::fabs(a - b) <= eps * (1.0 + std::fabs(b));
-}
+constexpr bool near(double a, double b, double eps) { return std::fabs(a - b) <= eps * (1.0 + std::fabs(b)); }
 
 core::RunConfig make_config() {
   core::RunConfig cfg;
@@ -47,8 +45,7 @@ void test_headless_golden() {
   // Defaults golden: v0 = (10, 10), g = 9.81, dt = 0.01, n = 100 ->
   // x = 10, y = 5.04595, vy = 0.19.
   wengine::world::State out;
-  const core::Status st =
-      wengine::solvers::run_headless(make_config(), std::span<wengine::emit::ISink *>{}, out);
+  const core::Status st = wengine::solvers::run_headless(make_config(), std::span<wengine::emit::ISink *>{}, out);
   assert(st.ok());
   assert(out.step_index == 100);
   assert(near(out.sim_time, 1.0, 1e-12));
@@ -189,17 +186,13 @@ void test_chunked_matches_one_shot() {
   // must equal a one-shot headless batch bit-for-bit (PHYSI-35).
   core::RunConfig cfg = make_config();
   wengine::solvers::ConfiguredRun chunked;
-  assert(wengine::solvers::ConfiguredRun::build(
-             cfg, std::span<wengine::core::ISolver *>{}, false, chunked)
-             .ok());
+  assert(wengine::solvers::ConfiguredRun::build(cfg, std::span<wengine::core::ISolver *>{}, false, chunked).ok());
   assert(chunked.run(37).ok());
   assert(chunked.run(63).ok());
   wengine::world::State ref;
-  assert(wengine::solvers::run_headless(cfg, std::span<wengine::emit::ISink *>{}, ref)
-             .ok());
+  assert(wengine::solvers::run_headless(cfg, std::span<wengine::emit::ISink *>{}, ref).ok());
   assert(chunked.state() == ref);
-  assert(wengine::world::take_snapshot(chunked.state()) ==
-         wengine::world::take_snapshot(ref));
+  assert(wengine::world::take_snapshot(chunked.state()) == wengine::world::take_snapshot(ref));
 
   // Same for a signal run (covers the signal spawn path, not just particles).
   core::RunConfig sig = make_config();
@@ -207,14 +200,11 @@ void test_chunked_matches_one_shot() {
   sig.particles = 0;
   sig.signal.set = true;
   wengine::solvers::ConfiguredRun sig_chunked;
-  assert(wengine::solvers::ConfiguredRun::build(
-             sig, std::span<wengine::core::ISolver *>{}, false, sig_chunked)
-             .ok());
+  assert(wengine::solvers::ConfiguredRun::build(sig, std::span<wengine::core::ISolver *>{}, false, sig_chunked).ok());
   assert(sig_chunked.run(40).ok());
   assert(sig_chunked.run(60).ok());
   wengine::world::State sig_ref;
-  assert(wengine::solvers::run_headless(sig, std::span<wengine::emit::ISink *>{}, sig_ref)
-             .ok());
+  assert(wengine::solvers::run_headless(sig, std::span<wengine::emit::ISink *>{}, sig_ref).ok());
   assert(sig_chunked.state() == sig_ref);
 }
 
@@ -241,12 +231,8 @@ void test_dummy_extra_rejected_for_lua() {
                                          std::span(extras.data(), extras.size()))
               .ok());
   wengine::solvers::ConfiguredRun run;
-  assert(!wengine::solvers::ConfiguredRun::build(
-              cfg, std::span(extras.data(), extras.size()), true, run)
-              .ok());
-  assert(!wengine::solvers::ConfiguredRun::build(
-              cfg, std::span<wengine::core::ISolver *>{}, false, run)
-              .ok());
+  assert(!wengine::solvers::ConfiguredRun::build(cfg, std::span(extras.data(), extras.size()), true, run).ok());
+  assert(!wengine::solvers::ConfiguredRun::build(cfg, std::span<wengine::core::ISolver *>{}, false, run).ok());
 }
 
 } // namespace
