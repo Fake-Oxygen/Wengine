@@ -720,6 +720,51 @@ When adding or changing user-visible functionality:
 Do not modify documentation merely to make unrelated wording changes while
 working on another task.
 
+### Comments — hard limits
+
+A violating comment makes the work incomplete, like a new compiler
+warning. The global rule is the floor; this section is stricter and
+wins on conflict.
+
+* Default: **no comment**. Add one only for a *why*, constraint,
+  invariant, workaround, or trap that a name, type, structure, or test
+  cannot show. If renaming/restructuring can say it, do that instead.
+* Inline comments: 1 line by default, **hard maximum 3 lines** per
+  contiguous block. Anything longer is deleted or moved to the one
+  documentation home below (never kept "for context").
+* Never restate what the code does, narrate steps/algorithm, repeat a
+  signature or neighbouring doc, or explain obvious control flow.
+* Never add: banners/dividers (`// ---`, `===`), section essays,
+  file-header prose, history/changelog ("previously/shipped in …"),
+  thinking-out-loud, commented-out code, or a TODO/FIXME with no task
+  reference.
+* Tests: comment only the golden's source, a tolerance derivation, or
+  the trap being pinned — same 3-line cap; names and asserts say the
+  rest.
+* Public headers: Doxygen only where the doc tool needs it — `@file`
+  ≤15 lines, one-sentence `@brief` per declaration, then link the spec
+  section instead of reproducing it. When touching a header block,
+  bring the touched part under these limits; never grow a grandfathered
+  block.
+* When editing a region, trim or delete any violating comment in that
+  region; do not preserve bloat to keep the diff small. Untouched files
+  stay out of scope.
+* Before finishing, scan the diff for new/edited comments and remove
+  every violation instead of justifying it.
+
+### Documentation — hard limits
+
+* One fact, one home: README = user usage, `docs/<domain>.md` =
+  design/spec, headers = API briefs only, this file = agent rules only.
+  Cross-reference by path/section; never copy prose between homes.
+* Edit docs only for behaviour changed in the same task, and delete the
+  obsolete wording in the same edit — stale docs are a bug.
+* New/edited prose: bullets over paragraphs, ≤6 lines per bullet or
+  paragraph. Longer material belongs in its `docs/<domain>.md` home
+  behind a link, not in a header, README, AGENTS.md, or code comment.
+* No history narratives, future-roadmap prose, or TODOs without a task
+  reference.
+
 ---
 
 ## 13. Task tracking
@@ -822,6 +867,7 @@ Before considering a coding task complete:
 * [ ] Full test suite passes when practical.
 * [ ] No new compiler warnings.
 * [ ] Documentation updated when user-visible behavior changed.
+* [ ] Diff scanned: no new/edited comment or doc prose violates §12 limits.
 * [ ] No commit/push/PR performed unless requested.
 * [ ] Remaining uncertainty or unverified behavior explicitly reported.
 

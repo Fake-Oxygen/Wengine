@@ -54,8 +54,9 @@ struct Token {
 }
 
 // Tokenize the whole source. Returns false with a `line N: ...`
-// diagnostic only for unterminated block comments; every other
-// character becomes a token the parser accepts or refuses loudly.
+// diagnostic only for unterminated block comments and unsupported
+// backtick directives; every other character becomes a token the
+// parser accepts or refuses loudly.
 [[nodiscard]] bool tokenize(std::string_view text, std::vector<Token> &out, std::string &err) {
   int line = 1;
   std::size_t i = 0;
@@ -72,11 +73,22 @@ struct Token {
       continue;
     }
     if (c == '`') {
-      // Compiler-directive line: skipped whole (documented subset).
-      while (i < n && text[i] != '\n') {
+      const int directive_line = line;
+      ++i;
+      const std::size_t begin = i;
+      while (i < n && is_ident_char(text[i])) {
         ++i;
       }
-      continue;
+      const std::string_view name = text.substr(begin, i - begin);
+      if (name == "timescale") {
+        while (i < n && text[i] != '\n') {
+          ++i;
+        }
+        continue;
+      }
+      err = "line " + std::to_string(directive_line) + ": unsupported compiler directive '`" +
+            std::string(name) + "' (preprocessing/macro expansion is outside the subset)";
+      return false;
     }
     if (c == '/' && i + 1 < n && text[i + 1] == '/') {
       while (i < n && text[i] != '\n') {

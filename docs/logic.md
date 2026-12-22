@@ -637,7 +637,13 @@ below).
   `& ^ | ~ ! && ||`, parentheses, identifiers, and `1'b0`/`1'b1`
   constants (each operator one gate, each `assign` one trailing
   `BUF`; input ports tie their sink pins into one block input, output
-  ports also read internally get one `BUF` tap). Vectors, delays,
+  ports also read internally get one `BUF` tap). The only backtick
+  directive skipped is `` `timescale ... `` (the exporter's header,
+  inert because `#...` delays stay refused); every other directive or
+  macro use (`` `ifdef ``/`` `ifndef ``/`` `include ``/`` `define ``, a
+  literal macro invocation, ...) is refused with its line number —
+  preprocessing/macro expansion is outside the subset, so guarded or
+  expanded code is never silently imported. Vectors, delays,
   `always`/`initial`, instantiations, parameters, wider or x/z
   literals, undeclared/undriven/multiply-driven nets, and
   combinational cycles fail loudly with line numbers and keep the

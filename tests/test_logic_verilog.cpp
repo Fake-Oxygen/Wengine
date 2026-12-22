@@ -374,6 +374,59 @@ void test_refusals() {
              "expected a net name or constant");
 }
 
+void test_directive_refusals() {
+  // WENGI-57: only `timescale is skipped; every other backtick directive
+  // or macro use fails at its own line with `out` untouched (expect_err
+  // pins the prefilled netlist). The conditional-assign repro: under a
+  // real preprocessor the `ifdef FEATURE branch is dead (FEATURE is
+  // undefined), but the old skip-the-line lexer imported it anyway.
+  expect_err("module m(input wire a, output wire y);\n"
+             "`ifdef FEATURE\n"
+             "  assign y = 1'b1;\n"
+             "`endif\n"
+             "  assign y = a;\n"
+             "endmodule\n",
+             "line 2:", "`ifdef");
+  expect_err("module m(input wire a, output wire y);\n"
+             "`ifndef FEATURE\n"
+             "  assign y = a;\n"
+             "`endif\n"
+             "endmodule\n",
+             "line 2:", "`ifndef");
+  expect_err("`include \"defs.vh\"\n"
+             "module m(input wire a, output wire y);\n"
+             "  assign y = a;\n"
+             "endmodule\n",
+             "line 1:", "`include");
+  expect_err("`define ONE 1'b1\n"
+             "module m(input wire a, output wire y);\n"
+             "  assign y = a;\n"
+             "endmodule\n",
+             "line 1:", "`define");
+  // Literal macro invocation in an expression, not just a directive line.
+  expect_err("module m(input wire a, output wire y);\n"
+             "  assign y = `VALUE;\n"
+             "endmodule\n",
+             "line 2:", "`VALUE");
+  // The exporter's `timescale header stays accepted (inert: `#...`
+  // delays are refused separately), so exporter round-trips still pass.
+  logic::Netlist nl = parse_ok("`timescale 1ps/1ps\n"
+                               "module m(input wire a, output wire y);\n"
+                               "  assign y = a;\n"
+                               "endmodule\n");
+  const std::vector<logic::LogicValue> r0{kL}, w0{kL};
+  const std::vector<logic::LogicValue> r1{kH}, w1{kH};
+  expect_row(nl, r0, w0);
+  expect_row(nl, r1, w1);
+  // Directives inside comments are comment text, not directives.
+  logic::Netlist commented = parse_ok("// `ifdef FEATURE\n"
+                                      "module m(input wire a, output wire y);\n"
+                                      "  /* `include \"x\" */\n"
+                                      "  assign y = a; // `define X\n"
+                                      "endmodule\n");
+  expect_row(commented, r1, w1);
+}
+
 // --- verb layer ---------------------------------------------------------------
 
 void no_history(cli::Shell &sh) { sh.set_history_file(""); }
@@ -465,6 +518,7 @@ int main() {
   test_unread_driven_wire_hidden();
   test_gate_primitive_fanin();
   test_refusals();
+  test_directive_refusals();
   test_verb_import_and_solve();
   test_verb_mux_solve();
   test_verb_errors_keep_workspace();

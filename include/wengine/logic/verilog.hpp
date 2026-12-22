@@ -33,8 +33,13 @@
  *     assign <name> = <expr> ;
  *   endmodule
  *
- * - Exactly one module per file; line/block comments and backtick
- *   compiler-directive lines are skipped.
+ * - Exactly one module per file; line/block comments are skipped.
+ *   The only backtick directive skipped is `` `timescale ... `` (the
+ *   exporter's header; delays themselves stay refused via `#...`).
+ *   Every other directive or macro use (`` `ifdef ``, `` `ifndef ``,
+ *   `` `include ``, `` `define ``, a literal macro invocation, ...)
+ *   is refused with its line number — preprocessing is outside the
+ *   subset, so nothing guarded or expanded is ever silently imported.
  * - Scalar nets only: vectors (`[hi:lo]`), `signed`, `inout`, `reg` and
  *   other net types are refused. ANSI ports (`input wire a`) and
  *   non-ANSI header ports declared in the body are both accepted;
