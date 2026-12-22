@@ -883,3 +883,28 @@ Reading the table honestly:
   `test_logic_parallel` verb-shape rows and `test_cli_args`
   byte-identity/combination-refusal rows (full ctest green on
   HIP and stub builds).
+
+### WENGI-52 slice-dispatch correction note
+
+The Delta 018 shard curve above needs a correction: slice waves are
+at most 64 wide (`kShardSlices`), so the gate-level inline cutoff
+(512 gates) inlined every wave — the team spawned on wide nets but
+no worker ever dispatched, and the recorded 1.94x was the shared
+input-position prelude, not threads (a pre-fix rerun on this host:
+15.01 vs 7.62 ns/gate-slice). Slice waves now dispatch under their
+own budget (512 gate-slices, measured in compiled gates per slice;
+the gate-level cutoff is unchanged), and narrow nets / single-slice
+tails still never spawn. Post-fix rerun, same bench shape (4112
+gates, 20 inputs, full truth 16384 slices, bench preset `-O3
+-DNDEBUG`, GNU 16.2.1, single run each at load ~1.7; checksums identical
+across workers and builds, `11411473364263743928`):
+`bench_logic_shards` workers=1 14.08 ns/gate-slice, workers=8
+**2.23 ns/gate-slice** (pre-fix workers=8: 7.62). End-to-end CLI
+(same bench build, REPL `load` + `truth --csv` of the full
+1,048,576-row table, 50,331,839 bytes, 3 reps): serial
+0.764–0.801 s vs `--workers 8` 0.425–0.429 s — load and CSV emission
+included, hence the smaller ratio than the engine-only curve;
+SHA-256 byte-identical across engines
+(`dc307bad79b69cc3164f2c60aa5a187099c39b92c23ad402956c720930dc115c`).
+Worker participation is pinned in `test_logic_parallel`
+(WENGI-52 rows), not by timing.

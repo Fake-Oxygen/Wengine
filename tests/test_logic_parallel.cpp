@@ -12,11 +12,13 @@
 #include "wengine/logic/netlist.hpp"
 #include "wengine/logic/topo.hpp"
 
+#include <array>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <span>
+#include <thread>
 #include <vector>
 
 using namespace wengine;
@@ -1127,6 +1129,131 @@ void test_shard_refusals() {
   }
 }
 
+// WENGI-52: slice waves dispatch under their own cutoff. A 64-wide
+// range (one kShardSlices wave) inlined under the gate-level cutoff
+// on every call; under slice_inline_cutoff a non-caller worker must
+// run chunks, while the gate-level default still inlines the same
+// width and single-slice tails still inline.
+void test_slice_dispatch_participation() {
+  const std::thread::id caller = std::this_thread::get_id();
+  assert(logic::detail::kLevelInlineCutoff == 512);
+  assert(logic::detail::slice_inline_cutoff(1024) == 1);
+  assert(logic::detail::slice_inline_cutoff(4) == 128);
+  {
+    logic::detail::ParallelTeam team(4);
+    assert(team.spawned_ok());
+    std::array<std::thread::id, 4> ids{};
+    std::array<std::size_t, 4> begins{};
+    std::array<std::size_t, 4> ends{};
+    std::array<std::uint32_t, 4> calls{};
+    const auto st = team.run(0, 64,
+                             [&](std::size_t b, std::size_t e, std::uint32_t slot) {
+                               ids[slot] = std::this_thread::get_id();
+                               begins[slot] = b;
+                               ends[slot] = e;
+                               calls[slot] += 1;
+                               return core::Status::success();
+                             },
+                             logic::detail::slice_inline_cutoff(1024));
+    assert(st.ok());
+    assert(ids[0] == caller);
+    bool saw_worker = false;
+    std::size_t covered = 0;
+    for (std::uint32_t s = 0; s < 4; ++s) {
+      assert(calls[s] == 1);
+      assert(begins[s] == covered);
+      assert(ends[s] > begins[s]);
+      covered = ends[s];
+      if (s > 0 && ids[s] != caller) {
+        saw_worker = true;
+      }
+    }
+    assert(covered == 64);
+    assert(saw_worker);
+    // Gate-level default unchanged: the same width inlines on slot 0.
+    std::array<std::uint32_t, 4> gate_calls{};
+    bool gate_off_caller = false;
+    const auto gst = team.run(0, 64, [&](std::size_t, std::size_t, std::uint32_t slot) {
+      gate_calls[slot] += 1;
+      if (std::this_thread::get_id() != caller) {
+        gate_off_caller = true;
+      }
+      return core::Status::success();
+    });
+    assert(gst.ok());
+    assert(gate_calls[0] == 1 && gate_calls[1] == 0 && gate_calls[2] == 0 && gate_calls[3] == 0);
+    assert(!gate_off_caller);
+    // Single-slice tail inlines under the slice cutoff too.
+    std::array<std::uint32_t, 4> tail_calls{};
+    const auto tst = team.run(7, 8,
+                              [&](std::size_t, std::size_t, std::uint32_t slot) {
+                                tail_calls[slot] += 1;
+                                return core::Status::success();
+                              },
+                              logic::detail::slice_inline_cutoff(1024));
+    assert(tst.ok());
+    assert(tail_calls[0] == 1 && tail_calls[1] == 0 && tail_calls[2] == 0 && tail_calls[3] == 0);
+  }
+  // Integration through eval_slices_parallel on the wide net: each
+  // participating slot's private scratch region is written only when
+  // its chunk actually dispatched to that slot. Sentinel-filled
+  // scratch makes dispatch observable without timing.
+  {
+    Netlist nl = build_wide_team();
+    const std::size_t n = logic::slot_count(nl);
+    const std::size_t nout = logic::block_output_count(nl);
+    constexpr std::uint64_t kSentinel = 0xAAAAAAAAAAAAAAAAULL;
+    std::vector<std::uint64_t> scratch(logic::slice_scratch_words(n, 4), kSentinel);
+    std::vector<std::uint64_t> got(nout * 64, 0);
+    std::vector<std::uint64_t> ref(nout * 64, 0);
+    std::vector<std::uint64_t> ref_scratch(n, 0);
+    assert(logic::eval_slices_parallel(nl, 0, 64, std::span<std::uint64_t>(ref.data(), ref.size()),
+                                       std::span<std::uint64_t>(ref_scratch.data(), ref_scratch.size()), 1)
+               .ok());
+    assert(logic::eval_slices_parallel(nl, 0, 64, std::span<std::uint64_t>(got.data(), got.size()),
+                                       std::span<std::uint64_t>(scratch.data(), scratch.size()), 4)
+               .ok());
+    assert(got == ref);
+    for (std::uint32_t slot = 1; slot < 4; ++slot) {
+      bool wrote = false;
+      for (std::size_t i = 0; i < n; ++i) {
+        if (scratch[static_cast<std::size_t>(slot) * n + i] != kSentinel) {
+          wrote = true;
+        }
+      }
+      assert(wrote);
+    }
+    // Partial wave: byte parity against the serial stream.
+    std::vector<std::uint64_t> got_tail(nout * 37, 0);
+    std::vector<std::uint64_t> ref_tail(nout * 37, 0);
+    assert(logic::eval_slices_parallel(nl, 0, 37, std::span<std::uint64_t>(ref_tail.data(), ref_tail.size()),
+                                       std::span<std::uint64_t>(ref_scratch.data(), ref_scratch.size()), 1)
+               .ok());
+    assert(logic::eval_slices_parallel(nl, 0, 37, std::span<std::uint64_t>(got_tail.data(), got_tail.size()),
+                                       std::span<std::uint64_t>(scratch.data(), scratch.size()), 4)
+               .ok());
+    assert(got_tail == ref_tail);
+  }
+  // Narrow net: gate-slice work fits the budget, so no dispatch —
+  // non-caller scratch regions stay at the sentinel.
+  {
+    Netlist nl = build_twelve_inputs();
+    const std::size_t n = logic::slot_count(nl);
+    const std::size_t nout = logic::block_output_count(nl);
+    constexpr std::uint64_t kSentinel = 0xAAAAAAAAAAAAAAAAULL;
+    std::vector<std::uint64_t> scratch(logic::slice_scratch_words(n, 4), kSentinel);
+    std::vector<std::uint64_t> got(nout * 64, 0);
+    assert(logic::eval_slices_parallel(nl, 0, 64, std::span<std::uint64_t>(got.data(), got.size()),
+                                       std::span<std::uint64_t>(scratch.data(), scratch.size()), 4)
+               .ok());
+    for (std::uint32_t slot = 1; slot < 4; ++slot) {
+      for (std::size_t i = 0; i < n; ++i) {
+        assert(scratch[static_cast<std::size_t>(slot) * n + i] == kSentinel);
+      }
+    }
+  }
+}
+
 } // namespace
 
 // --- WENGI-44 verb-shape batched streaming (level-parallel batches) ---
@@ -1275,6 +1402,7 @@ int main() {
   test_shard_wide_team();
   test_shard_unbounded_spots();
   test_shard_refusals();
+  test_slice_dispatch_participation();
   test_batch_stream_exact_batches();
   test_batch_stream_mixed_tail();
   test_batch_stream_tail_only();

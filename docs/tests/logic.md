@@ -180,7 +180,12 @@ unbounded and wide-team nets — every word `==`), and
 refusal-verdict parity (`workers == 0`, absurd counts idle, shared
 ≥2 attachments, live `kTbuf`, out-of-range/overflowing ranges,
 undersized scratch/output, degenerate nets — parallel and serial
-refuse with the identical code). Level-range cuts and the
+refuse with the identical code); WENGI-52 slice dispatch (a team probe
+under `slice_inline_cutoff` records a non-caller thread id over
+contiguous chunks, the gate-level default still inlines the same
+width and single-slice tails inline, wide-net per-slot scratch proves
+dispatch through `eval_slices_parallel`, and narrow nets leave
+non-caller scratch untouched). Level-range cuts and the
 Kahn-order monotonicity assumption are pinned standalone.
 
 **Purpose**: the thread team shares one level across workers with a

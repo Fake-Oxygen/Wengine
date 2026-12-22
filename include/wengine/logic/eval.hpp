@@ -38,7 +38,9 @@
  * topological level's independent gates across one thread team per
  * call (detail::ParallelTeam, rendezvous per level, inline below
  * kLevelInlineCutoff) or shard consecutive 64-row slices into
- * kShardSlices waves with private caller-owned scratch. The frozen
+ * kShardSlices waves with private caller-owned scratch, dispatched
+ * under their own gate-slice work cutoff (detail::kSliceInlineCutoff,
+ * WENGI-52) so a wave can actually reach the workers. The frozen
  * serial entries above stay byte-identical and remain the default;
  * parity with them is pinned by test_logic_parallel. Links only the
  * system threads library — no third-party dependency.
@@ -718,8 +720,11 @@ namespace detail {
 // index range is split into contiguous slot-order chunks (static
 // partitioning, one chunk per participating slot); each worker runs the
 // standing serial gate body over its chunk; the next level starts only
-// after every worker finished. Ranges at or below kLevelInlineCutoff
-// run on the calling thread with no worker wakeup. Worker-side
+// after every worker finished. Gate-level ranges at or below
+// kLevelInlineCutoff run on the calling thread with no worker wakeup;
+// slice waves pass their own cutoff (slice_inline_cutoff, WENGI-52) —
+// a wave is at most kShardSlices slices, so the gate-level width would
+// inline every wave and the team would never dispatch. Worker-side
 // failures are captured per slot and re-reported as the standing
 // Status after the rendezvous — never thrown, never partial.
 
@@ -739,6 +744,31 @@ inline constexpr std::uint32_t kLevelTeamCap = 256;
  * dispatch pays. Narrow levels skip the wakeup entirely.
  */
 inline constexpr std::size_t kLevelInlineCutoff = 512;
+
+/**
+ * @brief Slice-wave work budget at or below which a wave inlines.
+ *
+ * Units are gate-slices (wave slices * gates evaluated per slice),
+ * not slices: one slice evaluates every gate, so a 64-slice wave
+ * over a wide net carries far more work than a 64-wide gate level.
+ * slice_inline_cutoff() converts this budget to slice units. Kept
+ * separate from kLevelInlineCutoff so the slice policy moves
+ * without touching gate-level dispatch (WENGI-52).
+ */
+inline constexpr std::size_t kSliceInlineCutoff = 512;
+
+/**
+ * @brief Largest slice wave that inlines for a gate_n-gate net.
+ *
+ * Converts kSliceInlineCutoff from gate-slices to slices
+ * (budget / gate_n, gate_n = compiled gates evaluated per slice),
+ * clamped to at least 1 so single-slice tail waves always inline
+ * on the calling thread.
+ */
+[[nodiscard]] inline constexpr std::size_t slice_inline_cutoff(std::size_t gate_n) noexcept {
+  const std::size_t cutoff = (gate_n == 0) ? kSliceInlineCutoff : kSliceInlineCutoff / gate_n;
+  return (cutoff == 0) ? 1 : cutoff;
+}
 
 /**
  * @brief Spin iterations before an idle worker parks.
@@ -833,7 +863,7 @@ public:
    *
    * Chunks are contiguous in slot order; chunk c of A covers
    * [begin + c*width/A, begin + (c+1)*width/A). The calling thread
-   * runs slot 0. Ranges at or below kLevelInlineCutoff (or an empty
+   * runs slot 0. Ranges at or below inline_cutoff (or an empty
    * team) run inline with no wakeup. Returns the first slot failure
    * in slot order, or success.
    *
@@ -842,9 +872,14 @@ public:
    * @param[in] fn Invoked as fn(chunk_begin, chunk_end, slot); must
    *            be safe for concurrent disjoint chunks and must not
    *            throw (a throw is converted to kInternal).
+   * @param[in] inline_cutoff Inline width in range units (default
+   *            kLevelInlineCutoff, the gate-level policy; slice waves
+   *            pass slice_inline_cutoff(gates_per_slice)).
    */
-  template <typename Fn> [[nodiscard]] core::Status run(std::size_t begin, std::size_t end, Fn &&fn) {
-    if (!spawn_ok_ || count_ <= 1 || end - begin <= kLevelInlineCutoff) {
+  template <typename Fn>
+  [[nodiscard]] core::Status run(std::size_t begin, std::size_t end, Fn &&fn,
+                                 std::size_t inline_cutoff = kLevelInlineCutoff) {
+    if (!spawn_ok_ || count_ <= 1 || end - begin <= inline_cutoff) {
       return fn(begin, end, 0);
     }
     const std::size_t width = end - begin;
@@ -1549,7 +1584,11 @@ inline constexpr std::uint64_t kShardSlices = 64;
  * row/lane convention, same range rule per slice, same per-slice
  * partial masking as eval_block_word). workers == 1 loops the
  * frozen serial entry per slice (bit-identical by construction);
- * workers == 0 fails loudly before any work.
+ * workers == 0 fails loudly before any work. Dispatch itself runs
+ * under the slice policy, not the gate-level width: waves whose
+ * gate-slice work fits detail::kSliceInlineCutoff ride the serial
+ * loop with no team spawn, wider waves dispatch over the team
+ * (single-slice tails always inline).
  *
  * @param[out] nl Netlist to evaluate (topology recompiled when dirty;
  *             input-position map rides the pool workspace, computed
@@ -1560,8 +1599,10 @@ inline constexpr std::uint64_t kShardSlices = 64;
  *             * count words, slice-major: slice i occupies
  *             [i*n_outputs, (i+1)*n_outputs)).
  * @param[in] scratch Caller-owned per-slot scratch (>=
- *             slice_scratch_words(slot_count(nl), workers) words;
- *             slot p owns [p*slot_count, (p+1)*slot_count)).
+ *             slice_scratch_words(slot_count(nl), workers) words when
+ *             a wave dispatches; the serial fallback needs
+ *             slot_count(nl) words. Slot p owns
+ *             [p*slot_count, (p+1)*slot_count)).
  * @param[in] workers Opt-in team size (0 refuses, 1 is serial).
  * @return kOk on success; kInvalidArgument on the standing guards
  *         (four-value nets, buffer gates), size mismatches,
@@ -1610,12 +1651,21 @@ inline constexpr std::uint64_t kShardSlices = 64;
   const Slot *order = nl.topo_order.data();
   const std::size_t order_n = nl.topo_order.size();
   const Slot *levels = nl.topo_level.data();
-  if (max_level_width(order, order_n, levels) <= detail::kLevelInlineCutoff) {
-    // All-narrow range: no team (no spawn, no wakeup); the frozen
-    // entries ride one slice at a time through the same spelling.
+  const std::size_t n = slot_count(nl);
+  // Slice prescan (own policy, not the gate-level width or level
+  // prescan): spawn the team only when a full wave carries more
+  // gate-slice work than kSliceInlineCutoff. Work is measured in
+  // compiled gates per slice (order_n), not pool slots: a fresh
+  // pool already reports 64 slots, which would dispatch even a
+  // 4-gate net. Narrow nets and single-slice tails never spawn
+  // (no spawn, no wakeup); the frozen entries ride one slice at a
+  // time through the same spelling. The first wave is the widest,
+  // so it alone decides.
+  const std::size_t slice_cutoff = detail::slice_inline_cutoff(order_n);
+  const std::uint64_t first_wave = (count < kShardSlices) ? count : kShardSlices;
+  if (first_wave <= static_cast<std::uint64_t>(slice_cutoff)) {
     return detail::eval_slice_range_serial(nl, first, count, out, scratch);
   }
-  const std::size_t n = slot_count(nl);
   ensure_workspace(nl, n);
   build_input_positions(nl, nl.ws_in_pos.data());
   const Slot *in_pos = nl.ws_in_pos.data();
@@ -1628,7 +1678,7 @@ inline constexpr std::uint64_t kShardSlices = 64;
   if (scratch.size() < static_cast<std::size_t>(team_n) * n) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
-  // The prescan above guarantees a wide level: the team always spawns here.
+  // The prescan above guarantees a dispatchable wave: the team always spawns here.
   detail::ParallelTeam team(workers);
   if (!team.spawned_ok()) {
     return core::Status::failure(core::StatusCode::kInternal);
@@ -1685,7 +1735,8 @@ inline constexpr std::uint64_t kShardSlices = 64;
                            }
                          }
                          return core::Status::success();
-                       });
+                       },
+                       slice_cutoff);
     if (!wave_st.ok()) {
       return wave_st;
     }
