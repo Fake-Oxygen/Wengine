@@ -1336,6 +1336,188 @@ void test_logic_verbs() {
     assert(run("logic reset").first == 0);
   }
   {
+    // WENGI-55: one ordered slice stream feeds both writers. Serial,
+    // sharded (--workers), level-batched (--batch-workers), and device
+    // fallback (--device) must be byte-identical in CSV and pretty,
+    // with and without the settle column, at partial-batch boundaries:
+    // 63/64 rows straddle one 64-row slice, 256 rows is exactly one
+    // 4-slice batch, 257 adds a tail slice. The dependent tree below
+    // (ANDs -> ORs -> XOR -> NOT, plus independent AND5) gives every
+    // slice fan-in work; set-delay makes settle values vary by row.
+    assert(run("logic reset").first == 0);
+    for (int i = 0; i < 5; ++i) {
+      assert(run("logic add AND").first == 0);
+    }
+    assert(run("logic add OR").first == 0);
+    assert(run("logic add OR").first == 0);
+    assert(run("logic add XOR").first == 0);
+    assert(run("logic add NOT").first == 0);
+    assert(run("logic wire AND1.Y OR1.1").first == 0);
+    assert(run("logic wire AND2.Y OR1.2").first == 0);
+    assert(run("logic wire AND3.Y OR2.1").first == 0);
+    assert(run("logic wire AND4.Y OR2.2").first == 0);
+    assert(run("logic wire OR1.Y XOR1.1").first == 0);
+    assert(run("logic wire OR2.Y XOR1.2").first == 0);
+    assert(run("logic wire XOR1.Y NOT1.1").first == 0);
+    assert(run("logic set-delay AND1 3ps").first == 0);
+    assert(run("logic set-delay AND2 5ps").first == 0);
+    assert(run("logic set-delay AND3 7ps").first == 0);
+    assert(run("logic set-delay AND4 11ps").first == 0);
+    assert(run("logic set-delay AND5 29ps").first == 0);
+    assert(run("logic set-delay OR1 13ps").first == 0);
+    assert(run("logic set-delay OR2 17ps").first == 0);
+    assert(run("logic set-delay XOR1 19ps").first == 0);
+    assert(run("logic set-delay NOT1 23ps").first == 0);
+    const std::uint64_t kLimits[] = {63, 64, 256, 257};
+    const std::string_view kModeSuffixes[] = {" --workers 4", " --batch-workers 4", " --device"};
+    const std::string csv_ref = "/tmp/opencode/logic_truth_w55_ref.csv";
+    const std::string csv_mode = "/tmp/opencode/logic_truth_w55_mode.csv";
+    for (const std::uint64_t limit : kLimits) {
+      const std::string lim = std::to_string(limit);
+      const bool kTimings[] = {false, true};
+      for (const bool timing : kTimings) {
+        const std::string t = timing ? " --with-delays" : "";
+        auto [rc_ref, s_ref] = run("logic truth --limit " + lim + t);
+        assert(rc_ref == 0);
+        if (timing) {
+          assert(s_ref.find("| settle") != std::string::npos);
+        } else {
+          assert(s_ref.find("settle") == std::string::npos);
+        }
+        for (const std::string_view suffix : kModeSuffixes) {
+          auto [rc_m, s_m] = run("logic truth --limit " + lim + std::string(suffix) + t);
+          assert(rc_m == 0);
+          assert(s_m == s_ref);
+        }
+        std::remove(csv_ref.c_str());
+        std::remove(csv_mode.c_str());
+        assert(run("logic truth --limit " + lim + " --csv " + csv_ref + t).first == 0);
+        const std::string ref_csv = read_file(csv_ref);
+        if (timing) {
+          const std::size_t want = ref_csv.find(",settle_ps\n");
+          assert(want != std::string::npos);
+          // Settle values genuinely vary across rows (not a copied 0).
+          bool varied = false;
+          std::istringstream rows(ref_csv);
+          std::string line;
+          std::getline(rows, line);
+          std::string prev;
+          while (std::getline(rows, line)) {
+            const std::string last = line.substr(line.rfind(',') + 1);
+            if (!prev.empty() && last != prev) {
+              varied = true;
+            }
+            prev = last;
+          }
+          assert(varied);
+        }
+        for (const std::string_view suffix : kModeSuffixes) {
+          assert(run("logic truth --limit " + lim + " --csv " + csv_mode + std::string(suffix) + t).first == 0);
+          assert(read_file(csv_mode) == ref_csv);
+        }
+        std::remove(csv_ref.c_str());
+        std::remove(csv_mode.c_str());
+      }
+    }
+    assert(run("logic reset").first == 0);
+  }
+  {
+    // WENGI-55 wide dependent end-to-end fixture: NOT(1028) -> AND(514)
+    // -> XOR(257). The first two levels exceed the 512-gate inline
+    // cutoff, so --batch-workers dispatches real gate-level workers
+    // across dependent levels; every mode must still stream
+    // byte-identical rows at a batch+tail limit (257 = 4 slices + 1).
+    const std::string yaml_path = "/tmp/opencode/logic_truth_w55_wide.yaml";
+    {
+      std::ofstream yf(yaml_path, std::ios::binary | std::ios::trunc);
+      assert(yf);
+      yf << "version: 1\ngates:\n";
+      for (int i = 1; i <= 1028; ++i) {
+        yf << "  - {id: NOT" << i << ", kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}\n";
+      }
+      for (int i = 1; i <= 514; ++i) {
+        yf << "  - {id: AND" << i << ", kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n";
+      }
+      for (int i = 1; i <= 257; ++i) {
+        yf << "  - {id: XOR" << i << ", kind: xor, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n";
+      }
+      yf << "wires:\n";
+      for (int k = 1; k <= 514; ++k) {
+        yf << "  - {from: NOT" << (2 * k - 1) << ".Y, to: AND" << k << ".1}\n";
+        yf << "  - {from: NOT" << (2 * k) << ".Y, to: AND" << k << ".2}\n";
+      }
+      for (int k = 1; k <= 257; ++k) {
+        yf << "  - {from: AND" << (2 * k - 1) << ".Y, to: XOR" << k << ".1}\n";
+        yf << "  - {from: AND" << (2 * k) << ".Y, to: XOR" << k << ".2}\n";
+      }
+      yf << "ties:\nclocks:\nmeta:\n  tool: wengine-logic\n";
+    }
+    assert(run("logic reset").first == 0);
+    assert(run("logic load " + yaml_path).first == 0);
+    const std::string csv_ref = "/tmp/opencode/logic_truth_w55_wide_ref.csv";
+    const std::string csv_mode = "/tmp/opencode/logic_truth_w55_wide_mode.csv";
+    std::remove(csv_ref.c_str());
+    std::remove(csv_mode.c_str());
+    assert(run("logic truth --limit 257 --csv " + csv_ref).first == 0);
+    const std::string ref_csv = read_file(csv_ref);
+    {
+      // Independent spot check: row 0 (all inputs low) drives every NOT
+      // high and every AND high, so every XOR output is 1^1 = 0. Row 1
+      // flips only NOT1 low, so XOR1 = AND1^AND2 = 0^1 = 1 and the
+      // remaining XOR outputs stay 0. Outputs follow the 1028 inputs.
+      std::istringstream rows(ref_csv);
+      std::string header;
+      std::string row0;
+      std::string row1;
+      assert(static_cast<bool>(std::getline(rows, header)));
+      assert(static_cast<bool>(std::getline(rows, row0)));
+      assert(static_cast<bool>(std::getline(rows, row1)));
+      auto fields = [](const std::string &line) {
+        std::vector<std::string> out;
+        std::size_t begin = 0;
+        while (true) {
+          const std::size_t comma = line.find(',', begin);
+          if (comma == std::string::npos) {
+            out.push_back(line.substr(begin));
+            break;
+          }
+          out.push_back(line.substr(begin, comma - begin));
+          begin = comma + 1;
+        }
+        return out;
+      };
+      const std::vector<std::string> f0 = fields(row0);
+      assert(f0.size() == 1028 + 257);
+      for (std::size_t i = 0; i < 257; ++i) {
+        assert(f0[1028 + i] == "0");
+      }
+      const std::vector<std::string> f1 = fields(row1);
+      assert(f1.size() == 1028 + 257);
+      assert(f1[1028] == "1");
+      for (std::size_t i = 1; i < 257; ++i) {
+        assert(f1[1028 + i] == "0");
+      }
+    }
+    const std::string_view kModeSuffixes[] = {" --workers 4", " --batch-workers 4", " --device"};
+    for (const std::string_view suffix : kModeSuffixes) {
+      assert(run("logic truth --limit 257 --csv " + csv_mode + std::string(suffix)).first == 0);
+      assert(read_file(csv_mode) == ref_csv);
+    }
+    {
+      auto [rc_ref, s_ref] = run("logic truth --limit 257");
+      assert(rc_ref == 0);
+      for (const std::string_view suffix : kModeSuffixes) {
+        auto [rc_m, s_m] = run("logic truth --limit 257" + std::string(suffix));
+        assert(rc_m == 0);
+        assert(s_m == s_ref);
+      }
+    }
+    std::remove(csv_ref.c_str());
+    std::remove(csv_mode.c_str());
+    std::remove(yaml_path.c_str());
+    assert(run("logic reset").first == 0);
+  }
+  {
     assert(run("logic reset").first == 0);
     for (int i = 0; i < 9; ++i) {
       assert(run("logic add AND").first == 0);

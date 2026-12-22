@@ -116,19 +116,17 @@ std::size_t reap_stale_pokes(const wengine::logic::Netlist &nl);
 wengine::core::Status apply_async_and_report(wengine::logic::Netlist &nl, std::ostream &out);
 
 // Truth streaming over the bit-parallel word evaluator (bit-exact vs solve).
-// workers selects the slice engine (018): 1 runs the serial batch/tail
-// loops; N > 1 evaluates kShardSlices waves through the sharded helper
-// with private caller-owned scratch per worker slot and emits through
-// the same row code — streamed bytes identical, only the wall time
-// changes. policy selects the bulk engine (019): kCpu keeps the frozen
-// serial loops; kDevice streams kShardSlices waves through
-// eval_block_bulk (device when worthwhile, CPU-identical fallback
-// otherwise) and emits through the same row code. batch_workers > 0
-// (WENGI-44) selects the level-parallel batched engine instead: full
-// kWordBatchWidth batches through eval_block_words_parallel (levels
-// shared across the team inside each batch), tail slices through the
-// single-slice twin, same row code — the verb refuses to combine it
-// with workers > 1 or kDevice. Defaults preserve today's invocations
+// One ordered slice stream feeds both writers (WENGI-55): the mode is
+// selected once (device > level-batched > sharded > serial batched
+// spelling) and every mode emits evaluated slices in ascending order
+// into the CSV/pretty row sinks, so streamed bytes are identical across
+// modes — only wall time changes. Serial (017) and level-parallel
+// batched (WENGI-44) share the batch/tail walk (batch_workers == 0 runs
+// the frozen serial twins, > 0 the level-parallel twins); sharded
+// (018, kShardSlices waves through eval_slices_parallel) and device
+// bulk (019, eval_block_bulk with CPU-identical fallback) keep their
+// distinct schedulers. The verb refuses to combine batch_workers with
+// workers > 1 or kDevice. Defaults preserve today's invocations
 // byte-for-byte.
 wengine::core::Status write_truth_csv(wengine::logic::Netlist &nl, std::uint64_t rows,
                               const std::vector<wengine::logic::PinRef> &in_pins,
