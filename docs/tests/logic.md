@@ -351,6 +351,49 @@ ctest --test-dir build -R logic_layout
 **Boundaries**: SDL/ImGui rasterization is not covered; engine math only,
 verified headless.
 
+## test_logic_verilog
+
+**What it checks**: the Verilog-subset importer (`logic/verilog.hpp`,
+`src/logic/verilog.cpp`) end to end: the three shipped examples
+(`examples/logic/verilog/half_adder.v` gate primitives with tied
+primary inputs, `mux_assign.v` non-ANSI assign expressions,
+`full_adder.v` internal-wire fan-out with the full 8-row hand-derived
+table), assign precedence (`&` > `^` > `|`) and both unary spellings,
+scalar constants and `supply1` nets as shared constant gates (never
+block inputs), output ports read internally via a `BUF` tap, gate
+primitive fan-in, and the loud refusal classes with `line N:`
+diagnostics (vectors, `always`, duplicate drivers, undriven reads,
+undeclared nets, unused inputs, undriven outputs, fan-in, combinational
+cycles, second module, delays, wide constants, missing `endmodule`,
+unterminated comments, unsupported operators) — each refused parse
+leaves the caller's netlist untouched. The `import-verilog` verb is
+pinned through `Shell` (success line, solve goldens, usage/runtime
+codes, workspace kept on failure).
+
+**Purpose**: a Verilog file is just another author of the same
+`Netlist`; the test pins that the builder reuses the engine's own
+fan-in/single-driver/cycle validation and that nothing outside the
+documented subset is silently accepted.
+
+**Guards against**: subset creep (silently dropped constructs),
+precedence drift, untied primary inputs inflating the block interface,
+output ports vanishing from the interface, and partial-workspace
+leaks on failed imports.
+
+**How to run**:
+
+```sh
+ctest --test-dir build -R logic_verilog
+./build/test_logic_verilog
+```
+
+**Prerequisites**: standard build only; example fixtures resolve via the
+`WENGINE_LOGIC_EXAMPLE_DIR` compile definition (absolute source dir).
+
+**Boundaries**: sequential constructs are outside the subset by
+definition (the importer builds combinational nets only); delays are
+refused, never annotated.
+
 ## test_logic_yaml
 
 **What it checks**: the versioned YAML workspace store: canonical v1

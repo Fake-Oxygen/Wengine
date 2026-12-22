@@ -1,0 +1,86 @@
+#pragma once
+
+/**
+ * @file
+ * Verilog subset importer (LOGIC-V2-IO1) of the logic pipeline: a pure
+ * Netlist builder that turns one synthesizable Verilog module into the
+ * same `Netlist` the CLI verbs author by hand. It reuses the existing
+ * validation (`add_gate` fan-in rules, `wire` single-driver and
+ * combinational-cycle checks, `tie_pins` for shared primary inputs) and
+ * introduces no engine concept: a file is just another author of the
+ * same struct (docs/logic.md §12).
+ *
+ * This header is the engine seam only; the parser TU is
+ * `src/logic/verilog.cpp` in the `wengine_logic_verilog` STATIC target
+ * (same shape as the YAML store seam, minus the third-party dep). The
+ * signature mirrors `yaml::load_text` (bool + owned diagnostic) rather
+ * than `core::Result` because diagnostics carry line numbers, which a
+ * zero-copy literal view cannot.
+ *
+ * Documented subset (anything outside fails loudly with `line N: ...`):
+ *
+ *   module <name> [ ( <port>, ... ) ] ;
+ *     <input|output|wire|supply0|supply1> [wire] <name> [, <name>]* ;
+ *     <and|or|nand|nor|xor|xnor|not|buf> [instance] ( <out>, <in>, ... ) ;
+ *     assign <name> = <expr> ;
+ *   endmodule
+ *
+ * - Exactly one module per file; line/block comments and backtick
+ *   compiler-directive lines are skipped.
+ * - Scalar nets only: vectors (`[hi:lo]`), `signed`, `inout`, `reg` and
+ *   other net types are refused. ANSI ports (`input wire a`) and
+ *   non-ANSI header ports declared in the body are both accepted;
+ *   every header port must be declared exactly once, and body
+ *   `input`/`output` declarations must name a header port.
+ * - Every net must be declared before use; undeclared identifiers fail.
+ * - Gate primitives follow the Netlist fan-in rules (`not`/`buf`
+ *   exactly 1 input, the rest 2..8) and are refused past them. Delays
+ *   (`#...`) are refused — nothing is silently dropped. Instance names
+ *   are optional and must be unique when present.
+ * - `assign` expressions: identifiers, `1'b0`/`1'b1` (plain `0`/`1`
+ *   too), `~`/`!` unary, `&`/`&&`, `^`, `|`/`||`, and parentheses, with
+ *   Verilog precedence (`&` > `^` > `|`). Each operator becomes one
+ *   gate and each `assign` lands through one `BUF`, so gate counts are
+ *   predictable from the file.
+ * - Single driver per net (gate output, `assign`, or port/supply).
+ *   Input ports are primary inputs: their sink pins dangle and are
+ *   `tie_pins`-merged (one block input per port, however many sinks).
+ *   Output ports read internally get one `BUF` tap whose dangling
+ *   output is the block output. A driven internal wire nobody reads
+ *   has its driver output ignored. Unused input ports, undriven
+ *   output ports, and read-but-undriven wires fail loudly.
+ * - Constants and `supply0`/`supply1` nets materialize as shared
+ *   constant gates (ignored inputs read 0: `AND(0,0)` for 0,
+ *   `NOT(0)` for 1), so they never consume block inputs.
+ * - Everything else (`always`, `initial`, instantiations, parameters,
+ *   functions, net declaration assignments, x/z constants, wider
+ *   literals, ...) is refused with its line number.
+ *
+ * Dependency rules (docs/logic.md §4): depends only on netlist.hpp plus
+ * core/status; logic is a standalone domain — never depends on CLI
+ * types. Consumers: the CLI `import-verilog` verb and test_logic_verilog.
+ */
+
+#include "wengine/logic/netlist.hpp"
+
+#include <string>
+#include <string_view>
+
+namespace wengine::logic::verilog {
+
+/**
+ * @brief Import one Verilog-subset module from `text` into a Netlist.
+ *
+ * Builds `out` (slot order == gate creation order in the file) or
+ * returns false with a `line N: ...` diagnostic in `err`; `out` is
+ * untouched on failure, so callers keep their current workspace.
+ *
+ * @param[in] text Whole Verilog source text to parse.
+ * @param[out] out Imported netlist on success; untouched on failure.
+ * @param[out] err Human-readable `line N: ...` diagnostic on failure.
+ * @return True on success; false with `err` set on any lex, parse, or
+ *         validation failure (this edge reports bool+diagnostics).
+ */
+[[nodiscard]] bool parse_verilog(std::string_view text, Netlist &out, std::string &err);
+
+} // namespace wengine::logic::verilog
