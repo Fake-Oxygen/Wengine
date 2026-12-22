@@ -5,7 +5,7 @@
  * Module registry for the `logic` sub-shell: one CommandSpec per
  * session verb (help/back/add/list/wire/unwire/remove/ignore/use/tie/
  * untie/reset/solve/truth/optimize/draw/save/load/export/step/poke/
- * peek/import-verilog/export-verilog) plus the session identity constants. Verbs dispatch
+ * peek/import-verilog/export-verilog/import-vhdl) plus the session identity constants. Verbs dispatch
  * identically one-shot (`logic <verb> ...`) and in-session (`<verb>`
  * at the `[logic]> ` prompt); session control (back/exit/quit) is
  * interpreted by Shell, never by verbs - except `back`, which is a
@@ -1346,6 +1346,55 @@ struct LogicExportVerilogSpec {
   static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
 };
 
+/**
+ * @brief `import-vhdl` verb: import a VHDL-subset entity/architecture (LOGIC-V2-IO3).
+ */
+struct LogicImportVhdlSpec {
+  /**
+   * @brief Verb name (`import-vhdl`), valid in-session and one-shot.
+   */
+  static constexpr std::string_view kName = "import-vhdl";
+  /**
+   * @brief One-line description for session help listings.
+   */
+  static constexpr std::string_view kDescription = "Import a VHDL-subset entity/architecture (replaces the workspace)";
+  /**
+   * @brief Usage text printed by `help import-vhdl` and usage errors.
+   */
+  static constexpr std::string_view kUsage =
+      "import-vhdl <file.vhd>\n"
+      "  import-vhdl adder.vhd\n"
+      "Imports one scalar VHDL entity/architecture pair as a validated\n"
+      "Netlist, replacing the workspace: entity ports (in/out std_logic),\n"
+      "architecture signals, concurrent assignments with not/and/or/\n"
+      "nand/nor/xor/xnor and parentheses (one operator per chain, as in\n"
+      "VHDL), '0'/'1' literals, and structural port maps instantiating\n"
+      "primitive gate components (and_gate/or_gate/nand_gate/nor_gate/\n"
+      "xor_gate/xnor_gate/not_gate/buf_gate). Input ports become tied\n"
+      "block inputs; output ports become block outputs. Vectors, modes\n"
+      "inout/buffer, processes, generics, functions and other constructs\n"
+      "fail loudly with line numbers; the workspace is kept on error\n"
+      "(see docs/logic.md section 12 for the full subset).";
+
+  /**
+   * @brief Execute the `import-vhdl` verb.
+   * @param[in] args Cursor over the argument tokens after the verb
+   *                 (`<file.vhd>` positional).
+   * @param[out] out Result, usage, and error text.
+   * @return 0 (kExitOk) on success; 1 (kExitRuntime) on I/O/parse
+   *         failure (atomic - the workspace is kept); 2 (kExitUsage) on
+   *         a usage error.
+   */
+  static int run(ArgCursor &args, std::ostream &out);
+  /**
+   * @brief Tab-complete `import-vhdl` arguments (nothing path-specific).
+   * @param[in] prior_args Tokens after the verb, before the partial.
+   * @param[in] partial Partial token under the cursor.
+   * @param[out] out Candidates (no trailing spaces).
+   */
+  static void complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out);
+};
+
 // Append new verb specs here; names stay unique via the compile-time validation.
 /**
  * @brief The compile-time verb registry of the logic session (size is
@@ -1360,6 +1409,6 @@ using LogicRegistry = Registry<LogicHelpSpec, LogicBackSpec, LogicAddSpec, Logic
                                LogicSetDelaySpec, LogicUnsetDelaySpec, LogicRemoveSpec, LogicIgnoreSpec, LogicUseSpec, LogicTieSpec, LogicUntieSpec,
                                LogicResetSpec, LogicSolveSpec, LogicTruthSpec, LogicOptimizeSpec,
                                LogicDrawSpec, LogicSaveSpec, LogicLoadSpec,
-                               LogicExportSpec, LogicStepSpec, LogicPokeSpec, LogicPeekSpec, LogicImportVerilogSpec, LogicExportVerilogSpec>;
+                               LogicExportSpec, LogicStepSpec, LogicPokeSpec, LogicPeekSpec, LogicImportVerilogSpec, LogicExportVerilogSpec, LogicImportVhdlSpec>;
 
 } // namespace wengine::cli::logic

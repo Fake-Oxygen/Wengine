@@ -436,6 +436,53 @@ text and refused by the IO1 subset on re-import by design. Pulls on
 wired inputs (inert in the engine) are not emitted; SR `S=R=1` holds
 in Verilog where the engine refuses it loudly.
 
+## test_logic_vhdl
+
+**What it checks**: the VHDL-subset importer (`logic/vhdl.hpp`,
+`src/logic/vhdl.cpp`) end to end: the shipped structural example
+(`examples/logic/vhdl/half_adder.vhd` primitive-gate port maps with
+tied primary inputs), concurrent assignments (the full-adder 8-row
+hand-derived table over an internal signal), positional port maps
+under case-insensitive identifiers, `'0'`/`'1'` literals and signal
+initializers as shared constant gates, single-operator chains folding
+left (`not a and b and c`), output ports read internally via a `BUF`
+tap, and the loud refusal classes with `line N:` diagnostics
+(vectors, `inout`, generics, mismatched end/architecture names,
+`process`, mixed logical operators without parentheses, x literals,
+numeric literals, non-`std_logic` signals, unterminated strings,
+undeclared nets/components, non-primitive components, missing/
+duplicate/miscounted port-map associations, component fan-in,
+duplicate drivers, undriven reads, unused inputs, undriven outputs,
+combinational cycles, a second entity, missing architecture) — each
+refused parse leaves the caller's netlist untouched. The
+`import-vhdl` verb is pinned through `Shell` (success line, solve
+goldens, usage/runtime codes, workspace kept on failure).
+
+**Purpose**: a VHDL file is just another author of the same
+`Netlist`; the test pins that the second grammar reuses the engine's
+own validation and that nothing outside the documented subset is
+silently accepted (in particular, no Verilog-precedence reinterpretation
+of mixed VHDL logical chains).
+
+**Guards against**: subset creep (silently dropped constructs),
+precedence drift, unparenthesized mixed-operator acceptance,
+untied primary inputs inflating the block interface, and
+partial-workspace leaks on failed imports.
+
+**How to run**:
+
+```sh
+ctest --test-dir build -R logic_vhdl
+./build/test_logic_vhdl
+```
+
+**Prerequisites**: standard build only; example fixtures resolve via the
+`WENGINE_LOGIC_EXAMPLE_DIR` compile definition (absolute source dir).
+
+**Boundaries**: sequential constructs and hierarchical (child-entity)
+instantiation are outside the subset by definition (the importer
+builds combinational nets only); delays are not modeled.
+
 ## test_logic_yaml
 
 **What it checks**: the versioned YAML workspace store: canonical v1

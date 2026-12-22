@@ -12,7 +12,8 @@ Status: draft scaffold (2026-10-23). No behavior wired yet; see Plane epic
   export),
   save/restore the workspace as versioned YAML, import the documented
   Verilog subset (LOGIC-V2-IO1, §12), export simulatable Verilog
-  (LOGIC-V2-IO2, §12), and step sequential
+  (LOGIC-V2-IO2, §12), import the documented VHDL subset
+  (LOGIC-V2-IO3, §12), and step sequential
   logic: `add DFF`/`DLATCH` with named pins, `poke` stimulus,
   `step` clock advances, `peek` flop readback (all headless).
 - Generic reusable sub-shell framework (`cli/subshell.hpp`): `logic` is
@@ -32,6 +33,8 @@ src/logic/yaml_store.cpp           versioned workspace save/load (the ONE TU all
 include/wengine/logic/verilog.hpp  Verilog-subset importer+exporter seam (parse_verilog / export_verilog)
 src/logic/verilog.cpp              the importer TU (own STATIC target, no third-party dep)
 src/logic/verilog_export.cpp       the exporter TU (same STATIC target)
+include/wengine/logic/vhdl.hpp     VHDL-subset importer seam (parse_vhdl)
+src/logic/vhdl.cpp                 the VHDL importer TU (own STATIC target, no third-party dep)
 include/wengine/cli/subshell.hpp   generic module sub-shell (prompt, dispatch, scoped completion)
 src/cli/commands/logic.cpp         LogicSpec + module registry wiring (thin adapter, owns iostream)
 ```
@@ -440,7 +443,7 @@ set-delay <GATE> <VALUE>  unset-delay <GATE>
 tie <A.i> <B.j>             untie <PIN.i>              reset [--force]
 solve [--in bits] [--from pin=0|1 ...] [--with-delays]
 truth [--csv p] [--limit N] [--with-delays] [--workers N]   optimize [--to nand|nor] [--level O0|O1|O2]
-draw [--out f.bmp]          save <f.yaml> / load <f.yaml> / import-verilog <f.v> / export-verilog <f.v>
+draw [--out f.bmp]          save <f.yaml> / load <f.yaml> / import-verilog <f.v> / export-verilog <f.v> / import-vhdl <f.vhd>
 export --truth t --schema s [--bmp b] [--workers N]   help [verb]   back
 step [DOMAIN] [N] [--cycles N] [--with-delays]   poke <PIN>=<0|1|release> [--from ...] [--clear]
 peek [GATE]
@@ -507,7 +510,7 @@ entry + `static_assert` size check (same recipe as AGENTS.md §9).
 
 ## 11. Non-goals (v1) — each with a named V2 slot in §12
 
-Timing/delay simulation, VHDL import (the Verilog subset shipped in §12),
+Timing/delay simulation (the Verilog + VHDL subsets shipped in §12),
 PNG/JPG codecs, GUI panel (separate epic, consumes the same headers).
 
 ## 12. V2 extension map (no redesign: every item below is a named slot)
@@ -636,8 +639,7 @@ below).
   combinational cycles fail loudly with line numbers and keep the
   workspace. Shipped examples: `examples/logic/verilog/`
   (`half_adder`, `mux_assign`, `full_adder`), pinned by
-  `test_logic_verilog`. VHDL import stays a named follow-on on the
-  same builder seam.
+  `test_logic_verilog`.
 - **Verilog export (shipped, LOGIC-V2-IO2).** `logic export-verilog
   <f.v>` writes one simulatable Verilog module from the workspace
   through the pure exporter `verilog::export_verilog(Netlist,
@@ -662,6 +664,33 @@ below).
   divergences: async RST/SET use Verilog async edges, an illegal SR
   `S=R=1` holds Q in Verilog (the engine refuses it at evaluation),
   and pulls on wired inputs (inert in the engine) are not emitted.
+- **VHDL import (shipped, LOGIC-V2-IO3).** `logic import-vhdl
+  <f.vhd>` builds a validated `Netlist` through the pure builder
+  `vhdl::parse_vhdl(text) -> bool + line diagnostic` in its own TU
+  (`src/logic/vhdl.cpp`, `wengine_logic_vhdl` — the Verilog importer
+  seam shape), reusing the same engine validation (`add_gate` fan-in
+  rules, `wire` single-driver/cycle checks, `tie_pins` for shared
+  primary inputs). No new engine concepts and no `Netlist` change;
+  the grammar stays entirely separate and the Verilog path is
+  untouched. The documented subset is one scalar entity/architecture
+  pair per file: `in`/`out std_logic` entity ports (grouped names
+  allowed), architecture `signal` declarations with optional
+  `'0'`/`'1'` initializers, concurrent assignments over `not` and
+  `and/or/nand/nor/xor/xnor` (VHDL's single logical precedence class:
+  one operator per chain folding left, mixed operators require
+  parentheses and are refused unparenthesized — never reinterpreted
+  with Verilog precedence; each operator one gate, each assignment
+  one trailing `BUF`), `'0'`/`'1'` literals as shared constant gates,
+  and structural port maps instantiating the primitive components
+  `and_gate`…`buf_gate` (named or positional associations, never
+  mixed; every port associated exactly once). Case-insensitive
+  identifiers that collide when lowercased fail as duplicates.
+  Vectors/ranges, `inout`/`buffer`, generics, `process` and other
+  sequential constructs, conditional/selected assignments, x/z
+  literals, and child-entity instantiations fail loudly with line
+  numbers and keep the workspace. Shipped example:
+  `examples/logic/vhdl/half_adder.vhd` (structural port maps), pinned
+  by `test_logic_vhdl`.
 - **PNG / JPG codecs.** Draw already splits pure layout math (header,
   tested) from raster output. File export goes through one
   `write_image(layout, path, format)` seam whose v1 backends are BMP

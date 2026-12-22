@@ -337,6 +337,23 @@ target_compile_options(wengine_logic_verilog PRIVATE
         -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
 )
 
+# VHDL subset importer (LOGIC-V2-IO3): the second pure Netlist builder
+# TU (src/logic/vhdl.cpp) behind logic/vhdl.hpp — same STATIC seam
+# shape as the Verilog importer, grammar kept entirely separate.
+add_library(wengine_logic_vhdl STATIC
+    src/logic/vhdl.cpp
+)
+target_include_directories(wengine_logic_vhdl PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>
+)
+target_link_libraries(wengine_logic_vhdl PUBLIC wengine_core)
+target_compile_options(wengine_logic_vhdl PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
+    $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
+        -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
+)
+
 # Opt-in bulk truth eval (019): one TU owns the only device include in
 # the engine. ROCm/HIP present => the HIP TU compiles under hipcc
 # (pinned gfx1030) and links the ROCm runtime; absent => the stub TU
@@ -408,6 +425,7 @@ if(BUILD_CLI)
         src/cli/commands/logic/ignore.cpp
         src/cli/commands/logic/import_verilog.cpp
         src/cli/commands/logic/export_verilog.cpp
+        src/cli/commands/logic/import_vhdl.cpp
         src/cli/commands/logic/list.cpp
         src/cli/commands/logic/load.cpp
         src/cli/commands/logic/optimize.cpp
@@ -437,7 +455,7 @@ if(BUILD_CLI)
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
     )
-    target_link_libraries(wengine_cli PUBLIC wengine_core wengine_link_shm wengine_link_net wengine_signal_lua wengine_ros2 wengine_logic_yaml wengine_logic_verilog wengine_logic_gpu)
+    target_link_libraries(wengine_cli PUBLIC wengine_core wengine_link_shm wengine_link_net wengine_signal_lua wengine_ros2 wengine_logic_yaml wengine_logic_verilog wengine_logic_vhdl wengine_logic_gpu)
     # 018 parallel level eval: the logic truth loops drive slice shards
     # through the eval.hpp team (system threads only).
     find_package(Threads REQUIRED)
@@ -875,6 +893,16 @@ if(BUILD_TESTS)
     target_compile_definitions(test_logic_verilog_export PRIVATE
         "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
     add_test(NAME logic_verilog_export COMMAND test_logic_verilog_export)
+
+    # LOGIC-V2-IO3 VHDL subset importer: engine builder goldens over
+    # the shipped examples/logic/vhdl/*.vhd file plus inline-string
+    # refusals (line-numbered), and the `import-vhdl` verb through
+    # Shell. Links wengine_cli (verb + workspace) and the builder seam.
+    add_executable(test_logic_vhdl tests/test_logic_vhdl.cpp)
+    target_link_libraries(test_logic_vhdl PRIVATE wengine_cli wengine_logic_vhdl)
+    target_compile_definitions(test_logic_vhdl PRIVATE
+        "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
+    add_test(NAME logic_vhdl COMMAND test_logic_vhdl)
 
     # 011-multi-driver-nets: engine seam (mark lifecycle, span resolution,
     # contention counting) through CLI verbs to YAML round-trip. Links
