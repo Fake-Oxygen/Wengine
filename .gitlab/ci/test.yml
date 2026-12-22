@@ -1,0 +1,120 @@
+# Test jobs (WENGI-35): full ctest on dev/test-opt plus CLI smokes.
+# Build jobs upload logs only (WENGI-34), so test jobs gate on the matching
+# build via needs, then reconfigure/rebuild the preset (ccache-warm).
+
+.test-template:
+  extends: .rules:standard
+  stage: test
+  timeout: 60m
+  variables:
+    CTEST_OUTPUT_ON_FAILURE: "1"
+  before_script:
+    - mkdir -p "$CCACHE_DIR"
+    - export CCACHE_BASEDIR="$CI_PROJECT_DIR"
+    - touch "$CONFIGURE_LOG" "$BUILD_LOG" "$TEST_LOG" "$FLAKY_LOG"
+    - touch "$SMOKE_LOG" "$REPL_LOG" "$PTY_LOG"
+    - g++ --version
+    - cmake --version
+    - python3 --version
+    - python3 -c "import pty"
+    - ccache --version
+    - ccache --show-stats || true
+  # pipefail: failed configure/build fails despite tee; ctest/smoke set fail=1.
+  # Trio runs separately for --repeat until-pass:2 (120s CMake TIMEOUT each);
+  # the main run excludes it for that retry only, never skips it.
+  script:
+    - |
+      bash -euo pipefail -c '
+        cmake --preset "$PRESET" \
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+          2>&1 | tee "$CONFIGURE_LOG"
+        cmake --build --preset "$PRESET" --parallel "$(nproc)" \
+          2>&1 | tee "$BUILD_LOG"
+        ctest --preset "$PRESET" -N -R "pty_smoke" 2>&1 | tee "$PTY_LOG"
+        grep -q "tui_pty_smoke" "$PTY_LOG"
+        grep -q "logic_pty_smoke" "$PTY_LOG"
+        fail=0
+        JUNIT_FILE="$CI_PROJECT_DIR/$JUNIT_FILE"
+        FLAKY_JUNIT_FILE="$CI_PROJECT_DIR/$FLAKY_JUNIT_FILE"
+        ctest --preset "$PRESET" -R "^(link_sockets|uart_pub|tcp_worker)$" \
+          --repeat until-pass:2 --output-on-failure \
+          --output-junit "$FLAKY_JUNIT_FILE" \
+          2>&1 | tee "$FLAKY_LOG" || fail=1
+        ctest --preset "$PRESET" -E "^(link_sockets|uart_pub|tcp_worker)$" \
+          --output-on-failure --output-junit "$JUNIT_FILE" \
+          2>&1 | tee "$TEST_LOG" || fail=1
+        "$BUILD_DIR/PhysicsSimApp" sim run --steps 100 --particles 1 \
+          2>&1 | tee "$SMOKE_LOG" || fail=1
+        grep -q "steps: 100" "$SMOKE_LOG" || fail=1
+        printf "ohm 12V 3A\nexit\n" | "$BUILD_DIR/PhysicsSimApp" \
+          2>&1 | tee "$REPL_LOG" || fail=1
+        grep -q "R = 4" "$REPL_LOG" || fail=1
+        exit "$fail"
+      '
+  after_script:
+    - ccache --show-stats || true
+
+test:dev:
+  extends: .test-template
+  needs: [build:dev]
+  variables:
+    PRESET: dev
+    BUILD_DIR: build-dev
+    CONFIGURE_LOG: ci-dev-configure.log
+    BUILD_LOG: ci-dev-build.log
+    TEST_LOG: ci-dev-ctest.log
+    FLAKY_LOG: ci-dev-flaky-ctest.log
+    JUNIT_FILE: ci-dev-junit.xml
+    FLAKY_JUNIT_FILE: ci-dev-flaky-junit.xml
+    SMOKE_LOG: ci-dev-smoke.log
+    REPL_LOG: ci-dev-repl.log
+    PTY_LOG: ci-dev-pty-list.log
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - build-dev/Testing/
+      - ci-dev-configure.log
+      - ci-dev-build.log
+      - ci-dev-ctest.log
+      - ci-dev-flaky-ctest.log
+      - ci-dev-junit.xml
+      - ci-dev-flaky-junit.xml
+      - ci-dev-smoke.log
+      - ci-dev-repl.log
+      - ci-dev-pty-list.log
+    reports:
+      junit: [ci-dev-junit.xml, ci-dev-flaky-junit.xml]
+
+test:test-opt:
+  extends: .test-template
+  needs: [build:test-opt]
+  variables:
+    PRESET: test-opt
+    BUILD_DIR: build-test-opt
+    CONFIGURE_LOG: ci-test-opt-configure.log
+    BUILD_LOG: ci-test-opt-build.log
+    TEST_LOG: ci-test-opt-ctest.log
+    FLAKY_LOG: ci-test-opt-flaky-ctest.log
+    JUNIT_FILE: ci-test-opt-junit.xml
+    FLAKY_JUNIT_FILE: ci-test-opt-flaky-junit.xml
+    SMOKE_LOG: ci-test-opt-smoke.log
+    REPL_LOG: ci-test-opt-repl.log
+    PTY_LOG: ci-test-opt-pty-list.log
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - build-test-opt/Testing/
+      - ci-test-opt-configure.log
+      - ci-test-opt-build.log
+      - ci-test-opt-ctest.log
+      - ci-test-opt-flaky-ctest.log
+      - ci-test-opt-junit.xml
+      - ci-test-opt-flaky-junit.xml
+      - ci-test-opt-smoke.log
+      - ci-test-opt-repl.log
+      - ci-test-opt-pty-list.log
+    reports:
+      junit: [ci-test-opt-junit.xml, ci-test-opt-flaky-junit.xml]

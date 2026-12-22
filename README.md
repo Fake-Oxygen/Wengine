@@ -103,18 +103,33 @@ reconstruct them with a manual `-UNDEBUG`.
 
 ### CI
 
-GitLab CI skeleton (`.gitlab-ci.yml` holds the image pin, variables,
+GitLab CI (`.gitlab-ci.yml` holds the image pin, variables,
 workflow rules and default cache; jobs live in per-stage files under
-`.gitlab/ci/`, starting with `build.yml`): stages
-`lint → build → test → analysis → docs → package`, workflow/job rules for
-merge requests, default-branch pushes, schedules and tags, recursive
-submodule fetch, and a ccache/apt `cache:` (keyed on `CMakeLists.txt`).
-Three parallel build jobs (`build:dev`, `build:test-opt`, `build:bench`,
-each `needs: []`) configure and build their `CMakePresets.json` preset
-with ccache compiler launchers; configure/build logs and
-`compile_commands.json` are kept as artifacts (`when: always`).
-ctest execution, sanitizers, lint/analysis, docs and packaging land in
-follow-up CI tasks (WENGI-35+).
+`.gitlab/ci/`): stages `lint → build → test → analysis → docs → package`,
+workflow/job rules for merge requests, default-branch pushes, schedules
+and tags, recursive submodule fetch, and a ccache/apt `cache:` (keyed on
+`CMakeLists.txt`).
+
+- Builds (WENGI-34): `build:dev`/`build:test-opt`/`build:bench` (each
+  `needs: []`) configure and build their `CMakePresets.json` preset with
+  ccache launchers; configure/build logs and `compile_commands.json` are
+  artifacts (`when: always`, 1 week).
+- Tests (WENGI-35): `test:dev`/`test:test-opt` `needs` the matching build
+  job, then reconfigure/rebuild that preset (ccache-warm; build jobs
+  upload logs only, no build-tree artifacts) and run:
+  - `ctest --preset <preset> --output-on-failure` (`CTEST_OUTPUT_ON_FAILURE=1`
+    too); JUnit XML, the build `Testing/` tree and all logs are artifacts
+    (`when: always`, 1 week), JUnit also wired to `reports: junit`.
+  - smokes: `PhysicsSimApp sim run --steps 100 --particles 1` (asserts
+    `steps: 100`) and REPL `printf 'ohm 12V 3A\nexit\n'` (asserts `R = 4`).
+  - PTY smokes inside ctest; jobs assert `python3` + `pty` present and
+    both `*_pty_smoke` tests registered — loud failure, never a silent skip.
+  - flaky loopback/pty trio (`link_sockets`, `uart_pub`, `tcp_worker`):
+    `TIMEOUT 120` in CMake; CI runs them separately with
+    `--repeat until-pass:2`, excluded from the main run for that retry
+    only (never skipped; `tcp_worker` added on local test-opt flake evidence).
+- Sanitizers, lint/analysis, docs and packaging land in follow-up CI
+  tasks (WENGI-36+).
 
 Toolchain image: the universal C++ image from the central
 `workshop-images` repo (`cpp` layer: digest-pinned `gcc:13` + clang-19 +
