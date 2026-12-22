@@ -98,10 +98,19 @@
  *   loudly at evaluation time instead). Pulls on wired inputs are
  *   inert in the engine and are not emitted (the pull-dangling cases
  *   above are exact).
- * - Shared inputs with 2+ attachments emit one multi-driver wire fed
- *   by one `buf` per attachment (Verilog wire resolution matches the
- *   engine funnel for driven levels); a shared input with no
- *   attachments emits a floating wire (pullup/pulldown when pulled).
+ * - Ports enumerate through `block_interface` (BlockInterface order)
+ *   and attachments through `input_res::assemble_input_span`; naming,
+ *   shared-net electrical translation, and sequential emission stay in
+ *   this adapter. Shared inputs with 2+ attachments emit one
+ *   multi-driver wire fed by one continuous `assign` per attachment
+ *   (the assignment propagates Z from a released driver, so Verilog
+ *   wire resolution matches the engine funnel); a shared input with
+ *   no attachments emits a floating wire (pullup/pulldown when
+ *   pulled). Intentional divergence, pinned by test: the engine
+ *   counts a shared-marked empty dangling pin as a block input, but
+ *   scalar shared resolution never consumes that column (it resolves
+ *   floating/pull), so the exporter does not expose such a pin as an
+ *   input port -- the floating resolved wire above is its emission.
  *
  * Round-trip contract: for a combinational, single-driver netlist
  * without TBUF/shared/pull/delay annotations, `parse_verilog` accepts

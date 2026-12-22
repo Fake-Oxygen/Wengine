@@ -655,6 +655,11 @@ below).
   are refused, never emitted), block inputs/outputs as ANSI ports in
   derived order
   (pulled/ignored dangling inputs read their engine idle constants).
+  Ports enumerate through `block_interface` and attachments through
+  `assemble_input_span` (the canonical Logic seams); a shared-marked
+  empty input, counted as a block input by the engine interface but
+  never consumed by scalar shared resolution, is intentionally not
+  exposed as a port and exports as the floating resolved wire below.
   Combinational single-driver nets round-trip through the IO1
   importer functionally identical in derived interface order (pinned
   on the three shipped examples plus a hand-built tied/ignored/

@@ -1,5 +1,9 @@
 #include "wengine/logic/verilog.hpp"
 
+#include "wengine/logic/block_interface.hpp"
+#include "wengine/logic/input_resolution.hpp"
+#include "wengine/logic/shared_net.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -232,9 +236,12 @@ private:
   std::vector<MonWire> mon_wires_{};
   std::vector<std::string> mon_names_{}; // flat -> materialized sensitivity wire ("" = none)
   std::vector<char> nq_needed_{};         // per slot
-  std::vector<char> out_is_port_{};       // per slot (Q/Y port)
-  std::vector<char> nq_is_port_{};        // per slot
-  std::vector<std::string> in_ports_{};   // raw names, block order
+  std::vector<char> q_is_port_{};         // per slot (Q/Y port, from block_interface)
+  std::vector<char> nq_is_port_{};        // per slot (from block_interface)
+  std::vector<PinRef> in_pins_{};         // block inputs in BlockInterface order
+  std::vector<PinRef> out_pins_{};        // block outputs in BlockInterface order
+  std::vector<Slot> in_pos_{};            // (slot,input) -> block-input ordinal (tied members share)
+  std::vector<std::string> in_ports_{};   // raw names, block order (shared-marked pins filtered)
   struct OutPort {
     std::string name{};
     bool is_reg = false;
@@ -256,7 +263,9 @@ private:
     return t.is_const ? t.text : escape_id(t.text);
   }
 
-  // Driver terminal for one attachment (NQ reads take the inverter net).
+  // Driver terminal for one span attachment (NQ reads take the inverter
+  // net and mark it needed; the caller enumerates attachments only via
+  // assemble_input_span, so polarity translation stays here alone).
   [[nodiscard]] bool driver_term(Slot drv, std::uint8_t inv, Slot sink, std::uint8_t input, Term &out_term) {
     if (drv >= slot_count(nl_) || !nl_.slots[drv].live) {
       return fail(display_name(nl_, sink) + " input " + std::to_string(static_cast<unsigned>(input) + 1u) +
@@ -267,6 +276,7 @@ private:
         return fail(display_name(nl_, sink) + " input " + std::to_string(static_cast<unsigned>(input) + 1u) +
                     " reads an inverted (NQ) value from combinational gate " + display_name(nl_, drv));
       }
+      nq_needed_[drv] = 1;
       out_term = Term{.text = nq_net_of(nl_, drv), .is_const = false};
       return true;
     }
@@ -280,10 +290,17 @@ private:
     shared_net_.assign(nslots * kMaxInputs, std::string{});
     mon_names_.assign(nslots * kMaxInputs, std::string{});
     nq_needed_.assign(nslots, 0);
-    out_is_port_.assign(nslots, 0);
+    q_is_port_.assign(nslots, 0);
     nq_is_port_.assign(nslots, 0);
+    in_pos_.assign(nslots * kMaxInputs, kNoDriver);
+    // Canonical (slot,input)->block-input-ordinal map: leaders take the
+    // ordinal named by the BlockInterface enumeration below and tied
+    // members share it, so dangling terminals resolve through the same
+    // seam instead of re-deriving tie classes here.
+    build_input_positions(nl_, in_pos_.data());
 
-    // Kind validation + output classification (slot order).
+    // Kind validation + sequential power-on state (slot order). Port
+    // classification itself is not derived here: block_interface owns it.
     for (Slot s = 0; s < nslots; ++s) {
       const Gate &g = nl_.slots[s];
       if (!g.live) {
@@ -301,79 +318,47 @@ private:
           return fail(display_name(nl_, s) + " power-on Q in SeqState is not a level (stale pool?)");
         }
       }
-      out_is_port_[s] = (g.output_fanout == 0 && !g.ignore_output) ? 1 : 0;
-      if (is_sequential_kind(g.kind) && g.nq_fanout == 0 && !g.ignore_nq_output) {
-        nq_is_port_[s] = 1;
-        nq_needed_[s] = 1;
-      }
     }
 
-    // NQ readers (primary + shared-extra polarity) need inverter nets.
-    for (Slot s = 0; s < nslots; ++s) {
-      if (!nl_.slots[s].live) {
-        continue;
-      }
-      const Gate &g = nl_.slots[s];
-      for (std::uint8_t i = 0; i < g.input_count; ++i) {
-        const std::size_t flat = tie_flat(s, i);
-        if (g.drivers[i] != kNoDriver && flat < nl_.driver_inv.size() && nl_.driver_inv[flat] != 0) {
-          if (g.drivers[i] >= nslots) {
-            return fail(display_name(nl_, s) + " input " + std::to_string(static_cast<unsigned>(i) + 1u) +
-                        " is driven by an out-of-range slot");
-          }
-          nq_needed_[g.drivers[i]] = 1;
-        }
-        // Extra attachments on this input driven by NQ sources.
-        bool bad_extra = false;
-        for_each_extra(nl_, flat, [&](std::uint8_t, Slot edrv, std::uint8_t einv) {
-          if (einv != 0 && edrv < nslots) {
-            nq_needed_[edrv] = 1;
-          }
-          if (edrv >= nslots || !nl_.slots[edrv].live) {
-            bad_extra = true;
-          }
-        });
-        if (bad_extra) {
-          return fail(display_name(nl_, s) + " input " + std::to_string(static_cast<unsigned>(i) + 1u) +
-                      " has a shared attachment from a dead slot");
-        }
-      }
+    // Canonical derived interface: ordered input/output PinRefs from the
+    // BlockInterface seam (leaders one per tie class, dangling outputs
+    // Q/Y then NQ per gate, both in slot order).
+    in_pins_.assign(block_input_count(nl_), PinRef{});
+    out_pins_.assign(block_output_count(nl_), PinRef{});
+    std::size_t in_n = 0;
+    std::size_t out_n = 0;
+    const core::Status iface =
+        block_interface(nl_, in_pins_.data(), in_pins_.size(), &in_n, out_pins_.data(), out_pins_.size(), &out_n);
+    if (!iface.ok() || in_n != in_pins_.size() || out_n != out_pins_.size()) {
+      return fail("derived block interface is inconsistent");
     }
 
-    // Block input ports: dangling, non-ignored, unpulled, unshared
-    // tie-class leaders, in slot order (the engine derived order).
-    for (Slot s = 0; s < nslots; ++s) {
-      const Gate &g = nl_.slots[s];
-      if (!g.live) {
+    // Block input ports in BlockInterface order, named by leader pin.
+    // Adapter divergence (pinned in test_logic_verilog_export): the
+    // engine counts a shared-marked empty dangling pin as a block input,
+    // but scalar shared resolution never consumes that column (it
+    // resolves floating/pull), so the exporter does not expose it as a
+    // port -- plan_term emits the floating resolved wire instead. The
+    // engine predicate is left untouched.
+    for (const PinRef &pin : in_pins_) {
+      input_res::InputSpan span{};
+      input_res::assemble_input_span(nl_, pin.slot, pin.input, span);
+      if (span.is_shared) {
         continue;
       }
-      for (std::uint8_t i = 0; i < g.input_count; ++i) {
-        if (g.drivers[i] != kNoDriver || (g.ignored_mask & static_cast<std::uint8_t>(1u << i)) != 0 ||
-            shared_attachment_count(nl_, s, i) != 0 || is_shared_input(nl_, s, i)) {
-          continue;
-        }
-        const std::size_t flat = tie_flat(s, i);
-        if (is_pulled_flat(nl_, flat)) {
-          continue; // terminated: constant idle, never a port
-        }
-        if (tie_leader_flat(nl_, flat) != flat) {
-          continue; // tied member rides its leader's port
-        }
-        in_ports_.push_back(input_stem_of(nl_, s, i));
-      }
+      in_ports_.push_back(input_stem_of(nl_, pin.slot, pin.input));
     }
 
-    // Block output ports in slot order (Q/Y then NQ per gate).
-    for (Slot s = 0; s < nslots; ++s) {
-      const Gate &g = nl_.slots[s];
-      if (!g.live) {
-        continue;
-      }
-      if (out_is_port_[s] != 0) {
-        out_ports_.push_back(OutPort{.name = output_net_of(nl_, s), .is_reg = is_sequential_kind(g.kind)});
-      }
-      if (nq_is_port_[s] != 0) {
-        out_ports_.push_back(OutPort{.name = nq_net_of(nl_, s), .is_reg = false});
+    // Block output ports in BlockInterface order (Q/Y then NQ per gate).
+    for (const PinRef &pin : out_pins_) {
+      if (pin.negated) {
+        nq_is_port_[pin.slot] = 1;
+        nq_needed_[pin.slot] = 1;
+        out_ports_.push_back(OutPort{.name = nq_net_of(nl_, pin.slot), .is_reg = false});
+      } else {
+        q_is_port_[pin.slot] = 1;
+        const bool reg = is_sequential_kind(nl_.slots[pin.slot].kind);
+        out_ports_.push_back(OutPort{.name = output_net_of(nl_, pin.slot), .is_reg = reg});
       }
     }
 
@@ -426,81 +411,76 @@ private:
   }
 
   [[nodiscard]] bool plan_term(Slot s, std::uint8_t i) {
-    const Gate &g = nl_.slots[s];
-    const std::size_t flat = tie_flat(s, i);
-    const std::uint8_t attach = shared_attachment_count(nl_, s, i);
-    const Slot prim_drv = g.drivers[i];
+    // Canonical span for this sink: primary first, then shared extras in
+    // compact index order, each with its stored polarity (and an explicit
+    // dead flag). The Verilog adapter only translates the span into nets.
+    input_res::InputSpan span{};
+    input_res::assemble_input_span(nl_, s, i, span);
+    const std::size_t flat = span.flat;
+    const bool pulled = is_pulled_flat(nl_, flat);
     // A pulled single-driver input whose driver can release (TBUF drives
     // Z when disabled) floats exactly like an all-released shared net:
     // the pull only resolves through a destination wire. Level drivers
     // never float, so their pulls stay inert and unemitted (direct net).
-    const bool pulled_floating_single = attach == 1 && prim_drv != kNoDriver && prim_drv < slot_count(nl_) &&
-                                        nl_.slots[prim_drv].live && nl_.slots[prim_drv].kind == GateKind::kTbuf &&
-                                        is_pulled_flat(nl_, flat);
-    if (attach >= 2 || (is_shared_input(nl_, s, i) && attach == 0) || pulled_floating_single) {
-      // Resolved destination wire: one continuous assignment per
-      // attachment (primary first, extras in compact index order). Assign
-      // propagates Z, so wire resolution matches the engine funnel (Z
-      // transparent, conflict X, pull wins only when all floating); a
-      // `buf` primitive would turn a released driver's Z into X first.
+    const bool pulled_floating_single =
+        span.n == 1 && !span.has_dead && pulled && nl_.slots[span.drv[0]].kind == GateKind::kTbuf;
+    // Corruption guard (seam count, not a traversal): extras behind a
+    // missing primary never occur through the mutation seam, so a span
+    // holding only extras is refused loudly instead of emitted.
+    if (span.is_shared && span.n > 0 && shared_extra_count(nl_, s, i) == span.n) {
+      return fail(display_name(nl_, s) + " input " + std::to_string(static_cast<unsigned>(i) + 1u) +
+                  " has shared extras behind a missing primary driver");
+    }
+    if (span.n >= 2 || (span.is_shared && span.n == 0) || pulled_floating_single) {
+      // Resolved destination wire: one continuous assignment per span
+      // attachment, in span order. Assign propagates Z, so wire
+      // resolution matches the engine funnel (Z transparent, conflict
+      // X, pull wins only when all floating); a `buf` primitive would
+      // turn a released driver's Z into X first.
       std::string shared = input_stem_of(nl_, s, i) + "_shared";
       shared_net_[flat] = shared;
-      const Slot prim = g.drivers[i];
-      if (attach >= 2 && prim == kNoDriver) {
-        return fail(display_name(nl_, s) + " input " + std::to_string(static_cast<unsigned>(i) + 1u) +
-                    " has shared extras behind a missing primary driver");
-      }
-      if (prim != kNoDriver) {
+      for (std::size_t k = 0; k < span.n; ++k) {
         Term drv{};
-        if (!driver_term(prim, nl_.driver_inv[flat], s, i, drv)) {
+        if (!driver_term(span.drv[k], span.inv[k], s, i, drv)) {
           return false;
         }
         attach_assigns_.push_back(AttachAssign{.shared = shared, .drv = std::move(drv)});
       }
-      bool ok = true;
-      for_each_extra(nl_, flat, [&](std::uint8_t, Slot edrv, std::uint8_t einv) {
-        if (!ok) {
-          return;
-        }
-        Term drv{};
-        if (!driver_term(edrv, einv, s, i, drv)) {
-          ok = false;
-          return;
-        }
-        attach_assigns_.push_back(AttachAssign{.shared = shared, .drv = std::move(drv)});
-      });
-      if (!ok) {
-        return false;
-      }
       terms_[flat] = Term{.text = shared, .is_const = false};
       return true;
     }
-    if (g.drivers[i] != kNoDriver) {
+    if (span.n == 1) {
       Term drv{};
-      if (!driver_term(g.drivers[i], nl_.driver_inv[flat], s, i, drv)) {
+      if (!driver_term(span.drv[0], span.inv[0], s, i, drv)) {
         return false;
       }
       terms_[flat] = std::move(drv);
       return true;
     }
-    // Dangling: ignored ties off, pulled terminates, otherwise the
-    // tie-class leader's port (singletons lead themselves).
-    if ((g.ignored_mask & static_cast<std::uint8_t>(1u << i)) != 0) {
+    // No attachments (unmarked dangling): ignored ties off, pulled
+    // terminates, otherwise the tie-class leader's port. The leader
+    // comes from the BlockInterface ordinal map (tied members share
+    // their leader's ordinal; singletons lead themselves).
+    if (input_res::input_is_ignored(nl_, s, i)) {
       terms_[flat] = Term{.text = "1'b0", .is_const = true};
       return true;
     }
-    if (is_pulled_flat(nl_, flat)) {
+    if (pulled) {
       terms_[flat] = Term{.text = (pull_level_flat(nl_, flat) == 1) ? "1'b1" : "1'b0", .is_const = true};
       return true;
     }
-    const std::size_t leader = tie_leader_flat(nl_, flat);
-    const Slot ls = static_cast<Slot>(leader / kMaxInputs);
-    const auto li = static_cast<std::uint8_t>(leader % kMaxInputs);
-    if (ls >= slot_count(nl_) || !nl_.slots[ls].live || li >= nl_.slots[ls].input_count) {
+    const Slot ordinal = flat < in_pos_.size() ? in_pos_[flat] : kNoDriver;
+    if (ordinal == kNoDriver || ordinal >= in_pins_.size()) {
       return fail(display_name(nl_, s) + " input " + std::to_string(static_cast<unsigned>(i) + 1u) +
                   " has a corrupt tie leader");
     }
-    terms_[flat] = Term{.text = input_stem_of(nl_, ls, li), .is_const = false};
+    const PinRef leader = in_pins_[ordinal];
+    if (leader.slot >= slot_count(nl_) || !nl_.slots[leader.slot].live ||
+        leader.input >= nl_.slots[leader.slot].input_count) {
+      return fail(display_name(nl_, s) + " input " + std::to_string(static_cast<unsigned>(i) + 1u) +
+                  " has a corrupt tie leader");
+    }
+    terms_[flat] = Term{.text = input_stem_of(nl_, leader.slot, leader.input), .is_const = false};
     return true;
   }
 
@@ -559,7 +539,7 @@ private:
       if (!g.live) {
         continue;
       }
-      if (out_is_port_[s] == 0) {
+      if (q_is_port_[s] == 0) {
         text += is_sequential_kind(g.kind) ? "  reg " : "  wire ";
         text += escape_id(output_net_of(nl_, s));
         text += ";\n";

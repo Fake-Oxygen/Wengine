@@ -430,6 +430,74 @@ void test_tbuf_single_pulled_destination_wire() {
   }
 }
 
+// WENGI-54: ports enumerate through block_interface, with one intentional
+// adapter divergence. The engine counts a shared-marked empty dangling
+// pin as a block input, but scalar shared resolution never consumes that
+// column (the shared path resolves the span: floating here, loudly), so
+// the exporter must not expose it as a port -- it emits the floating
+// resolved wire instead. Both sides are pinned here rather than changing
+// the engine predicate to match the exporter.
+void test_shared_empty_not_exposed_as_port() {
+  logic::Netlist nl{};
+  const logic::Slot b1 = add_ok(nl, logic::GateKind::kBuf, 1);
+  assert(logic::mark_shared(nl, b1, 0).ok());
+  assert(logic::block_input_count(nl) == 1); // engine interface counts the pin
+  assert(logic::block_output_count(nl) == 1);
+  // Scalar solve fails loudly for either column value: the shared span
+  // is empty (HiZ), so the counted column is never consumed.
+  logic::LogicValue y = kL;
+  const std::vector<logic::LogicValue> in_low{kL};
+  const std::vector<logic::LogicValue> in_high{kH};
+  assert(!solve_inputs(nl, in_low, y));
+  assert(!solve_inputs(nl, in_high, y));
+
+  logic::SeqState st{};
+  const std::string text = export_ok(nl, st);
+  assert(contains(text, "module wengine_logic (output wire buf1_y);"));
+  assert(!contains(text, "input wire"));
+  assert(contains(text, "wire buf1_in1_shared;"));
+  assert(!contains(text, "buf1_in1_shared_pull")); // unpulled: floating wire only
+  assert(contains(text, "buf buf1 (buf1_y, buf1_in1_shared);"));
+  assert(export_ok(nl, st) == text); // deterministic
+}
+
+// WENGI-54: span attachments naming dead slots refuse loudly through
+// driver_term (primary and shared-extra alike), out untouched. Removal
+// through the mutation seam sweeps attachments, so the dead slots are
+// hand-killed here -- the corrupt-topology shape the span dead flag
+// exists for.
+void test_export_dead_driver_refused() {
+  {
+    logic::Netlist nl{};
+    const logic::Slot n1 = add_ok(nl, logic::GateKind::kNot, 1);
+    const logic::Slot b1 = add_ok(nl, logic::GateKind::kBuf, 1);
+    wire_ok(nl, n1, b1, 0);
+    nl.slots[n1].live = false;
+    logic::SeqState st{};
+    std::string out = "keep";
+    std::string err;
+    assert(!logic::verilog::export_verilog(nl, st, "wengine_logic", out, err));
+    assert(out == "keep");
+    assert(contains(err, "dead slot"));
+  }
+  {
+    logic::Netlist nl{};
+    const logic::Slot n1 = add_ok(nl, logic::GateKind::kNot, 1);
+    const logic::Slot n2 = add_ok(nl, logic::GateKind::kNot, 1);
+    const logic::Slot b1 = add_ok(nl, logic::GateKind::kBuf, 1);
+    wire_ok(nl, n1, b1, 0);
+    assert(logic::mark_shared(nl, b1, 0).ok());
+    wire_ok(nl, n2, b1, 0);
+    nl.slots[n2].live = false; // dead shared extra
+    logic::SeqState st{};
+    std::string out = "keep";
+    std::string err;
+    assert(!logic::verilog::export_verilog(nl, st, "wengine_logic", out, err));
+    assert(out == "keep");
+    assert(contains(err, "dead slot"));
+  }
+}
+
 void test_escaped_module_name() {
   logic::Netlist nl{};
   logic::SeqState st{};
@@ -543,6 +611,8 @@ int main() {
   test_tbuf_shared_pull_delay_text();
   test_tbuf_shared_released_assign_text();
   test_tbuf_single_pulled_destination_wire();
+  test_shared_empty_not_exposed_as_port();
+  test_export_dead_driver_refused();
   test_escaped_module_name();
   test_export_refusals();
   test_verb_export_and_reimport();
