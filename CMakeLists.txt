@@ -21,6 +21,7 @@ option(BUILD_ROS2 "Build ROS2 bridge (rclcpp, edge-only; OFF keeps builds ROS-fr
 option(BUILD_TUI "Build ncurses TUI for PhysicsSimApp (--tui flag, system libncurses)" ON)
 option(BUILD_TESTS "Build lightweight tests (no external deps)" ON)
 option(BUILD_BENCHMARKS "Build micro-benchmarks" ON)
+option(WENGINE_WARNINGS_AS_ERRORS "Treat warnings as errors on project targets (CI-enforced)" OFF)
 
 # ------------------------------------------------------------------
 # Test assertion policy: tests use plain assert(), often around
@@ -1278,4 +1279,21 @@ if(BUILD_BENCHMARKS)
     # exists), never the assertion policy.
     add_executable(bench_logic_yaml benchmarks/bench_logic_yaml.cpp)
     target_link_libraries(bench_logic_yaml PRIVATE wengine_core wengine_logic_yaml)
+endif()
+
+# Warnings-as-errors (WENGI-36): opt-in via -DWENGINE_WARNINGS_AS_ERRORS=ON
+# (CI build:warnings); scoped to strict-flag project targets only.
+# Third-party targets (wengine_lua/wengine_yaml/wengine_imgui*) stay excluded.
+if(WENGINE_WARNINGS_AS_ERRORS)
+    foreach(_t IN ITEMS wengine_link_shm wengine_link_net wengine_ros2 ros2_bridge
+            wengine_signal_lua wengine_logic_yaml wengine_logic_verilog
+            wengine_logic_vhdl wengine_logic_gpu wengine_cli link_sample
+            link_bridge link_fastread wengine_tui WEngineGui)
+        if(TARGET ${_t})
+            target_compile_options(${_t} PRIVATE
+                $<$<CXX_COMPILER_ID:MSVC>:/WX>
+                $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:-Werror>)
+        endif()
+    endforeach()
+    unset(_t)
 endif()
