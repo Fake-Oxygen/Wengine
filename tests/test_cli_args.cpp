@@ -1108,6 +1108,68 @@ void test_logic_verbs() {
     std::remove(csv_ref.c_str());
   }
   {
+    // WENGI-44: --batch-workers is opt-in level-parallel batched
+    // streaming; bad values are usage errors, enabled runs are
+    // byte-identical (pretty and CSV), and it does not combine with
+    // --workers or --device.
+    assert(run("logic truth --batch-workers 0").first == 2);
+    assert(run("logic truth --batch-workers abc").first == 2);
+    auto [rc_default, s_default] = run("logic truth");
+    assert(rc_default == 0);
+    auto [rc_b, s_b] = run("logic truth --batch-workers 8");
+    assert(rc_b == 0);
+    assert(s_b == s_default);
+    auto [rc_b1, s_b1] = run("logic truth --batch-workers 1");
+    assert(rc_b1 == 0);
+    assert(s_b1 == s_default);
+    assert(run("logic truth --batch-workers 8 --workers 8").first == 2);
+    assert(run("logic truth --workers 8 --batch-workers 8").first == 2);
+    assert(run("logic truth --batch-workers 8 --device").first == 2);
+    {
+      const std::string csv = "/tmp/opencode/logic_truth_batch.csv";
+      const std::string csv_ref = "/tmp/opencode/logic_truth_batch_ref.csv";
+      std::remove(csv.c_str());
+      std::remove(csv_ref.c_str());
+      assert(run(std::string("logic truth --csv ") + csv_ref).first == 0);
+      auto [rc_csv, s_csv] = run(std::string("logic truth --csv ") + csv + " --batch-workers 8");
+      assert(rc_csv == 0);
+      assert(read_file(csv) == read_file(csv_ref));
+      std::remove(csv.c_str());
+      std::remove(csv_ref.c_str());
+    }
+    {
+      auto [rc_wd, s_wd] = run("logic truth --with-delays");
+      assert(rc_wd == 0);
+      auto [rc_wdb, s_wdb] = run("logic truth --with-delays --batch-workers 8");
+      assert(rc_wdb == 0);
+      assert(s_wdb == s_wd);
+    }
+  }
+  {
+    // WENGI-44: exercise full batches plus a tail slice through the
+    // verb (5 AND = 10 inputs; --limit 300 = 5 slices = 1 batch + 1
+    // tail): pretty and CSV bytes match the default stream exactly.
+    assert(run("logic reset").first == 0);
+    for (int i = 0; i < 5; ++i) {
+      assert(run("logic add AND").first == 0);
+    }
+    auto [rc0, s0] = run("logic truth --limit 300");
+    assert(rc0 == 0);
+    auto [rc1, s1] = run("logic truth --limit 300 --batch-workers 8");
+    assert(rc1 == 0);
+    assert(s1 == s0);
+    const std::string csv = "/tmp/opencode/logic_truth_batch_tail.csv";
+    const std::string csv_ref = "/tmp/opencode/logic_truth_batch_tail_ref.csv";
+    std::remove(csv.c_str());
+    std::remove(csv_ref.c_str());
+    assert(run(std::string("logic truth --limit 300 --csv ") + csv_ref).first == 0);
+    assert(run(std::string("logic truth --limit 300 --csv ") + csv + " --batch-workers 8").first == 0);
+    assert(read_file(csv) == read_file(csv_ref));
+    std::remove(csv.c_str());
+    std::remove(csv_ref.c_str());
+    assert(run("logic reset").first == 0);
+  }
+  {
     assert(run("logic reset").first == 0);
     for (int i = 0; i < 9; ++i) {
       assert(run("logic add AND").first == 0);
@@ -1877,6 +1939,10 @@ void test_logic_completion() {
   assert(has(complete_line("logic truth --", 14, all), "--workers"));
   assert(has(complete_line("logic export --", 15, all), "--workers"));
   assert(complete_line("logic truth --workers ", 22, all).empty());
+
+  // WENGI-44: opt-in batch-worker flag completes on the truth verb.
+  assert(has(complete_line("logic truth --", 14, all), "--batch-workers"));
+  assert(complete_line("logic truth --batch-workers ", 28, all).empty());
 
   // 011: shared-net vocabulary — verb + option completion, then the
   // opt-in gate through the session verbs (same refusals as the engine

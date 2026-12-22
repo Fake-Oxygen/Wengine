@@ -1084,6 +1084,122 @@ void test_shard_refusals() {
 
 } // namespace
 
+// --- WENGI-44 verb-shape batched streaming (level-parallel batches) ---
+
+namespace {
+
+// 32 block inputs (4x AND8 -> OR4): unbounded slice space, batches at
+// any base.
+Netlist build_unbounded32() {
+  Netlist nl;
+  const Slot a0 = add_ok(nl, GateKind::kAnd, 8);
+  const Slot a1 = add_ok(nl, GateKind::kAnd, 8);
+  const Slot a2 = add_ok(nl, GateKind::kAnd, 8);
+  const Slot a3 = add_ok(nl, GateKind::kAnd, 8);
+  const Slot o = add_ok(nl, GateKind::kOr, 4);
+  wire_ok(nl, a0, o, 0);
+  wire_ok(nl, a1, o, 1);
+  wire_ok(nl, a2, o, 2);
+  wire_ok(nl, a3, o, 3);
+  return nl;
+}
+
+// The exact streaming shape the `truth --batch-workers` verb drives
+// (src/cli/commands/logic/common.cpp): full kWordBatchWidth batches
+// through eval_block_words_parallel, tail slices through the
+// single-slice level-parallel twin, output-major batch words
+// transposed to slice-major. Reference is the frozen serial
+// eval_block_word per slice; every worker count must agree bit-exactly
+// (and repeats identically).
+void check_batched_stream_parity(Netlist &nl, std::uint64_t rows) {
+  const std::size_t nin = logic::block_input_count(nl);
+  const std::size_t nout = logic::block_output_count(nl);
+  const std::size_t n = logic::slot_count(nl);
+  const std::uint64_t nwords = (rows + 63ULL) / 64ULL;
+  if (nin < 31 && nwords > 0) {
+    const std::uint64_t need = static_cast<std::uint64_t>(logic::bit_words_for_inputs(nin));
+    assert(nwords <= need); // verb requests never exceed the full table
+  }
+  std::vector<std::uint64_t> ref(nout * static_cast<std::size_t>(nwords), 0);
+  std::vector<std::uint64_t> got(nout * static_cast<std::size_t>(nwords), 0);
+  std::vector<std::uint64_t> scratch1(n == 0 ? 1 : n, 0);
+  std::vector<std::uint64_t> scratchW(n == 0 ? 1 : n * kW, 0);
+  std::vector<std::uint64_t> batch(nout == 0 ? kW : nout * kW, 0);
+  for (std::uint64_t widx = 0; widx < nwords; ++widx) {
+    assert(logic::eval_block_word(nl, widx, std::span<std::uint64_t>(scratch1.data(), scratch1.size()),
+                                  std::span<std::uint64_t>(ref.data() + static_cast<std::size_t>(widx) * nout, nout))
+               .ok());
+  }
+  const std::uint64_t nbatches = nwords / static_cast<std::uint64_t>(kW);
+  auto run_driver = [&](std::uint32_t workers) {
+    for (std::uint64_t b = 0; b < nbatches; ++b) {
+      const std::uint64_t base = b * static_cast<std::uint64_t>(kW);
+      assert(logic::eval_block_words_parallel(nl, base, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
+                                              std::span<std::uint64_t>(batch.data(), nout * kW), workers)
+                 .ok());
+      for (std::size_t w = 0; w < kW; ++w) {
+        for (std::size_t o = 0; o < nout; ++o) {
+          got[static_cast<std::size_t>(base + w) * nout + o] = batch[o * kW + w];
+        }
+      }
+    }
+    for (std::uint64_t widx = nbatches * static_cast<std::uint64_t>(kW); widx < nwords; ++widx) {
+      assert(logic::eval_block_word_parallel(nl, widx, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
+                                             std::span<std::uint64_t>(got.data() + static_cast<std::size_t>(widx) * nout, nout), workers)
+                 .ok());
+    }
+  };
+  for (std::uint32_t workers : kWorkers) {
+    run_driver(workers);
+    for (std::size_t i = 0; i < ref.size(); ++i) {
+      assert(got[i] == ref[i]);
+    }
+    // Repeat determinism.
+    run_driver(workers);
+    for (std::size_t i = 0; i < ref.size(); ++i) {
+      assert(got[i] == ref[i]);
+    }
+  }
+}
+
+void test_batch_stream_exact_batches() {
+  // 12 inputs, full table: 64 slices = 16 batches, no tail.
+  Netlist nl = build_twelve_inputs();
+  assert(logic::bit_words_for_inputs(12) == 64);
+  check_batched_stream_parity(nl, 4096);
+}
+
+void test_batch_stream_mixed_tail() {
+  // 12 inputs limited to 3905 rows: 62 slices = 15 batches + 2-slice tail.
+  Netlist nl = build_twelve_inputs();
+  check_batched_stream_parity(nl, 3905);
+  // 13 inputs limited to 577 rows: 10 slices = 2 batches + 2-slice tail.
+  Netlist nl13 = build_thirteen_inputs();
+  check_batched_stream_parity(nl13, 577);
+}
+
+void test_batch_stream_tail_only() {
+  // Fewer than one batch of slices: the driver must never call the
+  // batch entry (it refuses short batches) — tail slices only.
+  Netlist nl = build_partial_word(); // 3 inputs, 1 slice
+  check_batched_stream_parity(nl, 8);
+  Netlist seq = build_seq_fallthrough();
+  const std::uint64_t seq_rows = 1ULL << logic::block_input_count(seq);
+  check_batched_stream_parity(seq, seq_rows);
+}
+
+void test_batch_stream_unbounded() {
+  // >=31 inputs: every batch base accepted; 101 slices = 25 batches + tail.
+  Netlist nl = build_unbounded32();
+  assert(logic::block_input_count(nl) == 32);
+  check_batched_stream_parity(nl, 6413);
+  // Wide team net (2048 inputs), 10 slices = 2 batches + 2-slice tail.
+  Netlist wide = build_wide_team();
+  check_batched_stream_parity(wide, 577);
+}
+
+} // namespace
+
 int main() {
   test_level_ranges_empty();
   test_level_ranges_single();
@@ -1114,6 +1230,10 @@ int main() {
   test_shard_wide_team();
   test_shard_unbounded_spots();
   test_shard_refusals();
+  test_batch_stream_exact_batches();
+  test_batch_stream_mixed_tail();
+  test_batch_stream_tail_only();
+  test_batch_stream_unbounded();
   std::cout << "test_logic_parallel: OK\n";
   return 0;
 }

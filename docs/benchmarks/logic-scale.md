@@ -805,7 +805,8 @@ Head-to-head probe (scratch driver, `-O3 -DNDEBUG` + Release HIP;
 wide layered nets, 4096-wide levels, 1024-slice window, best of 3,
 all engines checksum-identical): 1-core serial batch vs 8-core
 slice-sharded (`truth --workers 8` engine) vs 8-core level-parallel
-(batches shared across the team; bench/test-only, no verb) vs GPU.
+(batches shared across the team; bench/test-only at probe time —
+now behind `truth --batch-workers`, see the update below) vs GPU.
 
 | gates | serial batch | shard w=8 | level-par w=8 | GPU |
 | --- | --- | --- | --- | --- |
@@ -820,7 +821,65 @@ three effects compound: the shard path runs the scalar single-slice
 spelling while serial rides 4-wide auto-vectorized batches; every
 slice redundantly scans all slots for dangling outputs; 8 workers
 streaming a ~50 MB netlist thrash L3. On bulk wide nets prefer
-`--device` (or plain serial); use `--workers` on 018-shaped nets.
-A batch loop driving the level-parallel entry from the verb would
-combine batching with threads (2.61x at 1M in-probe) — tracked as a
-follow-up task, not built here.
+`--device`; use `--workers` on 018-shaped nets.
+
+Update (WENGI-44): the batch loop now ships behind the verb as
+`truth --batch-workers N` — full four-slice batches through
+`eval_block_words_parallel` (levels shared across the team inside
+each batch, combining batching with threads; 2.61x at 1M in-probe
+above), tail slices through the single-slice level-parallel twin,
+same row code, byte-identical tables. It refuses to combine with
+`--workers` or `--device` (one engine per invocation). On bulk wide
+nets the order is now: `--device` first, then `--batch-workers`,
+then plain serial; `--workers` keeps the 018-shaped nets.
+
+Verb-level after-table (WENGI-45, recorded 2026-12-22 on a quiet
+host — load ~2–3 at run time; the first attempt during the
+saturated window above was discarded as noise). Method: scratch
+probe driving the exact verb functions
+(`support::write_truth_csv` default vs `batch_workers=8`) to a
+hashing discard stream, plus engine-only serial-batch vs
+level-parallel loops on the same nets. Nets: 20 BUF block inputs
+feeding mixed-kind 4096-wide levels (`bench_logic` construction
+style — xorshift kinds/fanin, seed `0xC10C1CB`), round-robin
+previous-level wiring, AND2 halving converge to 4 outputs;
+depths 3/25/254 give 16400/106512/1044496 gates. (Construction is
+loader-style direct fill + `pool_store::rebuild_all` — the
+incremental per-wire reachability probe dominates build time at
+1M without changing the net; verified byte-identical tables vs
+the API-built nets at 10k/100k.) Window: 1024 slices (65536
+rows); committed value = best of 3 reps; workers=8. Build: bench
+preset (`-O3 -DNDEBUG`, GNU 16.2.1) libraries + probe TU at the
+same flags. Verb tables are byte-identical across engines
+(FNV-1a over the full CSV bytes, verified per rep; engine word
+checksums likewise).
+
+| gates | verb serial | verb `--batch-workers 8` | verb curve | engine serial | engine level-par | engine curve |
+| --- | --- | --- | --- | --- | --- | --- |
+| 16400 | 12.33 ns/gw | 10.57 ns/gw | **1.17x** | 11.44 ns/gw | 9.54 ns/gw | 1.20x |
+| 106512 | 13.17 ns/gw | 7.40 ns/gw | **1.78x** | 12.96 ns/gw | 7.26 ns/gw | 1.78x |
+| 1044496 | 13.76 ns/gw | 6.88 ns/gw | **2.00x** | 13.80 ns/gw | 6.74 ns/gw | 2.05x |
+
+CSV FNV-1a hashes (all engines agree): `12304205100843255919`
+(16400 gates, 3145919 bytes), `14507341059265581070` (106512,
+3145923 bytes), `6535168320067446373` (1044496, 3145927 bytes).
+
+Reading the table honestly:
+
+- The verb curve tracks the engine curve at every size (within
+  0.03x): with 20 inputs / 4 outputs the verb's formatting is
+  negligible, so the shipped `--batch-workers` path captures the
+  level-parallel engine win directly — at or faster than serial
+  batch on all three sizes, growing with depth as dispatch
+  overhead amortizes (1.17x at 3 wide levels, 2.00x at 254).
+- Absolute ns/gw differ from the in-probe envelope table above
+  (serial 13.8 here vs 29.37 there at 1M): different scratch net
+  construction (round-robin wiring is cache-friendly; the
+  envelope probe's construction was not committed). Compare
+  curves within each table, never absolutes across them.
+- No shard or GPU columns here: those envelope columns stand as
+  recorded; this table's contract is serial vs `--batch-workers`
+  through the verb. Bit-identity remains pinned by
+  `test_logic_parallel` verb-shape rows and `test_cli_args`
+  byte-identity/combination-refusal rows (full ctest green on
+  HIP and stub builds).

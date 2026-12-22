@@ -171,7 +171,12 @@ inputs, partial-word counts, sequential fallthrough, deep chains,
 wide team-forcing levels, and degenerate nets; plus sharded
 enumeration (`eval_slices_parallel` vs the serial stream on exact
 waves, tail waves, straddling ranges, partial-word and unbounded
-spot slices — every row `==` in order, repeats `==`) and
+spot slices — every row `==` in order, repeats `==`), the verb-shape
+level-parallel batched stream the `truth --batch-workers` path drives
+(full four-slice batches through `eval_block_words_parallel` plus
+tail slices through the single-slice twin vs the serial per-slice
+stream: exact batches, mixed batch+tail, tail-only partial words,
+unbounded and wide-team nets — every word `==`), and
 refusal-verdict parity (`workers == 0`, absurd counts idle, shared
 ≥2 attachments, live `kTbuf`, out-of-range/overflowing ranges,
 undersized scratch/output, degenerate nets — parallel and serial

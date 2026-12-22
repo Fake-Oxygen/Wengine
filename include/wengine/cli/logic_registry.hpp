@@ -849,12 +849,13 @@ struct LogicTruthSpec {
    * @brief Usage text printed by `help truth` and usage errors.
    */
   static constexpr std::string_view kUsage =
-      "truth [--csv <path>] [--limit N] [--with-delays] [--workers N] [--device]\n"
+      "truth [--csv <path>] [--limit N] [--with-delays] [--workers N] [--batch-workers N] [--device]\n"
       "  truth\n"
       "  truth --limit 8\n"
       "  truth --csv out.csv\n"
       "  truth --with-delays\n"
       "  truth --csv out.csv --workers 8\n"
+      "  truth --csv out.csv --batch-workers 8\n"
       "  truth --csv out.csv --device\n"
       "Rows in interface order, input pins then output pins. The terminal\n"
       "prints a pretty aligned table; --csv writes raw 0/1 CSV to a file.\n"
@@ -863,15 +864,20 @@ struct LogicTruthSpec {
       "appends each row's settle time (the assignment's critical path in\n"
       "whole picoseconds); values are identical to the zero-delay table.\n"
       "--workers N evaluates slices with a shared-memory thread team and\n"
-      "streams the identical rows (default 1: single-threaded). --device\n"
+      "streams the identical rows (default 1: single-threaded). --batch-\n"
+      "workers N evaluates four-slice batches with each level shared\n"
+      "across the thread team (batching plus threads; the bulk wide-net\n"
+      "path) and streams the identical rows. --device\n"
       "evaluates slice waves on an available bulk device (identical rows,\n"
-      "CPU fallback below the cutoff or without a device) and does not\n"
+      "CPU fallback below the cutoff or without a device). --batch-workers\n"
+      "does not combine with --workers or --device; --device does not\n"
       "combine with --workers.";
 
   /**
    * @brief Execute the `truth` verb.
    * @param[in] args Cursor over the argument tokens after the verb
-   *                 (`--csv <path>`, `--limit N`, `--workers N`).
+   *                 (`--csv <path>`, `--limit N`, `--workers N`,
+   *                 `--batch-workers N`).
    * @param[out] out Table text (terminal form) plus counts.
    * @return 0 (kExitOk) on success; 1 (kExitRuntime) on a runtime/check
    *         failure; 2 (kExitUsage) on a usage error.
