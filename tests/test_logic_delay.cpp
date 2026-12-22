@@ -247,7 +247,7 @@ void test_annotation_inert() {
   const std::string step1_a = text;
   assert(run_line("logic step", text) == 0);
   const std::string step2_a = text;
-  assert(run_line("logic export --truth /tmp/opencode/delay_inert_a.csv --schema /tmp/opencode/delay_inert_a.yaml", text) == 0);
+  assert(run_line("logic export --truth /tmp/wengine_delay_inert_a.csv --schema /tmp/wengine_delay_inert_a.yaml", text) == 0);
 
   // Phase B: identical build, every gate heavily annotated.
   assert(run_line("logic reset", text) == 0);
@@ -268,11 +268,11 @@ void test_annotation_inert() {
   assert(text == step1_a);
   assert(run_line("logic step", text) == 0);
   assert(text == step2_a);
-  assert(run_line("logic export --truth /tmp/opencode/delay_inert_b.csv --schema /tmp/opencode/delay_inert_b.yaml", text) == 0);
+  assert(run_line("logic export --truth /tmp/wengine_delay_inert_b.csv --schema /tmp/wengine_delay_inert_b.yaml", text) == 0);
   // Evaluation artifact identical; storage artifact carries the values.
-  assert(read_file("/tmp/opencode/delay_inert_b.csv") == read_file("/tmp/opencode/delay_inert_a.csv"));
-  const std::string schema_a = read_file("/tmp/opencode/delay_inert_a.yaml");
-  const std::string schema_b = read_file("/tmp/opencode/delay_inert_b.yaml");
+  assert(read_file("/tmp/wengine_delay_inert_b.csv") == read_file("/tmp/wengine_delay_inert_a.csv"));
+  const std::string schema_a = read_file("/tmp/wengine_delay_inert_a.yaml");
+  const std::string schema_b = read_file("/tmp/wengine_delay_inert_b.yaml");
   assert(schema_a != schema_b);
   assert(contains(schema_a, "delay_ps: 0"));
   assert(!contains(schema_a, "delay_ps: 1500"));
@@ -345,23 +345,23 @@ void test_save_load_round_trip() {
   assert(run_line("logic add NOT", text) == 0);
   assert(run_line("logic wire AND1.Y NOT1.1", text) == 0);
   assert(run_line("logic set-delay AND1 1.5ns", text) == 0);
-  assert(run_line("logic save /tmp/opencode/delay_rt.yaml", text) == 0);
-  const std::string saved = read_file("/tmp/opencode/delay_rt.yaml");
+  assert(run_line("logic save /tmp/wengine_delay_rt.yaml", text) == 0);
+  const std::string saved = read_file("/tmp/wengine_delay_rt.yaml");
   assert(contains(saved, "delay_ps: 1500"));
   assert(run_line("logic solve --in 11", text) == 0);
   const std::string solve_before = text;
   assert(run_line("logic reset", text) == 0);
-  assert(run_line("logic load /tmp/opencode/delay_rt.yaml", text) == 0);
+  assert(run_line("logic load /tmp/wengine_delay_rt.yaml", text) == 0);
   assert(run_line("logic list", text) == 0);
   assert(contains(text, "delay=1500ps"));
   assert(run_line("logic solve --in 11", text) == 0);
   assert(text == solve_before);
   // Clear, save again: the row reads delay_ps: 0 and loads cleanly.
   assert(run_line("logic set-delay AND1 0", text) == 0);
-  assert(run_line("logic save /tmp/opencode/delay_rt_cleared.yaml", text) == 0);
-  assert(contains(read_file("/tmp/opencode/delay_rt_cleared.yaml"), "delay_ps: 0"));
+  assert(run_line("logic save /tmp/wengine_delay_rt_cleared.yaml", text) == 0);
+  assert(contains(read_file("/tmp/wengine_delay_rt_cleared.yaml"), "delay_ps: 0"));
   assert(run_line("logic reset", text) == 0);
-  assert(run_line("logic load /tmp/opencode/delay_rt_cleared.yaml", text) == 0);
+  assert(run_line("logic load /tmp/wengine_delay_rt_cleared.yaml", text) == 0);
   assert(run_line("logic list", text) == 0);
   assert(!contains(text, "delay="));
   wengine::cli::logic::reset_logic_workspace();

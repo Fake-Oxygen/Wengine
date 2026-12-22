@@ -212,7 +212,7 @@ void test_history_shares_repl_file() {
   // cap). Prove the file-format sharing: entries written REPL-style
   // (add + append) load back TUI-style (fresh load) with identical
   // dedup/cap semantics.
-  const std::string dir = "/tmp/opencode/tui7_history_probe";
+  const std::string dir = "/tmp/wengine_tui7_history_probe";
   std::error_code ec;
   std::filesystem::create_directories(dir, ec);
   const std::string path = dir + "/history";

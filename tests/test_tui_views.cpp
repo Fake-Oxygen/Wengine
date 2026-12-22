@@ -210,7 +210,7 @@ void test_scroll_indicator() {
   assert(scroll_indicator(0, 30, 120) == "1-30/120 (25%)");
 }
 
-std::string tmp(const char *name) { return std::string("/tmp/opencode/") + name; }
+std::string tmp(const char *name) { return std::string("/tmp/wengine_") + name; }
 
 void test_save_reproduces_text() {
   const std::vector<std::string> lines{"> sim run --steps 2", "summary: PASS", "Error: demo"};

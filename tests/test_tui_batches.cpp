@@ -72,7 +72,7 @@ void check_parity(tui::TuiExecutor &exec, cli::Shell &shell,
   assert(got.text == expected.str());
 }
 
-std::string tmp(const char *name) { return std::string("/tmp/opencode/") + name; }
+std::string tmp(const char *name) { return std::string("/tmp/wengine_") + name; }
 
 // Paced runs embed wall-clock lateness (`late=`, `max_late_us=`) that
 // varies run-to-run even between two headless CLI invocations, so exact
@@ -564,9 +564,9 @@ void test_compose_shapes() {
     // Paths with spaces quote to one argv token.
     auto v = blank(*sig);
     set(v, *sig, "--sig-kind", "table");
-    set(v, *sig, "--sig-table", "/tmp/opencode/my wave.csv");
+    set(v, *sig, "--sig-table", "/tmp/wengine_my wave.csv");
     const std::string line = tui::batches::compose_line(*sig, v);
-    assert(line == "sig run --sig-kind table --sig-table '/tmp/opencode/my wave.csv'");
+    assert(line == "sig run --sig-kind table --sig-table '/tmp/wengine_my wave.csv'");
   }
   {
     // --forever composes but routes to async, never the sync executor.

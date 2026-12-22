@@ -1068,7 +1068,7 @@ void test_logic_verbs() {
     assert(s_w == s_default);
   }
   {
-    const std::string csv = "/tmp/opencode/logic_truth_test.csv";
+    const std::string csv = "/tmp/wengine_logic_truth_test.csv";
     std::remove(csv.c_str());
     auto [rc, s] = run(std::string("logic truth --csv ") + csv);
     assert(rc == 0);
@@ -1080,8 +1080,8 @@ void test_logic_verbs() {
   }
   {
     // 018: --workers CSV bytes match the default stream exactly.
-    const std::string csv = "/tmp/opencode/logic_truth_workers.csv";
-    const std::string csv_ref = "/tmp/opencode/logic_truth_workers_ref.csv";
+    const std::string csv = "/tmp/wengine_logic_truth_workers.csv";
+    const std::string csv_ref = "/tmp/wengine_logic_truth_workers_ref.csv";
     std::remove(csv.c_str());
     std::remove(csv_ref.c_str());
     assert(run(std::string("logic truth --csv ") + csv_ref).first == 0);
@@ -1100,8 +1100,8 @@ void test_logic_verbs() {
     assert(rc_d == 0);
     assert(s_d == s_default);
     assert(run("logic truth --device --workers 8").first == 2);
-    const std::string csv = "/tmp/opencode/logic_truth_device.csv";
-    const std::string csv_ref = "/tmp/opencode/logic_truth_device_ref.csv";
+    const std::string csv = "/tmp/wengine_logic_truth_device.csv";
+    const std::string csv_ref = "/tmp/wengine_logic_truth_device_ref.csv";
     std::remove(csv.c_str());
     std::remove(csv_ref.c_str());
     assert(run(std::string("logic truth --csv ") + csv_ref).first == 0);
@@ -1130,8 +1130,8 @@ void test_logic_verbs() {
     assert(run("logic truth --workers 8 --batch-workers 8").first == 2);
     assert(run("logic truth --batch-workers 8 --device").first == 2);
     {
-      const std::string csv = "/tmp/opencode/logic_truth_batch.csv";
-      const std::string csv_ref = "/tmp/opencode/logic_truth_batch_ref.csv";
+      const std::string csv = "/tmp/wengine_logic_truth_batch.csv";
+      const std::string csv_ref = "/tmp/wengine_logic_truth_batch_ref.csv";
       std::remove(csv.c_str());
       std::remove(csv_ref.c_str());
       assert(run(std::string("logic truth --csv ") + csv_ref).first == 0);
@@ -1162,8 +1162,8 @@ void test_logic_verbs() {
     auto [rc1, s1] = run("logic truth --limit 300 --batch-workers 8");
     assert(rc1 == 0);
     assert(s1 == s0);
-    const std::string csv = "/tmp/opencode/logic_truth_batch_tail.csv";
-    const std::string csv_ref = "/tmp/opencode/logic_truth_batch_tail_ref.csv";
+    const std::string csv = "/tmp/wengine_logic_truth_batch_tail.csv";
+    const std::string csv_ref = "/tmp/wengine_logic_truth_batch_tail_ref.csv";
     std::remove(csv.c_str());
     std::remove(csv_ref.c_str());
     assert(run(std::string("logic truth --limit 300 --csv ") + csv_ref).first == 0);
@@ -1302,8 +1302,8 @@ void test_logic_verbs() {
       check_rows(header, data);
     };
     {
-      const std::string csv = "/tmp/opencode/logic_truth_wide64.csv";
-      const std::string csv_batch = "/tmp/opencode/logic_truth_wide64_batch.csv";
+      const std::string csv = "/tmp/wengine_logic_truth_wide64.csv";
+      const std::string csv_batch = "/tmp/wengine_logic_truth_wide64_batch.csv";
       std::remove(csv.c_str());
       std::remove(csv_batch.c_str());
       assert(run("logic truth --limit 4 --csv " + csv).first == 0);
@@ -1370,8 +1370,8 @@ void test_logic_verbs() {
     assert(run("logic set-delay NOT1 23ps").first == 0);
     const std::uint64_t kLimits[] = {63, 64, 256, 257};
     const std::string_view kModeSuffixes[] = {" --workers 4", " --batch-workers 4", " --device"};
-    const std::string csv_ref = "/tmp/opencode/logic_truth_w55_ref.csv";
-    const std::string csv_mode = "/tmp/opencode/logic_truth_w55_mode.csv";
+    const std::string csv_ref = "/tmp/wengine_logic_truth_w55_ref.csv";
+    const std::string csv_mode = "/tmp/wengine_logic_truth_w55_mode.csv";
     for (const std::uint64_t limit : kLimits) {
       const std::string lim = std::to_string(limit);
       const bool kTimings[] = {false, true};
@@ -1427,7 +1427,7 @@ void test_logic_verbs() {
     // cutoff, so --batch-workers dispatches real gate-level workers
     // across dependent levels; every mode must still stream
     // byte-identical rows at a batch+tail limit (257 = 4 slices + 1).
-    const std::string yaml_path = "/tmp/opencode/logic_truth_w55_wide.yaml";
+    const std::string yaml_path = "/tmp/wengine_logic_truth_w55_wide.yaml";
     {
       std::ofstream yf(yaml_path, std::ios::binary | std::ios::trunc);
       assert(yf);
@@ -1454,8 +1454,8 @@ void test_logic_verbs() {
     }
     assert(run("logic reset").first == 0);
     assert(run("logic load " + yaml_path).first == 0);
-    const std::string csv_ref = "/tmp/opencode/logic_truth_w55_wide_ref.csv";
-    const std::string csv_mode = "/tmp/opencode/logic_truth_w55_wide_mode.csv";
+    const std::string csv_ref = "/tmp/wengine_logic_truth_w55_wide_ref.csv";
+    const std::string csv_mode = "/tmp/wengine_logic_truth_w55_wide_mode.csv";
     std::remove(csv_ref.c_str());
     std::remove(csv_mode.c_str());
     assert(run("logic truth --limit 257 --csv " + csv_ref).first == 0);
@@ -1632,8 +1632,8 @@ void test_logic_verbs() {
     assert(run("logic add AND").first == 0);
     assert(run("logic add NOT").first == 0);
     assert(run("logic wire AND1.Y NOT1.1").first == 0);
-    const std::string y1 = "/tmp/opencode/logic_ws_a.yaml";
-    const std::string y2 = "/tmp/opencode/logic_ws_b.yaml";
+    const std::string y1 = "/tmp/wengine_logic_ws_a.yaml";
+    const std::string y2 = "/tmp/wengine_logic_ws_b.yaml";
     std::remove(y1.c_str());
     std::remove(y2.c_str());
     {
@@ -1664,9 +1664,9 @@ void test_logic_verbs() {
     }
     assert(run("logic save").first == 2);
     assert(run("logic load").first == 2);
-    assert(run("logic load /tmp/opencode/nope_missing.yaml").first == 1);
+    assert(run("logic load /tmp/wengine_nope_missing.yaml").first == 1);
     {
-      const std::string bad = "/tmp/opencode/logic_bad.yaml";
+      const std::string bad = "/tmp/wengine_logic_bad.yaml";
       {
         std::ofstream f(bad, std::ios::binary | std::ios::trunc);
         assert(!!f);
@@ -1694,8 +1694,8 @@ void test_logic_verbs() {
     assert(run("logic add NOT").first == 0);
     assert(run("logic wire AND1.Y NOT1.1").first == 0);
     assert(run("logic ignore AND1.2").first == 0);
-    const std::string y1 = "/tmp/opencode/logic_ws_c.yaml";
-    const std::string y2 = "/tmp/opencode/logic_ws_d.yaml";
+    const std::string y1 = "/tmp/wengine_logic_ws_c.yaml";
+    const std::string y2 = "/tmp/wengine_logic_ws_d.yaml";
     std::remove(y1.c_str());
     std::remove(y2.c_str());
     assert(run(std::string("logic save ") + y1).first == 0);
@@ -1712,7 +1712,7 @@ void test_logic_verbs() {
     }
     // User-edited form: full-line comment, quoted id, block-style gate.
     {
-      const std::string edit = "/tmp/opencode/logic_ws_edit.yaml";
+      const std::string edit = "/tmp/wengine_logic_ws_edit.yaml";
       {
         std::ofstream f(edit, std::ios::binary | std::ios::trunc);
         assert(!!f);
@@ -1734,7 +1734,7 @@ void test_logic_verbs() {
               "  tool: wengine-logic\n";
        }
        assert(run(std::string("logic load ") + edit).first == 0);
-      const std::string y3 = "/tmp/opencode/logic_ws_e.yaml";
+      const std::string y3 = "/tmp/wengine_logic_ws_e.yaml";
       std::remove(y3.c_str());
       assert(run(std::string("logic save ") + y3).first == 0);
       assert(read_file(y3) == before); // canonicalizes to the same bytes
@@ -1743,7 +1743,7 @@ void test_logic_verbs() {
     }
     // Malformed files: loud `line N:` diagnostics, workspace kept.
     {
-      const std::string dup = "/tmp/opencode/logic_ws_dup.yaml";
+      const std::string dup = "/tmp/wengine_logic_ws_dup.yaml";
       {
         std::ofstream f(dup, std::ios::binary | std::ios::trunc);
         assert(!!f);
@@ -1766,7 +1766,7 @@ void test_logic_verbs() {
       std::remove(dup.c_str());
     }
     {
-      const std::string unk = "/tmp/opencode/logic_ws_unk.yaml";
+      const std::string unk = "/tmp/wengine_logic_ws_unk.yaml";
       {
         std::ofstream f(unk, std::ios::binary | std::ios::trunc);
         assert(!!f);
@@ -1873,8 +1873,8 @@ void test_logic_verbs() {
     assert(run("logic use NOT1.1").first == 0);
     // save/load round-trip incl. ties is byte-identical.
     {
-      const std::string t1 = "/tmp/opencode/logic_tie_a.yaml";
-      const std::string t2 = "/tmp/opencode/logic_tie_b.yaml";
+      const std::string t1 = "/tmp/wengine_logic_tie_a.yaml";
+      const std::string t2 = "/tmp/wengine_logic_tie_b.yaml";
       std::remove(t1.c_str());
       std::remove(t2.c_str());
       assert(run(std::string("logic save ") + t1).first == 0);
@@ -1896,7 +1896,7 @@ void test_logic_verbs() {
     // Retired first-generation files (version: 1 without the new required
     // sections) are refused loudly; the workspace is kept.
     {
-      const std::string v1 = "/tmp/opencode/logic_tie_v1.yaml";
+      const std::string v1 = "/tmp/wengine_logic_tie_v1.yaml";
       {
         std::ofstream f(v1, std::ios::binary | std::ios::trunc);
         assert(!!f);
@@ -1929,9 +1929,9 @@ void test_logic_verbs() {
   // draw: SDL window is manual-only (no automation tooling); headless CI
   // covers the --out BMP path (SDL_SaveBMP onto a surface, no display).
   assert(run("logic draw extra").first == 2);
-  assert(run("logic draw --out /tmp/opencode/x.txt").first == 2); // needs .bmp
+  assert(run("logic draw --out /tmp/wengine_x.txt").first == 2); // needs .bmp
   {
-    const std::string bmp = "/tmp/opencode/logic_schem.bmp";
+    const std::string bmp = "/tmp/wengine_logic_schem.bmp";
     std::remove(bmp.c_str());
     auto [rc, s] = run(std::string("logic draw --out ") + bmp);
     assert(rc == 0);
@@ -1971,7 +1971,7 @@ void test_logic_verbs() {
   assert(run("logic wire AND1.Y DFF1.D").first == 0);
   assert(run("logic wire AND1.Y DLATCH1.D").first == 0);
   {
-    const std::string bmp = "/tmp/opencode/logic_seq_schem.bmp";
+    const std::string bmp = "/tmp/wengine_logic_seq_schem.bmp";
     std::remove(bmp.c_str());
     auto [rc, s] = run(std::string("logic draw --out ") + bmp);
     assert(rc == 0);
@@ -2059,7 +2059,7 @@ void test_logic_verbs() {
   assert(run("logic wire BUF1.Y DFF1.CLK").first == 0);
   assert(run("logic wire DFF1.NQ NOT1.1").first == 0);
   {
-    const std::string bmp = "/tmp/opencode/logic_seq_parity.bmp";
+    const std::string bmp = "/tmp/wengine_logic_seq_parity.bmp";
     std::remove(bmp.c_str());
     auto [rc, s] = run(std::string("logic draw --out ") + bmp);
     assert(rc == 0);
@@ -2123,10 +2123,10 @@ void test_logic_verbs() {
 
   // export: one command, three artifacts (byte-pinned + re-import equality).
   {
-    const std::string t = "/tmp/opencode/logic_exp_t.csv";
-    const std::string sc = "/tmp/opencode/logic_exp_s.yaml";
-    const std::string b = "/tmp/opencode/logic_exp_b.bmp";
-    const std::string s2 = "/tmp/opencode/logic_exp_s2.yaml";
+    const std::string t = "/tmp/wengine_logic_exp_t.csv";
+    const std::string sc = "/tmp/wengine_logic_exp_s.yaml";
+    const std::string b = "/tmp/wengine_logic_exp_b.bmp";
+    const std::string s2 = "/tmp/wengine_logic_exp_s2.yaml";
     std::remove(t.c_str());
     std::remove(sc.c_str());
     std::remove(b.c_str());
@@ -2171,13 +2171,13 @@ void test_logic_verbs() {
     std::remove(b.c_str());
     std::remove(s2.c_str());
   }
-  assert(run("logic export --truth /tmp/opencode/a.csv").first == 2); // missing schema
-  assert(run("logic export --schema /tmp/opencode/a.yaml").first == 2);
-  assert(run("logic export --truth /tmp/opencode/a.csv --schema /tmp/opencode/a.yaml --bmp /tmp/opencode/a.txt")
+  assert(run("logic export --truth /tmp/wengine_a.csv").first == 2); // missing schema
+  assert(run("logic export --schema /tmp/wengine_a.yaml").first == 2);
+  assert(run("logic export --truth /tmp/wengine_a.csv --schema /tmp/wengine_a.yaml --bmp /tmp/wengine_a.txt")
              .first == 2); // --bmp needs .bmp
   // 018: bad worker counts are usage errors (checked before any export work).
-  assert(run("logic export --truth /tmp/opencode/a.csv --schema /tmp/opencode/a.yaml --workers 0").first == 2);
-  assert(run("logic export --truth /tmp/opencode/a.csv --schema /tmp/opencode/a.yaml --workers abc").first == 2);
+  assert(run("logic export --truth /tmp/wengine_a.csv --schema /tmp/wengine_a.yaml --workers 0").first == 2);
+  assert(run("logic export --truth /tmp/wengine_a.csv --schema /tmp/wengine_a.yaml --workers abc").first == 2);
 
   // help/back leftovers + stray discipline.
   {

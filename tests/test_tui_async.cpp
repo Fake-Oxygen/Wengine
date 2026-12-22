@@ -47,7 +47,7 @@ tui::AsyncResult wait_result(tui::AsyncTask &task) {
   return r;
 }
 
-std::string tmp(const char *name) { return std::string("/tmp/opencode/") + name; }
+std::string tmp(const char *name) { return std::string("/tmp/wengine_") + name; }
 
 void test_parity() {
   const char *lines[] = {
