@@ -16,9 +16,9 @@
 
 namespace wengine::cli::logic {
 
-using wengine::logic::PinRef;
 using wengine::logic::LogicValue;
 using wengine::logic::Netlist;
+using wengine::logic::PinRef;
 
 int LogicSolveSpec::run(ArgCursor &args, std::ostream &out) {
   if (args.take_flag({"--help", "-h"})) {
@@ -67,11 +67,12 @@ int LogicSolveSpec::run(ArgCursor &args, std::ostream &out) {
     }
     const auto pin = wengine::logic::parse_pin(nl, pin_text_arg);
     if (!pin.ok() || pin.value.is_output) {
-      return cli::usage_error(out, std::string("solve: bad block input pin '") + std::string(pin_text_arg) + "'", kUsage);
+      return cli::usage_error(out, std::string("solve: bad block input pin '") + std::string(pin_text_arg) + "'",
+                              kUsage);
     }
     // Tied members resolve to their class leader (one column per class).
-    wengine::logic::Slot eff_slot = pin.value.slot;
-    std::uint8_t eff_input = pin.value.input;
+    wengine::logic::Slot eff_slot;
+    std::uint8_t eff_input;
     {
       const std::size_t flat = static_cast<std::size_t>(pin.value.slot) * wengine::logic::kMaxInputs + pin.value.input;
       const std::size_t leader = wengine::logic::tie_leader_flat(nl, flat);
@@ -86,11 +87,13 @@ int LogicSolveSpec::run(ArgCursor &args, std::ostream &out) {
       }
     }
     if (pos == nin) {
-      return cli::usage_error(out, std::string("solve: '") + std::string(pin_text_arg) + "' is not a block input (wired or ignored?)",
-                              kUsage);
+      return cli::usage_error(
+          out, std::string("solve: '") + std::string(pin_text_arg) + "' is not a block input (wired or ignored?)",
+          kUsage);
     }
     if (from_set[pos]) {
-      return cli::usage_error(out, std::string("solve: duplicate --from for '") + std::string(pin_text_arg) + "'", kUsage);
+      return cli::usage_error(out, std::string("solve: duplicate --from for '") + std::string(pin_text_arg) + "'",
+                              kUsage);
     }
     from_set[pos] = true;
     values[pos] = (bit == "1") ? LogicValue::kHigh : LogicValue::kLow;
@@ -115,7 +118,8 @@ int LogicSolveSpec::run(ArgCursor &args, std::ostream &out) {
   std::vector<LogicValue> outputs(nout == 0 ? 1 : nout, LogicValue::kLow);
   // (011) The session contention channel observes every resolution;
   // the count increments before any consumer refusal below.
-  const core::Status st = wengine::logic::solve(nl, std::span<const LogicValue>{values.data(), nin}, std::span<LogicValue>{outputs.data(), nout}, &support::solve_diag());
+  const core::Status st = wengine::logic::solve(nl, std::span<const LogicValue>{values.data(), nin},
+                                                std::span<LogicValue>{outputs.data(), nout}, &support::solve_diag());
   if (!st.ok()) {
     support::report_contention(nl, support::solve_diag(), out);
     return cli::runtime_error(out, "solve failed");
@@ -129,7 +133,9 @@ int LogicSolveSpec::run(ArgCursor &args, std::ostream &out) {
     wengine::logic::TimingScratch scratch{};
     wengine::logic::timing_build_sink_maps(nl, scratch);
     std::vector<LogicValue> zero(nin, LogicValue::kLow);
-    if (!wengine::logic::timing_settle_initial(nl, std::span<const LogicValue>{zero.data(), nin}, scratch, wengine::logic::EdgeFilter::kAll).ok()) {
+    if (!wengine::logic::timing_settle_initial(nl, std::span<const LogicValue>{zero.data(), nin}, scratch,
+                                               wengine::logic::EdgeFilter::kAll)
+             .ok()) {
       return cli::runtime_error(out, "solve failed");
     }
     std::vector<wengine::logic::TimingSeed> seeds;
@@ -171,7 +177,8 @@ int LogicSolveSpec::run(ArgCursor &args, std::ostream &out) {
   return core::kExitOk;
 }
 
-void LogicSolveSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial, std::vector<std::string> &out) {
+void LogicSolveSpec::complete(std::span<const std::string_view> prior_args, std::string_view partial,
+                              std::vector<std::string> &out) {
   constexpr std::string_view kFromEq = "--from=";
   constexpr std::string_view kInEq = "--in=";
   if (support::starts_with(partial, kFromEq)) {

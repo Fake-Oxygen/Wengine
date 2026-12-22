@@ -1,0 +1,6 @@
+# Tidy gate (.gitlab/ci/lint.yml) for wengine_cli/link_shm/link_net/tui TUs.
+# Exclusions: guarded derefs, plain structs, bounded widenings, draw/UI clones.
+Checks: 'bugprone-*,clang-analyzer-*,misc-*,performance-*,portability-*,-bugprone-branch-clone,-bugprone-easily-swappable-parameters,-bugprone-empty-catch,-bugprone-implicit-widening-of-multiplication-result,-bugprone-incorrect-roundings,-bugprone-misplaced-widening-cast,-bugprone-unchecked-optional-access,-clang-analyzer-core.CallAndMessage,-clang-analyzer-optin.*,-clang-analyzer-security.FloatLoopCounter,-misc-const-correctness,-misc-header-include-cycle,-misc-include-cleaner,-misc-no-recursion,-misc-non-private-member-variables-in-classes,-misc-use-internal-linkage,-performance-enum-size,-performance-inefficient-string-concatenation,-portability-avoid-pragma-once'
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*/src/(cli|link|tui)/.*'
+FormatStyle: 'file'

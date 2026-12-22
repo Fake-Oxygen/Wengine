@@ -138,7 +138,30 @@ and tags, recursive submodule fetch, and a ccache/apt `cache:` (keyed on
   thread-sensitive subset; compiler-rt baked into the cpp image). GCC
   expands `undefined` explicitly: its `function`/`null`/`nonnull-attribute`
   checks break consteval registry static_asserts.
-- Lint/analysis, docs and packaging land in follow-up CI tasks (WENGI-38+).
+- Format (WENGI-38): `format:check` blocks merge requests and
+  default-branch pushes: `clang-format-19 --dry-run --Werror` on
+  files changed vs the diff base (full-tree fallback with no base).
+  `format:check:full` reports the full tree on schedules/tags
+  (`allow_failure`) until the tree is formatted file by file.
+- Tidy/cppcheck (WENGI-38): `lint:tidy` runs `run-clang-tidy-19`
+  on the `wengine_cli`/`wengine_link_shm`/`wengine_link_net`/
+  `wengine_tui` TUs (dev preset `compile_commands.json`);
+  `lint:cppcheck` runs `--enable=warning --error-exitcode=1` on
+  `src/` (HTML/XML reports). Checks and suppressions live in
+  `.clang-tidy`/`.cppcheck-suppressions`, never inline.
+
+Reproduce locally (same pins as CI; the clang-19 tools ship in the
+cpp image below, or use a clang-19 install):
+
+```sh
+clang-format-19 --dry-run --Werror --style=file <changed-files>
+cmake --preset dev
+run-clang-tidy-19 -p build-dev -j"$(nproc)" 'src/(cli|link|tui)/'
+cppcheck --enable=warning --std=c++20 -Iinclude \
+  --suppressions-list=.cppcheck-suppressions --error-exitcode=1 src/
+```
+
+- Docs and packaging land in follow-up CI tasks (WENGI-39+).
 
 Toolchain image: the universal C++ image from the central
 `workshop-images` repo (`cpp` layer: digest-pinned `gcc:13` + clang-19 +

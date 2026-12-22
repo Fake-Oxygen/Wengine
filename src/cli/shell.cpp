@@ -155,7 +155,7 @@ int Shell::run_session(const SubShellConfig &cfg, std::istream &in, std::ostream
     }
     // Own the line so string_view tokens stay valid for this iteration
     // (same contract as execute()).
-    std::string owned{*line};
+    std::string owned{std::move(*line)};
     std::array<std::string_view, kMaxArgs> buf{};
     const std::size_t n = tokenize_into(owned, buf);
     if (n > buf.size()) {
@@ -198,9 +198,7 @@ int Shell::run_session(const SubShellConfig &cfg, std::istream &in, std::ostream
   return result;
 }
 
-void Shell::set_history_file(std::string path) {
-  reader_.set_history_file(std::move(path));
-}
+void Shell::set_history_file(std::string path) { reader_.set_history_file(std::move(path)); }
 
 void Shell::print_help(std::ostream &out) const {
   out << "Available commands:\n\n";

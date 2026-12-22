@@ -1,0 +1,2 @@
+# Baseline suppression (WENGI-38): ymin/ymax both init from poly[0].y in sdl_gfx.
+duplicateAssignExpression:src/cli/sdl_gfx.hpp:252

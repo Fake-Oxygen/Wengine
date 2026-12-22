@@ -1,0 +1,153 @@
+# Lint jobs (WENGI-38): clang-format-19 gate, clang-tidy-19 on the
+# cli/link/tui targets, cppcheck on src/. Reports always uploaded.
+
+.format-template:
+  stage: lint
+  timeout: 30m
+  variables:
+    GIT_DEPTH: "0"
+    FORCE_FULL_TREE: "0"
+  # Pinned clang-format-19 (major must stay 19; bump with the cpp image).
+  # Changed-files gate: diff vs MR diff-base / push before-sha; no usable
+  # base falls back to the full tracked tree (external/ excluded).
+  script:
+    - |
+      bash -euo pipefail -c '
+        set -f
+        clang-format-19 --version
+        major=$(clang-format-19 --version | sed -n "s/.*version \([0-9][0-9]*\)\..*/\1/p" | head -n 1)
+        test "$major" = "19"
+        base=""
+        if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ] && [ -n "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}" ]; then
+          base="$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+        elif [ -n "${CI_COMMIT_BEFORE_SHA:-}" ]; then
+          case "$CI_COMMIT_BEFORE_SHA" in *[!0]*) base="$CI_COMMIT_BEFORE_SHA" ;; esac
+        fi
+        exts="*.c *.cc *.cpp *.cxx *.h *.hh *.hpp *.hxx"
+        if [ "$FORCE_FULL_TREE" != "1" ] && [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+          git diff --name-only --diff-filter=ACMR "$base" "$CI_COMMIT_SHA" -- $exts | grep -v "^external/" > "$FORMAT_FILES" || true
+          echo "format:check vs $base: $(wc -l < "$FORMAT_FILES") changed C++ files"
+        else
+          git ls-files -- $exts | grep -v "^external/" > "$FORMAT_FILES" || true
+          echo "format:check full-tree fallback: $(wc -l < "$FORMAT_FILES") C++ files"
+        fi
+        if [ ! -s "$FORMAT_FILES" ]; then
+          echo "no C++ files to check"
+          exit 0
+        fi
+        clang-format-19 --dry-run --Werror --style=file $(cat "$FORMAT_FILES") 2>&1 | tee "$FORMAT_LOG"
+      '
+
+# Blocking gate (WENGI-38 Done): MRs and default-branch pushes check only
+# files changed vs their diff base, so untouched legacy files stay green.
+format:check:
+  extends: .format-template
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+  variables:
+    FORMAT_FILES: ci-format-files.txt
+    FORMAT_LOG: ci-format.log
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - ci-format-files.txt
+      - ci-format.log
+
+# Full-tree fallback for pipelines without a diff base (schedule/tag):
+# report-only until the tree is formatted, so tags are never blocked.
+format:check:full:
+  extends: .format-template
+  allow_failure: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_TAG
+  variables:
+    FORCE_FULL_TREE: "1"
+    FORMAT_FILES: ci-format-full-files.txt
+    FORMAT_LOG: ci-format-full.log
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - ci-format-full-files.txt
+      - ci-format-full.log
+
+# clang-tidy-19 gate (WENGI-38): wengine_cli/wengine_link_shm/
+# wengine_link_net/wengine_tui TUs from the dev preset compile_commands.
+# Checks and suppressions live in .clang-tidy (never inline in code).
+lint:tidy:
+  extends: .rules:standard
+  stage: lint
+  timeout: 60m
+  variables:
+    CONFIGURE_LOG: ci-tidy-configure.log
+    TIDY_LOG: ci-tidy.log
+    TIDY_FILES: ci-tidy-files.txt
+  script:
+    - |
+      bash -euo pipefail -c '
+        clang-tidy-19 --version
+        major=$(clang-tidy-19 --version | sed -n "s/.*version \([0-9][0-9]*\)\..*/\1/p" | head -n 1)
+        test "$major" = "19"
+        test -x "$(command -v run-clang-tidy-19)"
+        cmake --preset dev 2>&1 | tee "$CONFIGURE_LOG"
+      '
+    - |
+      python3 - <<'PYEOF'
+      import json
+      db = json.load(open("build-dev/compile_commands.json"))
+      files = sorted({e["file"] for e in db if any("/src/" + d + "/" in e["file"] for d in ("cli", "link", "tui"))})
+      assert files, "no tidy files in compile_commands.json"
+      for d in ("cli", "link", "tui"):
+          assert any("/src/" + d + "/" in f for f in files), "no tidy files for src/" + d
+      open("ci-tidy-files.txt", "w").write("\n".join(files) + "\n")
+      print("tidy files:", len(files))
+      PYEOF
+    - |
+      bash -euo pipefail -c '
+        fail=0
+        run-clang-tidy-19 -p build-dev -clang-tidy-binary "$(command -v clang-tidy-19)" -j "$(nproc)" $(cat "$TIDY_FILES") > "$TIDY_LOG" 2>&1 || fail=1
+        cat "$TIDY_LOG"
+        if grep -qE ":[0-9]+:[0-9]+: (warning|error):" "$TIDY_LOG"; then
+          echo "clang-tidy findings above (config: .clang-tidy)"
+          fail=1
+        fi
+        exit "$fail"
+      '
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - build-dev/compile_commands.json
+      - ci-tidy-configure.log
+      - ci-tidy-files.txt
+      - ci-tidy.log
+
+# cppcheck gate (WENGI-38): src/ only, warnings loud (exitcode on any
+# unsuppressed finding). Baseline suppressions: .cppcheck-suppressions.
+lint:cppcheck:
+  extends: .rules:standard
+  stage: lint
+  timeout: 60m
+  variables:
+    CPPCHECK_XML: ci-cppcheck.xml
+    CPPCHECK_REPORT_DIR: ci-cppcheck-report
+  script:
+    - |
+      bash -euo pipefail -c '
+        cppcheck --version
+        test -f .cppcheck-suppressions
+        fail=0
+        cppcheck --enable=warning --std=c++20 -Iinclude --suppressions-list=.cppcheck-suppressions --error-exitcode=1 -j "$(nproc)" --quiet --xml --xml-version=2 src/ 2> "$CPPCHECK_XML" || fail=1
+        cppcheck-htmlreport --file="$CPPCHECK_XML" --title="WEngine cppcheck" --report-dir="$CPPCHECK_REPORT_DIR" --source-dir="$CI_PROJECT_DIR" > ci-cppcheck-html.log 2>&1 || fail=1
+        exit "$fail"
+      '
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - ci-cppcheck.xml
+      - ci-cppcheck-html.log
+      - ci-cppcheck-report/
