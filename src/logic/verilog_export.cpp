@@ -117,8 +117,7 @@ struct Term {
   bool is_const = false;
 };
 
-struct AttachBuf {
-  std::string instance{};
+struct AttachAssign {
   std::string shared{};
   Term drv{};
 };
@@ -192,7 +191,7 @@ private:
 
   std::vector<Term> terms_{};              // slot * kMaxInputs + input
   std::vector<std::string> shared_net_{};  // flat -> raw shared-wire name ("" = none)
-  std::vector<AttachBuf> attach_bufs_{};
+  std::vector<AttachAssign> attach_assigns_{};
   std::vector<MonWire> mon_wires_{};
   std::vector<std::string> mon_names_{}; // flat -> materialized sensitivity wire ("" = none)
   std::vector<char> nq_needed_{};         // per slot
@@ -393,12 +392,22 @@ private:
     const Gate &g = nl_.slots[s];
     const std::size_t flat = tie_flat(s, i);
     const std::uint8_t attach = shared_attachment_count(nl_, s, i);
-    if (attach >= 2 || (is_shared_input(nl_, s, i) && attach == 0)) {
-      // Multi-driver (or floating) shared net: one wire, one buf per
-      // attachment (primary first, extras in compact index order).
+    const Slot prim_drv = g.drivers[i];
+    // A pulled single-driver input whose driver can release (TBUF drives
+    // Z when disabled) floats exactly like an all-released shared net:
+    // the pull only resolves through a destination wire. Level drivers
+    // never float, so their pulls stay inert and unemitted (direct net).
+    const bool pulled_floating_single = attach == 1 && prim_drv != kNoDriver && prim_drv < slot_count(nl_) &&
+                                        nl_.slots[prim_drv].live && nl_.slots[prim_drv].kind == GateKind::kTbuf &&
+                                        is_pulled_flat(nl_, flat);
+    if (attach >= 2 || (is_shared_input(nl_, s, i) && attach == 0) || pulled_floating_single) {
+      // Resolved destination wire: one continuous assignment per
+      // attachment (primary first, extras in compact index order). Assign
+      // propagates Z, so wire resolution matches the engine funnel (Z
+      // transparent, conflict X, pull wins only when all floating); a
+      // `buf` primitive would turn a released driver's Z into X first.
       std::string shared = input_stem_of(nl_, s, i) + "_shared";
       shared_net_[flat] = shared;
-      std::uint8_t idx = 0;
       const Slot prim = g.drivers[i];
       if (attach >= 2 && prim == kNoDriver) {
         return fail(display_name(nl_, s) + " input " + std::to_string(static_cast<unsigned>(i) + 1u) +
@@ -409,9 +418,7 @@ private:
         if (!driver_term(prim, nl_.driver_inv[flat], s, i, drv)) {
           return false;
         }
-        attach_bufs_.push_back(AttachBuf{.instance = input_stem_of(nl_, s, i) + "_b" + std::to_string(idx++),
-                                          .shared = shared,
-                                          .drv = std::move(drv)});
+        attach_assigns_.push_back(AttachAssign{.shared = shared, .drv = std::move(drv)});
       }
       bool ok = true;
       for_each_extra(nl_, flat, [&](std::uint8_t, Slot edrv, std::uint8_t einv) {
@@ -423,9 +430,7 @@ private:
           ok = false;
           return;
         }
-        attach_bufs_.push_back(AttachBuf{.instance = input_stem_of(nl_, s, i) + "_b" + std::to_string(idx++),
-                                          .shared = shared,
-                                          .drv = std::move(drv)});
+        attach_assigns_.push_back(AttachAssign{.shared = shared, .drv = std::move(drv)});
       });
       if (!ok) {
         return false;
@@ -582,15 +587,13 @@ private:
       text += ");\n";
     }
 
-    // Shared-net attachment buffers (multi-driver wires).
-    for (const AttachBuf &b : attach_bufs_) {
-      text += "  buf ";
-      text += escape_id(b.instance);
-      text += " (";
+    // Shared-net attachment assignments (resolved multi-driver wires).
+    for (const AttachAssign &b : attach_assigns_) {
+      text += "  assign ";
       text += escape_id(b.shared);
-      text += ", ";
+      text += " = ";
       text += term_text(b.drv);
-      text += ");\n";
+      text += ";\n";
     }
 
     // NQ inverters.

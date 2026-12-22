@@ -252,12 +252,182 @@ void test_tbuf_shared_pull_delay_text() {
   const std::string text = export_ok(nl, st);
   assert(contains(text, "bufif1 tbuf1 (tbuf1_y, tbuf1_in1, tbuf1_in2);"));
   assert(contains(text, "wire and1_in1_shared;"));
-  assert(contains(text, "buf and1_in1_b0 (and1_in1_shared, not1_y);"));
-  assert(contains(text, "buf and1_in1_b1 (and1_in1_shared, not2_y);"));
+  assert(contains(text, "assign and1_in1_shared = not1_y;"));
+  assert(contains(text, "assign and1_in1_shared = not2_y;"));
+  assert(!contains(text, "and1_in1_b0")); // no buf primitive per attachment (WENGI-47)
   assert(contains(text, "and #(1500) and1 (and1_y, and1_in1_shared, and1_in2);"));
   logic::Netlist back{};
   std::string err;
   assert(!logic::verilog::parse_verilog(text, back, err)); // outside IO1 subset
+}
+
+// WENGI-47: a released TBUF drives Z; a `buf` attachment primitive would
+// turn that Z into X before wire resolution, so one driving 1 plus one
+// released settled to X in Icarus instead of 1. Attachments now emit
+// continuous assignments (Z propagates; the wire resolves), and a pulled
+// single-driver TBUF input gets the same resolved destination wire so its
+// pull resolves the all-floating case. Engine rows pin the values the
+// exported text must reproduce in an external simulator; the text goldens
+// pin the assign/pull forms (no Icarus needed for the default build).
+struct TbufRig {
+  logic::Netlist nl{};
+  logic::Slot tb1 = 0;
+  logic::Slot tb2 = 0;
+  logic::Slot buf = 0;
+};
+
+[[nodiscard]] TbufRig make_two_tbuf_shared(std::uint8_t pull) {
+  TbufRig r{};
+  r.tb1 = add_ok(r.nl, logic::GateKind::kTbuf, 2);
+  r.tb2 = add_ok(r.nl, logic::GateKind::kTbuf, 2);
+  r.buf = add_ok(r.nl, logic::GateKind::kBuf, 1);
+  wire_ok(r.nl, r.tb1, r.buf, 0);
+  assert(logic::mark_shared(r.nl, r.buf, 0).ok());
+  wire_ok(r.nl, r.tb2, r.buf, 0);
+  if (pull != 0) {
+    assert(logic::set_pull(r.nl, r.buf, 0, pull).ok());
+  }
+  return r;
+}
+
+[[nodiscard]] TbufRig make_one_tbuf_pulled(std::uint8_t pull) {
+  TbufRig r{};
+  r.tb1 = add_ok(r.nl, logic::GateKind::kTbuf, 2);
+  r.buf = add_ok(r.nl, logic::GateKind::kBuf, 1);
+  wire_ok(r.nl, r.tb1, r.buf, 0);
+  if (pull != 0) {
+    assert(logic::set_pull(r.nl, r.buf, 0, pull).ok());
+  }
+  return r;
+}
+
+bool solve_inputs(logic::Netlist &nl, const std::vector<logic::LogicValue> &in, logic::LogicValue &out0) {
+  std::vector<logic::LogicValue> out(1, logic::LogicValue::kLow);
+  const bool ok = logic::solve(nl, in, out).ok();
+  out0 = out[0];
+  return ok;
+}
+
+void test_tbuf_shared_released_assign_text() {
+  // Derived inputs: TBUF1 data, TBUF1 enable, TBUF2 data, TBUF2 enable.
+  {
+    TbufRig r = make_two_tbuf_shared(0);
+    assert(logic::block_input_count(r.nl) == 4);
+    assert(logic::block_output_count(r.nl) == 1);
+    logic::LogicValue y = kL;
+    const std::vector<logic::LogicValue> drive1_released{kH, kH, kL, kL}; // 1100: the original fixture
+    const std::vector<logic::LogicValue> released_drive1{kL, kL, kH, kH}; // 0011
+    const std::vector<logic::LogicValue> both_low{kL, kH, kL, kH};         // 0101: both drive 0
+    const std::vector<logic::LogicValue> conflict{kH, kH, kL, kH};         // 1101: 1 vs 0
+    const std::vector<logic::LogicValue> both_released{kL, kL, kL, kL};    // 0000: floating, unpulled
+    assert(solve_inputs(r.nl, drive1_released, y) && y == kH);
+    assert(solve_inputs(r.nl, released_drive1, y) && y == kH);
+    assert(solve_inputs(r.nl, both_low, y) && y == kL);
+    assert(!solve_inputs(r.nl, conflict, y));       // contention: X downstream in Verilog
+    assert(!solve_inputs(r.nl, both_released, y));  // unpulled Z: loud in the engine
+
+    logic::SeqState st{};
+    const std::string text = export_ok(r.nl, st);
+    assert(contains(text, "wire buf1_in1_shared;"));
+    assert(contains(text, "assign buf1_in1_shared = tbuf1_y;"));
+    assert(contains(text, "assign buf1_in1_shared = tbuf2_y;"));
+    assert(contains(text, "buf buf1 (buf1_y, buf1_in1_shared);"));
+    assert(!contains(text, "buf1_in1_b0"));
+    assert(!contains(text, "buf1_in1_b1"));
+    assert(!contains(text, "pullup buf1_in1_shared_pull"));
+    assert(!contains(text, "pulldown buf1_in1_shared_pull"));
+  }
+  {
+    TbufRig r = make_two_tbuf_shared(1); // pull-up: both released idles high
+    logic::LogicValue y = kL;
+    const std::vector<logic::LogicValue> both_released{kL, kL, kL, kL};
+    const std::vector<logic::LogicValue> both_low{kL, kH, kL, kH};
+    assert(solve_inputs(r.nl, both_released, y) && y == kH);
+    assert(solve_inputs(r.nl, both_low, y) && y == kL); // driven net: pull inert
+    logic::SeqState st{};
+    const std::string text = export_ok(r.nl, st);
+    assert(contains(text, "pullup buf1_in1_shared_pull (buf1_in1_shared);"));
+  }
+  {
+    TbufRig r = make_two_tbuf_shared(2); // pull-down: both released idles low
+    logic::LogicValue y = kL;
+    const std::vector<logic::LogicValue> both_released{kL, kL, kL, kL};
+    const std::vector<logic::LogicValue> drive1_released{kH, kH, kL, kL};
+    assert(solve_inputs(r.nl, both_released, y) && y == kL);
+    assert(solve_inputs(r.nl, drive1_released, y) && y == kH);
+    logic::SeqState st{};
+    const std::string text = export_ok(r.nl, st);
+    assert(contains(text, "pulldown buf1_in1_shared_pull (buf1_in1_shared);"));
+  }
+}
+
+void test_tbuf_single_pulled_destination_wire() {
+  // Derived inputs: TBUF1 data, TBUF1 enable (enable 0 = released/floating).
+  {
+    TbufRig r = make_one_tbuf_pulled(1); // pull-up resolves the released wire
+    assert(logic::block_input_count(r.nl) == 2);
+    logic::LogicValue y = kL;
+    const std::vector<logic::LogicValue> driven_high{kH, kH};
+    const std::vector<logic::LogicValue> driven_low{kL, kH};
+    const std::vector<logic::LogicValue> released{kH, kL};
+    assert(solve_inputs(r.nl, driven_high, y) && y == kH);
+    assert(solve_inputs(r.nl, driven_low, y) && y == kL);
+    assert(solve_inputs(r.nl, released, y) && y == kH);
+    logic::SeqState st{};
+    const std::string text = export_ok(r.nl, st);
+    assert(contains(text, "wire buf1_in1_shared;"));
+    assert(contains(text, "assign buf1_in1_shared = tbuf1_y;"));
+    assert(contains(text, "pullup buf1_in1_shared_pull (buf1_in1_shared);"));
+    assert(contains(text, "buf buf1 (buf1_y, buf1_in1_shared);"));
+  }
+  {
+    TbufRig r = make_one_tbuf_pulled(2); // pull-down resolves the released wire
+    logic::LogicValue y = kL;
+    const std::vector<logic::LogicValue> released{kH, kL};
+    const std::vector<logic::LogicValue> driven_high{kH, kH};
+    assert(solve_inputs(r.nl, released, y) && y == kL);
+    assert(solve_inputs(r.nl, driven_high, y) && y == kH);
+    logic::SeqState st{};
+    const std::string text = export_ok(r.nl, st);
+    assert(contains(text, "pulldown buf1_in1_shared_pull (buf1_in1_shared);"));
+    assert(contains(text, "assign buf1_in1_shared = tbuf1_y;"));
+  }
+  {
+    // Unpulled single TBUF: no pull to resolve, so the wire stays direct.
+    TbufRig r = make_one_tbuf_pulled(0);
+    logic::SeqState st{};
+    const std::string text = export_ok(r.nl, st);
+    assert(contains(text, "buf buf1 (buf1_y, tbuf1_y);"));
+    assert(!contains(text, "buf1_in1_shared"));
+  }
+  {
+    // Level driver (NOT) never floats, so its pull is inert: direct net,
+    // no destination wire (keeps the IO1 round-trip for pulled wired nets).
+    logic::Netlist nl{};
+    const logic::Slot n1 = add_ok(nl, logic::GateKind::kNot, 1);
+    const logic::Slot b1 = add_ok(nl, logic::GateKind::kBuf, 1);
+    wire_ok(nl, n1, b1, 0);
+    assert(logic::set_pull(nl, b1, 0, 1).ok());
+    logic::SeqState st{};
+    const std::string text = export_ok(nl, st);
+    assert(contains(text, "buf buf1 (buf1_y, not1_y);"));
+    assert(!contains(text, "buf1_in1_shared"));
+  }
+  {
+    // Marked-empty shared input with a pull: floating wire + pull only.
+    logic::Netlist nl{};
+    const logic::Slot b1 = add_ok(nl, logic::GateKind::kBuf, 1);
+    assert(logic::mark_shared(nl, b1, 0).ok());
+    assert(logic::set_pull(nl, b1, 0, 1).ok());
+    logic::LogicValue y = kL;
+    const std::vector<logic::LogicValue> no_inputs{};
+    assert(solve_inputs(nl, no_inputs, y) && y == kH);
+    logic::SeqState st{};
+    const std::string text = export_ok(nl, st);
+    assert(contains(text, "wire buf1_in1_shared;"));
+    assert(contains(text, "pullup buf1_in1_shared_pull (buf1_in1_shared);"));
+    assert(contains(text, "buf buf1 (buf1_y, buf1_in1_shared);"));
+  }
 }
 
 void test_escaped_module_name() {
@@ -350,6 +520,8 @@ int main() {
   test_handbuilt_roundtrip_and_names();
   test_sequential_text();
   test_tbuf_shared_pull_delay_text();
+  test_tbuf_shared_released_assign_text();
+  test_tbuf_single_pulled_destination_wire();
   test_escaped_module_name();
   test_export_refusals();
   test_verb_export_and_reimport();

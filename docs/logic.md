@@ -656,14 +656,21 @@ below).
   sequential gates emit behavioral `always` blocks (engine
   excitation/priority tables; live `SeqState` Q as power-on `initial`
   values), `TBUF` emits `bufif1`, shared attachments emit one
-  multi-driver wire with a `buf` per attachment, pulls on shared
-  wires emit `pullup`/`pulldown`, and nonzero delays emit
+  resolved wire with a continuous `assign` per attachment (the
+  assignment propagates Z from a released driver, so wire resolution
+  matches the engine funnel; a `buf` primitive would convert Z to X
+  before resolution), pulls on such wires emit
+  `pullup`/`pulldown`, a pulled wired input fed by a `TBUF` emits
+  the same resolved destination wire so its pull resolves the
+  all-floating case, and nonzero delays emit
   `#(<ps>)` under a `` `timescale 1ps/1ps `` header — those forms
   target external simulators/synthesis and are refused loudly on
   re-import, never silently reinterpreted. Documented engine-edge
   divergences: async RST/SET use Verilog async edges, an illegal SR
   `S=R=1` holds Q in Verilog (the engine refuses it at evaluation),
-  and pulls on wired inputs (inert in the engine) are not emitted.
+  and pulls on wired inputs fed by never-floating drivers (inert in
+  the engine) are not emitted: the direct net already carries the
+  driven level.
 - **VHDL import (shipped, LOGIC-V2-IO3).** `logic import-vhdl
   <f.vhd>` builds a validated `Netlist` through the pure builder
   `vhdl::parse_vhdl(text) -> bool + line diagnostic` in its own TU
