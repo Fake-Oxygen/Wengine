@@ -647,7 +647,9 @@ below).
   importer): slot-order emission, display-name-stable instance/net
   stems (`AND1` -> instance `and1`, nets `and1_y`/`and1_in1`,
   sequential pins keep table names), escaped identifiers for anything
-  not plain, block inputs/outputs as ANSI ports in derived order
+  not plain (caller module names with whitespace/non-printable bytes
+  are refused, never emitted), block inputs/outputs as ANSI ports in
+  derived order
   (pulled/ignored dangling inputs read their engine idle constants).
   Combinational single-driver nets round-trip through the IO1
   importer functionally identical in derived interface order (pinned

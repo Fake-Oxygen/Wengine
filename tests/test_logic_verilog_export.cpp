@@ -433,8 +433,20 @@ void test_tbuf_single_pulled_destination_wire() {
 void test_escaped_module_name() {
   logic::Netlist nl{};
   logic::SeqState st{};
-  const std::string text = export_ok(nl, st, "odd name");
-  assert(contains(text, "module \\odd name ;"));
+  // Ordinary names emit bare. `$` is plain only after the first
+  // character (a leading `$` would read as a system task), and
+  // `timescale` is a directive name, not a keyword.
+  assert(contains(export_ok(nl, st, "wengine_logic"), "module wengine_logic;"));
+  assert(contains(export_ok(nl, st, "a$b"), "module a$b;"));
+  assert(contains(export_ok(nl, st, "timescale"), "module timescale;"));
+  // Keywords (including 1364 words outside the gate primitives),
+  // leading digits, a leading `$`, and punctuation emit escaped.
+  assert(contains(export_ok(nl, st, "module"), "module \\module ;"));
+  assert(contains(export_ok(nl, st, "for"), "module \\for ;"));
+  assert(contains(export_ok(nl, st, "logic"), "module \\logic ;"));
+  assert(contains(export_ok(nl, st, "1abc"), "module \\1abc ;"));
+  assert(contains(export_ok(nl, st, "$sys"), "module \\$sys ;"));
+  assert(contains(export_ok(nl, st, "a-b"), "module \\a-b ;"));
 }
 
 void test_export_refusals() {
@@ -448,6 +460,15 @@ void test_export_refusals() {
   assert(!logic::verilog::export_verilog(nl, st, "", out, err));
   assert(out == "keep");
   assert(contains(err, "module name is empty"));
+  // Unrepresentable names (whitespace/control/non-ASCII): refused,
+  // out untouched — never emitted as invalid escaped identifiers.
+  const std::string bad_names[] = {"odd name", std::string("a\tb"), std::string("a\nb"), std::string("a\rb"),
+                                   std::string("a\x01") + "b", std::string("a\x7F") + "b", std::string("caf\xC3\xA9")};
+  for (const std::string &bad : bad_names) {
+    assert(!logic::verilog::export_verilog(nl, st, bad, out, err));
+    assert(out == "keep");
+    assert(contains(err, "cannot be represented"));
+  }
   // Non-level pooled Q: refused, out untouched.
   st.q[0] = logic::LogicValue::kHighZ;
   assert(!logic::verilog::export_verilog(nl, st, "wengine_logic", out, err));

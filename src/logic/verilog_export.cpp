@@ -12,14 +12,18 @@ namespace {
 
 // --- identifier vocabulary ---------------------------------------------------
 
+// Simple identifiers start with a letter or `_`; a leading `$` would
+// read as a system task, never a plain name (`$` is plain only after
+// the first character).
 [[nodiscard]] bool is_ident_start(char c) noexcept {
-  return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || c == '$';
+  return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
 }
 
 [[nodiscard]] bool is_ident_char(char c) noexcept {
-  return is_ident_start(c) || (c >= '0' && c <= '9');
+  return is_ident_start(c) || (c >= '0' && c <= '9') || c == '$';
 }
 
+// Shape-only simple-identifier test (keyword-ness is separate).
 [[nodiscard]] bool is_plain_ident(std::string_view name) noexcept {
   if (name.empty() || !is_ident_start(name.front())) {
     return false;
@@ -32,13 +36,25 @@ namespace {
   return true;
 }
 
+// IEEE 1364-2005 keywords, plus `logic` (a SystemVerilog word that
+// simulators still reserve in Verilog mode). `timescale` is absent on
+// purpose: it names a compiler directive, not a keyword, and is a
+// plain identifier when bare.
 [[nodiscard]] bool is_verilog_keyword(std::string_view name) noexcept {
   constexpr std::string_view kKeywords[] = {
-      "module", "endmodule", "input", "output", "inout", "wire", "assign", "supply0", "supply1",
-      "and", "or", "nand", "nor", "xor", "xnor", "not", "buf", "bufif0", "bufif1", "reg", "logic",
-      "tri", "wand", "wor", "signed", "unsigned", "always", "initial", "posedge", "negedge", "if",
-      "else", "case", "endcase", "begin", "end", "parameter", "localparam", "function", "generate",
-      "pullup", "pulldown", "timescale",
+      "always", "and", "assign", "automatic", "begin", "buf", "bufif0", "bufif1", "case", "casex",
+      "casez", "cell", "cmos", "config", "deassign", "default", "defparam", "design", "disable", "edge",
+      "else", "end", "endcase", "endconfig", "endfunction", "endgenerate", "endmodule", "endprimitive",
+      "endspecify", "endtable", "endtask", "event", "for", "force", "forever", "fork", "function",
+      "generate", "genvar", "highz0", "highz1", "if", "ifnone", "initial", "inout", "input", "instance",
+      "integer", "join", "large", "liblist", "library", "localparam", "logic", "macromodule", "medium",
+      "module", "nand", "negedge", "nmos", "nor", "noshowcancelled", "not", "notif0", "notif1", "or",
+      "output", "parameter", "pmos", "posedge", "primitive", "pull0", "pull1", "pulldown", "pullup",
+      "pulsestyle_onevent", "pulsestyle_ondetect", "rcmos", "real", "realtime", "reg", "release",
+      "repeat", "rnmos", "rpmos", "rtran", "rtranif0", "rtranif1", "scalared", "showcancelled", "signed",
+      "small", "specify", "specparam", "strong0", "strong1", "supply0", "supply1", "table", "task", "time",
+      "tran", "tranif0", "tranif1", "tri", "tri0", "tri1", "triand", "trior", "trireg", "unsigned", "use",
+      "uwire", "vectored", "wait", "wand", "weak0", "weak1", "while", "wor", "xnor", "xor",
   };
   for (const std::string_view kw : kKeywords) {
     if (name == kw) {
@@ -48,9 +64,29 @@ namespace {
   return false;
 }
 
-// Plain identifiers pass through; anything else (keywords, spaces, a
-// leading digit) takes the Verilog escaped form `\name ` (the trailing
-// space terminates the escaped identifier).
+// Emittable in either form only when every byte is printable
+// non-whitespace ASCII (0x21..0x7E): whitespace would terminate an
+// escaped identifier early, and control/DEL/non-ASCII bytes have no
+// Verilog spelling at all.
+[[nodiscard]] bool is_representable_id(std::string_view name) noexcept {
+  if (name.empty()) {
+    return false;
+  }
+  for (const char c : name) {
+    const auto u = static_cast<unsigned char>(c);
+    if (u < 0x21 || u > 0x7E) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Plain identifiers pass through; anything else (keywords, a leading
+// digit, a leading `$`, punctuation) takes the Verilog escaped form
+// `\name ` (the trailing space terminates the escaped identifier).
+// Precondition: representable (see is_representable_id) — the module
+// name is validated in Exporter::run(); derived net names are plain
+// by construction.
 [[nodiscard]] std::string escape_id(std::string_view name) {
   if (is_plain_ident(name) && !is_verilog_keyword(name)) {
     return std::string(name);
@@ -170,8 +206,9 @@ public:
     if (module_name_.empty()) {
       return fail("module name is empty");
     }
-    if (module_name_.find_first_of("\n\r") != std::string_view::npos) {
-      return fail("module name contains a newline");
+    if (!is_representable_id(module_name_)) {
+      return fail("module name cannot be represented as a Verilog identifier "
+                  "(whitespace or non-printable character)");
     }
     if (!plan()) {
       return false;

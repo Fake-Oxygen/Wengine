@@ -65,8 +65,15 @@
  * workspace). Net names derive from the stable display names
  * (`AND1` -> instance `and1`, output net `and1_y`, input port
  * `and1_in1`; sequential pins keep their table names, `dff1_clk`);
- * any identifier that is not a plain Verilog identifier or is a
- * keyword is emitted in escaped form (`\<name> `).
+ * a name with simple-identifier shape (letter/`_` start, then
+ * letter/digit/`_`/`$`) that is not an IEEE 1364-2005 keyword (plus
+ * `logic`, reserved by simulators in Verilog mode) emits bare; any
+ * other name whose bytes are all printable non-whitespace ASCII
+ * emits in escaped form (`\<name> `) — keywords, leading digits, a
+ * leading `$`, punctuation. The module name is the only
+ * caller-supplied identifier: empty names and names containing
+ * whitespace, control, or non-ASCII bytes cannot be represented
+ * and are refused (see `export_verilog`).
  *
  * - Combinational gates emit the matching gate primitives (TBUF emits
  *   `bufif1`); a nonzero `propagation_delay_ps` emits `#(<ps>)` under
@@ -144,8 +151,10 @@ namespace wengine::logic::verilog {
  * @param[in] nl Workspace to export (read-only).
  * @param[in] st Flop power-on pool beside `nl` (slots absent from the
  *             pool read power-on 0; a pooled non-level Q is refused).
- * @param[in] module_name Emitted module identifier (escaped when not
- *             plain; empty or newline-bearing names are refused).
+ * @param[in] module_name Logical module identifier (no `\` delimiters):
+ *             plain names emit bare, other printable-ASCII names emit
+ *             escaped; empty or whitespace/non-printable-bearing names
+ *             are refused with `out` untouched.
  * @param[out] out Verilog source text on success; untouched on failure.
  * @param[out] err Human-readable refusal diagnostic on failure.
  * @return True on success; false with `err` set on any refusal (this
