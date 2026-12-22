@@ -363,27 +363,32 @@ enum class TruthExecMode { kBatched, kSharded, kDevice };
 }
 
 // Serial (017) and level-parallel batched (WENGI-44) execution share one
-// batch/tail walk: full kWordBatchWidth batches return output-major
-// words, transposed here into the slice-major spelling the sink
-// consumes; tail slices go through the single-slice twin. With
-// batch_workers == 0 the frozen serial twins run; otherwise the
-// level-parallel twins share levels across the team inside each batch.
+// batch/tail walk over one prepared WordEvalStream (WENGI-56): full
+// kWordBatchWidth batches return output-major words, transposed here
+// into the slice-major spelling the sink consumes; tail slices ride
+// the same stream. One preparation/team lifetime covers the whole
+// stream (batch_workers == 0 prepares a serial stream). Empty streams
+// (rows == 0) keep the old no-evaluation success.
 template <typename EmitSlice>
 core::Status stream_batched_slices(Netlist &nl, std::uint64_t rows, std::size_t nout, std::uint32_t batch_workers,
                                   EmitSlice emit) {
   constexpr std::size_t kBW = wengine::logic::kWordBatchWidth;
   const std::uint64_t nwords = (rows + 63ULL) / 64ULL;
+  if (nwords == 0) {
+    return core::Status::success();
+  }
   const std::uint64_t nbatches = nwords / static_cast<std::uint64_t>(kBW);
-  std::vector<std::uint64_t> scratch(slot_count(nl) * kBW, 0);
+  wengine::logic::WordEvalStream stream;
+  const core::Status prepared = stream.prepare(nl, batch_workers > 0 ? batch_workers : 1);
+  if (!prepared.ok()) {
+    return prepared;
+  }
   std::vector<std::uint64_t> words(nout == 0 ? kBW : nout * kBW, 0);
   std::vector<std::uint64_t> slice_words(nout == 0 ? 1 : nout, 0);
-  const std::span<std::uint64_t> scratch_span{scratch.data(), scratch.size()};
   for (std::uint64_t b = 0; b < nbatches; ++b) {
     const std::uint64_t base = b * static_cast<std::uint64_t>(kBW);
     std::span<std::uint64_t> out_span = nout == 0 ? std::span<std::uint64_t>{} : std::span<std::uint64_t>{words.data(), nout * kBW};
-    const core::Status st = (batch_workers > 0)
-                                ? wengine::logic::eval_block_words_parallel(nl, base, scratch_span, out_span, batch_workers)
-                                : wengine::logic::eval_block_words(nl, base, scratch_span, out_span);
+    const core::Status st = stream.eval_batch(base, out_span);
     if (!st.ok()) {
       return st;
     }
@@ -399,9 +404,7 @@ core::Status stream_batched_slices(Netlist &nl, std::uint64_t rows, std::size_t 
   }
   for (std::uint64_t widx = nbatches * static_cast<std::uint64_t>(kBW); widx < nwords; ++widx) {
     std::span<std::uint64_t> out_span = nout == 0 ? std::span<std::uint64_t>{} : std::span<std::uint64_t>{slice_words.data(), nout};
-    const core::Status st = (batch_workers > 0)
-                                ? wengine::logic::eval_block_word_parallel(nl, widx, scratch_span, out_span, batch_workers)
-                                : wengine::logic::eval_block_word(nl, widx, scratch_span, out_span);
+    const core::Status st = stream.eval_slice(widx, out_span);
     if (!st.ok()) {
       return st;
     }

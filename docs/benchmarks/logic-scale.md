@@ -908,3 +908,35 @@ SHA-256 byte-identical across engines
 (`dc307bad79b69cc3164f2c60aa5a187099c39b92c23ad402956c720930dc115c`).
 Worker participation is pinned in `test_logic_parallel`
 (WENGI-52 rows), not by timing.
+
+### WENGI-56 prepared word-eval stream note
+
+`eval_block_words_parallel` used to rescan pins and level widths and
+construct a thread team for every four-slice batch (and again per
+tail slice). Both now ride one `WordEvalStream` preparation per
+ordered truth stream (`truth --batch-workers` and the serial batched
+walk alike); the single-call entries are one-shot streams and keep
+their per-call cost. Setup-overhead probe (scratch driver, `-O3
+-DNDEBUG`, GNU 16.2.1, Linux 7.2.11-arch1-1 x86_64, AMD Ryzen 9
+7900X, load ~2–3; medians of 3 reps; checksums identical across
+shapes, batch `1392310336707751680`, tail `7253427246631286276`):
+fixture is 1024 parallel AND2 gates (one 1024-wide level, 2048 block
+inputs, 1024 outputs) driven over 2000 batches / 8000 tail slices at
+workers=8 — deliberately setup-dominated, since one batch carries
+only 1024 gates of work against seven thread spawns plus the pin,
+level-width, and output scans.
+
+| shape (workers=8) | before: per-call entries | after: one reused stream | curve |
+| --- | --- | --- | --- |
+| batch, ns/batch | 144480 | 9333 | setup removed |
+| tail slice, ns/slice | 138803 | 3016 | setup removed |
+
+Serial workers=1 on the same fixture: per-call batch 29391 ns/batch
+and tail 12021 ns/slice vs stream 20436 / 5739 — preparation reuse
+wins there too (no team spawn to amortize, just the rescans). The
+ratios above measure setup overhead, not a general truth-table
+speedup: on work-heavier nets the removed cost is the same per-batch
+preparation, amortized over more gate work. One-lifecycle reuse
+(including tail slices) is pinned by instrumentation counters in
+`test_logic_parallel` (preparations/team_lifecycles == 1), not by
+timing.

@@ -1372,6 +1372,350 @@ void test_batch_stream_unbounded() {
 
 } // namespace
 
+// --- WENGI-56 prepared-stream reuse (one preparation/team per stream) ---
+
+namespace {
+
+// Serial slice-major reference: one eval_block_word per slice.
+std::vector<std::uint64_t> serial_slices(Netlist &nl, std::uint64_t slices) {
+  const std::size_t nout = logic::block_output_count(nl);
+  const std::size_t n = logic::slot_count(nl);
+  std::vector<std::uint64_t> ref(static_cast<std::size_t>(slices) * nout, 0);
+  std::vector<std::uint64_t> scratch(n == 0 ? 1 : n, 0);
+  for (std::uint64_t s = 0; s < slices; ++s) {
+    assert(logic::eval_block_word(nl, s, std::span<std::uint64_t>(scratch.data(), scratch.size()),
+                                  std::span<std::uint64_t>(ref.data() + static_cast<std::size_t>(s) * nout, nout))
+               .ok());
+  }
+  return ref;
+}
+
+// Drive an already-prepared stream over [0, slices): full batches through
+// eval_batch (transposed to slice-major), tail slices through eval_slice.
+void drive_prepared_stream(logic::WordEvalStream &stream, std::uint64_t slices, std::vector<std::uint64_t> &out) {
+  const std::size_t nout = stream.n_outputs();
+  out.assign(static_cast<std::size_t>(slices) * nout, 0);
+  const std::uint64_t nbatches = slices / static_cast<std::uint64_t>(kW);
+  std::vector<std::uint64_t> batch(nout == 0 ? kW : nout * kW, 0);
+  for (std::uint64_t b = 0; b < nbatches; ++b) {
+    const std::uint64_t base = b * static_cast<std::uint64_t>(kW);
+    assert(stream.eval_batch(base, std::span<std::uint64_t>(batch.data(), nout * kW)).ok());
+    for (std::size_t w = 0; w < kW; ++w) {
+      for (std::size_t o = 0; o < nout; ++o) {
+        out[static_cast<std::size_t>(base + w) * nout + o] = batch[o * kW + w];
+      }
+    }
+  }
+  for (std::uint64_t s = nbatches * static_cast<std::uint64_t>(kW); s < slices; ++s) {
+    assert(stream.eval_slice(s, std::span<std::uint64_t>(out.data() + static_cast<std::size_t>(s) * nout, nout)).ok());
+  }
+}
+
+void test_word_stream_wide_multi_batch() {
+  // Multi-batch wide fixture: 1024-wide level forces a real team
+  // (workers=4). Ten batches plus a three-slice tail must ride ONE
+  // preparation/team lifecycle, tail included.
+  Netlist nl = build_wide_team();
+  assert(logic::block_input_count(nl) == 2048);
+  constexpr std::uint64_t kSlices = 43; // 10 batches + 3 tail slices
+  const std::vector<std::uint64_t> ref = serial_slices(nl, kSlices);
+  logic::WordEvalStream stream;
+  assert(stream.prepare(nl, 4).ok());
+  assert(stream.prepared());
+  assert(stream.preparations() == 1);
+  assert(stream.team_lifecycles() == 1);
+  assert(stream.team_size() == 4);
+  assert(stream.widest_level() == 1024);
+  assert(stream.n_inputs() == 2048);
+  assert(stream.n_outputs() == 1024);
+  assert(stream.prepared_slots() == logic::slot_count(nl));
+  std::vector<std::uint64_t> got;
+  drive_prepared_stream(stream, kSlices, got);
+  assert(got == ref);
+  assert(stream.batches_evaluated() == 10);
+  assert(stream.slices_evaluated() == 3);
+  assert(stream.preparations() == 1);
+  assert(stream.team_lifecycles() == 1);
+  // Re-driving the same stream reuses the same lifecycle again.
+  std::vector<std::uint64_t> got2;
+  drive_prepared_stream(stream, kSlices, got2);
+  assert(got2 == ref);
+  assert(stream.batches_evaluated() == 20);
+  assert(stream.slices_evaluated() == 6);
+  assert(stream.preparations() == 1);
+  assert(stream.team_lifecycles() == 1);
+  // Single-call compatibility: the per-batch/per-slice entries (one-shot
+  // streams over caller scratch) agree slice for slice.
+  const std::size_t nout = logic::block_output_count(nl);
+  const std::size_t n = logic::slot_count(nl);
+  std::vector<std::uint64_t> got3(static_cast<std::size_t>(kSlices) * nout, 0);
+  std::vector<std::uint64_t> scratchW(n * kW, 0);
+  std::vector<std::uint64_t> batch(nout * kW, 0);
+  const std::uint64_t nbatches = kSlices / static_cast<std::uint64_t>(kW);
+  for (std::uint64_t b = 0; b < nbatches; ++b) {
+    const std::uint64_t base = b * static_cast<std::uint64_t>(kW);
+    assert(logic::eval_block_words_parallel(nl, base, std::span<std::uint64_t>(scratchW.data(), scratchW.size()),
+                                            std::span<std::uint64_t>(batch.data(), nout * kW), 4)
+               .ok());
+    for (std::size_t w = 0; w < kW; ++w) {
+      for (std::size_t o = 0; o < nout; ++o) {
+        got3[static_cast<std::size_t>(base + w) * nout + o] = batch[o * kW + w];
+      }
+    }
+  }
+  for (std::uint64_t s = nbatches * static_cast<std::uint64_t>(kW); s < kSlices; ++s) {
+    assert(logic::eval_block_word_parallel(nl, s, std::span<std::uint64_t>(scratchW.data(), n),
+                                           std::span<std::uint64_t>(got3.data() +
+                                                       static_cast<std::size_t>(s) * nout,
+                                                       nout),
+                                           4)
+               .ok());
+  }
+  assert(got3 == ref);
+}
+
+void test_word_stream_narrow_serial_and_projection() {
+  // Narrow net: widest level fits the inline cutoff, so even workers=8
+  // prepares a size-1 team — still exactly one lifecycle per stream.
+  {
+    Netlist nl = build_twelve_inputs();
+    const std::vector<std::uint64_t> ref = serial_slices(nl, 64);
+    logic::WordEvalStream stream;
+    assert(stream.prepare(nl, 8).ok());
+    assert(stream.team_size() == 1);
+    assert(stream.widest_level() == 3);
+    std::vector<std::uint64_t> got;
+    drive_prepared_stream(stream, 64, got);
+    assert(got == ref);
+    assert(stream.preparations() == 1 && stream.team_lifecycles() == 1);
+    assert(stream.batches_evaluated() == 16 && stream.slices_evaluated() == 0);
+    // Serial stream (workers=1) rides the same preparation shape.
+    logic::WordEvalStream serial;
+    assert(serial.prepare(nl, 1).ok());
+    assert(serial.team_size() == 1);
+    std::vector<std::uint64_t> got1;
+    drive_prepared_stream(serial, 64, got1);
+    assert(got1 == ref);
+    assert(serial.preparations() == 1 && serial.team_lifecycles() == 1);
+  }
+  // Partial-word net: tail-only stream, masking rides the preparation.
+  {
+    Netlist nl = build_partial_word();
+    const std::vector<std::uint64_t> ref = serial_slices(nl, 1);
+    logic::WordEvalStream stream;
+    assert(stream.prepare(nl, 4).ok());
+    std::vector<std::uint64_t> got;
+    drive_prepared_stream(stream, 1, got);
+    assert(got == ref);
+    assert(stream.slices_evaluated() == 1 && stream.batches_evaluated() == 0);
+  }
+  // Sequential fallthrough plus an exposed NQ: the BlockInterface output
+  // projection (Q then negated NQ) drives the stream's outputs.
+  {
+    Netlist nl;
+    const Slot d = add_ok(nl, GateKind::kDff, 2);
+    const PinRef nq_pin{.slot = d, .is_output = true, .input = 0, .negated = true};
+    assert(logic::use_pin(nl, nq_pin).ok());
+    assert(logic::block_output_count(nl) == 2);
+    const std::vector<std::uint64_t> ref = serial_slices(nl, 1);
+    logic::WordEvalStream stream;
+    assert(stream.prepare(nl, 4).ok());
+    assert(stream.n_outputs() == 2);
+    const std::span<const PinRef> pins = stream.output_pins();
+    assert(pins.size() == 2);
+    assert(pins[0].slot == d && pins[0].is_output && !pins[0].negated);
+    assert(pins[1].slot == d && pins[1].is_output && pins[1].negated);
+    // Projection equals the BlockInterface enumeration exactly.
+    std::vector<PinRef> expected_in(logic::block_input_count(nl), PinRef{});
+    std::vector<PinRef> expected_out(logic::block_output_count(nl), PinRef{});
+    assert(logic::block_interface(nl, expected_in.data(), expected_in.size(), nullptr, expected_out.data(),
+                                    expected_out.size(), nullptr)
+               .ok());
+    for (std::size_t o = 0; o < expected_out.size(); ++o) {
+      assert(pins[o] == expected_out[o]);
+    }
+    std::vector<std::uint64_t> got;
+    drive_prepared_stream(stream, 1, got);
+    assert(got == ref);
+    // Hand-derived: DFF word lanes are zero, NQ is the complement masked
+    // to the 4 live rows (2 block inputs).
+    assert(got[0] == 0);
+    assert(got[1] == 0xFULL);
+  }
+}
+
+void test_word_stream_refusals() {
+  // Unprepared and workers==0 refuse loudly before any work.
+  {
+    Netlist nl = build_twelve_inputs();
+    const std::size_t nout = logic::block_output_count(nl);
+    std::vector<std::uint64_t> out(nout * kW, 0);
+    logic::WordEvalStream stream;
+    const auto unprep = stream.eval_batch(0, std::span<std::uint64_t>(out.data(), nout * kW));
+    assert(!unprep.ok());
+    assert(unprep.code == wengine::core::StatusCode::kInvalidArgument);
+    const auto zero = stream.prepare(nl, 0);
+    assert(!zero.ok());
+    assert(zero.code == wengine::core::StatusCode::kInvalidArgument);
+    assert(!stream.prepared());
+    assert(stream.preparations() == 0 && stream.team_lifecycles() == 0);
+    assert(!stream.eval_slice(0, std::span<std::uint64_t>(out.data(), nout)).ok());
+  }
+  // Size and range refusals mirror the single-call entries.
+  {
+    Netlist nl = build_twelve_inputs(); // 12 inputs -> 64 slices
+    const std::size_t nout = logic::block_output_count(nl);
+    logic::WordEvalStream stream;
+    assert(stream.prepare(nl, 2).ok());
+    std::vector<std::uint64_t> tiny(1, 0);
+    assert(!stream.eval_batch(0, std::span<std::uint64_t>(tiny.data(), tiny.size())).ok());
+    const std::span<std::uint64_t> no_slice{};
+    assert(!stream.eval_slice(0, no_slice).ok());
+    std::vector<std::uint64_t> batch(nout * kW, 0);
+    const auto straddle = stream.eval_batch(61, std::span<std::uint64_t>(batch.data(), batch.size()));
+    assert(!straddle.ok());
+    assert(straddle.code == wengine::core::StatusCode::kInvalidArgument);
+    std::vector<std::uint64_t> one(nout, 0);
+    assert(!stream.eval_slice(64, std::span<std::uint64_t>(one.data(), one.size())).ok());
+    assert(stream.batches_evaluated() == 0 && stream.slices_evaluated() == 0);
+    // Partial-word nets refuse full batches (only the tail slice exists).
+    Netlist small = build_partial_word();
+    logic::WordEvalStream small_stream;
+    assert(small_stream.prepare(small, 2).ok());
+    const std::size_t snout = logic::block_output_count(small);
+    std::vector<std::uint64_t> sbatch(snout * kW, 0);
+    assert(!small_stream.eval_batch(0, std::span<std::uint64_t>(sbatch.data(), sbatch.size())).ok());
+  }
+  // Live TBUF: preparation succeeds, evaluation refuses loudly (walk net).
+  {
+    Netlist nl;
+    (void)add_ok(nl, GateKind::kTbuf, 2);
+    logic::WordEvalStream stream;
+    assert(stream.prepare(nl, 2).ok());
+    std::vector<std::uint64_t> one(1, 0);
+    const auto st = stream.eval_slice(0, std::span<std::uint64_t>(one.data(), one.size()));
+    assert(!st.ok());
+    assert(st.code == wengine::core::StatusCode::kInvalidArgument);
+    std::vector<std::uint64_t> batch(kW, 0);
+    assert(!stream.eval_batch(0, std::span<std::uint64_t>(batch.data(), batch.size())).ok());
+  }
+  // Cyclic feedback: the filter-validated (kAll) preparation refuses on a
+  // fresh net and on a comb-only-warmed cache alike (WENGI-51 cache).
+  {
+    auto make_feedback = [] {
+      Netlist nl;
+      const Slot d = add_ok(nl, GateKind::kDff, 2);
+      const Slot a = add_ok(nl, GateKind::kAnd, 8);
+      wire_ok(nl, a, d, 0);
+      wire_ok(nl, d, a, 0);
+      return nl;
+    };
+    {
+      Netlist nl = make_feedback();
+      logic::WordEvalStream stream;
+      assert(!stream.prepare(nl, 2).ok());
+      assert(!stream.prepared());
+    }
+    {
+      Netlist nl = make_feedback();
+      assert(logic::topo::compile(nl, logic::EdgeFilter::kCombOnly).ok());
+      logic::WordEvalStream stream;
+      assert(!stream.prepare(nl, 2).ok());
+      assert(!stream.prepared());
+    }
+  }
+  // Borrowed scratch: undersized refuses at prepare; a kind prepared as
+  // not-needed refuses at eval while the prepared kind still works.
+  {
+    Netlist nl = build_twelve_inputs();
+    const std::size_t n = logic::slot_count(nl);
+    const std::size_t nout = logic::block_output_count(nl);
+    std::vector<std::uint64_t> shorty(1, 0);
+    logic::WordEvalStream bad;
+    assert(!bad.prepare_borrowed(nl, 2, std::span<std::uint64_t>(shorty.data(), shorty.size()),
+                                 std::span<std::uint64_t>{}, true, false)
+                .ok());
+    assert(!bad.prepared());
+    std::vector<std::uint64_t> single_scratch(n, 0);
+    logic::WordEvalStream stream;
+    assert(stream.prepare_borrowed(nl, 2, std::span<std::uint64_t>{},
+                                    std::span<std::uint64_t>(single_scratch.data(), single_scratch.size()), false, true)
+               .ok());
+    std::vector<std::uint64_t> batch(nout * kW, 0);
+    assert(!stream.eval_batch(0, std::span<std::uint64_t>(batch.data(), batch.size())).ok());
+    const std::vector<std::uint64_t> ref = serial_slices(nl, 1);
+    std::vector<std::uint64_t> got(nout, 0);
+    assert(stream.eval_slice(0, std::span<std::uint64_t>(got.data(), got.size())).ok());
+    assert(got == ref);
+    assert(stream.preparations() == 1 && stream.team_lifecycles() == 1);
+  }
+}
+
+void test_word_stream_invalidation() {
+  // Dirty-setting mutation: evaluation refuses loudly until an explicit
+  // re-prepare; the new lifecycle matches the mutated net.
+  {
+    Netlist nl = build_twelve_inputs();
+    assert(logic::block_output_count(nl) == 1);
+    logic::WordEvalStream stream;
+    assert(stream.prepare(nl, 2).ok());
+    std::vector<std::uint64_t> one(logic::block_output_count(nl), 0);
+    assert(stream.eval_slice(0, std::span<std::uint64_t>(one.data(), one.size())).ok());
+    (void)add_ok(nl, GateKind::kAnd, 2); // mutation sets dirty
+    assert(nl.dirty);
+    assert(!stream.eval_slice(0, std::span<std::uint64_t>(one.data(), one.size())).ok());
+    stream.invalidate();
+    assert(!stream.prepared());
+    assert(!stream.eval_slice(0, std::span<std::uint64_t>(one.data(), one.size())).ok());
+    assert(stream.prepare(nl, 2).ok());
+    assert(stream.preparations() == 2);
+    assert(stream.team_lifecycles() == 2);
+    assert(stream.n_outputs() == 2);
+    const std::vector<std::uint64_t> ref = serial_slices(nl, 5);
+    std::vector<std::uint64_t> got;
+    drive_prepared_stream(stream, 5, got);
+    assert(got == ref);
+  }
+  // Non-dirty mutation (ignore_pin does not set dirty): the contract path
+  // is explicit invalidate + prepare, which picks the new projection up.
+  {
+    Netlist nl;
+    const Slot a = add_ok(nl, GateKind::kAnd, 2);
+    const Slot b = add_ok(nl, GateKind::kAnd, 2);
+    const Slot o = add_ok(nl, GateKind::kOr, 2);
+    wire_ok(nl, a, o, 0);
+    (void)b;
+    logic::WordEvalStream stream;
+    assert(stream.prepare(nl, 2).ok());
+    assert(stream.n_outputs() == 2);
+    assert(!nl.dirty);
+    const PinRef out_pin{.slot = o, .is_output = true, .input = 0, .negated = false};
+    assert(logic::ignore_pin(nl, out_pin).ok());
+    assert(!nl.dirty); // ignore_pin leaves dirty clear: explicit invalidation covers it
+    stream.invalidate();
+    assert(stream.prepare(nl, 2).ok());
+    assert(stream.preparations() == 2 && stream.team_lifecycles() == 2);
+    assert(stream.n_outputs() == 1);
+    const std::vector<std::uint64_t> ref = serial_slices(nl, 1);
+    std::vector<std::uint64_t> got;
+    drive_prepared_stream(stream, 1, got);
+    assert(got == ref);
+  }
+  // Comb-only compile after preparation also reads as stale (filter tag).
+  {
+    Netlist nl = build_twelve_inputs();
+    logic::WordEvalStream stream;
+    assert(stream.prepare(nl, 2).ok());
+    assert(logic::topo::compile(nl, logic::EdgeFilter::kCombOnly).ok());
+    std::vector<std::uint64_t> one(logic::block_output_count(nl), 0);
+    assert(!stream.eval_slice(0, std::span<std::uint64_t>(one.data(), one.size())).ok());
+    assert(stream.prepare(nl, 2).ok());
+    assert(stream.eval_slice(0, std::span<std::uint64_t>(one.data(), one.size())).ok());
+  }
+}
+
+} // namespace
+
 int main() {
   test_level_ranges_empty();
   test_level_ranges_single();
@@ -1407,6 +1751,10 @@ int main() {
   test_batch_stream_mixed_tail();
   test_batch_stream_tail_only();
   test_batch_stream_unbounded();
+  test_word_stream_wide_multi_batch();
+  test_word_stream_narrow_serial_and_projection();
+  test_word_stream_refusals();
+  test_word_stream_invalidation();
   std::cout << "test_logic_parallel: OK\n";
   return 0;
 }

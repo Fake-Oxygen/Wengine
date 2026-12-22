@@ -37,7 +37,10 @@
  * eval_block_word(s)_parallel, eval_slices_parallel) share each
  * topological level's independent gates across one thread team per
  * call (detail::ParallelTeam, rendezvous per level, inline below
- * kLevelInlineCutoff) or shard consecutive 64-row slices into
+ * kLevelInlineCutoff), except over one reused WordEvalStream
+ * (WENGI-56: one preparation and team lifetime per ordered slice
+ * stream, batches and tail slices alike; the single-call twins are
+ * one-shot streams), or shard consecutive 64-row slices into
  * kShardSlices waves with private caller-owned scratch, dispatched
  * under their own gate-slice work cutoff (detail::kSliceInlineCutoff,
  * WENGI-52) so a wave can actually reach the workers. The frozen
@@ -56,9 +59,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <thread>
 #include <type_traits>
+#include <vector>
 
 namespace wengine::logic {
 
@@ -1319,6 +1324,416 @@ private:
 }
 
 /**
+ * @brief Prepared level-parallel word-eval stream (WENGI-56).
+ *
+ * One preparation serves a whole ordered slice stream: the
+ * filter-validated (kAll) compiled order, level ranges and widest
+ * level, the BlockInterface input-position map and output projection
+ * (`output_pins`, in interface order), the partial-word mask, gate
+ * scratch, and the worker-team lifetime are built once by prepare()
+ * and reused by every eval_batch() / eval_slice() call — full
+ * four-slice batches and single-slice tail slices alike — instead of
+ * rescanning pins and level widths and respawning the team per batch.
+ * The single-call parallel entries below are one-shot streams over
+ * this type, so their behavior is unchanged.
+ *
+ * Invalidation is explicit: the stream is bound to the Netlist passed
+ * to prepare() (which must outlive the stream) and evaluation refuses
+ * loudly while unprepared, after invalidate(), or when the netlist's
+ * topology cache no longer matches the prepared snapshot (dirty flag
+ * set by a mutation, a comb-only compile, or reallocation/resizing).
+ * Mutations that do not set the dirty flag (pull, ignore/use, shared
+ * marks) are covered by the contract instead: call invalidate() —
+ * then prepare() — after any Netlist change before evaluating again.
+ * Re-preparing replaces the team; the counters below are cumulative
+ * across lifecycles and are the instrumentation surface: a stream
+ * that evaluates many batches with preparations() == 1 and
+ * team_lifecycles() == 1 reused its single preparation throughout.
+ *
+ * Worker-count policy stays with the caller: prepare() applies the
+ * standing level prescan once (widest level vs
+ * detail::kLevelInlineCutoff decides the effective team size,
+ * reported by team_size()) and formatting code never chooses it.
+ * Evaluation is caller-sequential: one eval at a time on the stream
+ * (the team dispatches internally per level, as in the twins).
+ */
+class WordEvalStream {
+public:
+  WordEvalStream() = default;
+  WordEvalStream(const WordEvalStream &) = delete;
+  WordEvalStream &operator=(const WordEvalStream &) = delete;
+  WordEvalStream(WordEvalStream &&) = delete;
+  WordEvalStream &operator=(WordEvalStream &&) = delete;
+
+  /**
+   * @brief Prepare over `nl` with stream-owned scratch (allocated lazily, once per lifecycle).
+   * @param[out] nl Netlist to evaluate (compiled kAll; topology recompiled when dirty).
+   * @param[in] workers Opt-in team size (0 refuses, 1 runs the serial spelling inline).
+   * @return kOk on success; kInvalidArgument on workers == 0 or topology errors; kInternal when the team cannot spawn.
+   */
+  [[nodiscard]] core::Status prepare(Netlist &nl, std::uint32_t workers) {
+    return prepare_impl(nl, workers, std::span<std::uint64_t>{}, std::span<std::uint64_t>{}, false, false, true, true);
+  }
+
+  /**
+   * @brief Prepare over caller-owned scratch spans (each must outlive the stream).
+   *
+   * Borrowed spans are size-validated at prepare time exactly like the
+   * single-call entries; a kind not needed (need_* false) is neither
+   * validated nor allocated, and evaluating it later refuses loudly.
+   *
+   * @param[out] nl Netlist to evaluate (compiled kAll; topology recompiled when dirty).
+   * @param[in] workers Opt-in team size (0 refuses, 1 runs the serial spelling inline).
+   * @param[in] batch_scratch Slot-major batch scratch (>= prepared_slots * kWordBatchWidth words when need_batch).
+   * @param[in] single_scratch Per-slot single-slice scratch (>= prepared_slots words when need_single).
+   * @param[in] need_batch True to enable eval_batch().
+   * @param[in] need_single True to enable eval_slice().
+   * @return kOk on success; kInvalidArgument on workers == 0, undersized borrowed scratch, or
+   *         topology errors; kInternal when the team cannot spawn.
+   */
+  [[nodiscard]] core::Status prepare_borrowed(Netlist &nl, std::uint32_t workers,
+                                              std::span<std::uint64_t> batch_scratch,
+                                              std::span<std::uint64_t> single_scratch, bool need_batch,
+                                              bool need_single) {
+    return prepare_impl(nl, workers, batch_scratch, single_scratch, true, true, need_batch, need_single);
+  }
+
+  /** @brief Drop the preparation and team (counters stay cumulative); evaluation refuses until the next prepare. */
+  void invalidate() noexcept {
+    prepared_ = false;
+    team_.reset();
+    nl_ = nullptr;
+    team_size_ = 0;
+    prepared_slots_ = 0;
+    n_inputs_ = 0;
+    n_outputs_ = 0;
+    widest_level_ = 0;
+    mask_ = ~static_cast<std::uint64_t>(0ULL);
+    in_pos_.clear();
+    out_pins_.clear();
+    levels_.clear();
+    order_data_ = nullptr;
+    level_data_ = nullptr;
+    order_size_ = 0;
+    live_count_ = 0;
+    owned_batch_.clear();
+    owned_single_.clear();
+    borrowed_batch_ = {};
+    borrowed_single_ = {};
+    need_batch_ = false;
+    need_single_ = false;
+    batch_ready_ = false;
+    single_ready_ = false;
+  }
+
+  /** @brief True between a successful prepare() and invalidate()/re-prepare. */
+  [[nodiscard]] bool prepared() const noexcept {
+    return prepared_;
+  }
+
+  /** @brief Completed preparations over this stream's lifetime (instrumentation). */
+  [[nodiscard]] std::size_t preparations() const noexcept {
+    return preparations_;
+  }
+
+  /** @brief Completed team lifecycles over this stream's lifetime (instrumentation). */
+  [[nodiscard]] std::size_t team_lifecycles() const noexcept {
+    return team_lifecycles_;
+  }
+
+  /** @brief Successful eval_batch() calls over this stream's lifetime. */
+  [[nodiscard]] std::size_t batches_evaluated() const noexcept {
+    return batches_evaluated_;
+  }
+
+  /** @brief Successful eval_slice() calls over this stream's lifetime. */
+  [[nodiscard]] std::size_t slices_evaluated() const noexcept {
+    return slices_evaluated_;
+  }
+
+  /** @brief Effective team size chosen at prepare (1 when the widest level fits the inline cutoff). */
+  [[nodiscard]] std::uint32_t team_size() const noexcept {
+    return team_size_;
+  }
+
+  /** @brief Pool slots covered by this preparation. */
+  [[nodiscard]] std::size_t prepared_slots() const noexcept {
+    return prepared_slots_;
+  }
+
+  /** @brief Block-input count captured at prepare. */
+  [[nodiscard]] std::size_t n_inputs() const noexcept {
+    return n_inputs_;
+  }
+
+  /** @brief Block-output count captured at prepare. */
+  [[nodiscard]] std::size_t n_outputs() const noexcept {
+    return n_outputs_;
+  }
+
+  /** @brief Widest compiled level captured at prepare (0 for an empty order). */
+  [[nodiscard]] std::size_t widest_level() const noexcept {
+    return widest_level_;
+  }
+
+  /** @brief BlockInterface output projection captured at prepare (slot order, Q then NQ per gate). */
+  [[nodiscard]] std::span<const PinRef> output_pins() const noexcept {
+    return std::span<const PinRef>(out_pins_.data(), out_pins_.size());
+  }
+
+  /**
+   * @brief Evaluate W consecutive slices starting at word_base, reusing this preparation.
+   * @param[in] word_base First 64-row slice index of the batch.
+   * @param[out] block_outputs Exactly n_outputs * kWordBatchWidth words, output-major.
+   * @return kOk on success; kInvalidArgument when unprepared/invalidated, stale against the
+   *         netlist, batch scratch not prepared, output-size mismatch, out-of-range lanes
+   *         (n_inputs < 31 rule), or a walk refusal; kInternal is unreachable here (spawn
+   *         failure is a prepare-time verdict).
+   */
+  [[nodiscard]] core::Status eval_batch(std::uint64_t word_base, std::span<std::uint64_t> block_outputs) {
+    const core::Status cur = check_current();
+    if (!cur.ok()) {
+      return cur;
+    }
+    if (!need_batch_) {
+      return core::Status::failure(core::StatusCode::kInvalidArgument);
+    }
+    if (block_outputs.size() != n_outputs_ * kWordBatchWidth) {
+      return core::Status::failure(core::StatusCode::kInvalidArgument);
+    }
+    if (n_inputs_ < 31) {
+      const std::size_t need = bit_words_for_inputs(n_inputs_);
+      if (word_base >= static_cast<std::uint64_t>(need) ||
+          (kWordBatchWidth - 1) >= (need - static_cast<std::size_t>(word_base))) {
+        return core::Status::failure(core::StatusCode::kInvalidArgument);
+      }
+    }
+    std::uint64_t *scratch = batch_scratch_data();
+    const Slot *order = nl_->topo_order.data();
+    core::Status walk = core::Status::success();
+    for (const topo::LevelRange &range : levels_) {
+      if (walk.ok()) {
+        walk = team_->run(range.begin, range.end, [&](std::size_t chunk_begin, std::size_t chunk_end, std::uint32_t) {
+          return detail::walk_words_range(*nl_, order, chunk_begin, chunk_end, in_pos_.data(), word_base, scratch);
+        });
+      }
+    }
+    if (!walk.ok()) {
+      return walk;
+    }
+    for (std::size_t o = 0; o < out_pins_.size(); ++o) {
+      const PinRef pin = out_pins_[o];
+      const std::uint64_t *src = scratch + static_cast<std::size_t>(pin.slot) * kWordBatchWidth;
+      for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
+        block_outputs[o * kWordBatchWidth + w] = pin.negated ? ~src[w] : src[w];
+      }
+    }
+    if (n_inputs_ < 6) {
+      for (std::size_t o = 0; o < n_outputs_; ++o) {
+        for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
+          block_outputs[o * kWordBatchWidth + w] &= mask_;
+        }
+      }
+    }
+    ++batches_evaluated_;
+    return core::Status::success();
+  }
+
+  /**
+   * @brief Evaluate one 64-row slice, reusing this preparation (the tail-slice twin of eval_batch).
+   * @param[in] word_index 64-row slice index to evaluate.
+   * @param[out] block_outputs Exactly n_outputs words.
+   * @return kOk on success; kInvalidArgument when unprepared/invalidated, stale against the
+   *         netlist, single scratch not prepared, output-size mismatch, out-of-range slice
+   *         (n_inputs < 31 rule), or a walk refusal.
+   */
+  [[nodiscard]] core::Status eval_slice(std::uint64_t word_index, std::span<std::uint64_t> block_outputs) {
+    const core::Status cur = check_current();
+    if (!cur.ok()) {
+      return cur;
+    }
+    if (!need_single_) {
+      return core::Status::failure(core::StatusCode::kInvalidArgument);
+    }
+    if (block_outputs.size() != n_outputs_) {
+      return core::Status::failure(core::StatusCode::kInvalidArgument);
+    }
+    if (n_inputs_ < 31) {
+      const std::size_t need = bit_words_for_inputs(n_inputs_);
+      if (word_index >= static_cast<std::uint64_t>(need)) {
+        return core::Status::failure(core::StatusCode::kInvalidArgument);
+      }
+    }
+    std::uint64_t *scratch = single_scratch_data();
+    const Slot *order = nl_->topo_order.data();
+    core::Status walk = core::Status::success();
+    for (const topo::LevelRange &range : levels_) {
+      if (walk.ok()) {
+        walk = team_->run(range.begin, range.end, [&](std::size_t chunk_begin, std::size_t chunk_end, std::uint32_t) {
+          return detail::walk_word_range(*nl_, order, chunk_begin, chunk_end, in_pos_.data(), word_index, scratch);
+        });
+      }
+    }
+    if (!walk.ok()) {
+      return walk;
+    }
+    for (std::size_t o = 0; o < out_pins_.size(); ++o) {
+      const PinRef pin = out_pins_[o];
+      const std::uint64_t v = scratch[pin.slot];
+      block_outputs[o] = pin.negated ? ~v : v;
+    }
+    if (n_inputs_ < 6) {
+      for (std::size_t o = 0; o < n_outputs_; ++o) {
+        block_outputs[o] &= mask_;
+      }
+    }
+    ++slices_evaluated_;
+    return core::Status::success();
+  }
+
+private:
+  [[nodiscard]] core::Status prepare_impl(Netlist &nl, std::uint32_t workers, std::span<std::uint64_t> batch_scratch,
+                                          std::span<std::uint64_t> single_scratch, bool borrowed_batch,
+                                          bool borrowed_single, bool need_batch, bool need_single) {
+    invalidate();
+    if (workers == 0) {
+      return core::Status::failure(core::StatusCode::kInvalidArgument);
+    }
+    core::Status st = topo::compile(nl, EdgeFilter::kAll);
+    if (!st.ok()) {
+      return st;
+    }
+    const std::size_t n = slot_count(nl);
+    ensure_workspace(nl, n);
+    if (borrowed_batch && need_batch && batch_scratch.size() < n * kWordBatchWidth) {
+      return core::Status::failure(core::StatusCode::kInvalidArgument);
+    }
+    if (borrowed_single && need_single && single_scratch.size() < n) {
+      return core::Status::failure(core::StatusCode::kInvalidArgument);
+    }
+    const std::size_t n_inputs = block_input_count(nl);
+    const std::size_t n_outputs = block_output_count(nl);
+    in_pos_.resize(n * kMaxInputs);
+    build_input_positions(nl, in_pos_.data());
+    out_pins_.assign(n_outputs, PinRef{});
+    std::vector<PinRef> in_pins(n_inputs, PinRef{});
+    st = block_interface(nl, in_pins.data(), in_pins.size(), nullptr, out_pins_.data(), out_pins_.size(), nullptr);
+    if (!st.ok()) {
+      invalidate();
+      return core::Status::failure(core::StatusCode::kInternal);
+    }
+    const std::size_t range_count =
+        topo::level_ranges(nl.topo_order.data(), nl.topo_order.size(), nl.topo_level.data(), nullptr, 0);
+    levels_.resize(range_count);
+    (void)topo::level_ranges(nl.topo_order.data(), nl.topo_order.size(), nl.topo_level.data(), levels_.data(),
+                            range_count);
+    std::size_t widest = 0;
+    for (const topo::LevelRange &range : levels_) {
+      const std::size_t width = range.end - range.begin;
+      if (width > widest) {
+        widest = width;
+      }
+    }
+    const std::uint32_t wanted = (workers < detail::kLevelTeamCap) ? workers : detail::kLevelTeamCap;
+    const std::uint32_t chosen = (widest > detail::kLevelInlineCutoff) ? wanted : 1;
+    team_.emplace(chosen);
+    if (!team_->spawned_ok()) {
+      invalidate();
+      return core::Status::failure(core::StatusCode::kInternal);
+    }
+    nl_ = &nl;
+    team_size_ = chosen;
+    prepared_slots_ = n;
+    n_inputs_ = n_inputs;
+    n_outputs_ = n_outputs;
+    widest_level_ = widest;
+    if (n_inputs < 6) {
+      const auto rows = static_cast<std::uint64_t>(1ULL << n_inputs);
+      mask_ = (rows >= 64) ? ~static_cast<std::uint64_t>(0ULL) : (static_cast<std::uint64_t>(1ULL << rows) - 1ULL);
+    } else {
+      mask_ = ~static_cast<std::uint64_t>(0ULL);
+    }
+    order_data_ = nl.topo_order.data();
+    level_data_ = nl.topo_level.data();
+    order_size_ = nl.topo_order.size();
+    live_count_ = nl.live_count;
+    borrowed_batch_ = borrowed_batch ? batch_scratch : std::span<std::uint64_t>{};
+    borrowed_single_ = borrowed_single ? single_scratch : std::span<std::uint64_t>{};
+    need_batch_ = need_batch;
+    need_single_ = need_single;
+    batch_ready_ = borrowed_batch && need_batch;
+    single_ready_ = borrowed_single && need_single;
+    prepared_ = true;
+    ++preparations_;
+    ++team_lifecycles_;
+    return core::Status::success();
+  }
+
+  [[nodiscard]] core::Status check_current() const {
+    if (!prepared_ || nl_ == nullptr || !team_.has_value()) {
+      return core::Status::failure(core::StatusCode::kInvalidArgument);
+    }
+    const Netlist &nl = *nl_;
+    if (nl.dirty || nl.topo_comb_only || nl.topo_order.data() != order_data_ || nl.topo_level.data() != level_data_ ||
+        nl.topo_order.size() != order_size_ || slot_count(nl) != prepared_slots_ || nl.live_count != live_count_) {
+      return core::Status::failure(core::StatusCode::kInvalidArgument);
+    }
+    return core::Status::success();
+  }
+
+  std::uint64_t *batch_scratch_data() {
+    if (!borrowed_batch_.empty()) {
+      return borrowed_batch_.data();
+    }
+    if (!batch_ready_) {
+      owned_batch_.assign(prepared_slots_ * kWordBatchWidth, 0);
+      batch_ready_ = true;
+    }
+    return owned_batch_.data();
+  }
+
+  std::uint64_t *single_scratch_data() {
+    if (!borrowed_single_.empty()) {
+      return borrowed_single_.data();
+    }
+    if (!single_ready_) {
+      owned_single_.assign(prepared_slots_, 0);
+      single_ready_ = true;
+    }
+    return owned_single_.data();
+  }
+
+  Netlist *nl_ = nullptr;
+  bool prepared_ = false;
+  std::size_t preparations_ = 0;
+  std::size_t team_lifecycles_ = 0;
+  std::size_t batches_evaluated_ = 0;
+  std::size_t slices_evaluated_ = 0;
+  std::uint32_t team_size_ = 0;
+  std::size_t prepared_slots_ = 0;
+  std::size_t n_inputs_ = 0;
+  std::size_t n_outputs_ = 0;
+  std::size_t widest_level_ = 0;
+  std::uint64_t mask_ = ~static_cast<std::uint64_t>(0ULL);
+  std::vector<Slot> in_pos_{};
+  std::vector<PinRef> out_pins_{};
+  std::vector<topo::LevelRange> levels_{};
+  const Slot *order_data_ = nullptr;
+  const Slot *level_data_ = nullptr;
+  std::size_t order_size_ = 0;
+  std::uint32_t live_count_ = 0;
+  std::vector<std::uint64_t> owned_batch_{};
+  std::vector<std::uint64_t> owned_single_{};
+  std::span<std::uint64_t> borrowed_batch_{};
+  std::span<std::uint64_t> borrowed_single_{};
+  bool need_batch_ = false;
+  bool need_single_ = false;
+  bool batch_ready_ = false;
+  bool single_ready_ = false;
+  std::optional<detail::ParallelTeam> team_{};
+};
+
+/**
  * @brief Evaluate one 64-row slice with level-parallel gate sharing.
  *
  * Guards and validation are identical to eval_block_word() and run
@@ -1336,10 +1751,10 @@ private:
  * @param[in] workers Opt-in team size (0 refuses, 1 is serial).
  * @return kOk on success; kInvalidArgument on the same conditions as
  *         eval_block_word(); kInternal when the team cannot spawn.
- * @note Steady state allocates nothing and throws nothing: the team
- *       spawns once per call (setup). One call evaluates one slice,
- *       so a per-slice loop pays one setup per slice — batch loops
- *       belong on eval_block_words_parallel (four slices per setup)
+ * @note One-shot WordEvalStream over the caller's scratch: the team
+ *       spawns once per call (setup). Loops belong on a reused
+ *       WordEvalStream (one preparation/team for the whole stream,
+ *       tail slices included) or eval_slices_parallel (a wave per setup).
  *       or eval_slices_parallel (a wave per setup).
  */
 [[nodiscard]] inline core::Status eval_block_word_parallel(Netlist &nl, std::uint64_t word_index, std::span<std::uint64_t> gate_scratch,
@@ -1350,72 +1765,13 @@ private:
   if (workers == 1) {
     return eval_block_word(nl, word_index, gate_scratch, block_outputs);
   }
-  core::Status st = topo::compile(nl, EdgeFilter::kAll);
-  if (!st.ok()) {
-    return st;
+  WordEvalStream stream;
+  const core::Status prepared =
+      stream.prepare_borrowed(nl, workers, std::span<std::uint64_t>{}, gate_scratch, false, true);
+  if (!prepared.ok()) {
+    return prepared;
   }
-  const std::size_t n = slot_count(nl);
-  ensure_workspace(nl, n);
-  if (gate_scratch.size() < n) {
-    return core::Status::failure(core::StatusCode::kInvalidArgument);
-  }
-  build_input_positions(nl, nl.ws_in_pos.data());
-  const Slot *in_pos = nl.ws_in_pos.data();
-  const std::size_t n_inputs = block_input_count(nl);
-  const std::size_t n_outputs = block_output_count(nl);
-  if (block_outputs.size() != n_outputs) {
-    return core::Status::failure(core::StatusCode::kInvalidArgument);
-  }
-  if (n_inputs < 31) {
-    const std::size_t need = bit_words_for_inputs(n_inputs);
-    if (word_index >= static_cast<std::uint64_t>(need)) {
-      return core::Status::failure(core::StatusCode::kInvalidArgument);
-    }
-  }
-  const Slot *order = nl.topo_order.data();
-  const std::size_t order_n = nl.topo_order.size();
-  const Slot *levels = nl.topo_level.data();
-  // Entry-wide prescan: narrow nets skip the team entirely (no spawn,
-  // no wakeup) and ride the inline path through the same spelling.
-  const std::uint32_t team_size = (max_level_width(order, order_n, levels) > detail::kLevelInlineCutoff) ? workers : 1;
-  detail::ParallelTeam team(team_size);
-  if (!team.spawned_ok()) {
-    return core::Status::failure(core::StatusCode::kInternal);
-  }
-  core::Status walk = core::Status::success();
-  topo::detail::for_each_level_range(order, order_n, levels, [&](std::size_t begin, std::size_t end) {
-    if (walk.ok()) {
-      walk = team.run(
-          begin, end, [&](std::size_t chunk_begin, std::size_t chunk_end, std::uint32_t) {
-            return detail::walk_word_range(nl, order, chunk_begin, chunk_end, in_pos, word_index, gate_scratch.data());
-          });
-    }
-  });
-  if (!walk.ok()) {
-    return walk;
-  }
-
-  std::size_t out_cursor = 0;
-  for (Slot s = 0; s < slot_count(nl); ++s) {
-    const Gate &g = nl.slots[s];
-    if (!g.live) {
-      continue;
-    }
-    if (g.output_fanout == 0 && !g.ignore_output) {
-      block_outputs[out_cursor++] = gate_scratch[s];
-    }
-    if (is_sequential_kind(g.kind) && g.nq_fanout == 0 && !g.ignore_nq_output) {
-      block_outputs[out_cursor++] = ~gate_scratch[s];
-    }
-  }
-  if (n_inputs < 6) {
-    const auto rows = static_cast<std::uint64_t>(1ULL << n_inputs);
-    const std::uint64_t mask = (rows >= 64) ? ~static_cast<std::uint64_t>(0ULL) : (static_cast<std::uint64_t>(1ULL << rows) - 1ULL);
-    for (std::size_t i = 0; i < n_outputs; ++i) {
-      block_outputs[i] &= mask;
-    }
-  }
-  return core::Status::success();
+  return stream.eval_slice(word_index, block_outputs);
 }
 
 /**
@@ -1437,10 +1793,10 @@ private:
  * @param[in] workers Opt-in team size (0 refuses, 1 is serial).
  * @return kOk on success; kInvalidArgument on the same conditions as
  *         eval_block_words(); kInternal when the team cannot spawn.
- * @note Steady state allocates nothing and throws nothing: the team
- *       spawns once per call (setup). One call evaluates one batch;
- *       longer streams belong on eval_slices_parallel, which shares
- *       one team across a whole wave of slices.
+ * @note One-shot WordEvalStream over the caller's scratch: the team
+ *       spawns once per call (setup). Longer streams belong on a reused
+ *       WordEvalStream (one preparation/team across consecutive batches
+ *       and the final slices) or eval_slices_parallel (a wave per setup).
  */
 [[nodiscard]] inline core::Status eval_block_words_parallel(Netlist &nl, std::uint64_t word_base, std::span<std::uint64_t> gate_scratch,
                                                              std::span<std::uint64_t> block_outputs, std::uint32_t workers) {
@@ -1450,80 +1806,13 @@ private:
   if (workers == 1) {
     return eval_block_words(nl, word_base, gate_scratch, block_outputs);
   }
-  core::Status st = topo::compile(nl, EdgeFilter::kAll);
-  if (!st.ok()) {
-    return st;
+  WordEvalStream stream;
+  const core::Status prepared =
+      stream.prepare_borrowed(nl, workers, gate_scratch, std::span<std::uint64_t>{}, true, false);
+  if (!prepared.ok()) {
+    return prepared;
   }
-  const std::size_t n = slot_count(nl);
-  ensure_workspace(nl, n);
-  if (gate_scratch.size() < n * kWordBatchWidth) {
-    return core::Status::failure(core::StatusCode::kInvalidArgument);
-  }
-  build_input_positions(nl, nl.ws_in_pos.data());
-  const Slot *in_pos = nl.ws_in_pos.data();
-  const std::size_t n_inputs = block_input_count(nl);
-  const std::size_t n_outputs = block_output_count(nl);
-  if (block_outputs.size() != n_outputs * kWordBatchWidth) {
-    return core::Status::failure(core::StatusCode::kInvalidArgument);
-  }
-  if (n_inputs < 31) {
-    const std::size_t need = bit_words_for_inputs(n_inputs);
-    if (word_base >= static_cast<std::uint64_t>(need) || (kWordBatchWidth - 1) >= (need - static_cast<std::size_t>(word_base))) {
-      return core::Status::failure(core::StatusCode::kInvalidArgument);
-    }
-  }
-  const Slot *order = nl.topo_order.data();
-  const std::size_t order_n = nl.topo_order.size();
-  const Slot *levels = nl.topo_level.data();
-  // Entry-wide prescan: narrow nets skip the team entirely (no spawn,
-  // no wakeup) and ride the inline path through the same spelling.
-  const std::uint32_t team_size = (max_level_width(order, order_n, levels) > detail::kLevelInlineCutoff) ? workers : 1;
-  detail::ParallelTeam team(team_size);
-  if (!team.spawned_ok()) {
-    return core::Status::failure(core::StatusCode::kInternal);
-  }
-  core::Status walk = core::Status::success();
-  topo::detail::for_each_level_range(order, order_n, levels, [&](std::size_t begin, std::size_t end) {
-    if (walk.ok()) {
-      walk = team.run(
-          begin, end, [&](std::size_t chunk_begin, std::size_t chunk_end, std::uint32_t) {
-            return detail::walk_words_range(nl, order, chunk_begin, chunk_end, in_pos, word_base, gate_scratch.data());
-          });
-    }
-  });
-  if (!walk.ok()) {
-    return walk;
-  }
-
-  std::size_t out_cursor = 0;
-  for (Slot s = 0; s < slot_count(nl); ++s) {
-    const Gate &g = nl.slots[s];
-    if (!g.live) {
-      continue;
-    }
-    if (g.output_fanout == 0 && !g.ignore_output) {
-      for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
-        block_outputs[out_cursor * kWordBatchWidth + w] = gate_scratch[static_cast<std::size_t>(s) * kWordBatchWidth + w];
-      }
-      ++out_cursor;
-    }
-    if (is_sequential_kind(g.kind) && g.nq_fanout == 0 && !g.ignore_nq_output) {
-      for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
-        block_outputs[out_cursor * kWordBatchWidth + w] = ~gate_scratch[static_cast<std::size_t>(s) * kWordBatchWidth + w];
-      }
-      ++out_cursor;
-    }
-  }
-  if (n_inputs < 6) {
-    const auto rows = static_cast<std::uint64_t>(1ULL << n_inputs);
-    const std::uint64_t mask = (rows >= 64) ? ~static_cast<std::uint64_t>(0ULL) : (static_cast<std::uint64_t>(1ULL << rows) - 1ULL);
-    for (std::size_t i = 0; i < n_outputs; ++i) {
-      for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
-        block_outputs[i * kWordBatchWidth + w] &= mask;
-      }
-    }
-  }
-  return core::Status::success();
+  return stream.eval_batch(word_base, block_outputs);
 }
 
 /**

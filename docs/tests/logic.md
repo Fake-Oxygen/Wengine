@@ -185,7 +185,15 @@ under `slice_inline_cutoff` records a non-caller thread id over
 contiguous chunks, the gate-level default still inlines the same
 width and single-slice tails inline, wide-net per-slot scratch proves
 dispatch through `eval_slices_parallel`, and narrow nets leave
-non-caller scratch untouched). Level-range cuts and the
+non-caller scratch untouched); WENGI-56 prepared-stream reuse (a
+1024-wide multi-batch fixture rides one preparation/team lifecycle
+across batches and tail slices — counters pinned, not timing —
+narrow/serial streams prepare size-1 teams, the BlockInterface
+output projection including exposed NQ matches enumeration, and
+refusal/invalidation verdicts stay loud: workers==0, size/range,
+live-TBUF walk, cyclic fresh and comb-warmed nets, undersized
+borrowed scratch, dirty and explicit-invalidate + re-prepare after
+mutation). Level-range cuts and the
 Kahn-order monotonicity assumption are pinned standalone.
 
 **Purpose**: the thread team shares one level across workers with a
