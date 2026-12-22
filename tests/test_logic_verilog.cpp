@@ -261,6 +261,36 @@ void test_constants_and_supply() {
   expect_row(nl, r1, w1);
 }
 
+void test_unused_supply_hidden() {
+  // WENGI-48 zero-port repro: an unread supply net must not expose the
+  // synthesized constant gate (NOT1.Y) as a phantom block output.
+  logic::Netlist nl = parse_ok("module m;\n"
+                               "  supply1 unused;\n"
+                               "  supply0 unused0;\n"
+                               "endmodule\n");
+  assert(logic::block_input_count(nl) == 0);
+  assert(logic::block_output_count(nl) == 0);
+  const std::vector<logic::LogicValue> empty_ins{};
+  const std::vector<logic::LogicValue> empty_want{};
+  expect_row(nl, empty_ins, empty_want);
+
+  // Shared level: `unused` shares the constant-1 gate with the used
+  // supply net `vdd` (and the 1'b1 literal below); hiding the unused
+  // declaration must not hide the level from y.
+  logic::Netlist nl2 = parse_ok("module k(input wire a, output wire y);\n"
+                                "  supply1 unused;\n"
+                                "  supply1 vdd;\n"
+                                "  assign y = a & vdd & 1'b1;\n"
+                                "endmodule\n");
+  assert(nl2.live_count == 4); // NOT(const1), AND(a, vdd), AND(prev, const), BUF
+  assert(logic::block_input_count(nl2) == 1); // constants are not block inputs
+  assert(logic::block_output_count(nl2) == 1); // y only, no phantom NOT output
+  const std::vector<logic::LogicValue> r0{kL}, w0{kL};
+  const std::vector<logic::LogicValue> r1{kH}, w1{kH};
+  expect_row(nl2, r0, w0);
+  expect_row(nl2, r1, w1);
+}
+
 void test_output_tap() {
   // y is an output port also read internally: one BUF tap so y stays a
   // block output while z consumes the driver directly.
@@ -411,6 +441,7 @@ int main() {
   test_parenthesized_logical();
   test_unary_not_spellings();
   test_constants_and_supply();
+  test_unused_supply_hidden();
   test_output_tap();
   test_gate_primitive_fanin();
   test_refusals();

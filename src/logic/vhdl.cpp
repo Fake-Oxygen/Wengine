@@ -1247,6 +1247,20 @@ private:
       out_pin.is_output = true;
       (void)ignore_pin(nl_, out_pin);
     }
+    // Synthesized constant gates reaching no sink (unread initialized
+    // signal with no shared literal use) must not masquerade as block
+    // outputs. Fanout is the sharing-correct test after wiring: a level
+    // still driving any sink (used signal or direct literal) keeps its
+    // gate on that path untouched.
+    for (const Slot slot : {const0_, const1_}) {
+      if (slot == kNoDriver || slot >= slot_count(nl_) || nl_.slots[slot].output_fanout != 0) {
+        continue;
+      }
+      PinRef out_pin{};
+      out_pin.slot = slot;
+      out_pin.is_output = true;
+      (void)ignore_pin(nl_, out_pin);
+    }
     return true;
   }
 };

@@ -194,6 +194,41 @@ void test_constants_and_signal_init() {
   expect_row(nl, r1, w1);
 }
 
+void test_unused_initialized_signal_hidden() {
+  // WENGI-48 zero-port repro: an unread initialized signal must not
+  // expose the synthesized constant gate as a phantom block output.
+  logic::Netlist nl = parse_ok("entity m is end entity m;\n"
+                               "architecture a of m is\n"
+                               "  signal unused : std_logic := '1';\n"
+                               "begin\n"
+                               "end architecture a;\n");
+  assert(logic::block_input_count(nl) == 0);
+  assert(logic::block_output_count(nl) == 0);
+  const std::vector<logic::LogicValue> empty_ins{};
+  const std::vector<logic::LogicValue> empty_want{};
+  expect_row(nl, empty_ins, empty_want);
+
+  // Shared level: `unused` shares the constant-1 gate with the used
+  // initialized signal `vdd` (and the '1' literal below); hiding the
+  // unused declaration must not hide the level from y.
+  logic::Netlist nl2 = parse_ok("entity k is\n"
+                                "  port (a : in std_logic; y : out std_logic);\n"
+                                "end entity k;\n"
+                                "architecture rtl of k is\n"
+                                "  signal unused : std_logic := '1';\n"
+                                "  signal vdd : std_logic := '1';\n"
+                                "begin\n"
+                                "  y <= a and vdd and '1';\n"
+                                "end architecture rtl;\n");
+  assert(nl2.live_count == 4); // NOT(const1), AND(a, vdd), AND(prev, const), BUF
+  assert(logic::block_input_count(nl2) == 1); // constants are not block inputs
+  assert(logic::block_output_count(nl2) == 1); // y only, no phantom NOT output
+  const std::vector<logic::LogicValue> r0{kL}, w0{kL};
+  const std::vector<logic::LogicValue> r1{kH}, w1{kH};
+  expect_row(nl2, r0, w0);
+  expect_row(nl2, r1, w1);
+}
+
 void test_same_operator_chain_and_not() {
   // `not a and b and c` folds left within the single-operator chain:
   // AND(AND(NOT(a), b), c), then the assignment BUF.
@@ -378,6 +413,7 @@ int main() {
   test_concurrent_full_adder();
   test_positional_portmap_and_case();
   test_constants_and_signal_init();
+  test_unused_initialized_signal_hidden();
   test_same_operator_chain_and_not();
   test_output_tap();
   test_refusals();
