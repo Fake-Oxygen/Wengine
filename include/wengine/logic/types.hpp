@@ -486,6 +486,14 @@ struct Netlist {
   std::uint32_t live_count = 0;
   /** @brief Set by every mutation; cleared by a successful topology rebuild. */
   bool dirty = true;
+  /**
+   * @brief Edge filter the cached topo_order/topo_level were compiled
+   *        with: false = kAll, true = kCombOnly. Meaningful only while
+   *        !dirty (every mutation sets dirty and leaves the tag stale,
+   *        like the order it describes); a clean cache satisfies only a
+   *        compile request for the same filter.
+   */
+  bool topo_comb_only = false;
   /** @brief Compiled evaluation order (slot indices; Kahn output). */
   std::vector<Slot> topo_order{};
   /** @brief Per-slot level in the compiled order (0 for sources and sequential roots). */
@@ -590,7 +598,7 @@ struct Netlist {
    */
   [[nodiscard]] bool operator==(const Netlist &o) const noexcept {
     if (live_count != o.live_count || next_counter != o.next_counter || dirty != o.dirty ||
-        topo_order != o.topo_order) {
+        topo_comb_only != o.topo_comb_only || topo_order != o.topo_order) {
       return false;
     }
     const std::size_t n = slots.size() < o.slots.size() ? slots.size() : o.slots.size();

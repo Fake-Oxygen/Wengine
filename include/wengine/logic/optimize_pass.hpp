@@ -162,14 +162,16 @@ inline bool pass_double_inv(Netlist &nl, PassCtx &ctx) noexcept {
 /**
  * @brief Recompile topology iff stale (the one-rebuild-per-iteration
  *        seam: dirty is authoritative — every topo_order.clear() pairs
- *        with dirty = true, and only a successful rebuild clears it).
+ *        with dirty = true, and only a successful rebuild clears it;
+ *        the clean cache also satisfies only its own edge filter, so a
+ *        comb-only order never stands in for an all-edges compile).
  *
  * @param[out] nl Netlist receiving topo_order/level/dirty.
  * @param[in] f Edge set to compile (kCombOnly for sequential nets).
  * @return kOk on success; kInvalidArgument on topology defects.
  */
 [[nodiscard]] inline core::Status ensure_topo(Netlist &nl, EdgeFilter f) {
-  if (!nl.dirty && !nl.topo_order.empty()) {
+  if (!nl.dirty && !nl.topo_order.empty() && nl.topo_comb_only == (f == EdgeFilter::kCombOnly)) {
     return core::Status::success();
   }
   return topo::compile(nl, f);

@@ -14,7 +14,8 @@
  *
  * Rule after this header:
  * - Netlist keeps only truth (slots, counters, driver_inv, tie_rep,
- *   shared_*, pull_cfg, live_count, dirty, topo_order/level).
+ *   shared_*, pull_cfg, live_count, dirty, topo_comb_only,
+ *   topo_order/level).
  * - Every derived store (succ_* chains, tie_head/next chains, free_heap,
  *   feeds_shared) plus every ws_* scratch array grows/clears/rebuilds
  *   only through this module: grow / clear_derived / rebuild_all /

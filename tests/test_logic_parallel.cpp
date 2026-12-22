@@ -791,6 +791,51 @@ void test_parallel_refusals() {
     assert(!s1.ok() && !s2.ok());
     assert(s1.code == s2.code);
   }
+  {
+    // WENGI-51: a comb-only compile must never satisfy the parallel
+    // batched entry's all-edges compile. The 8-input AND gives the
+    // feedback net 8 block inputs, so word_base 0 is a full batch and
+    // the rejection is the topology verdict (correct-size scratch).
+    auto make_feedback = [] {
+      Netlist nl;
+      const Slot d = add_ok(nl, GateKind::kDff, 2);
+      const Slot a = add_ok(nl, GateKind::kAnd, 8);
+      wire_ok(nl, a, d, 0); // AND.Y -> DFF.D
+      wire_ok(nl, d, a, 0); // DFF.Q -> AND.0 (closes the loop)
+      return nl;
+    };
+    auto eval_parallel_ok = [](Netlist &nl) {
+      const std::size_t n = logic::slot_count(nl);
+      const std::size_t nout = logic::block_output_count(nl);
+      std::vector<std::uint64_t> scratch(n * kW, 0);
+      std::vector<std::uint64_t> batch(nout == 0 ? 1 : nout * kW, 0);
+      return logic::eval_block_words_parallel(nl, 0, std::span<std::uint64_t>(scratch.data(), scratch.size()),
+                                              std::span<std::uint64_t>(batch.data(), nout * kW), 2)
+          .ok();
+    };
+    { // Fresh: parallel batched eval rejects flop feedback.
+      Netlist nl = make_feedback();
+      assert(logic::block_input_count(nl) == 8);
+      assert(!eval_parallel_ok(nl));
+      assert(logic::topo::compile(nl, logic::EdgeFilter::kCombOnly).ok());
+    }
+    { // Warmed: comb compile leaves a clean cache; eval still rejects.
+      Netlist nl = make_feedback();
+      assert(logic::topo::compile(nl, logic::EdgeFilter::kCombOnly).ok());
+      assert(!nl.dirty && nl.topo_comb_only);
+      assert(!eval_parallel_ok(nl));
+      assert(!logic::topo::compile(nl, logic::EdgeFilter::kAll).ok());
+    }
+    { // Acyclic control: no feedback wire, warmed cache still accepts.
+      Netlist nl;
+      const Slot d = add_ok(nl, GateKind::kDff, 2);
+      const Slot a = add_ok(nl, GateKind::kAnd, 8);
+      wire_ok(nl, d, a, 0);
+      assert(logic::topo::compile(nl, logic::EdgeFilter::kCombOnly).ok());
+      assert(eval_parallel_ok(nl));
+      assert(logic::topo::compile(nl, logic::EdgeFilter::kAll).ok());
+    }
+  }
 }
 
 } // namespace

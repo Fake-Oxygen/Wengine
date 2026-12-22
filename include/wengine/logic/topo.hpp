@@ -26,7 +26,9 @@
  * Edge-filter rule: kAll counts every driver edge (combinational cycle
  * check); kCombOnly excludes edges into sequential-gate inputs (flop Q
  * outputs break loops, so feedback through flops validates while pure
- * combinational cycles still fail loudly).
+ * combinational cycles still fail loudly). The compiled cache is keyed
+ * by filter (Netlist::topo_comb_only): a clean comb-only order never
+ * satisfies an all-edges request, and vice versa.
  *
  * Dynamic pool: the Kahn core and all entries work over Netlist with
  * pool-owned workspace scratch (indeg/queue/order/levels/seen/stack);
@@ -343,25 +345,32 @@ inline bool kahn_core(const Netlist &nl, EdgeFilter filter, Slot *order_out, Slo
  *
  * (No noexcept: workspace growth may allocate.)
  *
- * @param[out] nl Netlist receiving topo_order/level/dirty.
+ * @param[out] nl Netlist receiving topo_order/level/dirty/topo_comb_only.
  * @param[in] filter Edge set to count.
  * @return kOk on success; kInvalidArgument on any defect (dangling
- *         driver, combinational cycle). The kAll path clears the order
- *         and keeps dirty on failure; kCombOnly leaves dirty/size
- *         untouched on failure.
+ *         driver, combinational cycle). A clean cache satisfies only a
+ *         request for the same filter it was compiled with. The kAll
+ *         path clears the order and keeps dirty on failure; kCombOnly
+ *         leaves dirty/size (and the cached filter tag) untouched on
+ *         failure.
  */
 [[nodiscard]] inline core::Status compile(Netlist &nl, EdgeFilter filter) {
   const std::size_t n = slot_count(nl);
   ensure_workspace(nl, n);
+  // Keyed cache hit: clean, complete, and compiled under this filter.
+  // A comb-only order must never satisfy an all-edges request (flop
+  // feedback passes kCombOnly but fails kAll), nor the reverse.
+  if (!nl.dirty && nl.topo_order.size() == nl.live_count &&
+      nl.topo_comb_only == (filter == EdgeFilter::kCombOnly)) {
+    return core::Status::success();
+  }
   if (filter == EdgeFilter::kAll) {
-    if (!nl.dirty && nl.topo_order.size() == nl.live_count) {
-      return core::Status::success();
-    }
     std::size_t n_out = 0;
     if (!detail::kahn_core(nl, filter, nl.ws_order.data(), nl.ws_levels.data(), n_out,
                            std::span<std::uint8_t>(nl.ws_indeg.data(), n), std::span<Slot>(nl.ws_queue.data(), n),
                            false)) {
       nl.topo_order.clear();
+      nl.topo_comb_only = false;
       nl.dirty = true;
       return core::Status::failure(core::StatusCode::kInvalidArgument);
     }
@@ -371,10 +380,12 @@ inline bool kahn_core(const Netlist &nl, EdgeFilter filter, Slot *order_out, Slo
         nl.topo_level[s] = nl.ws_levels[s];
       }
     }
+    nl.topo_comb_only = false;
     nl.dirty = false;
     return core::Status::success();
   }
-  // kCombOnly: always recompiles; leaves dirty/size untouched on failure.
+  // kCombOnly: recompiles unless the keyed hit above fired; leaves
+  // dirty/size/tag untouched on failure.
   std::size_t n_out = 0;
   if (!detail::kahn_core(nl, filter, nl.ws_order.data(), nl.ws_levels.data(), n_out,
                          std::span<std::uint8_t>(nl.ws_indeg.data(), n), std::span<Slot>(nl.ws_queue.data(), n),
@@ -387,6 +398,7 @@ inline bool kahn_core(const Netlist &nl, EdgeFilter filter, Slot *order_out, Slo
       nl.topo_level[s] = nl.ws_levels[s];
     }
   }
+  nl.topo_comb_only = true;
   nl.dirty = false;
   return core::Status::success();
 }

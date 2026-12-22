@@ -204,7 +204,9 @@ both raster paths consume it without changing it.
 
 - Topology compiled once per mutation (`wire`/`add`/`remove` dirty flag):
   Kahn's algorithm over slot order → deterministic level order, cycle
-  check included. Steady-state `solve` never re-sorts.
+  check included. Steady-state `solve` never re-sorts. The compiled
+  cache is keyed by edge filter (`kAll` vs `kCombOnly`), so a
+  combinational-only compile never satisfies an all-edges request.
 - Derived indexes (016, never serialized, rebuilt lazily after load):
   a per-driver successor adjacency backing the Kahn drain, the
   wire-time cycle probe, gate removal, and driver rewiring; a

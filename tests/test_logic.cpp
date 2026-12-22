@@ -2295,6 +2295,7 @@ void test_topo_module_parity() {
     assert(logic::topo::reaches(nl, a, 0, logic::EdgeFilter::kAll));
     assert(!logic::topo::reaches(nl, a, 0, logic::EdgeFilter::kCombOnly));
     assert(logic::topo::compile(nl, logic::EdgeFilter::kCombOnly).ok());
+    assert(!nl.dirty && nl.topo_comb_only); // comb-only cache is clean...
     assert(logic::topo::query(nl, logic::EdgeFilter::kCombOnly).ok());
     assert(!logic::topo::query(nl, logic::EdgeFilter::kAll).ok());
     // Stepper order: seq root skipped, comb tail emitted (the AND gate).
@@ -2305,8 +2306,65 @@ void test_topo_module_parity() {
       assert(n_out == 1);
       assert(order[0] == a);
     }
-    nl.dirty = true;
+    // ...yet an all-edges compile must still reject flop feedback: the
+    // cache is keyed by edge filter, never by dirty alone (no manual
+    // dirty mark here — the clean comb-only cache is the warm state).
     assert(!logic::topo::compile(nl, logic::EdgeFilter::kAll).ok());
+  }
+  // Cache keying (WENGI-51): the same legal-to-edit DFF feedback graph
+  // must reject all-edges compile and word-batched eval in fresh and
+  // comb-warmed order alike. The 8-input AND puts 8 block inputs on the
+  // net (DFF.CLK + AND.1..7 dangling) so word_base 0 is a full batch —
+  // the eval rejection below is the topology verdict, never the range
+  // rule — and the scratch/output spans are correctly sized for both.
+  {
+    auto make_feedback = [] {
+      Netlist nl;
+      barrier_place_seq(nl, 0, GateKind::kDff, 1);
+      const logic::Slot a = logic::add_gate(nl, GateKind::kAnd, 8).value;
+      assert(logic::wire(nl, a, 0, 0).ok()); // AND.Y -> DFF.D
+      assert(logic::wire(nl, 0, a, 0).ok()); // DFF.Q -> AND.0 (closes the loop)
+      return nl;
+    };
+    auto eval_words_ok = [](Netlist &nl) {
+      const std::size_t n = logic::slot_count(nl);
+      const std::size_t nout = logic::block_output_count(nl);
+      std::vector<std::uint64_t> scratch(n * logic::kWordBatchWidth, 0);
+      std::vector<std::uint64_t> out(nout == 0 ? 1 : nout * logic::kWordBatchWidth, 0);
+      return logic::eval_block_words(nl, 0, std::span<std::uint64_t>(scratch.data(), scratch.size()),
+                                     std::span<std::uint64_t>(out.data(), nout * logic::kWordBatchWidth))
+          .ok();
+    };
+    { // Fresh order: all-edges rejects before any comb compile warms the cache.
+      Netlist nl = make_feedback();
+      assert(logic::block_input_count(nl) == 8);
+      assert(logic::bit_words_for_inputs(8) == logic::kWordBatchWidth);
+      assert(!logic::topo::compile(nl, logic::EdgeFilter::kAll).ok());
+      assert(!eval_words_ok(nl));
+      assert(logic::topo::compile(nl, logic::EdgeFilter::kCombOnly).ok());
+    }
+    { // Warmed order: comb compile first (clean cache), all-edges still rejects.
+      Netlist nl = make_feedback();
+      assert(logic::topo::compile(nl, logic::EdgeFilter::kCombOnly).ok());
+      assert(!nl.dirty && nl.topo_comb_only);
+      assert(!logic::topo::compile(nl, logic::EdgeFilter::kAll).ok());
+      // Re-warm after the kAll failure cleared the cache, then eval too.
+      assert(logic::topo::compile(nl, logic::EdgeFilter::kCombOnly).ok());
+      assert(!nl.dirty && nl.topo_comb_only);
+      assert(!eval_words_ok(nl));
+    }
+    { // Acyclic control: same shape minus the feedback wire accepts everywhere.
+      Netlist nl;
+      barrier_place_seq(nl, 0, GateKind::kDff, 1);
+      const logic::Slot a = logic::add_gate(nl, GateKind::kAnd, 8).value;
+      assert(logic::wire(nl, 0, a, 0).ok()); // DFF.Q -> AND.0; AND.Y is a block output
+      assert(logic::block_input_count(nl) == 9);
+      assert(logic::topo::compile(nl, logic::EdgeFilter::kCombOnly).ok());
+      assert(!nl.dirty && nl.topo_comb_only);
+      assert(logic::topo::compile(nl, logic::EdgeFilter::kAll).ok());
+      assert(!nl.dirty && !nl.topo_comb_only);
+      assert(eval_words_ok(nl));
+    }
   }
 }
 
