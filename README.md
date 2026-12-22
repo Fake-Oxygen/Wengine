@@ -109,9 +109,12 @@ workflow rules and default cache; jobs live in per-stage files under
 `lint → build → test → analysis → docs → package`, workflow/job rules for
 merge requests, default-branch pushes, schedules and tags, recursive
 submodule fetch, and a ccache/apt `cache:` (keyed on `CMakeLists.txt`).
-One placeholder job (`build:placeholder`) proves the DAG end-to-end; the
-preset build matrix, ctest execution, sanitizers, lint/analysis, docs and
-packaging land in per-stage job files in the follow-up CI tasks (WENGI-34+).
+Three parallel build jobs (`build:dev`, `build:test-opt`, `build:bench`,
+each `needs: []`) configure and build their `CMakePresets.json` preset
+with ccache compiler launchers; configure/build logs and
+`compile_commands.json` are kept as artifacts (`when: always`).
+ctest execution, sanitizers, lint/analysis, docs and packaging land in
+follow-up CI tasks (WENGI-35+).
 
 Toolchain image: the universal C++ image from the central
 `workshop-images` repo (`cpp` layer: digest-pinned `gcc:13` + clang-19 +

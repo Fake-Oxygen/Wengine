@@ -1,26 +1,70 @@
-# Build jobs (WENGI-33 skeleton: one placeholder proving the DAG;
-# WENGI-34 replaces it with the dev/test-opt/bench preset matrix).
+# Build jobs (WENGI-34): dev/test-opt/bench preset matrix on the GCC 13
+# baseline image pinned in .gitlab-ci.yml; ctest execution is WENGI-35.
 
-# Placeholder: proves the pipeline skeleton end-to-end — the pinned cpp
-# image runs, stages execute in DAG order (needs: [] puts this first),
-# recursive submodules are fetched, and the ccache/apt cache paths exist.
-# It deliberately builds nothing: real preset builds land in WENGI-34.
-build:placeholder:
+.build-template:
   extends: .rules:standard
   stage: build
   needs: []
-  timeout: 10m
-  script:
-    - cat /opt/versions.txt
+  timeout: 30m
+  before_script:
+    - mkdir -p "$CCACHE_DIR"
+    - export CCACHE_BASEDIR="$CI_PROJECT_DIR"
+    - touch "$CONFIGURE_LOG" "$BUILD_LOG"
     - g++ --version
-    - clang++ --version
-    - cmake --version
-    - ninja --version
     - ccache --version
     - ccache --show-stats || true
-    - git submodule status --recursive
-    - test -f external/glm/glm/glm.hpp
-    - test -f external/imgui/imgui.h
-    - test -f external/lua/lua.h
-    - test -f external/yaml-cpp/include/yaml-cpp/yaml.h
-    - echo "build:placeholder OK — skeleton green (WENGI-34 adds the preset matrix)"
+  # bash -euo pipefail so a failed configure/build fails the job despite tee.
+  script:
+    - |
+      bash -euo pipefail -c '
+        cmake --preset "$PRESET" \
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+          2>&1 | tee "$CONFIGURE_LOG"
+        cmake --build --preset "$PRESET" --parallel "$(nproc)" \
+          2>&1 | tee "$BUILD_LOG"
+      '
+  after_script:
+    - ccache --show-stats || true
+
+build:dev:
+  extends: .build-template
+  variables:
+    PRESET: dev
+    CONFIGURE_LOG: ci-dev-configure.log
+    BUILD_LOG: ci-dev-build.log
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - build-dev/compile_commands.json
+      - ci-dev-configure.log
+      - ci-dev-build.log
+
+build:test-opt:
+  extends: .build-template
+  variables:
+    PRESET: test-opt
+    CONFIGURE_LOG: ci-test-opt-configure.log
+    BUILD_LOG: ci-test-opt-build.log
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - build-test-opt/compile_commands.json
+      - ci-test-opt-configure.log
+      - ci-test-opt-build.log
+
+build:bench:
+  extends: .build-template
+  variables:
+    PRESET: bench
+    CONFIGURE_LOG: ci-bench-configure.log
+    BUILD_LOG: ci-bench-build.log
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - build-bench/compile_commands.json
+      - ci-bench-configure.log
+      - ci-bench-build.log

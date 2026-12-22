@@ -3,7 +3,7 @@ image: 192.168.10.154:5050/resources/workshop-images/cpp:stable
 
 variables:
   GIT_SUBMODULE_STRATEGY: recursive
-  # Project-relative so GitLab cache persists ccache (WENGI-34 adds the launcher flag).
+  # Project-relative so GitLab cache persists ccache (launcher in .gitlab/ci/build.yml).
   CCACHE_DIR: "$CI_PROJECT_DIR/.ccache"
 
 workflow:
