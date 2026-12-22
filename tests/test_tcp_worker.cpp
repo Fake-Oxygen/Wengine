@@ -391,12 +391,8 @@ void test_latest_coalesces_under_pressure() {
 
 void test_stalled_sibling_isolation() {
   // A never-draining reader on worker A must not slow the sim thread or
-  // worker B: B delivers every block, the final State equals a run with no
-  // networking, and A reports queue-full loudly with a bounded finish.
-  // The burst (~1.1 MiB) volumes past loopback socket buffers so the
-  // stall on A is certain; B's queue is sized past the whole 63-block
-  // burst so its lossless delivery is certain too, at any optimization
-  // level (an 8-slot default queue drops under an -O3 producer burst).
+  // worker B: B delivers every block, State equals a no-networking run,
+  // and A stalls by volume past pinned kernel buffers, bounded at finish.
   constexpr std::uint64_t kSteps = 4000;
   constexpr std::uint64_t kSources = 32;
   std::uint16_t port_a = 0;
@@ -410,16 +406,11 @@ void test_stalled_sibling_isolation() {
   cfg_a.endpoint = endpoint_for(port_a);
   cfg_a.domain = "signal";
   cfg_a.mode = link::TcpWorkerMode::kOrdered;
-  // Small relative to the 63-block burst, but sized so the stall still
-  // overflows by volume, never by timing: the kernel doubles the worker's
-  // 256 KiB SO_SNDBUF (512 KiB effective) while the pinned 4 KiB receive
-  // window stays 8 KiB effective, so the stalled peer absorbs ~30 blocks
-  // before EAGAIN; the worker holds 1 more in pending. An 8-slot queue
-  // (30 + 1 + 8 = 39 < 63) therefore overflows with 20+ drops of margin
-  // against kernel accounting slack — a 32-slot queue would land exactly
-  // on the absorb boundary (31 + 1 + 31 = 63) and drop nothing.
-  cfg_a.queue.max_slots = 8;
-  cfg_a.queue.max_bytes = link::sample::kBlockMaxBytes * 8;
+  // Absorb the whole burst by sizing (like B below): no queue-full drops at
+  // any producer speed (test_output_queue pins those), so the stall is set
+  // by wire volume vs pinned kernel buffers, never by a timing race.
+  cfg_a.queue.max_slots = 128;
+  cfg_a.queue.max_bytes = link::sample::kBlockMaxBytes * 128;
   link::TcpBlockWorker worker_a(cfg_a);
   assert(worker_a.ok());
   link::TcpWorkerConfig cfg_b;
@@ -442,9 +433,7 @@ void test_stalled_sibling_isolation() {
   assert(peer_a >= 0); // stalled: never read
   set_recv_timeout(peer_a);
   // Pin the stalled peer's receive window tiny (kernel doubles to 8 KiB)
-  // so worker A blocks on full kernel buffers after ~15 blocks at any
-  // producer speed; with default autotuned buffers the stall needs the
-  // worker to have moved megabytes first, which an -O3 burst never does.
+  // so the burst volume, not autotuned buffers, sets worker A's stall.
   const int tiny_rcv = 4096;
   assert(::setsockopt(peer_a, SOL_SOCKET, SO_RCVBUF, &tiny_rcv, sizeof(tiny_rcv)) == 0);
   const int peer_b = ::accept(listen_b, nullptr, nullptr);
@@ -505,9 +494,10 @@ void test_stalled_sibling_isolation() {
   assert(hb.queue.dropped_blocks == 0 && hb.coalesced_blocks == 0);
   check_conservation(hb, true);
 
-  // A hit its tiny queue under the stall: loud drops, bounded finish.
+  // A is stalled by volume: the burst is queued/held, never drained.
   const link::TcpWorkerHealth ha_mid = worker_a.health();
-  assert(ha_mid.queue.dropped_blocks > 0);
+  assert(ha_mid.queue.dropped_blocks == 0); // queue absorbs the burst by sizing
+  assert(ha_mid.queued_blocks + ha_mid.held_blocks > 0);
   assert(!worker_a.finish(100).ok()); // still stalled: deadline, not sticky
   assert(worker_a.ok()); // deadline never poisons
   worker_a.shutdown();
