@@ -763,20 +763,72 @@ private:
   }
 
   // --- expressions ---------------------------------------------------------
-  // Precedence (low to high): | / ||, ^, & / &&, unary ~ !, atoms.
+  // Precedence (low to high): ||, &&, |, ^, &, unary ~ !, atoms. Bitwise
+  // and logical spellings share 1-bit truth tables (both lower to the
+  // same gate kinds on scalar nets) but are distinct tokens with
+  // distinct precedence: a contiguous && / || is logical, a lone & / |
+  // is bitwise, and a pair split by whitespace is neither
+  // (the bitwise level consumes the first char and the operand parse
+  // then refuses the second loudly).
 
-  [[nodiscard]] bool parse_expr(int depth, Src &out_src) { return parse_or(depth, out_src); }
+  [[nodiscard]] bool at_logical(char c) const noexcept {
+    return at_punct(c) && peek_at(1).kind == Token::Kind::kPunct && peek_at(1).text.size() == 1 &&
+           peek_at(1).text[0] == c && peek_at(1).col == peek().col + 1;
+  }
 
-  [[nodiscard]] bool parse_or(int depth, Src &out_src) {
+  [[nodiscard]] bool at_bitwise(char c) const noexcept { return at_punct(c) && !at_logical(c); }
+
+  [[nodiscard]] bool parse_expr(int depth, Src &out_src) { return parse_logical_or(depth, out_src); }
+
+  [[nodiscard]] bool parse_logical_or(int depth, Src &out_src) {
+    Src left{};
+    if (!parse_logical_and(depth, left)) {
+      return false;
+    }
+    while (at_logical('|')) {
+      const Token op = take();
+      (void)take(); // second '|' of the contiguous ||
+      Src right{};
+      if (!parse_logical_and(depth, right)) {
+        return false;
+      }
+      if (!make_binary(GateKind::kOr, left, right, op.line, out_src)) {
+        return false;
+      }
+      left = out_src;
+    }
+    out_src = left;
+    return true;
+  }
+
+  [[nodiscard]] bool parse_logical_and(int depth, Src &out_src) {
+    Src left{};
+    if (!parse_bit_or(depth, left)) {
+      return false;
+    }
+    while (at_logical('&')) {
+      const Token op = take();
+      (void)take(); // second '&' of the contiguous &&
+      Src right{};
+      if (!parse_bit_or(depth, right)) {
+        return false;
+      }
+      if (!make_binary(GateKind::kAnd, left, right, op.line, out_src)) {
+        return false;
+      }
+      left = out_src;
+    }
+    out_src = left;
+    return true;
+  }
+
+  [[nodiscard]] bool parse_bit_or(int depth, Src &out_src) {
     Src left{};
     if (!parse_xor(depth, left)) {
       return false;
     }
-    while (at_punct('|')) {
+    while (at_bitwise('|')) {
       const Token op = take();
-      if (at_punct('|') && peek().col == op.col + 1) {
-        (void)take(); // || : same scalar meaning on 1-bit nets
-      }
       Src right{};
       if (!parse_xor(depth, right)) {
         return false;
@@ -792,13 +844,13 @@ private:
 
   [[nodiscard]] bool parse_xor(int depth, Src &out_src) {
     Src left{};
-    if (!parse_and(depth, left)) {
+    if (!parse_bit_and(depth, left)) {
       return false;
     }
     while (at_punct('^')) {
       const Token op = take();
       Src right{};
-      if (!parse_and(depth, right)) {
+      if (!parse_bit_and(depth, right)) {
         return false;
       }
       if (!make_binary(GateKind::kXor, left, right, op.line, out_src)) {
@@ -810,16 +862,13 @@ private:
     return true;
   }
 
-  [[nodiscard]] bool parse_and(int depth, Src &out_src) {
+  [[nodiscard]] bool parse_bit_and(int depth, Src &out_src) {
     Src left{};
     if (!parse_unary(depth, left)) {
       return false;
     }
-    while (at_punct('&')) {
+    while (at_bitwise('&')) {
       const Token op = take();
-      if (at_punct('&') && peek().col == op.col + 1) {
-        (void)take(); // && : same scalar meaning on 1-bit nets
-      }
       Src right{};
       if (!parse_unary(depth, right)) {
         return false;

@@ -172,6 +172,70 @@ void test_assign_precedence() {
   expect_row(nl, masked, want0);
 }
 
+void test_logical_and_vs_bitwise_or() {
+  // Regression (WENGI-46): `a && b | c` is a && (b | c), not (a && b) | c:
+  // bitwise | binds tighter than logical &&. At a=0, b=0, c=1 the correct
+  // result is 0 (the conflated parse returned 1).
+  logic::Netlist nl = parse_ok("module p(input wire a, input wire b, input wire c, output wire y);\n"
+                               "  assign y = a && b | c;\n"
+                               "endmodule\n");
+  assert(nl.live_count == 3); // OR(b, c), AND(a, OR), BUF
+  assert(logic::block_input_count(nl) == 3);
+  // Derived order: OR pins (b, c), then AND pin (a).
+  const std::vector<logic::LogicValue> row001{kL, kH, kL}; // b=0, c=1, a=0
+  const std::vector<logic::LogicValue> want0{kL};          // 0 && (0 | 1) = 0
+  const std::vector<logic::LogicValue> row101{kL, kH, kH}; // b=0, c=1, a=1
+  const std::vector<logic::LogicValue> want1{kH};          // 1 && (0 | 1) = 1
+  const std::vector<logic::LogicValue> row100{kL, kL, kH}; // b=0, c=0, a=1
+  expect_row(nl, row001, want0);
+  expect_row(nl, row101, want1);
+  expect_row(nl, row100, want0);
+}
+
+void test_bitwise_or_vs_logical_or() {
+  // Mixed | / || (WENGI-46): `a || b | c && d` is a || ((b | c) && d) --
+  // | binds tighter than &&, which binds tighter than ||. At a=0, b=1,
+  // c=0, d=0 the correct result is 0; the conflated parse grouped it as
+  // ((a || b) | (c && d)) = 1.
+  logic::Netlist nl = parse_ok("module p(input wire a, input wire b, input wire c, input wire d, output wire y);\n"
+                               "  assign y = a || b | c && d;\n"
+                               "endmodule\n");
+  assert(nl.live_count == 4); // OR(b, c), AND(OR, d), OR(a, AND), BUF
+  assert(logic::block_input_count(nl) == 4);
+  // Derived order: OR pins (b, c), AND pin (d), outer OR pin (a).
+  const std::vector<logic::LogicValue> distinguish{kH, kL, kL, kL}; // b=1, c=0, d=0, a=0
+  const std::vector<logic::LogicValue> want0{kL};                    // 0 || ((1 | 0) && 0) = 0
+  const std::vector<logic::LogicValue> unmasked{kH, kL, kH, kL};     // b=1, c=0, d=1, a=0
+  const std::vector<logic::LogicValue> want1{kH};                    // 0 || ((1 | 0) && 1) = 1
+  const std::vector<logic::LogicValue> a_high{kL, kL, kL, kH};       // b=0, c=0, d=0, a=1
+  expect_row(nl, distinguish, want0);
+  expect_row(nl, unmasked, want1);
+  expect_row(nl, a_high, want1);
+}
+
+void test_parenthesized_logical() {
+  // Parentheses override precedence in both directions (WENGI-46).
+  logic::Netlist nl = parse_ok("module p(input wire a, input wire b, input wire c, output wire y);\n"
+                               "  assign y = (a && b) | c;\n"
+                               "endmodule\n");
+  assert(nl.live_count == 3); // AND(a, b), OR(AND, c), BUF
+  // Derived order: AND pins (a, b), then OR pin (c).
+  const std::vector<logic::LogicValue> row001{kL, kL, kH}; // a=0, b=0, c=1
+  const std::vector<logic::LogicValue> want1{kH};          // (0 && 0) | 1 = 1
+  const std::vector<logic::LogicValue> row100{kH, kL, kL}; // a=1, b=0, c=0
+  const std::vector<logic::LogicValue> want0{kL};          // (1 && 0) | 0 = 0
+  expect_row(nl, row001, want1);
+  expect_row(nl, row100, want0);
+
+  logic::Netlist nl2 = parse_ok("module p(input wire a, input wire b, input wire c, output wire y);\n"
+                                "  assign y = a && (b | c);\n"
+                                "endmodule\n");
+  assert(nl2.live_count == 3); // OR(b, c), AND(a, OR), BUF
+  // Derived order: OR pins (b, c), then AND pin (a).
+  const std::vector<logic::LogicValue> row001b{kL, kH, kL}; // b=0, c=1, a=0
+  expect_row(nl2, row001b, want0);                          // 0 && (0 | 1) = 0
+}
+
 void test_unary_not_spellings() {
   logic::Netlist nl = parse_ok("module u(input wire a, input wire b, output wire y);\n"
                                "  assign y = !a & b;\n"
@@ -253,6 +317,12 @@ void test_refusals() {
   expect_err("module m(input wire a, output wire y); /* never closed\n  assign y = a;\nendmodule\n", "line 1:",
              "unterminated");
   expect_err("module m(input wire a, output wire y);\n  assign y = a + a;\nendmodule\n", "line 2:", "expected ';'");
+  // Operators split by whitespace are not && / || (WENGI-46): the first
+  // char parses bitwise and the second is refused as an operand.
+  expect_err("module m(input wire a, input wire b, output wire y);\n  assign y = a & & b;\nendmodule\n", "line 2:",
+             "expected a net name or constant");
+  expect_err("module m(input wire a, input wire b, output wire y);\n  assign y = a | | b;\nendmodule\n", "line 2:",
+             "expected a net name or constant");
 }
 
 // --- verb layer ---------------------------------------------------------------
@@ -336,6 +406,9 @@ int main() {
   test_mux_example();
   test_full_adder_example();
   test_assign_precedence();
+  test_logical_and_vs_bitwise_or();
+  test_bitwise_or_vs_logical_or();
+  test_parenthesized_logical();
   test_unary_not_spellings();
   test_constants_and_supply();
   test_output_tap();
