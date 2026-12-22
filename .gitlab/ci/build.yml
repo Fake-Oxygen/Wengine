@@ -99,8 +99,8 @@ build:warnings:
       - ci-warnings-configure.log
       - ci-warnings-build.log
 
-# Portability build (WENGI-36): full dev preset with Clang 18+; the
-# version gate fails loudly instead of silently testing an older clang.
+# Portability + warnings build (WENGI-36): full dev preset with
+# Clang 18+ and -Werror on project targets; version gate fails loudly.
 build:clang:
   extends: .build-template
   variables:
@@ -115,7 +115,7 @@ build:clang:
         test -n "$major" && test "$major" -ge 18
         cmake --preset "$PRESET" \
           -DCMAKE_CXX_COMPILER=clang++ \
-          -DCMAKE_C_COMPILER=clang \
+          -DWENGINE_WARNINGS_AS_ERRORS=ON \
           -DCMAKE_C_COMPILER_LAUNCHER=ccache \
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
           2>&1 | tee "$CONFIGURE_LOG"

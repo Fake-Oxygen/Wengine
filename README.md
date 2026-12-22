@@ -129,10 +129,10 @@ and tags, recursive submodule fetch, and a ccache/apt `cache:` (keyed on
     `--repeat until-pass:2`, excluded from the main run for that retry
     only (never skipped; `tcp_worker` added on local test-opt flake evidence).
 - Warnings/Clang (WENGI-36): `build:warnings` builds the CLI/link/TUI
-  targets with `-DWENGINE_WARNINGS_AS_ERRORS=ON` (GCC `-Werror`, project
-  targets only; Lua/YAML/ImGui excluded); `build:clang` builds `dev`
-  with Clang 18+. Zero-warnings is CI-enforced only: fix warnings,
-  never silence them. Compiler versions are logged per job.
+  targets and `build:clang` builds full `dev` (Clang 18+), both with
+  `-DWENGINE_WARNINGS_AS_ERRORS=ON` (project targets only; Lua/YAML/ImGui
+  excluded). Zero-warnings is CI-enforced only: fix warnings, never
+  silence them. Compiler versions are logged per job.
 - Sanitizers, lint/analysis, docs and packaging land in follow-up CI
   tasks (WENGI-37+).
 

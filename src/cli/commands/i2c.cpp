@@ -38,10 +38,6 @@ int unexpected_error(std::ostream &out, std::string_view tok) {
   return cli::unexpected_error(out, tok, I2cSpec::kUsage);
 }
 
-inline int runtime_error(std::ostream &out, std::string_view msg) {
-  return cli::runtime_error(out, msg);
-}
-
 core::Result<solvers::I2cMode> parse_speed(std::string_view s) noexcept {
   using solvers::I2cMode;
   if (s == "std" || s == "standard") {

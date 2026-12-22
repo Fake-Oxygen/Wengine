@@ -181,7 +181,8 @@ struct UartEndpoint {
   std::size_t code_at = out.size();
   out.push_back('\x01'); // placeholder code byte
   unsigned run = 1;
-  for (unsigned char c : in) {
+  for (char ch : in) {
+    const unsigned char c = static_cast<unsigned char>(ch);
     if (c == 0) {
       out[code_at] = static_cast<char>(run);
       code_at = out.size();

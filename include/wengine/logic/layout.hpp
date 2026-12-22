@@ -301,7 +301,7 @@ inline void place_gates(Netlist &nl, Schematic &sc, std::vector<int> &per_level)
     if (!nl.slots[s].live) {
       continue;
     }
-    const int lvl = nl.topo_level[s];
+    const int lvl = static_cast<int>(nl.topo_level[s]);
     const int idx = per_level[static_cast<std::size_t>(lvl)]++;
     Placed p;
     p.slot = s;

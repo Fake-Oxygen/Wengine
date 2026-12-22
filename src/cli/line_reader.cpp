@@ -158,10 +158,10 @@ public:
       return;
     }
     raw_ = orig_;
-    raw_.c_iflag &= ~(BRKINT | ICRNL | INPCK | ISTRIP | IXON);
-    raw_.c_oflag &= ~(OPOST);
+    raw_.c_iflag &= static_cast<tcflag_t>(~(BRKINT | ICRNL | INPCK | ISTRIP | IXON));
+    raw_.c_oflag &= static_cast<tcflag_t>(~(OPOST));
     raw_.c_cflag |= (CS8);
-    raw_.c_lflag &= ~(ECHO | ICANON | IEXTEN | ISIG);
+    raw_.c_lflag &= static_cast<tcflag_t>(~(ECHO | ICANON | IEXTEN | ISIG));
     raw_.c_cc[VMIN] = 1;
     raw_.c_cc[VTIME] = 0;
     // TCSANOW (not TCSAFLUSH): preserve already-queued typeahead so
