@@ -35,6 +35,8 @@ src/logic/verilog.cpp              the importer TU (own STATIC target, no third-
 src/logic/verilog_export.cpp       the exporter TU (same STATIC target)
 include/wengine/logic/vhdl.hpp     VHDL-subset importer seam (parse_vhdl)
 src/logic/vhdl.cpp                 the VHDL importer TU (own STATIC target, no third-party dep)
+src/logic/hdl_builder.hpp          internal Netlist construction shared by both HDL importers
+                                   (constants, deferred edges, taps/ties, finishing); grammars stay separate
 include/wengine/cli/subshell.hpp   generic module sub-shell (prompt, dispatch, scoped completion)
 src/cli/commands/logic.cpp         LogicSpec + module registry wiring (thin adapter, owns iostream)
 ```
@@ -682,8 +684,11 @@ below).
   seam shape), reusing the same engine validation (`add_gate` fan-in
   rules, `wire` single-driver/cycle checks, `tie_pins` for shared
   primary inputs). No new engine concepts and no `Netlist` change;
-  the grammar stays entirely separate and the Verilog path is
-  untouched. The documented subset is one scalar entity/architecture
+  the grammar stays entirely separate, while both importers share the
+  internal Netlist construction module (`src/logic/hdl_builder.hpp`:
+  constants, deferred edges, output taps, input ties, unused-driver
+  hiding, finishing, publish-on-success), so a construction fix lands
+  once for both. The documented subset is one scalar entity/architecture
   pair per file: `in`/`out std_logic` entity ports (grouped names
   allowed), architecture `signal` declarations with optional
   `'0'`/`'1'` initializers, concurrent assignments over `not` and

@@ -11,7 +11,9 @@
  * and introduces no engine concept and no `Netlist` change: a VHDL
  * file is just another author of the same struct (docs/logic.md §12).
  * The grammars stay separate — this header/TU knows nothing of Verilog
- * syntax and the Verilog path is untouched.
+ * syntax — while both adapters share the internal Netlist
+ * construction module (`src/logic/hdl_builder.hpp`: constants,
+ * deferred edges, taps/ties, finishing, publish-on-success).
  *
  * This header is the engine seam only; the parser TU is
  * `src/logic/vhdl.cpp` in the `wengine_logic_vhdl` STATIC target (same

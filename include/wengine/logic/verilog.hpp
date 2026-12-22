@@ -17,9 +17,13 @@
  * `src/logic/verilog.cpp` and the exporter TU is
  * `src/logic/verilog_export.cpp`, both in the `wengine_logic_verilog`
  * STATIC target (same shape as the YAML store seam, minus the
- * third-party dep). The signatures mirror `yaml::load_text` (bool +
- * owned diagnostic) rather than `core::Result` because diagnostics
- * carry line numbers, which a zero-copy literal view cannot.
+ * third-party dep). Netlist construction (constants, deferred edges,
+ * taps/ties, finishing, publish-on-success) is shared with the VHDL
+ * importer in the internal `src/logic/hdl_builder.hpp`; this TU keeps
+ * the Verilog lexer, grammar, precedence, and diagnostics. The
+ * signatures mirror `yaml::load_text` (bool + owned diagnostic)
+ * rather than `core::Result` because diagnostics carry line numbers,
+ * which a zero-copy literal view cannot.
  *
  * Documented subset (anything outside fails loudly with `line N: ...`):
  *

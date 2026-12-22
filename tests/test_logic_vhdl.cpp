@@ -269,6 +269,28 @@ void test_output_tap() {
   expect_row(nl, r0, w00);
 }
 
+void test_unread_driven_signal_hidden() {
+  // A driven internal signal nobody reads has its driver output
+  // ignored, so it must not masquerade as a block output (shared
+  // finishing).
+  logic::Netlist nl = parse_ok("entity m is\n"
+                               "  port (a : in std_logic; y : out std_logic);\n"
+                               "end entity m;\n"
+                               "architecture rtl of m is\n"
+                               "  signal w : std_logic;\n"
+                               "begin\n"
+                               "  y <= a;\n"
+                               "  w <= a;\n"
+                               "end architecture rtl;\n");
+  assert(nl.live_count == 2); // BUF(y), BUF(w)
+  assert(logic::block_input_count(nl) == 1);
+  assert(logic::block_output_count(nl) == 1); // y only
+  const std::vector<logic::LogicValue> r0{kL}, w0{kL};
+  const std::vector<logic::LogicValue> r1{kH}, w1{kH};
+  expect_row(nl, r0, w0);
+  expect_row(nl, r1, w1);
+}
+
 // --- loud refusals ------------------------------------------------------------
 
 void test_refusals() {
@@ -416,6 +438,7 @@ int main() {
   test_unused_initialized_signal_hidden();
   test_same_operator_chain_and_not();
   test_output_tap();
+  test_unread_driven_signal_hidden();
   test_refusals();
   test_verb_import_and_solve();
   test_verb_errors_keep_workspace();

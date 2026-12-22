@@ -307,6 +307,23 @@ void test_output_tap() {
   expect_row(nl, r0, w00);
 }
 
+void test_unread_driven_wire_hidden() {
+  // A driven internal wire nobody reads has its driver output ignored,
+  // so it must not masquerade as a block output (shared finishing).
+  logic::Netlist nl = parse_ok("module m(input wire a, output wire y);\n"
+                               "  wire w;\n"
+                               "  assign y = a;\n"
+                               "  assign w = a;\n"
+                               "endmodule\n");
+  assert(nl.live_count == 2); // BUF(y), BUF(w)
+  assert(logic::block_input_count(nl) == 1);
+  assert(logic::block_output_count(nl) == 1); // y only
+  const std::vector<logic::LogicValue> r0{kL}, w0{kL};
+  const std::vector<logic::LogicValue> r1{kH}, w1{kH};
+  expect_row(nl, r0, w0);
+  expect_row(nl, r1, w1);
+}
+
 void test_gate_primitive_fanin() {
   logic::Netlist nl = parse_ok("module g3(input wire a, input wire b, input wire c, output wire y);\n"
                                "  nor g1 (y, a, b, c);\n"
@@ -334,6 +351,8 @@ void test_refusals() {
              "output port 'z' is never driven");
   expect_err("module m(input wire a, input wire b, output wire y);\n  assign y = a;\nendmodule\n", "line 1:",
              "input port 'b' is never read");
+  expect_err("module m(input wire a, y);\n  assign y = a;\nendmodule\n", "line 1:",
+             "has no input/output declaration");
   expect_err("module m(input wire a, input wire b, output wire y);\n  and g1 (y, a);\nendmodule\n", "line 2:",
              "with 1 input(s)");
   const std::string cycle_text =
@@ -443,6 +462,7 @@ int main() {
   test_constants_and_supply();
   test_unused_supply_hidden();
   test_output_tap();
+  test_unread_driven_wire_hidden();
   test_gate_primitive_fanin();
   test_refusals();
   test_verb_import_and_solve();

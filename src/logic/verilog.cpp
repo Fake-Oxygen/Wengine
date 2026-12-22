@@ -1,10 +1,11 @@
 #include "wengine/logic/verilog.hpp"
 
+#include "hdl_builder.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -149,50 +150,23 @@ struct Token {
 }
 
 // ---------------------------------------------------------------------------
-// Builder state
+// Construction state (nets, drivers, deferred edges, constant gates,
+// finishing) lives in the shared internal builder (hdl_builder.hpp,
+// used by both HDL importers). This adapter keeps only the Verilog
+// lexer and grammar; builder failures arrive through fail() below
+// with their line numbers unchanged.
 // ---------------------------------------------------------------------------
 
-enum class NetDir : std::uint8_t { kPending, kIn, kOut, kWire, kSupply0, kSupply1 };
-enum class Driver : std::uint8_t { kNone, kPrimary, kGate, kConst };
-
-struct PinUse {
-  Slot slot = 0;
-  std::uint8_t input = 0;
-  int line = 0;
-};
-
-struct Net {
-  std::string name{};
-  NetDir dir = NetDir::kWire;
-  Driver driver = Driver::kNone;
-  Slot slot = kNoDriver; // driver gate/const slot when driven
-  int decl_line = 0;
-  int driver_line = 0;
-  bool header_port = false;
-  std::vector<PinUse> reads{};
-};
-
-// One deferred connection: either a net (resolved at wiring time) or an
-// already-created gate slot (expression-internal edge).
-struct Edge {
-  bool from_slot = false;
-  int net = -1;
-  Slot slot = 0;
-  Slot sink = 0;
-  std::uint8_t input = 0;
-  int line = 0;
-};
-
-struct Src {
-  bool is_slot = false;
-  Slot slot = 0;
-  int net = -1;
-  int line = 0;
-};
+using Builder = hdl::Builder;
+using Driver = hdl::Driver;
+using Net = hdl::Net;
+using NetDir = hdl::NetDir;
+using Src = hdl::Src;
 
 class Parser {
 public:
-  Parser(std::vector<Token> toks, Netlist &out, std::string &err) : toks_(std::move(toks)), out_(out), err_(err) {}
+  Parser(std::vector<Token> toks, Netlist &out, std::string &err)
+      : toks_(std::move(toks)), out_(out), err_(err), builder_(err) {}
 
   [[nodiscard]] bool run() {
     if (!parse_module()) {
@@ -201,10 +175,10 @@ public:
     if (peek().kind != Token::Kind::kEnd) {
       return fail(peek().line, "exactly one module per file (found trailing '" + peek().text + "')");
     }
-    if (!finish()) {
+    if (!builder_.finish()) {
       return false;
     }
-    out_ = nl_;
+    builder_.publish(out_);
     return true;
   }
 
@@ -215,15 +189,9 @@ private:
   std::size_t pos_ = 0;
   Netlist &out_;
   std::string &err_;
-  Netlist nl_{};
-  std::vector<Net> nets_{};
-  std::unordered_map<std::string, int> by_name_{};
-  std::vector<int> ports_{};
-  std::vector<Edge> edges_{};
+  Builder builder_{err_};
   std::vector<std::string> instances_{};
   bool has_parens_ = false;
-  Slot const0_ = kNoDriver;
-  Slot const1_ = kNoDriver;
 
   [[nodiscard]] const Token &peek() const noexcept { return toks_[pos_]; }
 
@@ -240,12 +208,7 @@ private:
     return t;
   }
 
-  [[nodiscard]] bool fail(int line, const std::string &msg) {
-    if (err_.empty()) {
-      err_ = "line " + std::to_string(line) + ": " + msg;
-    }
-    return false;
-  }
+  [[nodiscard]] bool fail(int line, const std::string &msg) { return builder_.fail(line, msg); }
 
   [[nodiscard]] bool at_punct(char c) const noexcept {
     return peek().kind == Token::Kind::kPunct && peek().text.size() == 1 && peek().text[0] == c;
@@ -268,62 +231,6 @@ private:
       return "<end of file>";
     }
     return t.text;
-  }
-
-  [[nodiscard]] int find_net(std::string_view name) const {
-    const auto it = by_name_.find(std::string(name));
-    return (it == by_name_.end()) ? -1 : it->second;
-  }
-
-  // Create-or-report a fresh net. Returns the net index or -1 (err set).
-  [[nodiscard]] int declare_net(const std::string &name, NetDir dir, int line, bool header_port) {
-    if (find_net(name) >= 0) {
-      (void)fail(line, "duplicate declaration of net '" + name + "'");
-      return -1;
-    }
-    Net net{};
-    net.name = name;
-    net.dir = dir;
-    net.decl_line = line;
-    net.header_port = header_port;
-    if (dir == NetDir::kIn) {
-      net.driver = Driver::kPrimary;
-    }
-    const int idx = static_cast<int>(nets_.size());
-    by_name_.emplace(name, idx);
-    nets_.push_back(std::move(net));
-    if (header_port) {
-      ports_.push_back(idx);
-    }
-    return idx;
-  }
-
-  // Shared constant gates: ignored inputs read 0, so AND(0,0) is a
-  // constant-0 gate and NOT(0) a constant-1 gate. Created lazily once.
-  [[nodiscard]] bool const_slot(bool high, int line, Slot &slot_out) {
-    Slot &cache = high ? const1_ : const0_;
-    if (cache != kNoDriver) {
-      slot_out = cache;
-      return true;
-    }
-    auto made = high ? add_gate(nl_, GateKind::kNot, 1) : add_gate(nl_, GateKind::kAnd, 2);
-    if (!made.ok()) {
-      return fail(line, "netlist full");
-    }
-    const Slot slot = made.value;
-    const std::uint8_t inputs = high ? 1 : 2;
-    for (std::uint8_t i = 0; i < inputs; ++i) {
-      PinRef pin{};
-      pin.slot = slot;
-      pin.is_output = false;
-      pin.input = i;
-      if (!ignore_pin(nl_, pin).ok()) {
-        return fail(line, "constant gate setup failed");
-      }
-    }
-    cache = slot;
-    slot_out = slot;
-    return true;
   }
 
   // Parse a scalar constant token into a const-gate Src.
@@ -369,35 +276,7 @@ private:
         return fail(tok.line, "only scalar constants are supported (want 1'b0 or 1'b1, found '" + text + "')");
       }
     }
-    Slot slot = kNoDriver;
-    if (!const_slot(high, tok.line, slot)) {
-      return false;
-    }
-    out_src = Src{.is_slot = true, .slot = slot, .net = -1, .line = tok.line};
-    return true;
-  }
-
-  void add_edge(const Src &src, Slot sink, std::uint8_t input) {
-    Edge e{};
-    e.from_slot = src.is_slot;
-    e.net = src.net;
-    e.slot = src.slot;
-    e.sink = sink;
-    e.input = input;
-    e.line = src.line;
-    edges_.push_back(e);
-    if (!src.is_slot && src.net >= 0) {
-      nets_[static_cast<std::size_t>(src.net)].reads.push_back(PinUse{.slot = sink, .input = input, .line = src.line});
-    }
-  }
-
-  [[nodiscard]] bool make_gate(GateKind kind, std::uint8_t inputs, int line, Slot &slot_out) {
-    auto made = add_gate(nl_, kind, static_cast<std::uint8_t>(inputs));
-    if (!made.ok()) {
-      return fail(line, "netlist full");
-    }
-    slot_out = made.value;
-    return true;
+    return builder_.const_src(high, tok.line, out_src);
   }
 
   // --- module header -------------------------------------------------------
@@ -450,7 +329,7 @@ private:
           return fail(peek().line, "port needs a name (found '" + describe(peek()) + "')");
         }
         const Token name = take();
-        if (declare_net(name.text, dir, name.line, true) < 0) {
+        if (builder_.declare_net(name.text, dir, name.line) < 0) {
           return false;
         }
       } else if (word.text == "inout") {
@@ -461,7 +340,7 @@ private:
         return fail(word.line, "unexpected '" + word.text + "' in the module header");
       } else {
         // Non-ANSI port: direction arrives via a body declaration.
-        if (declare_net(word.text, NetDir::kPending, word.line, true) < 0) {
+        if (builder_.declare_net(word.text, NetDir::kPending, word.line) < 0) {
           return false;
         }
       }
@@ -492,29 +371,6 @@ private:
     return true;
   }
 
-  [[nodiscard]] static bool gate_kind_for(std::string_view word, GateKind &kind) noexcept {
-    if (word == "and") {
-      kind = GateKind::kAnd;
-    } else if (word == "or") {
-      kind = GateKind::kOr;
-    } else if (word == "nand") {
-      kind = GateKind::kNand;
-    } else if (word == "nor") {
-      kind = GateKind::kNor;
-    } else if (word == "xor") {
-      kind = GateKind::kXor;
-    } else if (word == "xnor") {
-      kind = GateKind::kXnor;
-    } else if (word == "not") {
-      kind = GateKind::kNot;
-    } else if (word == "buf") {
-      kind = GateKind::kBuf;
-    } else {
-      return false;
-    }
-    return true;
-  }
-
   [[nodiscard]] bool parse_statement() {
     if (peek().kind != Token::Kind::kIdent) {
       return fail(peek().line,
@@ -528,7 +384,7 @@ private:
       return parse_assign();
     }
     GateKind kind = GateKind::kAnd;
-    if (gate_kind_for(word, kind)) {
+    if (hdl::gate_kind_for(word, kind)) {
       return parse_gate(kind, word);
     }
     return fail(peek().line, "unsupported construct '" + word +
@@ -581,7 +437,7 @@ private:
   }
 
   [[nodiscard]] bool declare_or_reconcile(const Token &name, NetDir dir, const std::string &kw) {
-    const int existing = find_net(name.text);
+    const int existing = builder_.find_net(name.text);
     if (existing < 0) {
       if (dir == NetDir::kIn || dir == NetDir::kOut) {
         if (!has_parens_) {
@@ -589,13 +445,16 @@ private:
         }
         return fail(name.line, "port '" + name.text + "' is not in the module header port list");
       }
-      const int idx = declare_net(name.text, dir, name.line, false);
+      const int idx = builder_.declare_net(name.text, dir, name.line);
       if (idx < 0) {
         return false;
       }
-      return adopt_supply(static_cast<std::size_t>(idx), dir, name.line);
+      if (dir == NetDir::kSupply0 || dir == NetDir::kSupply1) {
+        return builder_.drive_const(idx, dir == NetDir::kSupply1, name.line);
+      }
+      return true;
     }
-    Net &net = nets_[static_cast<std::size_t>(existing)];
+    Net &net = builder_.net_at(existing);
     if (net.dir == NetDir::kPending && (dir == NetDir::kIn || dir == NetDir::kOut)) {
       net.dir = dir;
       net.decl_line = name.line;
@@ -610,53 +469,17 @@ private:
     return fail(name.line, "duplicate declaration of net '" + name.text + "'");
   }
 
-  [[nodiscard]] bool adopt_supply(std::size_t idx, NetDir dir, int line) {
-    if (dir != NetDir::kSupply0 && dir != NetDir::kSupply1) {
-      return true;
-    }
-    Slot slot = kNoDriver;
-    if (!const_slot(dir == NetDir::kSupply1, line, slot)) {
-      return false;
-    }
-    nets_[idx].driver = Driver::kConst;
-    nets_[idx].slot = slot;
-    nets_[idx].driver_line = line;
-    return true;
-  }
-
   // Resolve one terminal/operand token into a Src (net leaf or constant).
   [[nodiscard]] bool terminal_src(Src &out_src) {
     if (peek().kind == Token::Kind::kIdent && !is_keyword(peek().text)) {
       const Token name = take();
-      const int idx = find_net(name.text);
-      if (idx < 0) {
-        return fail(name.line, "undeclared net '" + name.text + "'");
-      }
-      out_src = Src{.is_slot = false, .slot = 0, .net = idx, .line = name.line};
-      return true;
+      return builder_.net_src(name.text, name.line, out_src);
     }
     if (peek().kind == Token::Kind::kNumber) {
       const Token num = take();
       return const_src(num, out_src);
     }
     return fail(peek().line, "expected a net name or constant (found '" + describe(peek()) + "')");
-  }
-
-  [[nodiscard]] bool claim_driver(int net_idx, Slot slot, int line, const std::string &what) {
-    Net &net = nets_[static_cast<std::size_t>(net_idx)];
-    if (net.dir == NetDir::kIn) {
-      return fail(line, "cannot drive input port '" + net.name + "' (" + what + ")");
-    }
-    if (net.dir == NetDir::kSupply0 || net.dir == NetDir::kSupply1) {
-      return fail(line, "cannot drive supply net '" + net.name + "' (" + what + ")");
-    }
-    if (net.driver != Driver::kNone) {
-      return fail(line, "net '" + net.name + "' already has a driver (" + what + " would be a second driver)");
-    }
-    net.driver = Driver::kGate;
-    net.slot = slot;
-    net.driver_line = line;
-    return true;
   }
 
   [[nodiscard]] bool parse_gate(GateKind kind, const std::string &word) {
@@ -705,7 +528,7 @@ private:
     if (!expect_punct(';', "after gate primitive")) {
       return false;
     }
-    if (terms[0].is_slot) {
+    if (terms[0].is_slot()) {
       return fail(terms[0].line, "gate output must be a net name (found a constant)");
     }
     const std::size_t fanin = terms.size() - 1;
@@ -714,14 +537,14 @@ private:
                                " input(s) is outside the subset (fan-in rules: not/buf exactly 1, the rest 2..8)");
     }
     Slot slot = kNoDriver;
-    if (!make_gate(kind, static_cast<std::uint8_t>(fanin), kw.line, slot)) {
+    if (!builder_.make_gate(kind, static_cast<std::uint8_t>(fanin), kw.line, slot)) {
       return false;
     }
-    if (!claim_driver(terms[0].net, slot, terms[0].line, "gate primitive")) {
+    if (!builder_.claim_driver(terms[0].net, slot, terms[0].line, "gate primitive")) {
       return false;
     }
     for (std::size_t i = 1; i < terms.size(); ++i) {
-      add_edge(terms[i], slot, static_cast<std::uint8_t>(i - 1));
+      builder_.add_edge(terms[i], slot, static_cast<std::uint8_t>(i - 1));
     }
     return true;
   }
@@ -733,7 +556,7 @@ private:
       return fail(peek().line, "assign target must be a net name (found '" + describe(peek()) + "')");
     }
     const Token lhs = take();
-    const int lhs_idx = find_net(lhs.text);
+    const int lhs_idx = builder_.find_net(lhs.text);
     if (lhs_idx < 0) {
       return fail(lhs.line, "undeclared net '" + lhs.text + "'");
     }
@@ -751,15 +574,7 @@ private:
     if (!expect_punct(';', "after assign")) {
       return false;
     }
-    Slot slot = kNoDriver;
-    if (!make_gate(GateKind::kBuf, 1, lhs.line, slot)) {
-      return false;
-    }
-    if (!claim_driver(lhs_idx, slot, lhs.line, "assign")) {
-      return false;
-    }
-    add_edge(rhs, slot, 0);
-    return true;
+    return builder_.land_buf(lhs_idx, rhs, lhs.line, "assign");
   }
 
   // --- expressions ---------------------------------------------------------
@@ -792,7 +607,7 @@ private:
       if (!parse_logical_and(depth, right)) {
         return false;
       }
-      if (!make_binary(GateKind::kOr, left, right, op.line, out_src)) {
+      if (!builder_.make_binary(GateKind::kOr, left, right, op.line, out_src)) {
         return false;
       }
       left = out_src;
@@ -813,7 +628,7 @@ private:
       if (!parse_bit_or(depth, right)) {
         return false;
       }
-      if (!make_binary(GateKind::kAnd, left, right, op.line, out_src)) {
+      if (!builder_.make_binary(GateKind::kAnd, left, right, op.line, out_src)) {
         return false;
       }
       left = out_src;
@@ -833,7 +648,7 @@ private:
       if (!parse_xor(depth, right)) {
         return false;
       }
-      if (!make_binary(GateKind::kOr, left, right, op.line, out_src)) {
+      if (!builder_.make_binary(GateKind::kOr, left, right, op.line, out_src)) {
         return false;
       }
       left = out_src;
@@ -853,7 +668,7 @@ private:
       if (!parse_bit_and(depth, right)) {
         return false;
       }
-      if (!make_binary(GateKind::kXor, left, right, op.line, out_src)) {
+      if (!builder_.make_binary(GateKind::kXor, left, right, op.line, out_src)) {
         return false;
       }
       left = out_src;
@@ -873,7 +688,7 @@ private:
       if (!parse_unary(depth, right)) {
         return false;
       }
-      if (!make_binary(GateKind::kAnd, left, right, op.line, out_src)) {
+      if (!builder_.make_binary(GateKind::kAnd, left, right, op.line, out_src)) {
         return false;
       }
       left = out_src;
@@ -892,13 +707,7 @@ private:
       if (!parse_unary(depth + 1, operand)) {
         return false;
       }
-      Slot slot = kNoDriver;
-      if (!make_gate(GateKind::kNot, 1, op.line, slot)) {
-        return false;
-      }
-      add_edge(operand, slot, 0);
-      out_src = Src{.is_slot = true, .slot = slot, .net = -1, .line = op.line};
-      return true;
+      return builder_.make_not(operand, op.line, out_src);
     }
     return parse_atom(depth, out_src);
   }
@@ -915,117 +724,6 @@ private:
       return fail(peek().line, "bit-selects/concatenations are outside the subset");
     }
     return terminal_src(out_src);
-  }
-
-  [[nodiscard]] bool make_binary(GateKind kind, const Src &left, const Src &right, int line, Src &out_src) {
-    Slot slot = kNoDriver;
-    if (!make_gate(kind, 2, line, slot)) {
-      return false;
-    }
-    add_edge(left, slot, 0);
-    add_edge(right, slot, 1);
-    out_src = Src{.is_slot = true, .slot = slot, .net = -1, .line = line};
-    return true;
-  }
-
-  // --- finishing: checks, taps, wiring, ties -------------------------------
-
-  [[nodiscard]] bool finish() {
-    for (const Net &net : nets_) {
-      if (net.dir == NetDir::kPending) {
-        return fail(net.decl_line, "port '" + net.name + "' has no input/output declaration");
-      }
-    }
-    for (const Net &net : nets_) {
-      if (net.dir == NetDir::kIn && net.reads.empty()) {
-        return fail(net.decl_line, "input port '" + net.name + "' is never read");
-      }
-      if (net.dir == NetDir::kOut && net.driver == Driver::kNone) {
-        return fail(net.decl_line, "output port '" + net.name + "' is never driven");
-      }
-      if (net.dir == NetDir::kWire && net.driver == Driver::kNone && !net.reads.empty()) {
-        return fail(net.reads.front().line, "net '" + net.name + "' is read but never driven");
-      }
-    }
-    // Output taps: an output port also read internally keeps its driver
-    // wired to the sinks, plus one BUF whose dangling output is the port.
-    std::vector<Slot> taps(nets_.size(), kNoDriver);
-    for (std::size_t i = 0; i < nets_.size(); ++i) {
-      const Net &net = nets_[i];
-      if (net.dir != NetDir::kOut || net.reads.empty() || net.driver == Driver::kNone) {
-        continue;
-      }
-      Slot slot = kNoDriver;
-      if (!make_gate(GateKind::kBuf, 1, net.driver_line, slot)) {
-        return false;
-      }
-      taps[i] = slot;
-      Edge e{};
-      e.from_slot = true;
-      e.slot = net.slot;
-      e.sink = slot;
-      e.input = 0;
-      e.line = net.driver_line;
-      edges_.push_back(e);
-    }
-    for (const Edge &e : edges_) {
-      Slot source = kNoDriver;
-      if (e.from_slot) {
-        source = e.slot;
-      } else {
-        const Net &net = nets_[static_cast<std::size_t>(e.net)];
-        if (net.driver == Driver::kPrimary) {
-          continue; // dangling block input (tied below when shared)
-        }
-        source = net.slot;
-      }
-      if (!wire(nl_, source, e.sink, e.input).ok()) {
-        return fail(e.line, "wire refused (single-driver rule or combinational cycle)");
-      }
-    }
-    // Primary-input nets: merge every dangling sink pin into one class.
-    for (const Net &net : nets_) {
-      if (net.dir != NetDir::kIn || net.reads.size() < 2) {
-        continue;
-      }
-      for (std::size_t k = 1; k < net.reads.size(); ++k) {
-        PinRef a{};
-        a.slot = net.reads[0].slot;
-        a.input = net.reads[0].input;
-        PinRef b{};
-        b.slot = net.reads[k].slot;
-        b.input = net.reads[k].input;
-        if (!tie_pins(nl_, a, b).ok()) {
-          return fail(net.reads[k].line, "cannot merge reads of input port '" + net.name + "'");
-        }
-      }
-    }
-    // Driven-but-unread internal wires: ignore the driver output so it
-    // does not masquerade as a block output.
-    for (const Net &net : nets_) {
-      if (net.dir != NetDir::kWire || net.driver != Driver::kGate || !net.reads.empty()) {
-        continue;
-      }
-      PinRef out_pin{};
-      out_pin.slot = net.slot;
-      out_pin.is_output = true;
-      (void)ignore_pin(nl_, out_pin);
-    }
-    // Synthesized constant gates reaching no sink (unread supply net
-    // with no shared literal use) must not masquerade as block outputs.
-    // Fanout is the sharing-correct test after wiring: a level still
-    // driving any sink (used supply net or direct literal) keeps its
-    // gate on that path untouched.
-    for (const Slot slot : {const0_, const1_}) {
-      if (slot == kNoDriver || slot >= slot_count(nl_) || nl_.slots[slot].output_fanout != 0) {
-        continue;
-      }
-      PinRef out_pin{};
-      out_pin.slot = slot;
-      out_pin.is_output = true;
-      (void)ignore_pin(nl_, out_pin);
-    }
-    return true;
   }
 };
 
