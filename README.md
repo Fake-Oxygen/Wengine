@@ -133,8 +133,12 @@ and tags, recursive submodule fetch, and a ccache/apt `cache:` (keyed on
   `-DWENGINE_WARNINGS_AS_ERRORS=ON` (project targets only; Lua/YAML/ImGui
   excluded). Zero-warnings is CI-enforced only: fix warnings, never
   silence them. Compiler versions are logged per job.
-- Sanitizers, lint/analysis, docs and packaging land in follow-up CI
-  tasks (WENGI-37+).
+- Sanitizers (WENGI-37): `sanitize:asan+ubsan` (GCC `dev` preset, full ctest,
+  `ASAN_OPTIONS=detect_leaks=1`) and `sanitize:tsan` (Clang-only, reduced
+  thread-sensitive subset; compiler-rt baked into the cpp image). GCC
+  expands `undefined` explicitly: its `function`/`null`/`nonnull-attribute`
+  checks break consteval registry static_asserts.
+- Lint/analysis, docs and packaging land in follow-up CI tasks (WENGI-38+).
 
 Toolchain image: the universal C++ image from the central
 `workshop-images` repo (`cpp` layer: digest-pinned `gcc:13` + clang-19 +
