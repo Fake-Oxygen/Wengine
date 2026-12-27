@@ -63,6 +63,9 @@ build:bench:
     PRESET: bench
     CONFIGURE_LOG: ci-bench-configure.log
     BUILD_LOG: ci-bench-build.log
+  script:
+    - !reference [.build-template, script]
+    - python3 .gitlab/ci/benchmark_smoke.py build-bench out/ci-bench
   artifacts:
     when: always
     expire_in: 1 week
@@ -70,6 +73,7 @@ build:bench:
       - build-bench/compile_commands.json
       - ci-bench-configure.log
       - ci-bench-build.log
+      - out/ci-bench/
 
 # Zero-warnings gate (WENGI-36): GCC -Werror on strict-flag project
 # targets only (CMakeLists WENGINE_WARNINGS_AS_ERRORS); third-party

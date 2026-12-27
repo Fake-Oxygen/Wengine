@@ -115,6 +115,12 @@ and tags, recursive submodule fetch, and a ccache/apt `cache:` (keyed on
   `needs: []`) configure and build their `CMakePresets.json` preset with
   ccache launchers; configure/build logs and `compile_commands.json` are
   artifacts (`when: always`, 1 week).
+- Benchmark smoke (WENGI-41): `build:bench` verifies `-O3` and `NDEBUG` in
+  the benchmark compile commands, then runs all enabled benchmarks with
+  short inputs and a 30-second timeout each. `bench_logic --smoke` runs
+  the scalar and batched cases. Timing CSVs and logs are in `out/ci-bench/`.
+  This check has no timing thresholds and does not verify resistance to
+  constant folding.
 - Tests (WENGI-35): `test:dev`/`test:test-opt` `needs` the matching build
   job, then reconfigure/rebuild that preset (ccache-warm; build jobs
   upload logs only, no build-tree artifacts) and run:
@@ -139,6 +145,11 @@ and tags, recursive submodule fetch, and a ccache/apt `cache:` (keyed on
   thread-sensitive subset; compiler-rt baked into the cpp image). GCC
   expands `undefined` explicitly: its `function`/`null`/`nonnull-attribute`
   checks break consteval registry static_asserts.
+- Coverage (WENGI-41): `coverage:gcc` runs CTest in a separate GCC
+  instrumented `dev` tree. Browse `out/ci-coverage/html/index.html` in the job
+  artifacts for project-source coverage, excluding tests, benchmarks, generated
+  code, and dependencies. Reproduce with `bash .gitlab/ci/coverage.sh` using
+  GCC, matching `gcov`, and `lcov`/`genhtml` from the CI image.
 - Format (WENGI-38): `format:check` blocks merge requests and
   default-branch pushes: `clang-format-19 --dry-run --Werror` on
   files changed vs the diff base (full-tree fallback with no base).

@@ -1,0 +1,13 @@
+coverage:gcc:
+  extends: .rules:standard
+  stage: analysis
+  needs: []
+  cache: []
+  timeout: 60m
+  script:
+    - bash .gitlab/ci/coverage.sh
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - out/ci-coverage/

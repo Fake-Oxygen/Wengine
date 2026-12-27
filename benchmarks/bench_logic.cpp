@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <string_view>
 #include <vector>
 
 // Benchmark for the bit-parallel logic path: word-level truth eval over a
@@ -48,10 +49,11 @@ std::uint32_t xorshift(std::uint32_t &s) noexcept {
 } // namespace
 
 int main(int argc, char **argv) {
-  std::size_t width = 16;
-  std::size_t depth = 16;
-  std::uint64_t words = 20000;
-  if (argc > 1) {
+  const bool smoke = argc == 2 && std::string_view(argv[1]) == "--smoke";
+  std::size_t width = smoke ? 8 : 16;
+  std::size_t depth = smoke ? 8 : 16;
+  std::uint64_t words = smoke ? 32 : 20000;
+  if (argc > 1 && !smoke) {
     width = static_cast<std::size_t>(std::strtoull(argv[1], nullptr, 10));
     if (width == 0) {
       width = 16;
@@ -244,6 +246,10 @@ int main(int argc, char **argv) {
     std::cout << "bench_logic_batch: " << gates << " gates (" << width << "w x " << depth << "d) x " << words
               << " words, " << static_cast<double>(bns) / gate_words << " ns/gate-word (checksum=" << bchecksum
               << ")\n";
+  }
+
+  if (smoke) {
+    return 0;
   }
 
   // (019) Device bulk word eval: the same net, slice-count sweep
