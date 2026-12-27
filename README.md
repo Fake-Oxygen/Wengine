@@ -28,6 +28,26 @@ cmake -S . -B build
 cmake --build build
 ```
 
+### Install and use from CMake
+
+```sh
+cmake --install build --prefix "$HOME/.local"
+"$HOME/.local/bin/PhysicsSimApp" ohm 12V 3A
+```
+
+In another CMake project, set `CMAKE_PREFIX_PATH` to the install prefix:
+
+```cmake
+find_package(WEngine 1 CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE WEngine::core)
+```
+
+The prefix contains public headers, static libraries, and `PhysicsSimApp`
+when `BUILD_CLI=ON`. Use `WEngine::cli` to embed the CLI or link an
+individual library such as `WEngine::link_shm` or `WEngine::signal_lua`.
+The package looks up the system dependencies enabled in the installed
+build, including SDL2, ncurses, ROS 2, and HIP when used.
+
 ### Documentation suite
 
 The complete documentation (user guide, developer guide, API reference,
@@ -135,6 +155,9 @@ and tags, recursive submodule fetch, and a ccache/apt `cache:` (keyed on
     `TIMEOUT 120` in CMake; CI runs them separately with
     `--repeat until-pass:2`, excluded from the main run for that retry
     only (never skipped; `tcp_worker` added on local test-opt flake evidence).
+- Install smoke (WENGI-63): `test:install-smoke` builds and runs
+  `tests/consumer_smoke` and the installed CLI from a relocated prefix.
+  The verified install tree is published as the `out/install/` artifact.
 - Warnings/Clang (WENGI-36): `build:warnings` builds the CLI/link/TUI
   targets and `build:clang` builds full `dev` (Clang 18+), both with
   `-DWENGINE_WARNINGS_AS_ERRORS=ON` (project targets only; Lua/YAML/ImGui

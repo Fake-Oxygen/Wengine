@@ -46,3 +46,4 @@ include:
   - local: .gitlab/ci/lint.yml
   - local: .gitlab/ci/options.yml
   - local: .gitlab/ci/docs.yml
+  - local: .gitlab/ci/package.yml

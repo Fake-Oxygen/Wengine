@@ -1,0 +1,33 @@
+test:install-smoke:
+  extends: .rules:standard
+  stage: test
+  needs: []
+  timeout: 30m
+  script:
+    - export CCACHE_BASEDIR="$CI_PROJECT_DIR"
+    - work=$(mktemp -d "$CI_PROJECT_DIR/.install-smoke.XXXXXX")
+    - |
+      cmake -S . -B "$work/build" -DCMAKE_BUILD_TYPE=Release \
+        -DBUILD_CLI=ON -DBUILD_TUI=ON -DBUILD_TESTS=OFF -DBUILD_BENCHMARKS=OFF \
+        -DBUILD_GUI=OFF -DBUILD_ROS2=OFF \
+        -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+    - cmake --build "$work/build" --parallel "$(nproc)"
+    - cmake --install "$work/build" --prefix "$work/prefix"
+    - mkdir -p out
+    - mv -T "$work/prefix" "$CI_PROJECT_DIR/out/install"
+    - test -x out/install/bin/PhysicsSimApp
+    - cp -r tests/consumer_smoke "$work/consumer"
+    - |
+      if grep -RF --include='*.cmake' "$CI_PROJECT_DIR/" out/install; then
+        echo "Installed CMake package references the checkout or producer build" >&2
+        exit 1
+      fi
+    - |
+      cmake -S "$work/consumer" -B "$work/consumer-build" \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$CI_PROJECT_DIR/out/install"
+    - cmake --build "$work/consumer-build" --parallel "$(nproc)"
+    - ctest --test-dir "$work/consumer-build" --output-on-failure --no-tests=error
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - out/install/

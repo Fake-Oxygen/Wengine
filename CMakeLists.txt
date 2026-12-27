@@ -6,6 +6,9 @@ project(WEngine
     LANGUAGES CXX
 )
 
+include(GNUInstallDirs)
+set(WENGINE_INSTALL_VENDOR_INCLUDEDIR "${CMAKE_INSTALL_INCLUDEDIR}/wengine/vendor")
+
 if(PROJECT_SOURCE_DIR STREQUAL PROJECT_BINARY_DIR)
     message(FATAL_ERROR "In-source builds are disabled. Use 'cmake -S . -B build'.")
 endif()
@@ -50,39 +53,39 @@ target_compile_options(wengine_test_assert INTERFACE
 add_library(wengine_glm INTERFACE)
 target_include_directories(wengine_glm INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/external/glm>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${WENGINE_INSTALL_VENDOR_INCLUDEDIR}>
 )
 
 add_library(wengine_units INTERFACE)
 target_include_directories(wengine_units INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
 add_library(wengine_solvers INTERFACE)
 target_include_directories(wengine_solvers INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_solvers INTERFACE wengine_units wengine_signal)
 
 add_library(wengine_signal INTERFACE)
 target_include_directories(wengine_signal INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_signal INTERFACE wengine_units)
 
 add_library(wengine_world INTERFACE)
 target_include_directories(wengine_world INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
 add_library(wengine_emit INTERFACE)
 target_include_directories(wengine_emit INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_emit INTERFACE wengine_world)
 
@@ -92,7 +95,7 @@ target_link_libraries(wengine_emit INTERFACE wengine_world)
 add_library(wengine_link INTERFACE)
 target_include_directories(wengine_link INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_link INTERFACE wengine_world)
 
@@ -107,7 +110,7 @@ add_library(wengine_link_shm STATIC
 )
 target_include_directories(wengine_link_shm PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_link_shm PUBLIC wengine_core)
 target_compile_options(wengine_link_shm PRIVATE
@@ -129,9 +132,10 @@ add_library(wengine_link_net STATIC
 )
 target_include_directories(wengine_link_net PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_link_libraries(wengine_link_net PUBLIC wengine_core)
+find_package(Threads REQUIRED)
+target_link_libraries(wengine_link_net PUBLIC wengine_core Threads::Threads)
 target_compile_options(wengine_link_net PRIVATE
     $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
     $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
@@ -154,7 +158,7 @@ add_library(wengine_ros2 STATIC
 )
 target_include_directories(wengine_ros2 PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_ros2 PUBLIC wengine_core)
 target_compile_options(wengine_ros2 PRIVATE
@@ -174,7 +178,8 @@ if(BUILD_ROS2)
     target_sources(wengine_ros2 PRIVATE src/ros2/rclcpp_transport.cpp src/ros2/ros_control.cpp)
     target_compile_definitions(wengine_ros2 PUBLIC WENGINE_HAS_RCLCPP=1)
     target_link_libraries(wengine_ros2 PUBLIC rclcpp::rclcpp sensor_msgs::sensor_msgs
-        "${WENGINE_MSGS_CPP_TYPESUPPORT}")
+        $<BUILD_INTERFACE:${WENGINE_MSGS_CPP_TYPESUPPORT}>
+        $<INSTALL_INTERFACE:wengine_msgs::wengine_msgs__rosidl_typesupport_cpp>)
     add_executable(ros2_bridge examples/ros2_bridge.cpp)
     target_link_libraries(ros2_bridge PRIVATE wengine_ros2)
     target_compile_options(ros2_bridge PRIVATE
@@ -225,7 +230,7 @@ add_library(wengine_lua STATIC ${WENGINE_LUA_SOURCES})
 set_source_files_properties(${WENGINE_LUA_SOURCES} PROPERTIES LANGUAGE CXX)
 target_include_directories(wengine_lua SYSTEM PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/external/lua>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${WENGINE_INSTALL_VENDOR_INCLUDEDIR}>
 )
 
 # Scripting-source runtime: the single TU allowed to know Lua exists.
@@ -236,7 +241,7 @@ add_library(wengine_signal_lua STATIC
 )
 target_include_directories(wengine_signal_lua PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_signal_lua PUBLIC wengine_core wengine_lua)
 target_compile_options(wengine_signal_lua PRIVATE
@@ -285,7 +290,7 @@ set(WENGINE_YAML_SOURCES
 add_library(wengine_yaml STATIC ${WENGINE_YAML_SOURCES})
 target_include_directories(wengine_yaml SYSTEM PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/external/yaml-cpp/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${WENGINE_INSTALL_VENDOR_INCLUDEDIR}>
 )
 # Private scanner/parser headers live beside the sources (never public).
 target_include_directories(wengine_yaml PRIVATE
@@ -309,7 +314,7 @@ add_library(wengine_logic_yaml STATIC
 )
 target_include_directories(wengine_logic_yaml PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_logic_yaml PUBLIC wengine_core wengine_yaml)
 target_compile_options(wengine_logic_yaml PRIVATE
@@ -329,7 +334,7 @@ add_library(wengine_logic_verilog STATIC
 )
 target_include_directories(wengine_logic_verilog PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_logic_verilog PUBLIC wengine_core)
 target_compile_options(wengine_logic_verilog PRIVATE
@@ -346,7 +351,7 @@ add_library(wengine_logic_vhdl STATIC
 )
 target_include_directories(wengine_logic_vhdl PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_logic_vhdl PUBLIC wengine_core)
 target_compile_options(wengine_logic_vhdl PRIVATE
@@ -379,7 +384,7 @@ else()
 endif()
 target_include_directories(wengine_logic_gpu PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_compile_options(wengine_logic_gpu PRIVATE
     $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
@@ -390,8 +395,9 @@ target_compile_options(wengine_logic_gpu PRIVATE
 add_library(wengine_logic INTERFACE)
 target_include_directories(wengine_logic INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
+target_link_libraries(wengine_logic INTERFACE Threads::Threads)
 
 add_library(wengine_core INTERFACE)
 target_link_libraries(wengine_core INTERFACE
@@ -454,13 +460,9 @@ if(BUILD_CLI)
     )
     target_include_directories(wengine_cli PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
     )
     target_link_libraries(wengine_cli PUBLIC wengine_core wengine_link_shm wengine_link_net wengine_signal_lua wengine_ros2 wengine_logic_yaml wengine_logic_verilog wengine_logic_vhdl wengine_logic_gpu)
-    # 018 parallel level eval: the logic truth loops drive slice shards
-    # through the eval.hpp team (system threads only).
-    find_package(Threads REQUIRED)
-    target_link_libraries(wengine_cli PUBLIC Threads::Threads)
 
     target_compile_options(wengine_cli PRIVATE
         $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
@@ -475,6 +477,7 @@ if(BUILD_CLI)
     if(TARGET SDL2::SDL2)
         target_link_libraries(wengine_cli PUBLIC SDL2::SDL2)
         target_compile_definitions(wengine_cli PRIVATE WENGINE_HAVE_SDL2=1)
+        set(WENGINE_INSTALL_WITH_SDL2 TRUE)
         message(STATUS "WEngine live plot enabled (SDL2 --plot)")
     else()
         message(STATUS "WEngine live plot disabled (SDL2 not found: --plot reports a hint)")
@@ -564,14 +567,16 @@ if(BUILD_CLI)
             )
             target_include_directories(wengine_tui PUBLIC
                 $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-                $<INSTALL_INTERFACE:include>
+                $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
             )
             target_link_libraries(wengine_tui PUBLIC wengine_cli)
             if(TARGET Curses::Curses)
                 target_link_libraries(wengine_tui PRIVATE Curses::Curses)
             else()
                 target_include_directories(wengine_tui PRIVATE ${CURSES_INCLUDE_DIR})
-                target_link_libraries(wengine_tui PRIVATE ${CURSES_LIBRARIES})
+                target_link_libraries(wengine_tui PRIVATE
+                    "$<BUILD_INTERFACE:${CURSES_LIBRARIES}>"
+                    $<INSTALL_INTERFACE:Curses::Curses>)
             endif()
             target_compile_options(wengine_tui PRIVATE
                 $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
@@ -586,6 +591,8 @@ if(BUILD_CLI)
         endif()
     endif()
 endif()
+
+include(cmake/WEngineInstall.cmake)
 
 # ------------------------------------------------------------------
 # GUI (PHYSI-13 decision: Dear ImGui + SDL2 + Vulkan).

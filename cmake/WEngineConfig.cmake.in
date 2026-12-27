@@ -1,0 +1,28 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+if("@BUILD_ROS2@")
+    find_dependency(wengine_msgs CONFIG HINTS "${PACKAGE_PREFIX_DIR}")
+    find_dependency(rclcpp CONFIG)
+    find_dependency(sensor_msgs CONFIG)
+endif()
+find_dependency(Threads)
+if("@hip_FOUND@")
+    find_dependency(hip CONFIG)
+endif()
+if("@WENGINE_INSTALL_WITH_SDL2@")
+    find_dependency(SDL2)
+endif()
+if("@WENGINE_INSTALL_WITH_CURSES@")
+    set(CURSES_NEED_NCURSES TRUE)
+    find_dependency(Curses)
+    if(NOT TARGET Curses::Curses)
+        add_library(Curses::Curses INTERFACE IMPORTED)
+        target_include_directories(Curses::Curses INTERFACE ${CURSES_INCLUDE_DIRS})
+        target_link_libraries(Curses::Curses INTERFACE ${CURSES_LIBRARIES})
+    endif()
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/WEngineTargets.cmake")
+check_required_components(WEngine)

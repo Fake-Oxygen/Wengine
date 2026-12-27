@@ -11,6 +11,8 @@ project(wengine_msgs)
 find_package(ament_cmake REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
 
+# Generated typesupport loads sibling libraries after the install prefix moves.
+list(APPEND CMAKE_INSTALL_RPATH "$ORIGIN")
 rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/SigCommand.srv"
   "msg/SignalBlock.msg"
