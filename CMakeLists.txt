@@ -1189,17 +1189,15 @@ if(BUILD_TESTS)
     target_link_libraries(test_assert_policy PRIVATE wengine_core)
     add_test(NAME assert_policy COMMAND test_assert_policy)
 
-    # Intentional-failure probe: assert(false) must abort even in an
-    # optimized build. CTest WILL_FAIL cannot invert a crash (an abort
-    # is reported as ***Exception failure regardless), so a small
-    # harness inverts the status: probe aborts -> pass, probe exits
-    # 0 -> assertions disabled -> fail loudly instead of silently
-    # passing.
+    # CTest's WILL_FAIL cannot invert a signal termination.
     add_executable(assert_fail_probe tests/assert_fail_probe.cpp)
     target_link_libraries(assert_fail_probe PRIVATE wengine_core)
     add_test(NAME assert_probe
         COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/assert_probe_check.sh
             $<TARGET_FILE:assert_fail_probe>)
+    add_test(NAME assert_probe_rejections
+        COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/assert_probe_rejections.sh
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/assert_probe_check.sh)
 
     # Apply the assertion policy to every test executable defined
     # above. Deliberately scoped here (not via link_libraries): bench_*

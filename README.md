@@ -93,11 +93,10 @@ cmake --preset bench && cmake --build --preset bench
 Assertion policy: tests use plain `assert()`, so every `test_*`
 binary links `wengine_test_assert` (`-UNDEBUG`, after any `-DNDEBUG`
 from the build type). `ctest -R 'assert_policy|assert_probe'` pins
-it: `assert_policy` fails the build (`#error`) or the run when an
-assert side effect is skipped, and `assert_probe`
-(`assert(false)` via a status-inverting `sh` harness, since CTest
-`WILL_FAIL` cannot invert a crash) fails the suite if an optimized build
-ever stops aborting. Benchmarks stay separate: they never link the
+it: `assert_policy` fails the build if `NDEBUG` is defined or the run
+if an assert side effect is skipped. `assert_probe` requires both
+`SIGABRT` and the intentional assertion diagnostic; `assert_probe_rejections`
+checks that the same wrapper rejects unrelated failures. Benchmarks never link the
 policy target, and their effective flags are echoed at configure time
 plus recorded in `build-bench/CMakeCache.txt`
 (`CMAKE_CXX_FLAGS_RELEASE`) and `compile_commands.json` — never

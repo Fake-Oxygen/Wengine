@@ -1,7 +1,4 @@
-// Intentional-failure probe: assert(false) must abort, even in an
-// optimized build. Registered with WILL_FAIL, so an accidentally
-// disabled assert (clean exit 0) is reported as an unexpected pass
-// instead of silently succeeding.
+// The CTest harness requires this assertion's diagnostic and SIGABRT.
 #ifdef NDEBUG
 #error                                                                                                                 \
     "WEngine test policy: NDEBUG must not be defined for test targets (would disable assert). Ensure the target links wengine_test_assert."
