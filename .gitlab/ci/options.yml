@@ -217,13 +217,14 @@ hil:ros2:
         bridge_pid=$!
         sleep 3
         fail=0
-        timeout 60 ros2 topic echo --once /wengine/signals/block \
+        timeout 60 ros2 topic echo --no-daemon --once /wengine/signals/block \
           wengine_msgs/msg/SignalBlock 2>&1 | tee "$ECHO_LOG" || fail=1
         if ! grep -q "^step:" "$ECHO_LOG" || ! grep -q "^serial:" "$ECHO_LOG"; then
           echo "SignalBlock echo did not contain step and serial fields" >&2
           fail=1
         fi
-        timeout 30 ros2 topic list 2>&1 | tee "$TOPICS_LOG" || fail=1
+        # Query a fresh DDS graph; the CLI daemon can miss a live publisher.
+        timeout 30 ros2 topic list --no-daemon --spin-time 2 2>&1 | tee "$TOPICS_LOG" || fail=1
         if ! grep -qx "/wengine/signals/block" "$TOPICS_LOG"; then
           echo "Topic list did not contain /wengine/signals/block" >&2
           fail=1
