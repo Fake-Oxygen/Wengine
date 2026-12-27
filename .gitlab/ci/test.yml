@@ -95,7 +95,7 @@ build:clang:
   extends: .test-template
   stage: build
   variables:
-    CCACHE_COMPILER: clang19
+    WENGINE_CI_CACHE_TOOLCHAIN: clang19
     CCACHE_POLICY: pull-push
     PRESET: dev
     BUILD_DIR: build-dev

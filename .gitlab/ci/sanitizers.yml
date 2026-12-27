@@ -72,7 +72,7 @@ sanitize:asan+ubsan:
 sanitize:tsan:
   extends: .sanitizers-template
   variables:
-    CCACHE_COMPILER: clang19
+    WENGINE_CI_CACHE_TOOLCHAIN: clang19
     CONFIGURE_LOG: ci-tsan-configure.log
     BUILD_LOG: ci-tsan-build.log
     TEST_LOG: ci-tsan-ctest.log

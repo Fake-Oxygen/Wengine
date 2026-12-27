@@ -4,7 +4,7 @@ variables:
   GIT_SUBMODULE_STRATEGY: recursive
   CCACHE_DIR: "$CI_PROJECT_DIR/.ccache"
   CCACHE_POLICY: pull
-  CCACHE_COMPILER: gcc13
+  WENGINE_CI_CACHE_TOOLCHAIN: gcc13
 
 workflow:
   auto_cancel:
@@ -24,7 +24,7 @@ default:
   cache:
     key:
       files: [CMakeLists.txt]
-      prefix: "cpp-$CCACHE_COMPILER"
+      prefix: "cpp-$WENGINE_CI_CACHE_TOOLCHAIN"
     paths: [.ccache/]
     policy: $CCACHE_POLICY
 
