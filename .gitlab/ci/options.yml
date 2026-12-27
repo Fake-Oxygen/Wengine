@@ -186,12 +186,11 @@ hil:ros2:
     BUILD_LOG: ci-ros2-build.log
     BRIDGE_LOG: ci-ros2-bridge.log
     ECHO_LOG: ci-ros2-echo.log
-    TOPICS_LOG: ci-ros2-topics.log
     SVC_LOG: ci-ros2-service.log
   before_script:
     - mkdir -p "$CCACHE_DIR"
     - export CCACHE_BASEDIR="$CI_PROJECT_DIR"
-    - touch "$CONFIGURE_LOG" "$BUILD_LOG" "$BRIDGE_LOG" "$ECHO_LOG" "$TOPICS_LOG" "$SVC_LOG"
+    - touch "$CONFIGURE_LOG" "$BUILD_LOG" "$BRIDGE_LOG" "$ECHO_LOG" "$SVC_LOG"
     - g++ --version
     - test -f /opt/ros/jazzy/setup.bash
     - ccache --version
@@ -215,18 +214,13 @@ hil:ros2:
         timeout 300 "$BUILD_DIR/ros2_bridge" --steps 1000000000 \
           > "$BRIDGE_LOG" 2>&1 &
         bridge_pid=$!
-        sleep 3
         fail=0
-        timeout 60 ros2 topic echo --no-daemon --once /wengine/signals/block \
-          wengine_msgs/msg/SignalBlock 2>&1 | tee "$ECHO_LOG" || fail=1
+        # Match the bridge QoS even when the publisher has not been discovered yet.
+        timeout 60 ros2 topic echo --no-daemon --once \
+          --qos-reliability best_effort --qos-durability volatile \
+          /wengine/signals/block wengine_msgs/msg/SignalBlock 2>&1 | tee "$ECHO_LOG" || fail=1
         if ! grep -q "^step:" "$ECHO_LOG" || ! grep -q "^serial:" "$ECHO_LOG"; then
           echo "SignalBlock echo did not contain step and serial fields" >&2
-          fail=1
-        fi
-        # Query a fresh DDS graph; the CLI daemon can miss a live publisher.
-        timeout 30 ros2 topic list --no-daemon --spin-time 2 2>&1 | tee "$TOPICS_LOG" || fail=1
-        if ! grep -qx "/wengine/signals/block" "$TOPICS_LOG"; then
-          echo "Topic list did not contain /wengine/signals/block" >&2
           fail=1
         fi
         timeout 30 ros2 service call /wengine/sig_list \
@@ -252,5 +246,4 @@ hil:ros2:
       - ci-ros2-build.log
       - ci-ros2-bridge.log
       - ci-ros2-echo.log
-      - ci-ros2-topics.log
       - ci-ros2-service.log

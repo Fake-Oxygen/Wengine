@@ -341,6 +341,7 @@ per-tick record is `SignalBlock`, not the RViz JointState view).
 
 - Default builds: ROS2 explicitly off in CI baselines (WENGI-39).
 - Advisory `hil:ros2` job (WENGI-39, `cpp-ros2` workshop image):
-  full Release build with compiler warnings treated as errors, then
-  inter-process `SignalBlock` echo and `sig_list` service call.
+  builds Release with compiler warnings treated as errors, then
+  waits for a live `SignalBlock` and a `sig_list` response. Wall-clock
+  deadlines bound failures while discovery and communication proceed.
 - Still open: security/SROS (Plane follow-up under the signals epic).
