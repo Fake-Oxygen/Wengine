@@ -99,7 +99,7 @@ build:clang:
     CCACHE_POLICY: pull-push
     PRESET: dev
     BUILD_DIR: build-dev
-    CXX: clang++
+    CXX: clang++-19
     WARNINGS_AS_ERRORS: "ON"
     CONFIGURE_LOG: ci-clang-configure.log
     BUILD_LOG: ci-clang-build.log
@@ -110,11 +110,3 @@ build:clang:
     SMOKE_LOG: ci-clang-smoke.log
     REPL_LOG: ci-clang-repl.log
     PTY_LOG: ci-clang-pty-list.log
-  script:
-    - |
-      bash -euo pipefail -c '
-        major=$("$CXX" --version | sed -n "s/.*clang version \([0-9][0-9]*\)\..*/\1/p" | head -n 1)
-        test -n "$major"
-        test "$major" -ge 18
-      '
-    - !reference [.test-template, script]

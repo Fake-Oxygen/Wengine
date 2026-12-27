@@ -26,6 +26,20 @@ option(BUILD_TESTS "Build lightweight tests (no external deps)" ON)
 option(BUILD_BENCHMARKS "Build micro-benchmarks" ON)
 option(WENGINE_WARNINGS_AS_ERRORS "Treat warnings as errors on project targets (CI-enforced)" OFF)
 
+function(wengine_strict_warnings target)
+    target_compile_options(${target} PRIVATE
+        $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
+        $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
+            -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
+    )
+    if(WENGINE_WARNINGS_AS_ERRORS)
+        target_compile_options(${target} PRIVATE
+            $<$<CXX_COMPILER_ID:MSVC>:/WX>
+            $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:-Werror>
+        )
+    endif()
+endfunction()
+
 # ------------------------------------------------------------------
 # Test assertion policy: tests use plain assert(), often around
 # operations with side effects. Default CMake Release/RelWithDebInfo
@@ -113,11 +127,7 @@ target_include_directories(wengine_link_shm PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_link_shm PUBLIC wengine_core)
-target_compile_options(wengine_link_shm PRIVATE
-    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
-    $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
-        -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
-)
+wengine_strict_warnings(wengine_link_shm)
 
 # wengine-link socket endpoints (SIG-7): POSIX TCP/UDP publishers as
 # emit::ISinks at the app edge. Small STATIC TU by the same justification
@@ -136,11 +146,7 @@ target_include_directories(wengine_link_net PUBLIC
 )
 find_package(Threads REQUIRED)
 target_link_libraries(wengine_link_net PUBLIC wengine_core Threads::Threads)
-target_compile_options(wengine_link_net PRIVATE
-    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
-    $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
-        -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
-)
+wengine_strict_warnings(wengine_link_net)
 
 # ------------------------------------------------------------------
 # ROS2 bridge (scaffolding + state-out publisher, D-ROS-1): edge-only, OFF
@@ -161,11 +167,7 @@ target_include_directories(wengine_ros2 PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_ros2 PUBLIC wengine_core)
-target_compile_options(wengine_ros2 PRIVATE
-    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
-    $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
-        -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
-)
+wengine_strict_warnings(wengine_ros2)
 if(BUILD_ROS2)
     find_package(rclcpp REQUIRED)
     find_package(sensor_msgs REQUIRED)
@@ -182,11 +184,7 @@ if(BUILD_ROS2)
         $<INSTALL_INTERFACE:wengine_msgs::wengine_msgs__rosidl_typesupport_cpp>)
     add_executable(ros2_bridge examples/ros2_bridge.cpp)
     target_link_libraries(ros2_bridge PRIVATE wengine_ros2)
-    target_compile_options(ros2_bridge PRIVATE
-        $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
-        $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
-            -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
-    )
+    wengine_strict_warnings(ros2_bridge)
 endif()
 
 # ------------------------------------------------------------------
@@ -244,11 +242,7 @@ target_include_directories(wengine_signal_lua PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_signal_lua PUBLIC wengine_core wengine_lua)
-target_compile_options(wengine_signal_lua PRIVATE
-    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
-    $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
-        -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
-)
+wengine_strict_warnings(wengine_signal_lua)
 
 # Logic workspace YAML (LOGIC-6): yaml-cpp (external/yaml-cpp submodule,
 # pinned 0.8.0, MIT) — the engine's fourth third-party dep (decision
@@ -317,11 +311,7 @@ target_include_directories(wengine_logic_yaml PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_logic_yaml PUBLIC wengine_core wengine_yaml)
-target_compile_options(wengine_logic_yaml PRIVATE
-    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
-    $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
-        -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
-)
+wengine_strict_warnings(wengine_logic_yaml)
 
 # Verilog subset importer (LOGIC-V2-IO1) + exporter (LOGIC-V2-IO2):
 # the pure Netlist builder TU (src/logic/verilog.cpp) and the pure
@@ -337,11 +327,7 @@ target_include_directories(wengine_logic_verilog PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_logic_verilog PUBLIC wengine_core)
-target_compile_options(wengine_logic_verilog PRIVATE
-    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
-    $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
-        -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
-)
+wengine_strict_warnings(wengine_logic_verilog)
 
 # VHDL subset importer (LOGIC-V2-IO3): the second pure Netlist builder
 # TU (src/logic/vhdl.cpp) behind logic/vhdl.hpp — same STATIC seam
@@ -354,11 +340,7 @@ target_include_directories(wengine_logic_vhdl PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 target_link_libraries(wengine_logic_vhdl PUBLIC wengine_core)
-target_compile_options(wengine_logic_vhdl PRIVATE
-    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
-    $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
-        -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
-)
+wengine_strict_warnings(wengine_logic_vhdl)
 
 # Opt-in bulk truth eval (019): one TU owns the only device include in
 # the engine. ROCm/HIP present => the HIP TU compiles under hipcc
@@ -386,11 +368,7 @@ target_include_directories(wengine_logic_gpu PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_compile_options(wengine_logic_gpu PRIVATE
-    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
-    $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
-        -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
-)
+wengine_strict_warnings(wengine_logic_gpu)
 
 add_library(wengine_logic INTERFACE)
 target_include_directories(wengine_logic INTERFACE
@@ -464,11 +442,7 @@ if(BUILD_CLI)
     )
     target_link_libraries(wengine_cli PUBLIC wengine_core wengine_link_shm wengine_link_net wengine_signal_lua wengine_ros2 wengine_logic_yaml wengine_logic_verilog wengine_logic_vhdl wengine_logic_gpu)
 
-    target_compile_options(wengine_cli PRIVATE
-        $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
-        $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
-            -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
-    )
+    wengine_strict_warnings(wengine_cli)
 
     # Live `sig run --plot` window (system SDL2, like ncurses for the TUI:
     # never vendored). Optional: without SDL2 the CLI still builds and
@@ -513,35 +487,26 @@ if(BUILD_CLI)
     endif()
 
     add_executable(PhysicsSimApp apps/cli/main.cpp)
+    if(WENGINE_WARNINGS_AS_ERRORS)
+        wengine_strict_warnings(PhysicsSimApp)
+    endif()
     target_link_libraries(PhysicsSimApp PRIVATE wengine_cli)
 
     # Sample external-app reader for the wengine-link SHM bus; pairs with
     # `sim run --emit-shm`. Small, self-contained, strict warnings.
     add_executable(link_sample examples/link_sample.cpp)
     target_link_libraries(link_sample PRIVATE wengine_core wengine_link_shm)
-    target_compile_options(link_sample PRIVATE
-        $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
-        $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
-            -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
-    )
+    wengine_strict_warnings(link_sample)
 
     # Replay bridge between CsvSink logs and the bus (play/record modes).
     add_executable(link_bridge examples/link_bridge.cpp)
     target_link_libraries(link_bridge PRIVATE wengine_core wengine_link_shm)
-    target_compile_options(link_bridge PRIVATE
-        $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
-        $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
-            -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
-    )
+    wengine_strict_warnings(link_bridge)
 
     # Minimum-loss subscriber: no per-frame printing, reused decode buffers.
     add_executable(link_fastread examples/link_fastread.cpp)
     target_link_libraries(link_fastread PRIVATE wengine_core wengine_link_shm)
-    target_compile_options(link_fastread PRIVATE
-        $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
-        $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
-            -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
-    )
+    wengine_strict_warnings(link_fastread)
 
     # TUI (system libncurses, like SDL2/Vulkan for the GUI: never vendored).
     # `wengine_tui` owns terminal handling only; command execution reuses
@@ -578,11 +543,7 @@ if(BUILD_CLI)
                     "$<BUILD_INTERFACE:${CURSES_LIBRARIES}>"
                     $<INSTALL_INTERFACE:Curses::Curses>)
             endif()
-            target_compile_options(wengine_tui PRIVATE
-                $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
-                $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
-                    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
-            )
+            wengine_strict_warnings(wengine_tui)
             target_link_libraries(PhysicsSimApp PRIVATE wengine_tui)
             target_compile_definitions(PhysicsSimApp PRIVATE WENGINE_HAVE_TUI=1)
             message(STATUS "WEngine TUI enabled (ncurses --tui)")
@@ -632,11 +593,7 @@ if(BUILD_GUI)
     )
     target_link_libraries(WEngineGui PRIVATE wengine_core wengine_imgui wengine_link_shm
         wengine_signal_lua)
-    target_compile_options(WEngineGui PRIVATE
-        $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive->
-        $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:
-            -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wnon-virtual-dtor>
-    )
+    wengine_strict_warnings(WEngineGui)
 endif()
 
 # ------------------------------------------------------------------
@@ -1289,19 +1246,14 @@ if(BUILD_BENCHMARKS)
     target_link_libraries(bench_logic_yaml PRIVATE wengine_core wengine_logic_yaml)
 endif()
 
-# Warnings-as-errors (WENGI-36): opt-in via -DWENGINE_WARNINGS_AS_ERRORS=ON
-# (CI build:warnings); scoped to strict-flag project targets only.
-# Third-party targets (wengine_lua/wengine_yaml/wengine_imgui*) stay excluded.
+# Tests and benchmarks keep their default local flags unless the gate is enabled.
 if(WENGINE_WARNINGS_AS_ERRORS)
-    foreach(_t IN ITEMS wengine_link_shm wengine_link_net wengine_ros2 ros2_bridge
-            wengine_signal_lua wengine_logic_yaml wengine_logic_verilog
-            wengine_logic_vhdl wengine_logic_gpu wengine_cli link_sample
-            link_bridge link_fastread wengine_tui WEngineGui)
-        if(TARGET ${_t})
-            target_compile_options(${_t} PRIVATE
-                $<$<CXX_COMPILER_ID:MSVC>:/WX>
-                $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>>:-Werror>)
+    get_property(_wengine_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(_t IN LISTS _wengine_targets)
+        if(_t MATCHES "^(test_|bench_|assert_fail_probe$)")
+            wengine_strict_warnings(${_t})
         endif()
     endforeach()
+    unset(_wengine_targets)
     unset(_t)
 endif()

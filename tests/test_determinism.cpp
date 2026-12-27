@@ -89,7 +89,7 @@ void test_snapshot_timing() {
   assert(sink.snaps.size() == 4);
   for (std::size_t k = 0; k < sink.snaps.size(); ++k) {
     assert(sink.snaps[k].step_index == 5 * (k + 1)); // exact
-    assert(near(sink.snaps[k].sim_time, 0.01 * 5 * (k + 1), 1e-12));
+    assert(near(sink.snaps[k].sim_time, 0.01 * 5 * static_cast<double>(k + 1), 1e-12));
   }
 }
 

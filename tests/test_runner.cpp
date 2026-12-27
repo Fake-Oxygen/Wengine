@@ -155,7 +155,7 @@ void test_emit_decimation() {
   assert(sink.snaps.size() == 5);
   for (std::size_t k = 0; k < sink.snaps.size(); ++k) {
     assert(sink.snaps[k].step_index == 2 * (k + 1));
-    assert(near(sink.snaps[k].sim_time, 0.01 * 2 * (k + 1)));
+    assert(near(sink.snaps[k].sim_time, 0.01 * 2 * static_cast<double>(k + 1)));
   }
   // emit_every = 0 disables emission; default 1 emits every step.
   core::Runner quiet{{.dt = 0.01, .emit_every = 0}};

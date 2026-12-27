@@ -54,12 +54,13 @@ std::vector<std::string> split_csv(const std::string &line) {
 }
 
 void test_console_format() {
-  const world::Snapshot snap{.sim_time = 0.03,
-                             .step_index = 3,
-                             .pos_x = {1.0, 2.0},
-                             .pos_y = {0.0, 0.0},
-                             .vel_x = {0.0, 0.0},
-                             .vel_y = {0.0, 0.0}};
+  world::Snapshot snap{};
+  snap.sim_time = 0.03;
+  snap.step_index = 3;
+  snap.pos_x = {1.0, 2.0};
+  snap.pos_y = {0.0, 0.0};
+  snap.vel_x = {0.0, 0.0};
+  snap.vel_y = {0.0, 0.0};
   std::ostringstream out;
   emit::ConsoleSink sink(out);
   sink.on_snapshot(snap);
@@ -162,7 +163,7 @@ void test_end_to_end_through_runner() {
       const auto f = split_csv(lines[row]);
       assert(f.size() == 9);
       assert(std::stoull(f[0]) == step);
-      assert(near(std::stod(f[1]), 0.01 * step));
+      assert(near(std::stod(f[1]), 0.01 * static_cast<double>(step)));
       assert(std::stoull(f[2]) == slot);
       assert(near(std::stod(f[5]), static_cast<double>(slot)));
       assert(near(std::stod(f[6]), -static_cast<double>(slot)));

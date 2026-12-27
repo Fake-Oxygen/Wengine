@@ -294,13 +294,13 @@ void test_cli_soak_and_summary() {
     assert(link::uart::parse_stream_line(lines[k], s).ok());
     const std::uint64_t want_step = (k + 1) * 100;
     assert(s.step == want_step && s.sig_id == 0 && s.quantity == "U");
-    const double t = static_cast<double>(want_step) * 0.00001;
-    const double want = 1.0 * std::sin(2.0 * 3.141592653589793 * 1.0 * t);
+    const double want_time = static_cast<double>(want_step) * 0.00001;
+    const double want = 1.0 * std::sin(2.0 * 3.141592653589793 * 1.0 * want_time);
     // near(), not ==: the runner accumulates sim_time by repeated += dt
     // while the reference multiplies once (1-ulp class differences are
     // possible); bit-exactness of the wire itself is proven in
     // test_uart_codec.
-    assert(near(s.time, t) && near(s.value, want));
+    assert(near(s.time, want_time) && near(s.value, want));
   }
 }
 

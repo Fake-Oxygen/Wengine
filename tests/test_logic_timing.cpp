@@ -56,10 +56,10 @@ int run_line(const std::string &line, std::string &text) {
 // NOT1=0, NOT2=1, NOT3=2, AND1=3.
 struct HazardNet {
   logic::Netlist nl;
-  std::uint16_t n1 = 0;
-  std::uint16_t n2 = 0;
-  std::uint16_t n3 = 0;
-  std::uint16_t a = 0;
+  logic::Slot n1 = 0;
+  logic::Slot n2 = 0;
+  logic::Slot n3 = 0;
+  logic::Slot a = 0;
 };
 
 HazardNet make_hazard() {
@@ -88,7 +88,7 @@ std::vector<logic::TimingSeed> hazard_seeds() {
 
 struct ExpectedEvent {
   std::uint64_t t;
-  std::uint16_t slot;
+  logic::Slot slot;
   std::uint8_t input;
   bool is_input;
   bool nq;
@@ -496,7 +496,7 @@ void test_latch_response_delay() {
     const logic::Slot n = logic::add_gate(nl, logic::GateKind::kNot, 1).value;
     assert(logic::wire_pins(nl, logic::PinRef{.slot = l, .is_output = true}, logic::PinRef{.slot = n}).ok());
     nl.slots[l].propagation_delay_ps = 4;
-    return std::pair<logic::Netlist, std::uint16_t>(std::move(nl), l);
+    return std::pair{std::move(nl), l};
   };
   // Transparent (EN=1): D 0->1 lands on Q at t=4, ripple at t=5.
   {
@@ -546,9 +546,9 @@ void test_latch_response_delay() {
 // TBUF1.Y=data=0, AND1.Y=0.
 struct TransientNet {
   logic::Netlist nl;
-  std::uint16_t n = 0; // NOT1 (EN source)
-  std::uint16_t t = 0; // TBUF1
-  std::uint16_t a = 0; // AND1
+  logic::Slot n = 0;
+  logic::Slot t = 0;
+  logic::Slot a = 0;
 };
 
 TransientNet make_transient() {
@@ -713,7 +713,7 @@ void test_event_cap_breach() {
   // seeds and 512 leaf fires — past kMaxTimingEvents. Breach refuses
   // loudly with no partial trace (netlist/state/output untouched:
   // the adapter refuses before printing).
-  std::vector<std::uint16_t> level;
+  std::vector<logic::Slot> level;
   level.reserve(512);
   for (int k = 0; k < 512; ++k) {
     const logic::Slot b = logic::add_gate(nl, logic::GateKind::kBuf, 1).value;
@@ -721,7 +721,7 @@ void test_event_cap_breach() {
     level.push_back(b);
   }
   while (level.size() > 1) {
-    std::vector<std::uint16_t> next;
+    std::vector<logic::Slot> next;
     next.reserve(level.size() / 2);
     for (std::size_t i = 0; i < level.size(); i += 2) {
       const logic::Slot a = logic::add_gate(nl, logic::GateKind::kXor, 2).value;

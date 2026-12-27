@@ -139,7 +139,7 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  auto t0 = std::chrono::high_resolution_clock::now();
+  const auto word_start = std::chrono::high_resolution_clock::now();
   for (std::uint64_t w = 0; w < words; ++w) {
     const auto st = eval_block_word(nl, w, std::span<std::uint64_t>(scratch.data(), scratch.size()), out_span);
     if (!st.ok()) {
@@ -160,7 +160,7 @@ int main(int argc, char **argv) {
       }
     }
   }
-  auto t1 = std::chrono::high_resolution_clock::now();
+  const auto word_end = std::chrono::high_resolution_clock::now();
 
   std::uint64_t checksum = 0;
   for (std::size_t i = 0; i < n_out; ++i) {
@@ -170,10 +170,10 @@ int main(int argc, char **argv) {
   checksum ^= static_cast<std::uint64_t>(gates) * 0xBF58476D1CE4E5B9ULL;
   do_not_optimize(checksum);
 
-  const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
-  const double gate_words = static_cast<double>(gates) * static_cast<double>(words);
+  const auto word_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(word_end - word_start).count();
+  const double baseline_gate_words = static_cast<double>(gates) * static_cast<double>(words);
   std::cout << "bench_logic: " << gates << " gates (" << width << "w x " << depth << "d) x " << words << " words, "
-            << static_cast<double>(ns) / gate_words << " ns/gate-word (checksum=" << checksum << ")\n";
+            << static_cast<double>(word_ns) / baseline_gate_words << " ns/gate-word (checksum=" << checksum << ")\n";
 
   // (017) Batched twin of the word loop above: same net, same slices,
   // opaque xorshift wrap, checksummed outputs. Full batches share one
@@ -244,7 +244,7 @@ int main(int argc, char **argv) {
 
     const auto bns = std::chrono::duration_cast<std::chrono::nanoseconds>(b1 - b0).count();
     std::cout << "bench_logic_batch: " << gates << " gates (" << width << "w x " << depth << "d) x " << words
-              << " words, " << static_cast<double>(bns) / gate_words << " ns/gate-word (checksum=" << bchecksum
+              << " words, " << static_cast<double>(bns) / baseline_gate_words << " ns/gate-word (checksum=" << bchecksum
               << ")\n";
   }
 
@@ -580,7 +580,7 @@ int main(int argc, char **argv) {
       }
     }
     const std::size_t ngates = static_cast<std::size_t>(nnl.live_count);
-    const std::size_t n_out = block_output_count(nnl);
+    const std::size_t narrow_output_count = block_output_count(nnl);
     if (!nsetup_ok || !wengine::logic::topo::compile(nnl, wengine::logic::EdgeFilter::kAll).ok() ||
         wengine::logic::shared_word_blocked(nnl)) {
       std::cout << "bench_logic_level_narrow: setup failed\n";
@@ -593,8 +593,8 @@ int main(int argc, char **argv) {
       return 1;
     }
     std::vector<std::uint64_t> nscratch(slot_count(nnl), 0);
-    std::vector<std::uint64_t> nout(n_out == 0 ? 1 : n_out, 0);
-    std::span<std::uint64_t> nout_span(nout.data(), n_out);
+    std::vector<std::uint64_t> nout(narrow_output_count == 0 ? 1 : narrow_output_count, 0);
+    std::span<std::uint64_t> nout_span(nout.data(), narrow_output_count);
     if (!eval_block_word_parallel(nnl, 0, std::span<std::uint64_t>(nscratch.data(), nscratch.size()), nout_span, 1)
              .ok()) {
       std::cout << "bench_logic_level_narrow: setup failed (eval)\n";
@@ -623,7 +623,7 @@ int main(int argc, char **argv) {
       auto t1 = std::chrono::high_resolution_clock::now();
       std::uint64_t csum = 0;
       std::uint64_t nraw = 0;
-      for (std::size_t i = 0; i < n_out; ++i) {
+      for (std::size_t i = 0; i < narrow_output_count; ++i) {
         csum ^= nout[i] + static_cast<std::uint64_t>(w);
         csum += nout[i] * 0x9E3779B97F4A7C15ULL;
         nraw ^= nout[i];
@@ -830,7 +830,7 @@ int main(int argc, char **argv) {
       }
     }
     // Inverted bus (extra_inv path): two constant-High NQ sources agree.
-    std::uint16_t inv_sink = 0;
+    Slot inv_sink = 0;
     if (shared_ok) {
       auto dff1 = add_gate(snl, GateKind::kDff, 2);
       auto dff2 = add_gate(snl, GateKind::kDff, 2);
@@ -863,8 +863,8 @@ int main(int argc, char **argv) {
       }
     }
     const std::size_t n_in = block_input_count(snl);
-    const std::size_t n_out = block_output_count(snl);
-    if (!shared_ok || n_in != kBuses || n_out == 0 ||
+    const std::size_t shared_output_count = block_output_count(snl);
+    if (!shared_ok || n_in != kBuses || shared_output_count == 0 ||
         !wengine::logic::topo::compile(snl, wengine::logic::EdgeFilter::kAll).ok()) {
       std::cout << "bench_logic_shared: setup failed\n";
       return 1;
@@ -877,13 +877,14 @@ int main(int argc, char **argv) {
     }
 
     std::vector<LogicValue> bin(n_in, LogicValue::kLow);
-    std::vector<LogicValue> bout(n_out, LogicValue::kLow);
+    std::vector<LogicValue> bout(shared_output_count, LogicValue::kLow);
     SolveDiag diag{};
     // Warmup: one solve so topology/scratch are hot before timing.
     for (std::size_t j = 0; j < n_in; ++j) {
       bin[j] = (((xorshift(rng) & 1u) != 0u) ? LogicValue::kHigh : LogicValue::kLow);
     }
-    if (!solve(snl, std::span<const LogicValue>(bin.data(), n_in), std::span<LogicValue>(bout.data(), n_out), &diag)
+    if (!solve(snl, std::span<const LogicValue>(bin.data(), n_in),
+               std::span<LogicValue>(bout.data(), shared_output_count), &diag)
              .ok()) {
       std::cout << "bench_logic_shared: setup failed (solve)\n";
       return 1;
@@ -894,7 +895,8 @@ int main(int argc, char **argv) {
       for (std::size_t j = 0; j < n_in; ++j) {
         bin[j] = (((xorshift(rng) & 1u) != 0u) ? LogicValue::kHigh : LogicValue::kLow);
       }
-      if (!solve(snl, std::span<const LogicValue>(bin.data(), n_in), std::span<LogicValue>(bout.data(), n_out), &diag)
+      if (!solve(snl, std::span<const LogicValue>(bin.data(), n_in),
+                 std::span<LogicValue>(bout.data(), shared_output_count), &diag)
                .ok()) {
         std::cout << "bench_logic_shared: run failed\n";
         return 1;
@@ -903,7 +905,7 @@ int main(int argc, char **argv) {
     auto s1 = std::chrono::high_resolution_clock::now();
 
     std::uint64_t schecksum = 0;
-    for (std::size_t i = 0; i < n_out; ++i) {
+    for (std::size_t i = 0; i < shared_output_count; ++i) {
       schecksum ^= static_cast<std::uint64_t>(bout[i]) * 0x9E3779B97F4A7C15ULL + i;
     }
     // (017) Bound by the live channel size: solve() sizes per_net to

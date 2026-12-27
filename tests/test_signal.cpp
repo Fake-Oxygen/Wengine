@@ -403,8 +403,8 @@ void test_signals_csv_round_trip() {
   std::remove(path.c_str());
 
   // Malformed logs rejected loudly.
-  for (const std::string &bad : {"", "step,time,slot,x\n", "step,time,sig_id,value,quantity\n1,0.01,0,abc,U\n",
-                                 "step,time,sig_id,value,quantity\n1,0.01,0,0.5,X\n"}) {
+  for (const char *bad : {"", "step,time,slot,x\n", "step,time,sig_id,value,quantity\n1,0.01,0,abc,U\n",
+                          "step,time,sig_id,value,quantity\n1,0.01,0,0.5,X\n"}) {
     std::istringstream bin(bad);
     assert(!emit::parse_signals_log(bin, snaps, error).ok());
     assert(!error.empty() && snaps.empty());
@@ -1094,10 +1094,10 @@ void test_signals_csv_slot_recycle_round_trip() {
   }
   // Duplicates (adjacent or not), inconsistent times, and non-increasing
   // steps still fail loudly with the output cleared.
-  for (const std::string &bad : {"step,time,sig_id,value,quantity\n1,0.01,2,3,U\n1,0.01,2,4,U\n",
-                                 "step,time,sig_id,value,quantity\n1,0.01,2,3,U\n1,0.01,1,2,U\n1,0.01,2,5,U\n",
-                                 "step,time,sig_id,value,quantity\n1,0.01,2,3,U\n1,0.02,1,2,U\n",
-                                 "step,time,sig_id,value,quantity\n2,0.02,2,3,U\n1,0.01,1,2,U\n"}) {
+  for (const char *bad : {"step,time,sig_id,value,quantity\n1,0.01,2,3,U\n1,0.01,2,4,U\n",
+                          "step,time,sig_id,value,quantity\n1,0.01,2,3,U\n1,0.01,1,2,U\n1,0.01,2,5,U\n",
+                          "step,time,sig_id,value,quantity\n1,0.01,2,3,U\n1,0.02,1,2,U\n",
+                          "step,time,sig_id,value,quantity\n2,0.02,2,3,U\n1,0.01,1,2,U\n"}) {
     std::istringstream bin(bad);
     assert(!emit::parse_signals_log(bin, snaps, error).ok());
     assert(!error.empty() && snaps.empty());

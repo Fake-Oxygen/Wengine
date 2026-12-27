@@ -32,9 +32,6 @@ using wengine::logic::Slot;
 
 namespace {
 
-constexpr LogicValue kL = LogicValue::kLow;
-constexpr LogicValue kH = LogicValue::kHigh;
-
 Slot add_ok(Netlist &nl, GateKind kind, std::uint8_t fanin) {
   auto added = logic::add_gate(nl, kind, fanin);
   assert(added.ok());

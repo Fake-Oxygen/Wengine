@@ -182,11 +182,11 @@ void test_handbuilt_roundtrip_and_names() {
 void test_sequential_text() {
   logic::Netlist nl{};
   const logic::Slot dff1 = add_ok(nl, logic::GateKind::kDff, 2);
-  const logic::Slot dff2 = add_ok(nl, logic::GateKind::kDff, 5);
+  assert(logic::add_gate(nl, logic::GateKind::kDff, 5).ok());
   const logic::Slot jk1 = add_ok(nl, logic::GateKind::kJk, 3);
-  const logic::Slot t1 = add_ok(nl, logic::GateKind::kT, 2);
-  const logic::Slot dl1 = add_ok(nl, logic::GateKind::kDlatch, 2);
-  const logic::Slot sr1 = add_ok(nl, logic::GateKind::kSrlatch, 2);
+  assert(logic::add_gate(nl, logic::GateKind::kT, 2).ok());
+  assert(logic::add_gate(nl, logic::GateKind::kDlatch, 2).ok());
+  assert(logic::add_gate(nl, logic::GateKind::kSrlatch, 2).ok());
   const logic::Slot and1 = add_ok(nl, logic::GateKind::kAnd, 2);
   // One NQ reader: AND1.1 reads DFF1.NQ through the inverter net.
   logic::PinRef nq{};
@@ -234,7 +234,7 @@ void test_sequential_text() {
 
 void test_tbuf_shared_pull_delay_text() {
   logic::Netlist nl{};
-  const logic::Slot tb1 = add_ok(nl, logic::GateKind::kTbuf, 2);
+  assert(logic::add_gate(nl, logic::GateKind::kTbuf, 2).ok());
   const logic::Slot n1 = add_ok(nl, logic::GateKind::kNot, 1);
   const logic::Slot n2 = add_ok(nl, logic::GateKind::kNot, 1);
   const logic::Slot a1 = add_ok(nl, logic::GateKind::kAnd, 2);

@@ -66,8 +66,8 @@ template <typename F> double time_s(F &&f) {
 // FNV-1a over bytes: pins content run to run (timings vary, bytes never do).
 std::uint64_t fnv_bytes(const std::string &s) {
   std::uint64_t h = 1469598103934665603ULL;
-  for (unsigned char c : s) {
-    h ^= c;
+  for (char c : s) {
+    h ^= static_cast<unsigned char>(c);
     h *= 1099511628211ULL;
   }
   return h;

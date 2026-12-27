@@ -697,7 +697,6 @@ void test_parallel_refusals() {
   // Absurd worker counts are valid: excess workers idle, outputs unchanged.
   {
     Netlist nl = build_partial_word();
-    const std::size_t nin = logic::block_input_count(nl);
     const std::size_t nout = logic::block_output_count(nl);
     const std::size_t n = logic::slot_count(nl);
     std::vector<std::uint64_t> scratch1(n, 0);

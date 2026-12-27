@@ -757,8 +757,6 @@ void test_noexcept_pins() {
   // Steady paths must stay noexcept (no throws) and allocation-free by
   // construction (fixed arrays + spans only; no vector/string/new).
   Netlist nl;
-  std::array<LogicValue, 0> no_in{};
-  std::array<LogicValue, 0> no_out{};
   // noexcept pins: only for entry points that never grow workspace.
   static_assert(noexcept(logic::block_input_count(nl)));
   static_assert(noexcept(logic::reset_netlist(nl)));
@@ -1622,7 +1620,7 @@ void test_optimize_report() {
   assert(logic::wire(nl, 0, 1, 0).ok());
   assert(logic::wire(nl, 1, 2, 0).ok());
   assert(logic::wire(nl, 2, 3, 0).ok());
-  const std::uint16_t before = nl.live_count;
+  const auto before = nl.live_count;
   assert(before == 4);
   logic::OptimizeOptions o0;
   auto r0 = logic::optimize(nl, o0);
@@ -1696,7 +1694,6 @@ void test_tie_nand_is_not() {
     const LogicValue want = (b != 0) ? kL : kH; // NOT
     std::array<LogicValue, 1> in{v};
     std::array<LogicValue, 1> got{kL};
-    std::array<LogicValue, 1> want_out{want};
     assert(logic::solve(tied, std::span<const LogicValue>(in.data(), 1), std::span<LogicValue>(got.data(), 1)).ok());
     assert(got[0] == want);
     std::array<LogicValue, 1> ref_out{kL};
@@ -2085,7 +2082,7 @@ void test_barrier_o2_toggle_converges() {
   barrier_place_seq(nl, 1, GateKind::kDff, 1);         // DFF1 @1 (D dangles)
   barrier_ignore(nl, 1, 1);                            // CLK ignored
   assert(logic::topo::query(nl, logic::EdgeFilter::kCombOnly).ok());
-  std::uint16_t gates[6] = {};
+  std::uint32_t gates[6] = {};
   std::size_t nins[6] = {};
   for (int t = 0; t < 6; ++t) {
     logic::OptimizeOptions o2;

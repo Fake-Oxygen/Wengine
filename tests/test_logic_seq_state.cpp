@@ -52,7 +52,7 @@ void test_fresh_and_empty_init() {
   SeqState st;
   assert(st.live_count == 0);
   assert(st.next_serial == 0);
-  for (std::size_t s = 0; s < st.valid.size(); ++s) {
+  for (logic::Slot s = 0; s < st.valid.size(); ++s) {
     assert(st.valid[s] == 0);
     assert(st.q[s] == LogicValue::kLow);
     assert(st.serial[s] == 0);

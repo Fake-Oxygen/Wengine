@@ -584,7 +584,7 @@ int run_tcp(const Pattern &p, std::uint64_t frames, double rate_hz, bool paced, 
         }
         ++result.decoded;
         ++received;
-        result.checksum += f.step;
+        result.checksum += static_cast<double>(f.step);
         cursor += 4 + rec_len;
       }
       if ((cursor < bytes.size()) != pending) {

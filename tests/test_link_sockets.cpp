@@ -612,7 +612,7 @@ void test_udp_soak() {
         packets.emplace_back(buf.begin(), buf.begin() + n);
       }
     }
-  } drain{receiver};
+  } drain{receiver, {}};
   timeval tv{};
   tv.tv_sec = 1;
   ::setsockopt(receiver, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));

@@ -85,7 +85,7 @@ void test_validate() {
 
 void test_paced_matches_unpaced() {
   // Projectile: paced (chunk 1 and chunk 7) vs one-shot headless, exact.
-  for (std::uint64_t chunk : {1, 7}) {
+  for (std::uint64_t chunk : {1U, 7U}) {
     core::RunConfig cfg = make_projectile(50);
     solvers::ConfiguredRun paced_run;
     assert(solvers::ConfiguredRun::build(cfg, std::span<core::ISolver *>{}, false, paced_run).ok());

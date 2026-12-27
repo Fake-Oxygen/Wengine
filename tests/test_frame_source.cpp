@@ -256,7 +256,7 @@ void test_logic_csv_exactness() {
   {
     // Single T flop, T=High: Q toggles every step (1,0,1,...).
     wengine::logic::Netlist nl;
-    const std::uint16_t t = wengine::logic::add_gate(nl, wengine::logic::GateKind::kT).value;
+    const auto t = wengine::logic::add_gate(nl, wengine::logic::GateKind::kT).value;
     wengine::logic::PinRef clk{};
     clk.slot = t;
     clk.is_output = false;

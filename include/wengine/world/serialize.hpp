@@ -182,7 +182,7 @@ inline bool get_u16_le(std::istream &in, std::uint16_t &v) {
   if (!get_u8(in, lo) || !get_u8(in, hi)) {
     return false;
   }
-  v = static_cast<std::uint16_t>(lo) | (static_cast<std::uint16_t>(hi) << 8);
+  v = static_cast<std::uint16_t>(lo | (static_cast<unsigned>(hi) << 8));
   return true;
 }
 
@@ -945,8 +945,8 @@ inline bool get_f64_le(std::istream &in, double &v) {
       if (!edge_kind) {
         return invalid();
       }
-      for (logic::Slot seen : tmp.seq_members) {
-        if (seen == m) {
+      for (logic::Slot member : tmp.seq_members) {
+        if (member == m) {
           return invalid();
         }
       }
@@ -1208,8 +1208,8 @@ inline bool get_f64_le(std::istream &in, double &v) {
       if (!edge_kind) {
         return invalid();
       }
-      for (logic::Slot seen : tmp.seq_members) {
-        if (seen == m) {
+      for (logic::Slot member : tmp.seq_members) {
+        if (member == m) {
           return invalid();
         }
       }

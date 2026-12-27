@@ -290,7 +290,7 @@ void test_malformed() {
     b.push_back(0x00); // trailing garbage
     refuses(b);
   }
-  for (std::size_t i : {0, 1, 2, 3}) { // magic
+  for (std::size_t i : {0U, 1U, 2U, 3U}) { // magic
     auto b = good;
     b[i] ^= 0xFF;
     refuses(b);
@@ -300,12 +300,12 @@ void test_malformed() {
     b[4] = 0x04;
     refuses(b);
   }
-  for (std::uint8_t k : {0x00, 0x02, 0xFF}) { // non-frame kinds
+  for (auto k : std::array<std::uint8_t, 3>{0x00, 0x02, 0xFF}) { // non-frame kinds
     auto b = good;
     b[8] = k;
     refuses(b);
   }
-  for (std::size_t i : {9, 10, 11}) { // nonzero reserved
+  for (std::size_t i : {9U, 10U, 11U}) { // nonzero reserved
     auto b = good;
     b[i] = 0x01;
     refuses(b);

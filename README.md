@@ -169,10 +169,11 @@ and tag pipelines keep running.
   `out/ci-bench/baseline/`, and runs Memcheck on the runner, signal, and
   logic tests. Valgrind logs live in the Debug job's `Testing/Valgrind/`
   artifact. Schedules do not publish packages.
-- Warnings/Clang (WENGI-36): `build:warnings` builds the CLI/link/TUI
-  targets, and `build:clang` builds and tests `dev` (Clang 18+) with the
-  same reports and smokes as the GCC preset tests. Both use
-  `-DWENGINE_WARNINGS_AS_ERRORS=ON` (project targets only).
+- Strict builds (WENGI-62): `build:gcc-strict` and `build:clang`
+  (Clang 19) build all enabled `dev` targets with strict warnings as errors
+  for project code, including link tools, tests, and benchmarks. `build:clang`
+  also runs the full CTest suite and CLI smokes, publishing logs and JUnit.
+  To opt in locally, configure with `-DWENGINE_WARNINGS_AS_ERRORS=ON`.
 - Sanitizers (WENGI-37): `sanitize:asan+ubsan` (GCC `dev` preset, full ctest,
   `ASAN_OPTIONS=detect_leaks=1`) and `sanitize:tsan` (Clang-only, reduced
   thread-sensitive subset; compiler-rt baked into the cpp image). Both

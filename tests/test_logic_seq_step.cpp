@@ -48,7 +48,7 @@ void place_seq(Netlist &nl, logic::Slot slot, GateKind kind, std::uint32_t count
   logic::free_heap_rebuild(nl); // direct revive bypasses add_gate: reindex
 }
 
-void ignore_input(Netlist &nl, std::uint16_t slot, std::uint8_t input) {
+void ignore_input(Netlist &nl, logic::Slot slot, std::uint8_t input) {
   logic::PinRef pin{};
   pin.slot = slot;
   pin.is_output = false;

@@ -93,7 +93,7 @@ void test_shared_cap_loud() {
   const auto o = logic::add_gate(nl, logic::GateKind::kOr, 2);
   assert(o.ok());
   assert(logic::mark_shared(nl, o.value, 0).ok());
-  std::uint16_t src[5] = {};
+  logic::Slot src[5] = {};
   for (int i = 0; i < 5; ++i) {
     const auto b = logic::add_gate(nl, logic::GateKind::kBuf, 1);
     assert(b.ok());
@@ -123,10 +123,10 @@ void test_mark_refused_on_tied() {
 // US3 (011) test rig: two NOTs share OR1.1, a BUF drives OR1.2.
 struct BusRig {
   logic::Netlist nl{};
-  std::uint16_t n1 = 0;
-  std::uint16_t n2 = 0;
-  std::uint16_t c = 0;
-  std::uint16_t o = 0;
+  logic::Slot n1 = 0;
+  logic::Slot n2 = 0;
+  logic::Slot c = 0;
+  logic::Slot o = 0;
   std::size_t flat = 0;
 };
 
@@ -420,7 +420,7 @@ void test_named_edge_removal() {
   logic::Netlist nl{};
   const auto o = logic::add_gate(nl, logic::GateKind::kOr, 2);
   assert(o.ok());
-  std::uint16_t src[3] = {};
+  logic::Slot src[3] = {};
   for (int i = 0; i < 3; ++i) {
     const auto x = logic::add_gate(nl, logic::GateKind::kAnd, 2);
     assert(x.ok());

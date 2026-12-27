@@ -180,8 +180,8 @@ void test_line_goldens_and_c_parser() {
 }
 
 void feed_all(wuart_demux_t *d, const std::string &bytes, std::vector<std::pair<wuart_event_t, std::string>> &events) {
-  for (unsigned char c : bytes) {
-    const wuart_event_t ev = wuart_feed(d, c);
+  for (char c : bytes) {
+    const wuart_event_t ev = wuart_feed(d, static_cast<unsigned char>(c));
     if (ev != WUART_NEED_MORE) {
       events.emplace_back(ev, std::string(d->text, d->text_len));
     }
@@ -269,12 +269,12 @@ void test_compact_c_decoder_against_encoder() {
     assert(wcompact_decode(bad.data(), len, &got) == -2);
   }
   {
-    std::vector<unsigned char> bad(buf.begin(), buf.begin() + len);
+    std::vector<unsigned char> bad(buf.data(), buf.data() + len);
     bad[80] = 65; // channel_count 65 > 64
     assert(wcompact_decode(bad.data(), len, &got) == -3);
   }
   {
-    std::vector<unsigned char> bad(buf.begin(), buf.begin() + len);
+    std::vector<unsigned char> bad(buf.data(), buf.data() + len);
     bad.push_back(0);
     assert(wcompact_decode(bad.data(), bad.size(), &got) == -4);
   }
