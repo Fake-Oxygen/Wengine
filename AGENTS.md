@@ -828,6 +828,7 @@ Before considering a coding task complete:
 * [ ] Numerical/deterministic behavior considered where applicable.
 * [ ] Relevant tests pass.
 * [ ] Full test suite passes when practical.
+* [ ] `python3 docs/audit_catalogs.py` passes with zero missing entries and zero stale anchors.
 * [ ] No new compiler warnings.
 * [ ] Documentation updated when user-visible behavior changed.
 * [ ] Diff scanned: no new/edited comment or doc prose violates §12 limits.

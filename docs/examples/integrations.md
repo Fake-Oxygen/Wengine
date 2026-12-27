@@ -322,6 +322,53 @@ printf 'logic load examples/logic/race_window.yaml\nlogic poke DFF1.D=1\nlogic s
 same instant) and `t=10ps BUF1.Y: 0->1`, `settled in 10ps`, then the
 unchanged flop report and `DFF2.Q=0`.
 
+## logic/verilog/full_adder.v
+
+**Demonstrates**: ANSI ports and an internal XOR term shared by the sum
+and carry expressions.
+
+```sh
+printf 'logic import-verilog examples/logic/verilog/full_adder.v\nlogic solve --in 111\nexit\n' | ./build/PhysicsSimApp
+```
+
+**Expected outcome**: `imported 8 gates 7 wires`, with sum `BUF2.Y=1`
+and carry `BUF3.Y=1`.
+
+## logic/verilog/half_adder.v
+
+**Demonstrates**: primitive XOR and AND gates sharing the same two inputs.
+
+```sh
+printf 'logic import-verilog examples/logic/verilog/half_adder.v\nlogic solve --in 11\nexit\n' | ./build/PhysicsSimApp
+```
+
+**Expected outcome**: `imported 2 gates 0 wires`, with sum `XOR1.Y=0`
+and carry `AND1.Y=1`.
+
+## logic/verilog/mux_assign.v
+
+**Demonstrates**: a two-input mux written with non-ANSI ports and
+continuous assignments. The derived input order is `sel`, `a`, `b`.
+
+```sh
+printf 'logic import-verilog examples/logic/verilog/mux_assign.v\nlogic solve --in 101\nexit\n' | ./build/PhysicsSimApp
+```
+
+**Expected outcome**: `imported 8 gates 7 wires`, with `BUF4.Y=0`
+because `sel=1` selects `a=0`.
+
+## logic/vhdl/half_adder.vhd
+
+**Demonstrates**: a structural half adder whose named port associations
+can appear in a different order from the component declaration.
+
+```sh
+printf 'logic import-vhdl examples/logic/vhdl/half_adder.vhd\nlogic solve --in 11\nexit\n' | ./build/PhysicsSimApp
+```
+
+**Expected outcome**: `imported 2 gates 0 wires`, with sum `XOR1.Y=0`
+and carry `AND1.Y=1`.
+
 ## zephyr/
 
 **Demonstrates**: the whole embedded sample — two minimal Zephyr

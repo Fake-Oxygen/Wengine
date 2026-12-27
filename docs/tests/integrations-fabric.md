@@ -227,9 +227,9 @@ below to invert.
 
 ## assert_probe_check.sh
 
-**What it checks**: the harness script around the probe: runs
-`assert_fail_probe`, passes when the probe aborts (assertions active),
-and fails loudly when the probe exits 0 (assertions disabled).
+**What it checks**: `assert_fail_probe` must terminate with `SIGABRT` and
+emit the intentional assertion diagnostic. The wrapper uses CMake's
+process result to distinguish signal termination from an explicit exit 134.
 
 **Purpose**: CTest `WILL_FAIL` cannot invert a crash (an abort reports
 as `***Exception` regardless), so the inversion lives here instead of
@@ -248,5 +248,27 @@ sh tests/assert_probe_check.sh ./build/assert_fail_probe
 **Prerequisites**: standard build only; takes the probe binary path as
 its single argument (wrong arity is usage error exit 2).
 
-**Boundaries**: covers only the probe-inversion mechanics; real
-assertion behavior is pinned by the two binaries above.
+**Boundaries**: the valid abort comes from `assert_fail_probe`; see the
+rejection fixtures below for invalid results.
+
+## assert_probe_rejections.sh
+
+**What it checks**: the wrapper rejects exit 0, exit 1, a missing binary,
+an unrelated abort, an abort with a sanitizer diagnostic, and exit 134
+with a forged assertion message. It also checks the failure diagnostics.
+
+**Purpose**: keep probe failures from masquerading as a passing assertion.
+
+**Guards against**: accepting arbitrary nonzero exits, aborts, or assertion
+text as proof that the intentional assertion fired.
+
+**How to run**:
+
+```sh
+ctest --test-dir build -R '^assert_probe_rejections$' --output-on-failure
+```
+
+**Prerequisites**: CMake and a POSIX shell; the script creates its own
+temporary fixtures.
+
+**Boundaries**: `assert_probe` covers acceptance of the real assertion abort.

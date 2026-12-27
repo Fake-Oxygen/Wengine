@@ -176,10 +176,7 @@ TEST_HEADING_RE = re.compile(r"^test_\w+$")
 SUPPORT_FILE_RE = re.compile(r"^[\w.-]+\.(?:py|sh|hpp)$")
 PROBE_RE = re.compile(r"^assert_fail_probe$")
 BENCH_HEADING_RE = re.compile(r"^bench_\w+$")
-EXAMPLE_HEADING_RE = re.compile(
-    r"^(?:zephyr/|[\w.-]+\.(?:cpp|py|lua|yaml)(?:/[\w.-]+)*"
-    r"(?:/(?:[\w.-]+))*)$"
-)
+EXAMPLE_HEADING_RE = re.compile(r"^(?:zephyr/|(?:[\w.-]+/)*[\w.-]+\.(?:cpp|py|lua|yaml|v|vhd))$")
 
 
 def audit_category(
