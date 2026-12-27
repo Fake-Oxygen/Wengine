@@ -25,12 +25,18 @@ if name == "git":
 if args == ["--version"]:
     print("clang version 19.1.0")
     sys.exit(0)
+if name == "c++":
+    print(os.environ.get("DEPENDENCIES", "lint: "))
+    sys.exit(int(os.environ.get("DEPENDENCY_STATUS", "0")))
 if name == "clang-format-19":
     args = args[args.index("--") + 1:]
+elif name == "cppcheck":
+    args = [arg for arg in args if arg.startswith(("src/", "include/wengine/"))]
+    sys.stderr.write(os.environ.get("CPPCHECK_OUTPUT", "<results><errors/></results>"))
 else:
     db = json.loads((Path(args[1]) / "compile_commands.json").read_text())
     paths = {os.path.abspath(os.path.join(e["directory"], e["file"])) for e in db}
-    matcher = re.compile("|".join(args[4:]))
+    matcher = re.compile("|".join(args[4:args.index("-config-file")]))
     args = sorted(path for path in paths if matcher.search(path))
     print(os.environ.get("TIDY_OUTPUT", ""))
 Path("tool-inputs.json").write_text(json.dumps(args))
@@ -63,7 +69,7 @@ class LintSelectionTest(unittest.TestCase):
         tool = self.bin / "tool"
         tool.write_text(TOOL)
         tool.chmod(0o755)
-        for name in ("git", "clang-format-19", "clang-tidy-19", "run-clang-tidy-19"):
+        for name in ("git", "clang-format-19", "clang-tidy-19", "run-clang-tidy-19", "c++", "cppcheck"):
             (self.bin / name).symlink_to(tool)
         self.git("init", "-q")
 
@@ -83,8 +89,9 @@ class LintSelectionTest(unittest.TestCase):
     def lint(self, mode, *options, **env):
         self.tool_inputs.unlink(missing_ok=True)
         self.manifest.unlink(missing_ok=True)
+        files = ["--files", str(self.manifest)] if mode != "cppcheck" else []
         return subprocess.run(
-            [sys.executable, "-O", str(LINT), mode, "--files", str(self.manifest), *options],
+            [sys.executable, "-O", str(LINT), mode, *files, *options],
             cwd=self.root, env=self.env | env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
         )
 
@@ -158,7 +165,15 @@ class LintSelectionTest(unittest.TestCase):
             {"directory": str(build), "file": str(path), "arguments": ["c++", "-c", str(path)]} for path in entries
         ]))
 
+    def write_lint_config(self, **overrides):
+        config = {"excluded_headers": {}, "tidy": {}, "cppcheck": {}}
+        self.write(".gitlab/ci/lint-baseline.json", json.dumps(config | overrides))
+        self.write("include/wengine/reached.hpp")
+        self.git("add", "include/wengine")
+
     def test_tidy_exact_tool_inputs_and_findings(self):
+        self.write_lint_config()
+        self.env["DEPENDENCIES"] = "lint: ../include/wengine/reached.hpp"
         files = ["src/cli/a [b]+.cpp", "src/link/a\nb.cc", "src/tui/a.cpp"]
         alias = self.root.with_name("repo1 with space") / "src/cli/a bbb.cpp"
         self.write_database([self.root / files[0], f"../{files[0]}", f"../{files[1]}", f"../{files[2]}", alias,
@@ -170,6 +185,7 @@ class LintSelectionTest(unittest.TestCase):
         self.assertNotEqual(self.lint("tidy", "--build-dir", "build", TOOL_STATUS="1").returncode, 0)
 
     def test_tidy_missing_scope_fails_before_runner(self):
+        self.write_lint_config()
         result = self.lint("tidy", "--build-dir", "build")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("compile_commands.json", result.stdout)
@@ -182,6 +198,52 @@ class LintSelectionTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("no tidy files for src/tui", result.stdout)
         self.assertFalse(self.tool_inputs.exists())
+
+    def test_tidy_supplements_unreached_headers_and_keeps_source_gate(self):
+        header = "include/wengine/unreached.hpp"
+        excluded = "include/wengine/ros.hpp"
+        check = "bugprone-example"
+        location = f"{header}:5:2"
+        self.write(header)
+        self.write(excluded)
+        self.write_lint_config(excluded_headers={excluded: "Requires ROS"}, tidy={check: {location: "Reviewed"}})
+        self.write_database(["../src/cli/a.cpp", "../src/link/b.cpp", "../src/tui/c.cpp"])
+        self.env["DEPENDENCIES"] = "lint: ../include/wengine/reached.hpp"
+        warning = f"{location}: warning: example [{check}]"
+        args = ("tidy", "--build-dir", "build")
+        result = self.lint(*args, TIDY_OUTPUT=f"{warning}\n{warning}")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        scope = json.loads((self.root / "ci-tidy-scope.json").read_text())
+        self.assertEqual(scope["headers_from_source_translation_units"], ["include/wengine/reached.hpp"])
+        self.assertEqual(scope["headers_from_standalone_translation_units"], [header])
+        self.assertEqual(scope["excluded_headers"], {excluded: "Requires ROS"})
+        inputs = json.loads(self.tool_inputs.read_text())
+        self.assertEqual(len(inputs), 4)
+        self.assertEqual(Path(inputs[0]).name, "header-0.cpp")
+        diagnostics = json.loads((self.root / "ci-tidy-diagnostics.json").read_text())
+        self.assertEqual(diagnostics["counts"], {check: 1})
+        self.assertTrue(diagnostics["diagnostics"][0]["reviewed"])
+        for output in (warning.replace(":5:2:", ":6:2:"), warning.replace(header, "src/cli/a.cpp")):
+            self.assertNotEqual(self.lint(*args, TIDY_OUTPUT=output).returncode, 0)
+        self.assertNotEqual(self.lint(*args, DEPENDENCY_STATUS="1").returncode, 0)
+        self.assertFalse(self.tool_inputs.exists())
+
+    def test_cppcheck_scope_and_deduplication(self):
+        header = "include/wengine/a [b]+.hpp"
+        excluded = "include/wengine/ros.hpp"
+        self.write(header)
+        self.write(excluded)
+        self.write_lint_config(excluded_headers={excluded: "Requires ROS"})
+        finding = (
+            f'<error id="example" severity="warning" msg="example">'
+            f'<location file="{header}" line="3" column="1"/></error>'
+        )
+        result = self.lint("cppcheck", CPPCHECK_OUTPUT=f"<results><errors>{finding * 2}</errors></results>")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(json.loads(self.tool_inputs.read_text()), ["src/", header, "include/wengine/reached.hpp"])
+        diagnostics = json.loads((self.root / "ci-cppcheck-diagnostics.json").read_text())
+        self.assertEqual(diagnostics["counts"], {"example": 1})
+        self.assertEqual((self.root / "ci-cppcheck.xml").read_text().count('<error id="example"'), 1)
 
 
 if __name__ == "__main__":

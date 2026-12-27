@@ -17,6 +17,8 @@
 #include "wengine/cli/commands.hpp"
 #include "wengine/tui/batches/types.hpp"
 
+#include <utility>
+
 namespace wengine::tui::batches::definitions {
 
 /**
@@ -32,7 +34,7 @@ namespace wengine::tui::batches::definitions {
 
   const auto bit = [](unsigned index) { return ArgSet::single(index); };
   const auto argument = [&](std::size_t field, ArgSet requirements = ArgSet{}) {
-    return BatchArgument{field, bit(static_cast<unsigned>(field)), requirements};
+    return BatchArgument{field, bit(static_cast<unsigned>(field)), std::move(requirements)};
   };
   const auto profile = [](std::string_view kind, const ArgSet &active, const ArgSet &required, const ArgSet &defaults,
                           bool supported = true, bool fallback = false) {

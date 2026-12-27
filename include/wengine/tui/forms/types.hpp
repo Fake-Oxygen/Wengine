@@ -382,7 +382,7 @@ namespace definition {
  */
 [[nodiscard]] inline ArgumentRule rule(ArgSet required, ArgSet optional = ArgSet{}, ArgSet computed = ArgSet{},
                                        ArgSet derived = ArgSet{}) {
-  return {required, optional, computed, derived};
+  return {std::move(required), std::move(optional), std::move(computed), std::move(derived)};
 }
 
 /**
@@ -398,7 +398,7 @@ namespace definition {
  */
 [[nodiscard]] inline ArgumentProfile profile(std::string_view name, std::vector<ProfileSelector> selectors,
                                              std::vector<ArgumentRule> rules, ArgSet defaults, bool fallback = false) {
-  return {name, std::move(selectors), std::move(rules), defaults, fallback};
+  return {name, std::move(selectors), std::move(rules), std::move(defaults), fallback};
 }
 
 } // namespace definition

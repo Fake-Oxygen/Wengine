@@ -310,15 +310,10 @@ struct SignalParams {
     }
   }
   case SignalKind::kSum:
-    // Solver-only kind: sums operand sources inside SignalSolver (pool
-    // context required). Direct evaluation is the identity by definition.
-    return p.offset;
   case SignalKind::kExpression:
   case SignalKind::kTable:
   case SignalKind::kLua:
-    // Solver-only kinds like kSum: expression needs fallible RPN eval,
-    // table needs pool-store context, Lua needs the scripting runtime — so
-    // direct evaluation is the identity and the solvers branch explicitly.
+    // Solver-only kinds require context unavailable during direct evaluation.
     return p.offset;
   }
   return p.offset; // unreachable: every enumerator handled above

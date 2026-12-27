@@ -1,6 +1,3 @@
-# Lint jobs (WENGI-38): clang-format-19 gate, clang-tidy-19 on the
-# cli/link/tui targets, cppcheck on src/. Reports always uploaded.
-
 .format-template:
   stage: lint
   cache: []
@@ -66,10 +63,10 @@ lint:tidy:
       - build-dev/compile_commands.json
       - ci-tidy-configure.log
       - ci-tidy-files.txt
+      - ci-tidy-scope.json
+      - ci-tidy-diagnostics.json
       - ci-tidy.log
 
-# cppcheck gate (WENGI-38): src/ only, warnings loud (exitcode on any
-# unsuppressed finding). Baseline suppressions: .cppcheck-suppressions.
 lint:cppcheck:
   extends: .rules:standard
   stage: lint
@@ -81,10 +78,8 @@ lint:cppcheck:
   script:
     - |
       bash -euo pipefail -c '
-        cppcheck --version
-        test -f .cppcheck-suppressions
         fail=0
-        cppcheck --enable=warning --std=c++20 -Iinclude --suppressions-list=.cppcheck-suppressions --error-exitcode=1 -j "$(nproc)" --quiet --xml --xml-version=2 src/ 2> "$CPPCHECK_XML" || fail=1
+        python3 .gitlab/ci/lint.py cppcheck || fail=1
         cppcheck-htmlreport --file="$CPPCHECK_XML" --title="WEngine cppcheck" --report-dir="$CPPCHECK_REPORT_DIR" --source-dir="$CI_PROJECT_DIR" > ci-cppcheck-html.log 2>&1 || fail=1
         exit "$fail"
       '
@@ -93,5 +88,7 @@ lint:cppcheck:
     expire_in: 1 week
     paths:
       - ci-cppcheck.xml
+      - ci-cppcheck-scope.json
+      - ci-cppcheck-diagnostics.json
       - ci-cppcheck-html.log
       - ci-cppcheck-report/

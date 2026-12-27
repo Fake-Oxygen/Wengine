@@ -63,11 +63,8 @@ namespace wengine::link {
 // control fan-in is small; raise explicitly for robot fleets).
 /** @brief Default concurrent-client ceiling (interactive control fan-in is small; raise explicitly for fleets). */
 inline constexpr std::uint32_t kDefaultControlClients = 8;
-// Per-client pending-response cap in bytes (see header: past it the client
-// is closed and counted, never grown unbounded).
-/** @brief Per-client pending-response cap in bytes (past it the client is closed and counted, never grown unbounded).
- */
-inline constexpr std::size_t kControlSendCap = 64 * 1024;
+/// @brief Per-client pending-response cap in bytes; clients exceeding it are closed and counted.
+inline constexpr std::size_t kControlSendCap = std::size_t{64} * 1024;
 
 // One poll's new lines from a client slot (slots are dense 0..clients).
 /**

@@ -1,6 +1,4 @@
-# Tidy gate (.gitlab/ci/lint.yml) for wengine_cli/link_shm/link_net/tui TUs.
-# Exclusions are by-design strictness the gate does not enforce yet.
 Checks: 'bugprone-*,clang-analyzer-*,misc-*,performance-*,portability-*,-bugprone-easily-swappable-parameters,-clang-analyzer-core.CallAndMessage,-misc-const-correctness,-misc-header-include-cycle,-misc-include-cleaner,-misc-no-recursion,-misc-non-private-member-variables-in-classes,-performance-enum-size,-portability-avoid-pragma-once'
 WarningsAsErrors: '*'
-HeaderFilterRegex: '.*/src/(cli|link|tui)/.*'
+HeaderFilterRegex: '(^|/)(src/(cli|link|tui)|include/wengine)/'
 FormatStyle: 'file'

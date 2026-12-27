@@ -220,6 +220,7 @@ struct BatchDef {
  */
 [[nodiscard]] inline std::vector<std::string> signal_kind_names() {
   std::vector<std::string> out;
+  out.reserve(signal::kKindNames.size());
   for (std::string_view k : signal::kKindNames) {
     out.emplace_back(k);
   }

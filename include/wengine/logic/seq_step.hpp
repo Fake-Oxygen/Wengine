@@ -423,10 +423,8 @@ namespace detail {
         ss.next_q[s] = LogicValue::kHigh; // set
       } else if (!j && k) {
         ss.next_q[s] = LogicValue::kLow; // reset
-      } else if (st.q[s] == LogicValue::kHigh) {
-        ss.next_q[s] = LogicValue::kLow; // toggle
       } else {
-        ss.next_q[s] = LogicValue::kHigh; // toggle
+        ss.next_q[s] = (st.q[s] == LogicValue::kHigh) ? LogicValue::kLow : LogicValue::kHigh;
       }
       continue;
     }
