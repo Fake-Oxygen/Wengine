@@ -50,12 +50,14 @@
       - $SMOKE_LOG
       - $REPL_LOG
       - $PTY_LOG
+      - ci-ccache.txt
     reports:
       junit: [$JUNIT_FILE, $FLAKY_JUNIT_FILE]
 
 test:dev:
   extends: .test-template
   variables:
+    CCACHE_POLICY: pull-push
     PRESET: dev
     BUILD_DIR: build-dev
     CONFIGURE_LOG: ci-dev-configure.log
@@ -67,6 +69,12 @@ test:dev:
     SMOKE_LOG: ci-dev-smoke.log
     REPL_LOG: ci-dev-repl.log
     PTY_LOG: ci-dev-pty-list.log
+  script:
+    - !reference [.test-template, script]
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = schedule ]; then
+        bash .gitlab/ci/valgrind.sh "$BUILD_DIR"
+      fi
 
 test:test-opt:
   extends: .test-template
@@ -87,6 +95,8 @@ build:clang:
   extends: .test-template
   stage: build
   variables:
+    CCACHE_COMPILER: clang19
+    CCACHE_POLICY: pull-push
     PRESET: dev
     BUILD_DIR: build-dev
     CXX: clang++
@@ -104,6 +114,7 @@ build:clang:
     - |
       bash -euo pipefail -c '
         major=$("$CXX" --version | sed -n "s/.*clang version \([0-9][0-9]*\)\..*/\1/p" | head -n 1)
-        test -n "$major" && test "$major" -ge 18
+        test -n "$major"
+        test "$major" -ge 18
       '
     - !reference [.test-template, script]

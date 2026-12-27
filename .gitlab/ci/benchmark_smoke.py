@@ -1,3 +1,4 @@
+import argparse
 import csv
 import json
 import math
@@ -8,7 +9,6 @@ import sys
 from pathlib import Path
 
 
-TIMEOUT_SECONDS = 30
 SAMPLE = r"(?P<value>\S+?)"
 SMOKE_CASES = {
     "bench_i2c": ("10000", rf"bench_i2c: .* {SAMPLE} (?P<unit>ns/iter) "),
@@ -41,6 +41,11 @@ SMOKE_CASES = {
         rf"run=ok ref=ok state_equal=yes wall_s={SAMPLE} cpu_s=",
     ),
 }
+BASELINE_ARGS = {
+    "bench_link": "--particles 128 --steps 65536 --mode stalled",
+    "bench_logic_scale": "0 1024 16384 3 32 10 5",
+    "bench_signal_scale": "1024 4 4096 32 4 8 8",
+}
 
 
 def enabled_benchmarks(build):
@@ -63,14 +68,12 @@ def enabled_benchmarks(build):
     return sorted(targets)
 
 
-def smoke(build, artifacts, target):
-    args, *patterns = SMOKE_CASES[target]
+def run_case(build, artifacts, target, args, patterns, timeout):
     command = [str(build / target), *args.split()]
     print(shlex.join(command), flush=True)
     log = artifacts / f"{target}.log"
     with log.open("w") as stream:
-        subprocess.run(command, cwd=build, stdout=stream, stderr=subprocess.STDOUT, timeout=TIMEOUT_SECONDS,
-                       check=True)
+        subprocess.run(command, cwd=build, stdout=stream, stderr=subprocess.STDOUT, timeout=timeout, check=True)
 
     output = log.read_text().splitlines()
     rows = []
@@ -89,16 +92,24 @@ def smoke(build, artifacts, target):
         writer.writerows(rows)
 
 
-def main(build, artifacts):
+def main(build, artifacts, baseline):
     targets = enabled_benchmarks(build)
     print(f"Verified -O3 and NDEBUG for {len(targets)} enabled benchmarks.", flush=True)
+    if baseline:
+        missing = BASELINE_ARGS.keys() - set(targets)
+        if missing:
+            raise ValueError(f"baseline benchmarks not enabled: {', '.join(sorted(missing))}")
+        targets = sorted(BASELINE_ARGS)
     artifacts.mkdir(parents=True, exist_ok=True)
     failed = False
     for target in targets:
         try:
             if target not in SMOKE_CASES:
                 raise ValueError("no smoke arguments and expected measurement configured")
-            smoke(build, artifacts, target)
+            args, *patterns = SMOKE_CASES[target]
+            if baseline:
+                args = BASELINE_ARGS[target]
+            run_case(build, artifacts, target, args, patterns, timeout=180 if baseline else 30)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             print(f"{target}: {error} (see {artifacts})", file=sys.stderr)
             failed = True
@@ -106,7 +117,12 @@ def main(build, artifacts):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("build", type=Path)
+    parser.add_argument("artifacts", type=Path)
+    parser.add_argument("--baseline", action="store_true")
+    options = parser.parse_args()
     try:
-        sys.exit(main(Path(sys.argv[1]).resolve(), Path(sys.argv[2])))
+        sys.exit(main(options.build.resolve(), options.artifacts, options.baseline))
     except (OSError, ValueError) as error:
         sys.exit(str(error))

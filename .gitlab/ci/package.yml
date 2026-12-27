@@ -27,7 +27,27 @@ test:install-smoke:
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$CI_PROJECT_DIR/out/install"
     - cmake --build "$work/consumer-build" --parallel "$(nproc)"
     - ctest --test-dir "$work/consumer-build" --output-on-failure --no-tests=error
+    - sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' "$work/build/CMakeCache.txt" > out/install-version.txt
+    - test -s out/install-version.txt
   artifacts:
     expire_in: 1 week
     paths:
       - out/install/
+      - out/install-version.txt
+
+package:release:
+  stage: package
+  interruptible: false
+  cache: []
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  dependencies: [test:install-smoke]
+  timeout: 10m
+  script:
+    - bash .gitlab/ci/publish_release.sh
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - out/release/

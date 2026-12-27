@@ -124,12 +124,13 @@ reconstruct them with a manual `-UNDEBUG`.
 
 ### CI
 
-GitLab CI (`.gitlab-ci.yml` holds the image pin, variables,
+GitLab CI (`.gitlab-ci.yml` holds the image tags, variables,
 workflow rules and default cache; jobs live in per-stage files under
 `.gitlab/ci/`): stages `lint → build → test → analysis → docs → package`,
 workflow/job rules for merge requests, default-branch pushes, schedules
-and tags, recursive submodule fetch, and a ccache/apt `cache:` (keyed on
-`CMakeLists.txt`).
+and tags, recursive submodule fetch, and a ccache keyed by compiler and
+`CMakeLists.txt`. New MR commits cancel superseded jobs; default-branch
+and tag pipelines keep running.
 
 - Preset tests (WENGI-69): `test:dev` and `test:test-opt` each configure
   and build their GCC preset once with ccache, then run CTest and CLI smokes
@@ -143,7 +144,8 @@ and tags, recursive submodule fetch, and a ccache/apt `cache:` (keyed on
   - flaky loopback/pty trio (`link_sockets`, `uart_pub`, `tcp_worker`):
     `TIMEOUT 120` in CMake; CI runs them separately with
     `--repeat until-pass:2`, excluded from the main run for that retry only.
-- Benchmark smoke (WENGI-41): `build:bench` builds `bench` once, verifies
+- Benchmark smoke (WENGI-41): on default-branch pushes, tags and schedules,
+  `build:bench` builds `bench` once, verifies
   `-O3` and `NDEBUG` in the compile commands, then runs all enabled benchmarks
   with short inputs and a 30-second timeout each. `bench_logic --smoke` runs
   scalar and batched cases. Timing CSVs and logs are in `out/ci-bench/`;
@@ -152,6 +154,21 @@ and tags, recursive submodule fetch, and a ccache/apt `cache:` (keyed on
 - Install smoke (WENGI-63): `test:install-smoke` builds and runs
   `tests/consumer_smoke` and the installed CLI from a relocated prefix.
   The verified install tree is published as the `out/install/` artifact.
+- Releases (WENGI-42): after validation passes, `package:release` publishes
+  the verified install tree as `PhysicsSimApp-<version>-<os>-<arch>.tar.gz`
+  and its `.sha256` file to **Deploy → Package registry → PhysicsSimApp**.
+  Tags must be `v<CMake project version>`; default-branch builds use
+  `<CMake project version>-main.<pipeline IID>`. Verify a downloaded
+  archive with `sha256sum -c PhysicsSimApp-*.sha256` before extracting it.
+- Release evidence: the preset jobs retain `compile_commands.json`,
+  `coverage:gcc` retains the coverage HTML, and `build:bench` retains
+  the timing CSVs. GitLab job artifacts request a one-week expiry.
+- Nightly (WENGI-42): in **Build → Pipeline schedules**, create `WEngine
+  nightly` on the default branch with `0 2 * * *` in UTC. The schedule
+  runs the full matrix, adds benchmark baseline CSVs under
+  `out/ci-bench/baseline/`, and runs Memcheck on the runner, signal, and
+  logic tests. Valgrind logs live in the Debug job's `Testing/Valgrind/`
+  artifact. Schedules do not publish packages.
 - Warnings/Clang (WENGI-36): `build:warnings` builds the CLI/link/TUI
   targets, and `build:clang` builds and tests `dev` (Clang 18+) with the
   same reports and smokes as the GCC preset tests. Both use
@@ -162,11 +179,17 @@ and tags, recursive submodule fetch, and a ccache/apt `cache:` (keyed on
   start independently and build with their own instrumentation. GCC
   expands `undefined` explicitly: its `function`/`null`/`nonnull-attribute`
   checks break consteval registry static_asserts.
-- Coverage (WENGI-41): `coverage:gcc` runs CTest in a separate GCC
+- Coverage (WENGI-41): on default-branch pushes, tags and schedules,
+  `coverage:gcc` runs CTest in a separate GCC
   instrumented `dev` tree. Browse `out/ci-coverage/html/index.html` in the job
   artifacts for project-source coverage, excluding tests, benchmarks, generated
   code, and dependencies. Reproduce with `bash .gitlab/ci/coverage.sh` using
   GCC, matching `gcov`, and `lcov`/`genhtml` from the CI image.
+- MR timing: compare completed pipelines for the same commit on the
+  same runner class, first with a cleared project runner cache and then
+  a warmed cache. Record GitLab pipeline duration and queue time against
+  the agreed MR budget, and use each preset job's `ci-ccache.txt` to
+  confirm the observed hits and misses.
 - Format (WENGI-38): `format:check` blocks merge requests and
   default-branch pushes: `clang-format-19 --dry-run --Werror` on
   files changed vs the diff base (full-tree fallback with no base).
@@ -196,14 +219,11 @@ cppcheck --enable=warning --std=c++20 -Iinclude \
   --suppressions-list=.cppcheck-suppressions --error-exitcode=1 src/
 ```
 
-Toolchain image: the universal C++ image from the central
-`workshop-images` repo (`cpp` layer: digest-pinned `gcc:13` + clang-19 +
-cmake/ninja/ccache + SDL2/Vulkan/ncurses dev + python3 — no project
-Dockerfile). The pin lives in `.gitlab-ci.yml`; once the first
-`cpp` release is published there, pin it by digest
-(`:stable@sha256:<digest>`, copied from its `release` job log) and bump
-the cache prefix in `.gitlab-ci.yml` whenever the toolchain changes. Locally
-the same image runs the full flow:
+CI uses the `cpp:stable` and `cpp-ros2:stable` images from
+`workshop-images`. The GCC Debug and Clang preset jobs populate their
+respective caches; the other standard compile jobs read them. Update the
+cache prefix when the toolchain changes. To build and use the C++ image
+locally:
 
 ```sh
 docker build -f cpp/Dockerfile -t cpp:local ../workshop-images

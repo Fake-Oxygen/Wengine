@@ -3,6 +3,7 @@
 
 .format-template:
   stage: lint
+  cache: []
   timeout: 30m
   variables:
     GIT_DEPTH: "0"
@@ -79,6 +80,7 @@ format:check:full:
 lint:tidy:
   extends: .rules:standard
   stage: lint
+  cache: []
   timeout: 60m
   variables:
     CONFIGURE_LOG: ci-tidy-configure.log
@@ -129,6 +131,7 @@ lint:tidy:
 lint:cppcheck:
   extends: .rules:standard
   stage: lint
+  cache: []
   timeout: 60m
   variables:
     CPPCHECK_XML: ci-cppcheck.xml

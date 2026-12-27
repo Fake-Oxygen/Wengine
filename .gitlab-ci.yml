@@ -1,14 +1,18 @@
-# WEngine CI skeleton (WENGI-33). Globals here; per-stage jobs in .gitlab/ci/*.yml.
 image: 192.168.10.154:5050/resources/workshop-images/cpp:stable
 
 variables:
   GIT_SUBMODULE_STRATEGY: recursive
-  # Project-relative so GitLab cache persists ccache (launcher in .gitlab/ci/build.yml).
   CCACHE_DIR: "$CI_PROJECT_DIR/.ccache"
+  CCACHE_POLICY: pull
+  CCACHE_COMPILER: gcc13
 
 workflow:
+  auto_cancel:
+    on_new_commit: none
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      auto_cancel:
+        on_new_commit: interruptible
     - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
     - if: $CI_COMMIT_TAG
@@ -16,13 +20,13 @@ workflow:
 stages: [lint, build, test, analysis, docs, package]
 
 default:
+  interruptible: true
   cache:
-    # .apt-cache/ is reserved for jobs that apt-install extras (deps are baked into the image).
     key:
       files: [CMakeLists.txt]
-      prefix: "cpp-gcc13"
-    paths: [.ccache/, .apt-cache/]
-    policy: pull-push
+      prefix: "cpp-$CCACHE_COMPILER"
+    paths: [.ccache/]
+    policy: $CCACHE_POLICY
 
 # Extend instead of repeating rules; a job's own rules: override these.
 .rules:standard:
