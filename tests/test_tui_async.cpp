@@ -13,6 +13,7 @@
 
 #include <cassert>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -137,17 +138,18 @@ void test_cancel_finite_with_emit_csv() {
 
 void test_cancel_forever() {
   tui::AsyncTask task;
+  const auto previous_done = cli::progress_done();
   assert(task.start("sig run --sig-kind sine --sig-freq 1kHz --forever"));
-  // Wait until the worker is actually stepping (progress armed).
-  bool saw = false;
+  bool saw_progress = false;
   for (int i = 0; i < 200; ++i) {
-    if (cli::progress_active()) {
-      saw = true;
+    const auto done = cli::progress_done();
+    if (cli::progress_active() && done > 0 && done != previous_done) {
+      saw_progress = true;
       break;
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
   }
-  assert(saw);
+  assert(saw_progress);
   task.request_cancel();
   const tui::AsyncResult r = wait_result(task);
   assert(r.cancelled && r.rc == 0);
@@ -156,31 +158,14 @@ void test_cancel_forever() {
 }
 
 void test_progress_finite() {
+  constexpr std::uint64_t steps = 10'000;
   tui::AsyncTask task;
-  assert(task.start("sig run --sig-kind sine --steps 200000 --dt 0.01ms"));
-  bool saw_active = false;
-  std::uint64_t max_done = 0;
-  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
-  tui::AsyncResult r;
-  bool finished = false;
-  while (std::chrono::steady_clock::now() < deadline) {
-    if (cli::progress_active()) {
-      saw_active = true;
-      const std::uint64_t d = cli::progress_done();
-      if (d > max_done) {
-        max_done = d;
-      }
-    }
-    if (task.try_take(r)) {
-      finished = true;
-      break;
-    }
-    std::this_thread::sleep_for(std::chrono::milliseconds(2));
-  }
-  assert(finished);
-  assert(saw_active);
-  assert(max_done > 0);
+  assert(task.start("sig run --sig-kind sine --steps " + std::to_string(steps) + " --dt 0.01ms"));
+  const tui::AsyncResult r = wait_result(task);
   assert(r.rc == 0 && !r.cancelled);
+  // The final counters survive the active window, even if it ended between polls.
+  assert(cli::progress_total() == steps);
+  assert(cli::progress_done() == steps);
   assert(!cli::progress_active());
 }
 

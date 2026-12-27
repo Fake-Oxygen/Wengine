@@ -111,7 +111,7 @@ test:no-gui-discovery:
   extends: .rules:standard
   stage: test
   timeout: 60m
-  needs: [build:dev]
+  needs: []
   variables:
     CONFIGURE_LOG: ci-nogui-configure.log
     BUILD_LOG: ci-nogui-build.log

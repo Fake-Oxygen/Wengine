@@ -1,48 +1,30 @@
-# Test jobs (WENGI-35/39): full ctest on dev/test-opt plus CLI smokes;
-# baseline configure sets ROS2 explicitly OFF and TUI ON (dev retains TUI).
-# Test jobs gate on the matching build via needs, then rebuild (ccache-warm).
-
 .test-template:
-  extends: .rules:standard
+  extends: .build-template
   stage: test
   timeout: 60m
   variables:
     CTEST_OUTPUT_ON_FAILURE: "1"
   before_script:
-    - mkdir -p "$CCACHE_DIR"
-    - export CCACHE_BASEDIR="$CI_PROJECT_DIR"
-    - touch "$CONFIGURE_LOG" "$BUILD_LOG" "$TEST_LOG" "$FLAKY_LOG"
-    - touch "$SMOKE_LOG" "$REPL_LOG" "$PTY_LOG"
-    - g++ --version
+    - rm -f -- "$TEST_LOG" "$FLAKY_LOG" "$SMOKE_LOG" "$REPL_LOG" "$PTY_LOG" "$JUNIT_FILE" "$FLAKY_JUNIT_FILE"
+    - !reference [.build-template, before_script]
     - cmake --version
     - python3 --version
     - python3 -c "import pty"
-    - ccache --version
-    - ccache --show-stats || true
-  # pipefail: failed configure/build fails despite tee; ctest/smoke set fail=1.
-  # Trio runs separately for --repeat until-pass:2 (120s CMake TIMEOUT each);
-  # the main run excludes it for that retry only, never skips it.
   script:
+    - !reference [.build-template, script]
     - |
       bash -euo pipefail -c '
-        cmake --preset "$PRESET" \
-          -DBUILD_ROS2=OFF -DBUILD_TUI=ON \
-          -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-          2>&1 | tee "$CONFIGURE_LOG"
-        cmake --build --preset "$PRESET" --parallel "$(nproc)" \
-          2>&1 | tee "$BUILD_LOG"
         ctest --preset "$PRESET" -N -R "pty_smoke" 2>&1 | tee "$PTY_LOG"
         grep -q "tui_pty_smoke" "$PTY_LOG"
         grep -q "logic_pty_smoke" "$PTY_LOG"
         fail=0
         JUNIT_FILE="$CI_PROJECT_DIR/$JUNIT_FILE"
         FLAKY_JUNIT_FILE="$CI_PROJECT_DIR/$FLAKY_JUNIT_FILE"
-        ctest --preset "$PRESET" -R "^(link_sockets|uart_pub|tcp_worker)$" \
+        ctest --preset "$PRESET" --no-tests=error -R "^(link_sockets|uart_pub|tcp_worker)$" \
           --repeat until-pass:2 --output-on-failure \
           --output-junit "$FLAKY_JUNIT_FILE" \
           2>&1 | tee "$FLAKY_LOG" || fail=1
-        ctest --preset "$PRESET" -E "^(link_sockets|uart_pub|tcp_worker)$" \
+        ctest --preset "$PRESET" --no-tests=error -E "^(link_sockets|uart_pub|tcp_worker)$" \
           --output-on-failure --output-junit "$JUNIT_FILE" \
           2>&1 | tee "$TEST_LOG" || fail=1
         "$BUILD_DIR/PhysicsSimApp" sim run --steps 100 --particles 1 \
@@ -53,12 +35,26 @@
         grep -q "R = 4" "$REPL_LOG" || fail=1
         exit "$fail"
       '
-  after_script:
-    - ccache --show-stats || true
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - $BUILD_DIR/compile_commands.json
+      - $BUILD_DIR/Testing/
+      - $CONFIGURE_LOG
+      - $BUILD_LOG
+      - $TEST_LOG
+      - $FLAKY_LOG
+      - $JUNIT_FILE
+      - $FLAKY_JUNIT_FILE
+      - $SMOKE_LOG
+      - $REPL_LOG
+      - $PTY_LOG
+    reports:
+      junit: [$JUNIT_FILE, $FLAKY_JUNIT_FILE]
 
 test:dev:
   extends: .test-template
-  needs: [build:dev]
   variables:
     PRESET: dev
     BUILD_DIR: build-dev
@@ -71,26 +67,9 @@ test:dev:
     SMOKE_LOG: ci-dev-smoke.log
     REPL_LOG: ci-dev-repl.log
     PTY_LOG: ci-dev-pty-list.log
-  artifacts:
-    when: always
-    expire_in: 1 week
-    paths:
-      - build-dev/Testing/
-      - ci-dev-configure.log
-      - ci-dev-build.log
-      - ci-dev-ctest.log
-      - ci-dev-flaky-ctest.log
-      - ci-dev-junit.xml
-      - ci-dev-flaky-junit.xml
-      - ci-dev-smoke.log
-      - ci-dev-repl.log
-      - ci-dev-pty-list.log
-    reports:
-      junit: [ci-dev-junit.xml, ci-dev-flaky-junit.xml]
 
 test:test-opt:
   extends: .test-template
-  needs: [build:test-opt]
   variables:
     PRESET: test-opt
     BUILD_DIR: build-test-opt
@@ -103,19 +82,28 @@ test:test-opt:
     SMOKE_LOG: ci-test-opt-smoke.log
     REPL_LOG: ci-test-opt-repl.log
     PTY_LOG: ci-test-opt-pty-list.log
-  artifacts:
-    when: always
-    expire_in: 1 week
-    paths:
-      - build-test-opt/Testing/
-      - ci-test-opt-configure.log
-      - ci-test-opt-build.log
-      - ci-test-opt-ctest.log
-      - ci-test-opt-flaky-ctest.log
-      - ci-test-opt-junit.xml
-      - ci-test-opt-flaky-junit.xml
-      - ci-test-opt-smoke.log
-      - ci-test-opt-repl.log
-      - ci-test-opt-pty-list.log
-    reports:
-      junit: [ci-test-opt-junit.xml, ci-test-opt-flaky-junit.xml]
+
+build:clang:
+  extends: .test-template
+  stage: build
+  variables:
+    PRESET: dev
+    BUILD_DIR: build-dev
+    CXX: clang++
+    WARNINGS_AS_ERRORS: "ON"
+    CONFIGURE_LOG: ci-clang-configure.log
+    BUILD_LOG: ci-clang-build.log
+    TEST_LOG: ci-clang-ctest.log
+    FLAKY_LOG: ci-clang-flaky-ctest.log
+    JUNIT_FILE: ci-clang-junit.xml
+    FLAKY_JUNIT_FILE: ci-clang-flaky-junit.xml
+    SMOKE_LOG: ci-clang-smoke.log
+    REPL_LOG: ci-clang-repl.log
+    PTY_LOG: ci-clang-pty-list.log
+  script:
+    - |
+      bash -euo pipefail -c '
+        major=$("$CXX" --version | sed -n "s/.*clang version \([0-9][0-9]*\)\..*/\1/p" | head -n 1)
+        test -n "$major" && test "$major" -ge 18
+      '
+    - !reference [.test-template, script]

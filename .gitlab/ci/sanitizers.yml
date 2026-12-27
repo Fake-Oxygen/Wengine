@@ -4,6 +4,7 @@
 .sanitizers-template:
   extends: .rules:standard
   stage: analysis
+  needs: []
   timeout: 60m
   allow_failure: false
   variables:
@@ -26,7 +27,6 @@
 # break consteval registry static_asserts and cannot be disabled in GCC.
 sanitize:asan+ubsan:
   extends: .sanitizers-template
-  needs: [build:dev]
   variables:
     CONFIGURE_LOG: ci-asan-configure.log
     BUILD_LOG: ci-asan-build.log
@@ -71,7 +71,6 @@ sanitize:asan+ubsan:
 # runtimes are baked into the cpp image (libclang-rt-19-dev).
 sanitize:tsan:
   extends: .sanitizers-template
-  needs: [build:clang]
   variables:
     CONFIGURE_LOG: ci-tsan-configure.log
     BUILD_LOG: ci-tsan-build.log

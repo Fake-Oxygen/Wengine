@@ -131,41 +131,35 @@ workflow/job rules for merge requests, default-branch pushes, schedules
 and tags, recursive submodule fetch, and a ccache/apt `cache:` (keyed on
 `CMakeLists.txt`).
 
-- Builds (WENGI-34): `build:dev`/`build:test-opt`/`build:bench` (each
-  `needs: []`) configure and build their `CMakePresets.json` preset with
-  ccache launchers; configure/build logs and `compile_commands.json` are
-  artifacts (`when: always`, 1 week).
-- Benchmark smoke (WENGI-41): `build:bench` verifies `-O3` and `NDEBUG` in
-  the benchmark compile commands, then runs all enabled benchmarks with
-  short inputs and a 30-second timeout each. `bench_logic --smoke` runs
-  the scalar and batched cases. Timing CSVs and logs are in `out/ci-bench/`.
-  This check has no timing thresholds and does not verify resistance to
-  constant folding.
-- Tests (WENGI-35): `test:dev`/`test:test-opt` `needs` the matching build
-  job, then reconfigure/rebuild that preset (ccache-warm; build jobs
-  upload logs only, no build-tree artifacts) and run:
-  - `ctest --preset <preset> --output-on-failure` (`CTEST_OUTPUT_ON_FAILURE=1`
-    too); JUnit XML, the build `Testing/` tree and all logs are artifacts
-    (`when: always`, 1 week), JUnit also wired to `reports: junit`.
+- Preset tests (WENGI-69): `test:dev` and `test:test-opt` each configure
+  and build their GCC preset once with ccache, then run CTest and CLI smokes
+  in the same job. Configure/build logs, `compile_commands.json`, CTest logs,
+  the `Testing/` tree, JUnit XML and smoke logs are uploaded when available,
+  including on failure (one week); GitLab also reads the JUnit reports.
   - smokes: `PhysicsSimApp sim run --steps 100 --particles 1` (asserts
     `steps: 100`) and REPL `printf 'ohm 12V 3A\nexit\n'` (asserts `R = 4`).
   - PTY smokes inside ctest; jobs assert `python3` + `pty` present and
     both `*_pty_smoke` tests registered — loud failure, never a silent skip.
   - flaky loopback/pty trio (`link_sockets`, `uart_pub`, `tcp_worker`):
     `TIMEOUT 120` in CMake; CI runs them separately with
-    `--repeat until-pass:2`, excluded from the main run for that retry
-    only (never skipped; `tcp_worker` added on local test-opt flake evidence).
+    `--repeat until-pass:2`, excluded from the main run for that retry only.
+- Benchmark smoke (WENGI-41): `build:bench` builds `bench` once, verifies
+  `-O3` and `NDEBUG` in the compile commands, then runs all enabled benchmarks
+  with short inputs and a 30-second timeout each. `bench_logic --smoke` runs
+  scalar and batched cases. Timing CSVs and logs are in `out/ci-bench/`;
+  configure/build logs and the compile database are also uploaded. Smoke
+  checks have no speed thresholds and do not test for constant folding.
 - Install smoke (WENGI-63): `test:install-smoke` builds and runs
   `tests/consumer_smoke` and the installed CLI from a relocated prefix.
   The verified install tree is published as the `out/install/` artifact.
 - Warnings/Clang (WENGI-36): `build:warnings` builds the CLI/link/TUI
-  targets and `build:clang` builds full `dev` (Clang 18+), both with
-  `-DWENGINE_WARNINGS_AS_ERRORS=ON` (project targets only; Lua/YAML/ImGui
-  excluded). Zero-warnings is CI-enforced only: fix warnings, never
-  silence them. Compiler versions are logged per job.
+  targets, and `build:clang` builds and tests `dev` (Clang 18+) with the
+  same reports and smokes as the GCC preset tests. Both use
+  `-DWENGINE_WARNINGS_AS_ERRORS=ON` (project targets only).
 - Sanitizers (WENGI-37): `sanitize:asan+ubsan` (GCC `dev` preset, full ctest,
   `ASAN_OPTIONS=detect_leaks=1`) and `sanitize:tsan` (Clang-only, reduced
-  thread-sensitive subset; compiler-rt baked into the cpp image). GCC
+  thread-sensitive subset; compiler-rt baked into the cpp image). Both
+  start independently and build with their own instrumentation. GCC
   expands `undefined` explicitly: its `function`/`null`/`nonnull-attribute`
   checks break consteval registry static_asserts.
 - Coverage (WENGI-41): `coverage:gcc` runs CTest in a separate GCC
