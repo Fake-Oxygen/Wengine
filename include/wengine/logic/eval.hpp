@@ -405,26 +405,9 @@ namespace wengine::logic {
   return core::Status::success();
 }
 
-/**
- * @brief One gate's combinational word op over a full batch (017).
- *
- * Pure, capacity-free, noexcept: the single spelling of gate truth
- * shared by the batched walk (one call per gate per batch). Input
- * words are input-major ([i][w] at in_words[i*kWordBatchWidth+w],
- * n_inputs entries); output is one word per lane. AND/OR/XOR fold
- * with the NAND/NOR/XNOR negation; NOT/BUF are single-input moves;
- * sequential kinds contribute zero (SEQ4 owns clocked state — same
- * convention as the single-slice walk). kTbuf never reaches here:
- * the walk refuses live buffers before calling (same safety net as
- * the single-slice arm).
- *
- * @param[in] kind Gate kind to evaluate.
- * @param[in] in_words Input lane words, input-major (n_inputs * W).
- * @param[in] n_inputs Input count; matches valid_fanin(kind, n).
- * @param[out] out_words Output lane words (W entries).
- */
-inline void apply_gate_words(GateKind kind, const std::uint64_t *in_words, std::size_t n_inputs,
-                             std::uint64_t *out_words) noexcept {
+/// @brief Evaluate a gate from input-major lane words, returning false for unsupported kinds.
+[[nodiscard]] inline bool apply_gate_words(GateKind kind, const std::uint64_t *in_words, std::size_t n_inputs,
+                                           std::uint64_t *out_words) noexcept {
   switch (kind) {
   case GateKind::kAnd:
   case GateKind::kNand: {
@@ -441,7 +424,7 @@ inline void apply_gate_words(GateKind kind, const std::uint64_t *in_words, std::
         out_words[w] = ~out_words[w];
       }
     }
-    break;
+    return true;
   }
   case GateKind::kOr:
   case GateKind::kNor: {
@@ -458,7 +441,7 @@ inline void apply_gate_words(GateKind kind, const std::uint64_t *in_words, std::
         out_words[w] = ~out_words[w];
       }
     }
-    break;
+    return true;
   }
   case GateKind::kXor:
   case GateKind::kXnor: {
@@ -475,28 +458,22 @@ inline void apply_gate_words(GateKind kind, const std::uint64_t *in_words, std::
         out_words[w] = ~out_words[w];
       }
     }
-    break;
+    return true;
   }
   case GateKind::kNot: {
     for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
       out_words[w] = ~in_words[w];
     }
-    break;
+    return true;
   }
   case GateKind::kBuf: {
     for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
       out_words[w] = in_words[w];
     }
-    break;
+    return true;
   }
-  case GateKind::kTbuf:
-    // Unreachable: the walk refuses live buffers before calling (same
-    // safety net as the single-slice arm). Zero lanes, keeps -Wswitch
-    // clean without a throw or a status channel (noexcept holder).
-    for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
-      out_words[w] = 0;
-    }
-    break;
+  case GateKind::kTbuf: // Four-state output cannot fit in a one-bit lane.
+    return false;
   case GateKind::kDff:
   case GateKind::kDlatch:
   case GateKind::kJk:
@@ -505,9 +482,9 @@ inline void apply_gate_words(GateKind kind, const std::uint64_t *in_words, std::
     for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
       out_words[w] = 0;
     }
-    break; // SEQ4 owns sequential stepping; combinational word eval never
-           // sees these (creation is guarded until SEQ2). acc stays 0.
+    return true;
   }
+  return false;
 }
 
 /**
@@ -649,21 +626,15 @@ inline void apply_gate_words(GateKind kind, const std::uint64_t *in_words, std::
   for (Slot oi = 0; oi < nl.topo_order.size(); ++oi) {
     const Slot s = nl.topo_order[oi];
     const Gate &g = nl.slots[s];
-    if (g.kind == GateKind::kTbuf) {
-      // (012) Four values do not fit in one bit: word eval over a live
-      // buffer netlist is refused loudly at the word-loop entries
-      // (truth/export check has_buffer_gates first), so this arm is a
-      // safety net for future callers — unreachable, zero per-lane
-      // cost, keeps -Wswitch clean.
-      return core::Status::failure(core::StatusCode::kInvalidArgument);
-    }
     for (std::uint8_t i = 0; i < g.input_count; ++i) {
       for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
         in_words[static_cast<std::size_t>(i) * kWordBatchWidth + w] =
             resolve_word_lane(nl, s, i, gate_scratch.data(), in_pos, word_base + static_cast<std::uint64_t>(w), w);
       }
     }
-    apply_gate_words(g.kind, in_words, g.input_count, out_words);
+    if (!apply_gate_words(g.kind, in_words, g.input_count, out_words)) {
+      return core::Status::failure(core::StatusCode::kInvalidArgument);
+    }
     for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
       gate_scratch[static_cast<std::size_t>(s) * kWordBatchWidth + w] = out_words[w];
     }
@@ -1147,18 +1118,15 @@ private:
   for (std::size_t oi = begin; oi < end; ++oi) {
     const Slot s = order[oi];
     const Gate &g = nl.slots[s];
-    if (g.kind == GateKind::kTbuf) {
-      // Same safety net as the frozen walk: refused at the loop-edge
-      // entries, unreachable here, zero per-lane cost.
-      return core::Status::failure(core::StatusCode::kInvalidArgument);
-    }
     for (std::uint8_t i = 0; i < g.input_count; ++i) {
       for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
         in_words[static_cast<std::size_t>(i) * kWordBatchWidth + w] =
             resolve_word_lane(nl, s, i, gate_scratch, in_pos, word_base + static_cast<std::uint64_t>(w), w);
       }
     }
-    apply_gate_words(g.kind, in_words, g.input_count, out_words);
+    if (!apply_gate_words(g.kind, in_words, g.input_count, out_words)) {
+      return core::Status::failure(core::StatusCode::kInvalidArgument);
+    }
     for (std::size_t w = 0; w < kWordBatchWidth; ++w) {
       gate_scratch[static_cast<std::size_t>(s) * kWordBatchWidth + w] = out_words[w];
     }

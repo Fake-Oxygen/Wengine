@@ -198,7 +198,7 @@ inline bool dedup_universal_pass_impl(Netlist &nl, GateKind u, MergeTied merge, 
           }
         }
         rewire_users(nl, t, s);
-        const core::Status st = remove_gate(nl, t, tie_survivors);
+        [[maybe_unused]] const core::Status st = remove_gate(nl, t, tie_survivors);
         assert(st.ok());
         // Selective rehash: the index is exact again before the next pair.
         for (std::size_t k = 0; k < affected.size(); ++k) {
@@ -327,7 +327,7 @@ inline bool double_inv_universal_pass(Netlist &nl, GateKind u, const bool *feeds
       continue;
     }
     rewire_users(nl, s, e);
-    const core::Status dst = remove_gate(nl, s, tie_survivors);
+    [[maybe_unused]] const core::Status dst = remove_gate(nl, s, tie_survivors);
     assert(dst.ok());
     changed = true;
   }

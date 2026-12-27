@@ -309,7 +309,7 @@ struct PoolNeeds {
     } else {
       PinRef dst{.slot = w.fresh, .is_output = false, .input = w.input};
       PinRef src{.slot = tie_first_fresh[leader], .is_output = false, .input = tie_first_input[leader]};
-      const core::Status tied = tie_pins(out, dst, src);
+      [[maybe_unused]] const core::Status tied = tie_pins(out, dst, src);
       assert(tied.ok());
     }
   }

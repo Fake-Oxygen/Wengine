@@ -202,7 +202,7 @@ hil:ros2:
         set +u; source /opt/ros/jazzy/setup.bash; set -u
         cmake -S . -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release \
           -DBUILD_GUI=OFF -DBUILD_TESTS=ON -DBUILD_BENCHMARKS=OFF \
-          -DBUILD_ROS2=ON \
+          -DBUILD_ROS2=ON -DCMAKE_COMPILE_WARNING_AS_ERROR=ON \
           -DCMAKE_C_COMPILER_LAUNCHER=ccache \
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
           2>&1 | tee "$CONFIGURE_LOG"
@@ -211,22 +211,34 @@ hil:ros2:
         export LD_LIBRARY_PATH="$CI_PROJECT_DIR/$BUILD_DIR/src/ros2/msgs:$LD_LIBRARY_PATH"
         export PYTHONPATH="$CI_PROJECT_DIR/$BUILD_DIR/src/ros2/msgs/rosidl_generator_py:${PYTHONPATH:-}"
         export AMENT_PREFIX_PATH="$CI_PROJECT_DIR/$BUILD_DIR/ament_cmake_index:${AMENT_PREFIX_PATH:-}"
-        timeout 300 "$BUILD_DIR/ros2_bridge" --steps 1000000 \
+        # Let the wall-clock timeout bound the unpaced bridge, not its step budget.
+        timeout 300 "$BUILD_DIR/ros2_bridge" --steps 1000000000 \
           > "$BRIDGE_LOG" 2>&1 &
         bridge_pid=$!
         sleep 3
         fail=0
         timeout 60 ros2 topic echo --once /wengine/signals/block \
-          wengine_msgs/msg/SignalBlock > "$ECHO_LOG" 2>&1 || fail=1
-        grep -q "^step:" "$ECHO_LOG" || fail=1
-        grep -q "^serial:" "$ECHO_LOG" || fail=1
-        ros2 topic list > "$TOPICS_LOG" 2>&1 || fail=1
-        grep -qx "/wengine/signals/block" "$TOPICS_LOG" || fail=1
+          wengine_msgs/msg/SignalBlock 2>&1 | tee "$ECHO_LOG" || fail=1
+        if ! grep -q "^step:" "$ECHO_LOG" || ! grep -q "^serial:" "$ECHO_LOG"; then
+          echo "SignalBlock echo did not contain step and serial fields" >&2
+          fail=1
+        fi
+        timeout 30 ros2 topic list 2>&1 | tee "$TOPICS_LOG" || fail=1
+        if ! grep -qx "/wengine/signals/block" "$TOPICS_LOG"; then
+          echo "Topic list did not contain /wengine/signals/block" >&2
+          fail=1
+        fi
         timeout 30 ros2 service call /wengine/sig_list \
-          wengine_msgs/srv/SigCommand "{}" > "$SVC_LOG" 2>&1 || fail=1
-        grep -q "OK list" "$SVC_LOG" || fail=1
+          wengine_msgs/srv/SigCommand "{}" 2>&1 | tee "$SVC_LOG" || fail=1
+        if ! grep -q "OK list" "$SVC_LOG"; then
+          echo "/wengine/sig_list did not return a census" >&2
+          fail=1
+        fi
         kill "$bridge_pid" 2>/dev/null || true
         wait "$bridge_pid" 2>/dev/null || true
+        if (( fail )); then
+          cat "$BRIDGE_LOG" >&2
+        fi
         exit "$fail"
       '
   after_script:

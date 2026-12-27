@@ -450,9 +450,9 @@ void test_malformed() {
     refuses(b);
   }
   for (std::uint8_t k : {0x00, 0x01, 0x03, 0xFF}) {
-    auto b = good;
+    auto b = kGolden;
     b[8] = k;
-    refuses(b);
+    refuses(std::vector<unsigned char>(b.begin(), b.end()));
   }
   for (std::size_t i : {9, 10, 11}) {
     auto b = good;

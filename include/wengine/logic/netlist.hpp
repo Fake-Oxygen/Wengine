@@ -592,7 +592,7 @@ namespace detail {
   if (!from.live || !to.live) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
-  if (to_input >= to.input_count) {
+  if (to_input >= to.input_count || to_input >= to.drivers.size()) {
     return core::Status::failure(core::StatusCode::kInvalidArgument);
   }
   const bool shared_marked = is_shared_input(nl, to_slot, to_input);

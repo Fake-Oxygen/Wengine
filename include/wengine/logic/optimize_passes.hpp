@@ -221,7 +221,7 @@ inline bool dce_pass(Netlist &nl, const bool *is_root, std::span<bool> keep, std
   bool changed = false;
   for (Slot s = 0; s < slot_count(nl); ++s) {
     if (nl.slots[s].live && !keep[s]) {
-      const core::Status st = remove_gate(nl, s, tie_survivors);
+      [[maybe_unused]] const core::Status st = remove_gate(nl, s, tie_survivors);
       assert(st.ok());
       changed = true;
     }
@@ -266,17 +266,17 @@ inline void rewire_users(Netlist &nl, Slot from_slot, Slot target) noexcept {
     const std::uint8_t i = nl.succ_input[e];
     Gate &user = nl.slots[u];
     if (user.drivers[i] != from_slot) {
-      const bool phantom = adjacency::adj_unlink_edge(nl, from_slot, u, i, 0); // phantom: drop, never hang
+      [[maybe_unused]] const bool phantom = adjacency::adj_unlink_edge(nl, from_slot, u, i, 0);
       assert(phantom);
       continue;
     }
     user.drivers[i] = target;
     // Adjacency (016): the edge moves drivers. Unlink-then-insert
     // reuses the freed slot.
-    const bool moved = adjacency::adj_unlink_edge(nl, from_slot, u, i, 0);
+    [[maybe_unused]] const bool moved = adjacency::adj_unlink_edge(nl, from_slot, u, i, 0);
     assert(moved);
     if (target != kNoDriver) {
-      const bool linked = adjacency::adj_insert_edge(nl, target, u, i, 0);
+      [[maybe_unused]] const bool linked = adjacency::adj_insert_edge(nl, target, u, i, 0);
       assert(linked);
     }
     // Feeder counters (016): the edge left/joined a marked input.
@@ -367,7 +367,7 @@ inline bool bypass_pass(Netlist &nl, const bool *feeds_seq, std::span<std::size_
       continue;
     }
     rewire_users(nl, s, target);
-    const core::Status st = remove_gate(nl, s, tie_survivors);
+    [[maybe_unused]] const core::Status st = remove_gate(nl, s, tie_survivors);
     assert(st.ok());
     changed = true;
   }
@@ -445,7 +445,7 @@ inline bool drop_inputs(Netlist &nl, Slot s, Constness *label, const Constness *
   // re-insert the kept row after (tables are truth at each call).
   // Feeder counters ride along (marked sinks skip the pass, so the
   // pair is a no-op there — kept for unconditional correctness).
-  const bool detached = adjacency::adj_detach_sink(nl, s);
+  [[maybe_unused]] const bool detached = adjacency::adj_detach_sink(nl, s);
   assert(detached);
   detail::feeds_release_sink(nl, s);
   for (std::uint8_t i = 0; i < n; ++i) {
@@ -462,7 +462,7 @@ inline bool drop_inputs(Netlist &nl, Slot s, Constness *label, const Constness *
   }
   g.ignored_mask = mask;
   g.input_count = n;
-  const bool inserted = adjacency::adj_insert_sink(nl, s);
+  [[maybe_unused]] const bool inserted = adjacency::adj_insert_sink(nl, s);
   assert(inserted);
   detail::feeds_acquire_sink(nl, s);
   // Rebuild ties for kept pins (indices may have shifted) via the TieSet
@@ -612,7 +612,7 @@ inline bool const_fold_pass(Netlist &nl, const bool *is_root, std::span<Constnes
       if (!canonical) {
         detach_slot_ties(nl, s, tie_survivors);
         // Adjacency (016): every driver below clears — detach first.
-        const bool detached_c0 = adjacency::adj_detach_sink(nl, s);
+        [[maybe_unused]] const bool detached_c0 = adjacency::adj_detach_sink(nl, s);
         assert(detached_c0);
         if (g.kind != GateKind::kAnd) {
           retag(nl, s, GateKind::kAnd);
@@ -632,7 +632,7 @@ inline bool const_fold_pass(Netlist &nl, const bool *is_root, std::span<Constnes
       if (!canonical) {
         detach_slot_ties(nl, s, tie_survivors);
         // Adjacency (016): every driver below clears — detach first.
-        const bool detached_c1 = adjacency::adj_detach_sink(nl, s);
+        [[maybe_unused]] const bool detached_c1 = adjacency::adj_detach_sink(nl, s);
         assert(detached_c1);
         if (g.kind != GateKind::kNand) {
           retag(nl, s, GateKind::kNand);
@@ -709,17 +709,17 @@ inline bool fusion_sweep(Netlist &nl, const bool *feeds_seq, std::span<std::size
         continue; // defensive: never rewire a gate into itself
       }
       rewire_users(nl, s, t);
-      const core::Status fused = remove_gate(nl, s, tie_survivors);
+      [[maybe_unused]] const core::Status fused = remove_gate(nl, s, tie_survivors);
       assert(fused.ok());
       changed = true;
     } else if (hk == GateKind::kBuf) {
       // Adjacency (016): single edge move (h->s,0 becomes t->s,0).
       const Slot t = nl.slots[h].drivers[0];
-      const bool unlinked = adjacency::adj_unlink_edge(nl, h, s, 0, 0);
+      [[maybe_unused]] const bool unlinked = adjacency::adj_unlink_edge(nl, h, s, 0, 0);
       assert(unlinked);
       g.drivers[0] = t;
       if (t != kNoDriver) {
-        const bool linked = adjacency::adj_insert_edge(nl, t, s, 0, 0);
+        [[maybe_unused]] const bool linked = adjacency::adj_insert_edge(nl, t, s, 0, 0);
         assert(linked);
       }
       changed = true;
@@ -756,14 +756,14 @@ inline bool fusion_sweep(Netlist &nl, const bool *feeds_seq, std::span<std::size
       const Gate &src = nl.slots[h];
       // Adjacency (016): full row copy — detach this sink's edges, copy,
       // re-insert (extras cannot be present: marked sinks skip above).
-      const bool row_detached = adjacency::adj_detach_sink(nl, s);
+      [[maybe_unused]] const bool row_detached = adjacency::adj_detach_sink(nl, s);
       assert(row_detached);
       g.input_count = src.input_count;
       g.ignored_mask = src.ignored_mask;
       for (std::size_t i = 0; i < kMaxInputs; ++i) {
         g.drivers[i] = src.drivers[i];
       }
-      const bool row_inserted = adjacency::adj_insert_sink(nl, s);
+      [[maybe_unused]] const bool row_inserted = adjacency::adj_insert_sink(nl, s);
       assert(row_inserted);
       // Preserve input-input ties: each dangling dest pin joins its src
       // counterpart's class (internal + outside ties follow; the src gate
@@ -780,7 +780,7 @@ inline bool fusion_sweep(Netlist &nl, const bool *feeds_seq, std::span<std::size
         }
         PinRef dst_pin{.slot = s, .is_output = false, .input = i};
         PinRef src_pin{.slot = h, .is_output = false, .input = i};
-        const core::Status tied = tie_pins(nl, dst_pin, src_pin);
+        [[maybe_unused]] const core::Status tied = tie_pins(nl, dst_pin, src_pin);
         assert(tied.ok());
       }
       retag(nl, s, nk);
