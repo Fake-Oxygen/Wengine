@@ -1,6 +1,6 @@
-# Test jobs (WENGI-35): full ctest on dev/test-opt plus CLI smokes.
-# Build jobs upload logs only (WENGI-34), so test jobs gate on the matching
-# build via needs, then reconfigure/rebuild the preset (ccache-warm).
+# Test jobs (WENGI-35/39): full ctest on dev/test-opt plus CLI smokes;
+# baseline configure sets ROS2 explicitly OFF and TUI ON (dev retains TUI).
+# Test jobs gate on the matching build via needs, then rebuild (ccache-warm).
 
 .test-template:
   extends: .rules:standard
@@ -26,6 +26,7 @@
     - |
       bash -euo pipefail -c '
         cmake --preset "$PRESET" \
+          -DBUILD_ROS2=OFF -DBUILD_TUI=ON \
           -DCMAKE_C_COMPILER_LAUNCHER=ccache \
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
           2>&1 | tee "$CONFIGURE_LOG"

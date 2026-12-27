@@ -1912,6 +1912,7 @@ void test_logic_verbs() {
   {
     const std::string bmp = "/tmp/wengine_logic_schem.bmp";
     std::remove(bmp.c_str());
+#ifdef WENGINE_TEST_HAVE_SDL2
     auto [rc, s] = run(std::string("logic draw --out ") + bmp);
     assert(rc == 0);
     assert(s.find("drew 2 gates (2 levels)") != std::string::npos);
@@ -1937,6 +1938,11 @@ void test_logic_verbs() {
     const std::uint32_t bw = rd32le();
     const std::uint32_t bh = rd32le();
     assert(bw == static_cast<std::uint32_t>(sc.width * 2) && bh == static_cast<std::uint32_t>(sc.height * 2));
+#else
+    auto [rc, s] = run(std::string("logic draw --out ") + bmp);
+    assert(rc == 1);
+    assert(s.find("needs an SDL2 build") != std::string::npos);
+#endif
     std::remove(bmp.c_str());
   }
 
@@ -1951,6 +1957,7 @@ void test_logic_verbs() {
   {
     const std::string bmp = "/tmp/wengine_logic_seq_schem.bmp";
     std::remove(bmp.c_str());
+#ifdef WENGINE_TEST_HAVE_SDL2
     auto [rc, s] = run(std::string("logic draw --out ") + bmp);
     assert(rc == 0);
     assert(s.find("drew 3 gates") != std::string::npos);
@@ -2017,6 +2024,11 @@ void test_logic_verbs() {
       const std::uint32_t apex_y = static_cast<std::uint32_t>((dff->y + 18) * 2);
       assert(is_dark(apex_x, apex_y));
     }
+#else
+    auto [rc, s] = run(std::string("logic draw --out ") + bmp);
+    assert(rc == 1);
+    assert(s.find("needs an SDL2 build") != std::string::npos);
+#endif
     std::remove(bmp.c_str());
   }
   // Restore the AND + NOT workspace the export block below expects.
@@ -2038,6 +2050,7 @@ void test_logic_verbs() {
   {
     const std::string bmp = "/tmp/wengine_logic_seq_parity.bmp";
     std::remove(bmp.c_str());
+#ifdef WENGINE_TEST_HAVE_SDL2
     auto [rc, s] = run(std::string("logic draw --out ") + bmp);
     assert(rc == 0);
     assert(s.find("drew 3 gates") != std::string::npos);
@@ -2090,6 +2103,11 @@ void test_logic_verbs() {
       }
     }
     assert(saw_clk_end && saw_nq_start);
+#else
+    auto [rc, s] = run(std::string("logic draw --out ") + bmp);
+    assert(rc == 1);
+    assert(s.find("needs an SDL2 build") != std::string::npos);
+#endif
     std::remove(bmp.c_str());
   }
   // Restore the AND + NOT workspace the export block below expects.
@@ -2109,10 +2127,15 @@ void test_logic_verbs() {
     std::remove(b.c_str());
     std::remove(s2.c_str());
     auto [rc, s] = run(std::string("logic export --truth ") + t + " --schema " + sc + " --bmp " + b);
+#ifdef WENGINE_TEST_HAVE_SDL2
     assert(rc == 0);
+    assert(s.find("bmp: ") != std::string::npos);
+#else
+    assert(rc == 1);
+    assert(s.find("export: needs an SDL2 build") != std::string::npos);
+#endif
     assert(s.find("truth: 4 rows") != std::string::npos);
     assert(s.find("schema: 2 gates 1 wires") != std::string::npos);
-    assert(s.find("bmp: ") != std::string::npos);
     // Truth CSV is byte-pinned (AND1.1, AND1.2 in; NOT1.Y out).
     {
       std::ifstream f(t, std::ios::binary);

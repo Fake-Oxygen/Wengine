@@ -647,6 +647,9 @@ if(BUILD_TESTS)
 
     add_executable(test_cli_args tests/test_cli_args.cpp)
     target_link_libraries(test_cli_args PRIVATE wengine_cli)
+    if(TARGET SDL2::SDL2)
+        target_compile_definitions(test_cli_args PRIVATE WENGINE_TEST_HAVE_SDL2=1)
+    endif()
     add_test(NAME cli_args COMMAND test_cli_args)
 
     # TUI executor parity: links wengine_cli only (no terminal needed).

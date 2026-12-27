@@ -148,6 +148,11 @@ and tags, recursive submodule fetch, and a ccache/apt `cache:` (keyed on
   `lint:cppcheck` runs `--enable=warning --error-exitcode=1` on
   `src/` (HTML/XML reports). Checks and suppressions live in
   `.clang-tidy`/`.cppcheck-suppressions`, never inline.
+- Options (WENGI-39): `build:gui` builds `WEngineGui`, headless `--help`
+  exits 0 (unknown args 2); `build:tui-off` runs with `BUILD_TUI=OFF`
+  (`--tui` exits 1, rebuild hint) while baselines set TUI on + ROS2 off
+  explicitly; `test:no-gui-discovery` runs full ctest with SDL2/Vulkan
+  discovery disabled; advisory `hil:ros2` echoes a live `SignalBlock`.
 
 Reproduce locally (same pins as CI; the clang-19 tools ship in the
 cpp image below, or use a clang-19 install):
@@ -160,7 +165,7 @@ cppcheck --enable=warning --std=c++20 -Iinclude \
   --suppressions-list=.cppcheck-suppressions --error-exitcode=1 src/
 ```
 
-- Docs and packaging land in follow-up CI tasks (WENGI-39+).
+- Docs and packaging land in follow-up CI tasks.
 
 Toolchain image: the universal C++ image from the central
 `workshop-images` repo (`cpp` layer: digest-pinned `gcc:13` + clang-19 +

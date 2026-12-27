@@ -337,7 +337,10 @@ per-tick record is `SignalBlock`, not the RViz JointState view).
   drops by whatever cause, counted per the vocabulary above); the CSV
   recorder's row counts + footer remain the durable completeness proof.
 
-## What is NOT in this task (follow-ups under the same epic)
+## CI coverage
 
-CI parity/HIL tests (ROS2-5), security/SROS. Those are Plane follow-ups
-(parent + subtasks filed under the signals epic).
+- Default builds: ROS2 explicitly off in CI baselines (WENGI-39).
+- Advisory `hil:ros2` job (WENGI-39, `cpp-ros2` workshop image):
+  inter-process `SignalBlock` echo + `sig_list` service call; a full
+  build is required so build-tree fastrtps typesupport libs exist.
+- Still open: security/SROS (Plane follow-up under the signals epic).

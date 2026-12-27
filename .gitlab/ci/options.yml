@@ -1,0 +1,243 @@
+# Optional-feature jobs (WENGI-39): GUI build + headless --help, TUI-off,
+# GUI-discovery-off tests, advisory ROS2 HIL (cpp-ros2 image).
+
+# GUI build (WENGI-39): WEngineGui compiles against SDL2+Vulkan from the
+# cpp image; --help must exit 0 headlessly (it returns before SDL_Init).
+build:gui:
+  extends: .rules:standard
+  stage: build
+  needs: []
+  timeout: 30m
+  variables:
+    CONFIGURE_LOG: ci-gui-configure.log
+    BUILD_LOG: ci-gui-build.log
+    HELP_LOG: ci-gui-help.log
+    BOGUS_LOG: ci-gui-bogus.log
+  before_script:
+    - mkdir -p "$CCACHE_DIR"
+    - export CCACHE_BASEDIR="$CI_PROJECT_DIR"
+    - touch "$CONFIGURE_LOG" "$BUILD_LOG" "$HELP_LOG" "$BOGUS_LOG"
+    - g++ --version
+    - ccache --version
+    - ccache --show-stats || true
+  script:
+    - |
+      bash -euo pipefail -c '
+        cmake -S . -B build-gui -DCMAKE_BUILD_TYPE=Release \
+          -DBUILD_GUI=ON -DBUILD_TESTS=OFF -DBUILD_BENCHMARKS=OFF \
+          -DBUILD_ROS2=OFF \
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+          2>&1 | tee "$CONFIGURE_LOG"
+        cmake --build build-gui --target WEngineGui --parallel "$(nproc)" \
+          2>&1 | tee "$BUILD_LOG"
+        test -x build-gui/WEngineGui
+        env -u DISPLAY -u WAYLAND_DISPLAY ./build-gui/WEngineGui --help \
+          2>&1 | tee "$HELP_LOG"
+        grep -q "Usage: WEngineGui" "$HELP_LOG"
+        rc=0
+        env -u DISPLAY -u WAYLAND_DISPLAY ./build-gui/WEngineGui --bogus \
+          > "$BOGUS_LOG" 2>&1 || rc=$?
+        test "$rc" = "2"
+        grep -q "unknown argument" "$BOGUS_LOG"
+      '
+  after_script:
+    - ccache --show-stats || true
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - build-gui/compile_commands.json
+      - ci-gui-configure.log
+      - ci-gui-build.log
+      - ci-gui-help.log
+      - ci-gui-bogus.log
+
+# TUI-off build (WENGI-39): CLI builds and runs without ncurses TUI;
+# --tui fails loudly with the rebuild hint (exit 1), never silently.
+build:tui-off:
+  extends: .rules:standard
+  stage: build
+  needs: []
+  timeout: 30m
+  variables:
+    CONFIGURE_LOG: ci-tui-off-configure.log
+    BUILD_LOG: ci-tui-off-build.log
+    SMOKE_LOG: ci-tui-off-smoke.log
+    TUI_LOG: ci-tui-off-tui.log
+  before_script:
+    - mkdir -p "$CCACHE_DIR"
+    - export CCACHE_BASEDIR="$CI_PROJECT_DIR"
+    - touch "$CONFIGURE_LOG" "$BUILD_LOG" "$SMOKE_LOG" "$TUI_LOG"
+    - g++ --version
+    - ccache --version
+    - ccache --show-stats || true
+  script:
+    - |
+      bash -euo pipefail -c '
+        cmake -S . -B build-tui-off -DCMAKE_BUILD_TYPE=Release \
+          -DBUILD_GUI=OFF -DBUILD_TUI=OFF -DBUILD_ROS2=OFF \
+          -DBUILD_TESTS=OFF -DBUILD_BENCHMARKS=OFF \
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+          2>&1 | tee "$CONFIGURE_LOG"
+        grep -q "^BUILD_TUI:BOOL=OFF" build-tui-off/CMakeCache.txt
+        grep -q "^BUILD_ROS2:BOOL=OFF" build-tui-off/CMakeCache.txt
+        cmake --build build-tui-off --target PhysicsSimApp --parallel "$(nproc)" \
+          2>&1 | tee "$BUILD_LOG"
+        ./build-tui-off/PhysicsSimApp sim run --steps 10 --particles 1 \
+          2>&1 | tee "$SMOKE_LOG"
+        grep -q "steps: 10" "$SMOKE_LOG"
+        rc=0
+        ./build-tui-off/PhysicsSimApp --tui > "$TUI_LOG" 2>&1 || rc=$?
+        test "$rc" = "1"
+        grep -q "TUI support is not built" "$TUI_LOG"
+      '
+  after_script:
+    - ccache --show-stats || true
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - build-tui-off/compile_commands.json
+      - ci-tui-off-configure.log
+      - ci-tui-off-build.log
+      - ci-tui-off-smoke.log
+      - ci-tui-off-tui.log
+
+# GUI independence (WENGI-39): default tests build and pass with SDL2 and
+# Vulkan package discovery disabled (BUILD_GUI=OFF, TUI retained).
+test:no-gui-discovery:
+  extends: .rules:standard
+  stage: test
+  timeout: 60m
+  needs: [build:dev]
+  variables:
+    CONFIGURE_LOG: ci-nogui-configure.log
+    BUILD_LOG: ci-nogui-build.log
+    TEST_LOG: ci-nogui-ctest.log
+    JUNIT_FILE: ci-nogui-junit.xml
+    CTEST_OUTPUT_ON_FAILURE: "1"
+  before_script:
+    - mkdir -p "$CCACHE_DIR"
+    - export CCACHE_BASEDIR="$CI_PROJECT_DIR"
+    - touch "$CONFIGURE_LOG" "$BUILD_LOG" "$TEST_LOG"
+    - g++ --version
+    - cmake --version
+    - python3 --version
+    - ccache --version
+    - ccache --show-stats || true
+  script:
+    - |
+      bash -euo pipefail -c '
+        cmake -S . -B build-nogui -DCMAKE_BUILD_TYPE=Debug \
+          -DBUILD_GUI=OFF -DBUILD_TUI=ON -DBUILD_ROS2=OFF \
+          -DBUILD_TESTS=ON -DBUILD_BENCHMARKS=OFF \
+          -DCMAKE_DISABLE_FIND_PACKAGE_SDL2=ON \
+          -DCMAKE_DISABLE_FIND_PACKAGE_Vulkan=ON \
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+          2>&1 | tee "$CONFIGURE_LOG"
+        grep -q "WEngine live plot disabled" "$CONFIGURE_LOG"
+        grep -q "^BUILD_GUI:BOOL=OFF" build-nogui/CMakeCache.txt
+        grep -qE "^CMAKE_DISABLE_FIND_PACKAGE_SDL2(:[^=]+)?=ON" build-nogui/CMakeCache.txt
+        grep -qE "^CMAKE_DISABLE_FIND_PACKAGE_Vulkan(:[^=]+)?=ON" build-nogui/CMakeCache.txt
+        cmake --build build-nogui --parallel "$(nproc)" \
+          2>&1 | tee "$BUILD_LOG"
+        JUNIT_FILE="$CI_PROJECT_DIR/$JUNIT_FILE"
+        ctest --test-dir build-nogui --output-on-failure \
+          --output-junit "$JUNIT_FILE" \
+          2>&1 | tee "$TEST_LOG"
+      '
+  after_script:
+    - ccache --show-stats || true
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - build-nogui/Testing/
+      - ci-nogui-configure.log
+      - ci-nogui-build.log
+      - ci-nogui-ctest.log
+      - ci-nogui-junit.xml
+    reports:
+      junit: [ci-nogui-junit.xml]
+
+# Advisory ROS2 HIL (WENGI-39): live DDS check in cpp-ros2 — SignalBlock
+# echo + sig_list call. Full build so build-tree fastrtps typesupport
+# libs exist for the runtime loader (targeted builds skip them).
+hil:ros2:
+  extends: .rules:standard
+  image: 192.168.10.154:5050/resources/workshop-images/cpp-ros2:stable
+  stage: test
+  needs: []
+  allow_failure: true
+  timeout: 60m
+  cache:
+    key:
+      files: [CMakeLists.txt]
+      prefix: "cpp-ros2-gcc13"
+    paths: [.ccache/]
+    policy: pull-push
+  variables:
+    ROS_DOMAIN_ID: "39"
+    BUILD_DIR: build-ros2
+    CONFIGURE_LOG: ci-ros2-configure.log
+    BUILD_LOG: ci-ros2-build.log
+    BRIDGE_LOG: ci-ros2-bridge.log
+    ECHO_LOG: ci-ros2-echo.log
+    TOPICS_LOG: ci-ros2-topics.log
+    SVC_LOG: ci-ros2-service.log
+  before_script:
+    - mkdir -p "$CCACHE_DIR"
+    - export CCACHE_BASEDIR="$CI_PROJECT_DIR"
+    - touch "$CONFIGURE_LOG" "$BUILD_LOG" "$BRIDGE_LOG" "$ECHO_LOG" "$TOPICS_LOG" "$SVC_LOG"
+    - g++ --version
+    - test -f /opt/ros/jazzy/setup.bash
+    - ccache --version
+    - ccache --show-stats || true
+  script:
+    - |
+      bash -eo pipefail -c '
+        set +u; source /opt/ros/jazzy/setup.bash; set -u
+        cmake -S . -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release \
+          -DBUILD_GUI=OFF -DBUILD_TESTS=ON -DBUILD_BENCHMARKS=OFF \
+          -DBUILD_ROS2=ON \
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+          2>&1 | tee "$CONFIGURE_LOG"
+        cmake --build "$BUILD_DIR" --parallel "$(nproc)" \
+          2>&1 | tee "$BUILD_LOG"
+        export LD_LIBRARY_PATH="$CI_PROJECT_DIR/$BUILD_DIR/src/ros2/msgs:$LD_LIBRARY_PATH"
+        export PYTHONPATH="$CI_PROJECT_DIR/$BUILD_DIR/src/ros2/msgs/rosidl_generator_py:${PYTHONPATH:-}"
+        export AMENT_PREFIX_PATH="$CI_PROJECT_DIR/$BUILD_DIR/ament_cmake_index:${AMENT_PREFIX_PATH:-}"
+        timeout 300 "$BUILD_DIR/ros2_bridge" --steps 1000000 \
+          > "$BRIDGE_LOG" 2>&1 &
+        bridge_pid=$!
+        sleep 3
+        fail=0
+        timeout 60 ros2 topic echo --once /wengine/signals/block \
+          wengine_msgs/msg/SignalBlock > "$ECHO_LOG" 2>&1 || fail=1
+        grep -q "^step:" "$ECHO_LOG" || fail=1
+        grep -q "^serial:" "$ECHO_LOG" || fail=1
+        ros2 topic list > "$TOPICS_LOG" 2>&1 || fail=1
+        grep -qx "/wengine/signals/block" "$TOPICS_LOG" || fail=1
+        timeout 30 ros2 service call /wengine/sig_list \
+          wengine_msgs/srv/SigCommand "{}" > "$SVC_LOG" 2>&1 || fail=1
+        grep -q "OK list" "$SVC_LOG" || fail=1
+        kill "$bridge_pid" 2>/dev/null || true
+        wait "$bridge_pid" 2>/dev/null || true
+        exit "$fail"
+      '
+  after_script:
+    - ccache --show-stats || true
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - ci-ros2-configure.log
+      - ci-ros2-build.log
+      - ci-ros2-bridge.log
+      - ci-ros2-echo.log
+      - ci-ros2-topics.log
+      - ci-ros2-service.log
