@@ -1,0 +1,7 @@
+docs:living-spec:
+  extends: .rules:standard
+  stage: docs
+  needs: []
+  cache: []
+  script:
+    - python3 docs/check_living_spec.py

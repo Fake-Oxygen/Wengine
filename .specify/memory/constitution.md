@@ -207,7 +207,7 @@ change; catalog changes (tests/benchmarks/examples) MUST keep
 the docs build fails loudly on Doxygen warnings and API coverage gaps,
 never passes with them.
 
-Task tracking goes through Plane (`PHYSI` project); progress notes belong
+Task tracking goes through Plane (`WENGI` project); progress notes belong
 in task comments. Git discipline: no commit, push, amend, branch, or PR
 unless explicitly requested; never discard or overwrite pre-existing
 user changes.

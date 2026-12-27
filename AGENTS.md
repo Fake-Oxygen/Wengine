@@ -160,7 +160,7 @@ examples/link_{sample,bridge,fastread}.cpp
                                  link tools (built with CLI)
 tests/test_<domain>.cpp          domain tests
 docs/signals.md                  signal subsystem design + decision log
-docs/delivery.md                 delivery guarantees + clock separation (PHYSI-28)
+docs/delivery.md                 delivery guarantees + clock separation
 ```
 
 Dependency direction:
@@ -773,36 +773,8 @@ Task tracking is handled through Plane.
 
 For task-related work, load the `plane` skill.
 
-Workspace:
-
-```text
-xxx
-```
-
-Project:
-
-```text
-Physics Simulation App - WEngine
-PHYSI
-```
-
-Resolve the project by name and use its UUID.
-
-Parent epics:
-
-```text
-scaffolding:
-54df7a42-3e91-470e-a72f-0018c23b002b
-
-wengine-link:
-be6e606c-836e-4eb6-810e-fcb0e67b9dde
-
-gui-integration:
-0e4374ad-ab52-4404-b72a-76c7bc8eb4c3
-
-signals (generation + stamping + routing + Zephyr transport):
-4341806e-a12f-4238-b428-1b478047c3f2
-```
+Use project `WEngine` (`WENGI`) in workspace `mrworkshop`.
+Resolve the project and workflow states through Plane.
 
 New work should have a sub-task containing:
 
@@ -815,15 +787,6 @@ Workflow:
 ```text
 Backlog -> In Progress -> Done
 ```
-
-Done state:
-
-```text
-9319ee4a-96ad-43db-b62a-abb9a0b9a076
-```
-
-If the API rejects the state UUID, re-list the available states rather than
-guessing.
 
 Progress notes belong in task comments, not description rewrites.
 

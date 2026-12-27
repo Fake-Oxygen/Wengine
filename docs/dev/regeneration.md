@@ -19,6 +19,21 @@ any API coverage gap (see below). Nothing is generated inside the
 source tree; deleting `build/docs/` and re-running reproduces the site
 from the pinned toolchain (`docs/requirements.txt`).
 
+## Check the living spec
+
+Run `python3 docs/check_living_spec.py` with the submodules initialized.
+The blocking `docs:living-spec` job runs the same check in every pipeline.
+It reads the CLI registry and test catalog, configures the GCC presets in
+temporary directories to inspect compiler flags, and checks documented
+submodule versions and commits against the gitlinks.
+
+The link check covers local Markdown links and headings in `README.md`,
+`AGENTS.md`, `GLOSSARY.md`, and `docs/`, including MyST toctree entries.
+It needs no network and does not check external URLs.
+
+Keep Sphinx, MyST, Doxygen, and Breathe as an opt-in HTML build. CI runs
+the source checks without the renderer or its dependencies.
+
 ## Refresh catalogs when inventories change
 
 If tests, benchmarks, or examples were added, renamed, or removed, add

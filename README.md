@@ -9,14 +9,14 @@ CLI adapter on top.
 
 - CMake >= 3.20
 - C++20 compiler (developed/tested with GCC 13.3)
-- GLM via the `external/glm` submodule (pinned 1.0.1) — clone with
+- GLM via the `external/glm` submodule — clone with
   `git clone --recursive` or run `git submodule update --init` after cloning.
   Otherwise dependency-free (tests use plain `assert`, no gtest fetch)
 - TUI (`-DBUILD_TUI=ON`, default `ON`): system `libncurses-dev`
   (never vendored — same category as SDL2/the Vulkan loader; without it
   the CLI still builds and `--tui` prints a rebuild hint).
 - GUI only (`-DBUILD_GUI=ON`): Dear ImGui via the `external/imgui`
-  submodule (pinned v1.91.9b) plus system `libsdl2-dev` and
+  submodule plus system `libsdl2-dev` and
   `libvulkan-dev` (SDL2 windowing + Vulkan rendering, see policy below).
 
 ## Build
@@ -75,11 +75,13 @@ solvers cannot be constant-folded away; each prints `ns/iter` (or
 Reproducible presets live in `CMakePresets.json` — prefer them over
 hand-rolled `-D` flags:
 
-| Preset | Build type | Contents | Flags (GCC) |
-|---|---|---|---|
-| `dev` | `Debug` | tests + benchmarks | unoptimized, no `NDEBUG`, asserts active |
-| `test-opt` | `Release` | tests only | `-O3 -DNDEBUG` + forced `-UNDEBUG` on every `test_*` target, so asserts and their side effects still run optimized |
-| `bench` | `Release` | benchmarks only | `-O3 -DNDEBUG` (no test policy on `bench_*` targets) |
+| Preset | Build type | Tests | Benchmarks | GUI | Test flags (GCC) | Benchmark flags (GCC) |
+|---|---|---|---|---|---|---|
+| `dev` | `Debug` | ON | ON | OFF | `-UNDEBUG` | — |
+| `test-opt` | `Release` | ON | OFF | OFF | `-O3 -DNDEBUG -UNDEBUG` | — |
+| `bench` | `Release` | OFF | ON | OFF | — | `-O3 -DNDEBUG` |
+
+Flag columns show optimization and `NDEBUG` flags in compiler argument order.
 
 ```sh
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev
@@ -153,6 +155,8 @@ and tags, recursive submodule fetch, and a ccache/apt `cache:` (keyed on
   (`--tui` exits 1, rebuild hint) while baselines set TUI on + ROS2 off
   explicitly; `test:no-gui-discovery` runs full ctest with SDL2/Vulkan
   discovery disabled; advisory `hil:ros2` echoes a live `SignalBlock`.
+- Docs (WENGI-40): `docs:living-spec` runs on every pipeline, including
+  code-only changes. See [the local check](docs/dev/regeneration.md#check-the-living-spec).
 
 Reproduce locally (same pins as CI; the clang-19 tools ship in the
 cpp image below, or use a clang-19 install):
@@ -164,8 +168,6 @@ run-clang-tidy-19 -p build-dev -j"$(nproc)" 'src/(cli|link|tui)/'
 cppcheck --enable=warning --std=c++20 -Iinclude \
   --suppressions-list=.cppcheck-suppressions --error-exitcode=1 src/
 ```
-
-- Docs and packaging land in follow-up CI tasks.
 
 Toolchain image: the universal C++ image from the central
 `workshop-images` repo (`cpp` layer: digest-pinned `gcc:13` + clang-19 +
@@ -716,7 +718,14 @@ apps    -> cli + core
 
 ### Math core and dependency policy (revised 2026-09-22)
 
-**Decision: GLM (`external/glm` git submodule, pinned 1.0.1, MIT,
+| Submodule | Version | Pinned commit |
+|---|---|---|
+| `external/glm` | `1.0.1` | `0af55ccecd98d4e5a8d1fad7de25ba429d60e863` |
+| `external/imgui` | `1.91.9b` | `f5befd2d29e66809cd1110a152e375a7f1981f06` |
+| `external/lua` | `5.4.9` | `312b9efaa1061c2c4cad08554dbc1351c3270eef` |
+| `external/yaml-cpp` | `0.8.0` | `f7320141120f720aecc4c32be25586e7da9eb978` |
+
+**Decision: GLM (`external/glm` git submodule, MIT,
 header-only) as the math library — the engine's only third-party
 dependency.** This supersedes the same-day header-only decision: the
 hand-rolled `Vector2D/3D` core is scratched in favor of battle-proven
@@ -730,8 +739,8 @@ the pin moves only by explicit decision; golden tests are implicitly
 pinned to the submodule commit (re-derive goldens on bumps, never widen
 tolerances); no second third-party dep without its own decision record.
 
-GUI backend decision (PHYSI-13): Dear ImGui (`external/imgui` submodule,
-pinned v1.91.9b, MIT) + SDL2 windowing + Vulkan rendering — the authorized
+GUI backend decision: Dear ImGui (`external/imgui` submodule,
+MIT) + SDL2 windowing + Vulkan rendering — the authorized
 second third-party dep. Chosen over SDL2/OpenGL and GLFW variants for
 explicit GPU control and the highest perf ceiling (validation-layer
 support, no hidden driver sync, compute-shader future for fields/particles)
@@ -742,7 +751,7 @@ Vulkan loader are system packages, not vendored. CMake: `wengine_imgui`
 all I/O. No engine headers change for GUI work.
 
 Lua scripting decision (SIG-4b, 2026-09-24): PUC Lua (`external/lua`
-submodule, pinned v5.4.9, MIT) — the authorized third third-party dep.
+submodule, MIT) — the authorized third third-party dep.
 Rationale: Lua covers arbitrarily complex custom waveforms without growing
 the expression language; the 5.4 interpreter line is auditable and
 deterministic where LuaJIT's codegen/warmup is not, and 5.5.x is too fresh
@@ -754,11 +763,11 @@ strict warnings) — engine headers stay Lua-free. Sandbox (math−random,
 string−dump/format behind read-only proxies, small pure base; fresh
 `_ENV` per call so scripts are pure functions of `t/seed/step/dt`;
 instruction-count budget; every failure is a loud step Status) and the
-5.4.9 pin (asserted in code and test) are locked in `docs/signals.md`
+version contract (asserted in code and test) are locked in `docs/signals.md`
 sec. 7. No fourth third-party dep without its own decision record.
 
 Logic workspace YAML decision (LOGIC-6, 2026-10-23): yaml-cpp
-(`external/yaml-cpp` submodule, pinned 0.8.0, MIT) — the authorized
+(`external/yaml-cpp` submodule, MIT) — the authorized
 fourth third-party dep. Rationale: workspaces are user-edited artifacts,
 so real YAML (comments, quoting, multiline, block vs flow style) beats a
 canonical-subset parser users will fight; the submodule pin + from-source
@@ -1095,11 +1104,9 @@ examples/cli_smoke.cpp + link_sample.cpp (SHM sample reader, built with CLI)
   link_receiver_accounting.py the shared reorder/session accounting)
 include/wengine/{cli,core,emit,link,physics,signal,solvers,units,world}/  (no math dir: glm used directly)
 src/{cli,link,solvers,...}/  (cli + link filled; others reserved for .cpp as needed)
-tests/test_{ohm_law,math_units,cli_args,s0,i2c,ldo,led,ic,ap63205,ina219,tmc22xx,sim,solver_registry,signal,logic,logic_layout,logic_seq_symbol,logic_yaml,logic_seq_runner,logic_timing,lua,routing,runner,world,emit,snapshot_reuse,particle_identity,link_protocol,link_shm,link_sockets,tcp_worker,output_health,link_compact,link_sample_block,output_queue,link_receiver,link_bridge,run_config,paced,determinism,gui_sim_control,signal_panel,signal_panel_lua,gui_stream_source,closed_form_panels,viewport3d,frame_source,canvas2d,tui_exec,tui_forms,tui_batches,tui_choice,tui_async,tui_views}.cpp
-plus the headless PTY smoke `tests/tui_pty_smoke.py` (`ctest -R tui_pty_smoke`).
-cmake/ docs/ (reserved/empty)
-external/glm/ (git submodule, pinned 1.0.1 — first third-party dep, see policy above)
-external/imgui/ (git submodule, pinned v1.91.9b — GUI-only second dep, see policy above)
-external/lua/ (git submodule, pinned v5.4.9 — third dep, see policy above)
-external/yaml-cpp/ (git submodule, pinned 0.8.0 — fourth dep, see policy above)
+tests/test_*.cpp and test harnesses
+docs/ (user and developer guides, API reference, and catalogs)
+external/ (git submodules; see dependency policy above)
 ```
+
+See the [test catalog](docs/tests/index.md) for the full inventory.
