@@ -145,7 +145,7 @@ test:no-gui-discovery:
         cmake --build build-nogui --parallel "$(nproc)" \
           2>&1 | tee "$BUILD_LOG"
         JUNIT_FILE="$CI_PROJECT_DIR/$JUNIT_FILE"
-        ctest --test-dir build-nogui --output-on-failure \
+        ctest --test-dir build-nogui --no-tests=error --output-on-failure \
           --output-junit "$JUNIT_FILE" \
           2>&1 | tee "$TEST_LOG"
       '

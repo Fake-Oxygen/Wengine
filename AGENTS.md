@@ -742,10 +742,11 @@ wins on conflict.
   the trap being pinned — same 3-line cap; names and asserts say the
   rest.
 * Public headers: Doxygen only where the doc tool needs it — `@file`
-  ≤15 lines, one-sentence `@brief` per declaration, then link the spec
-  section instead of reproducing it. When touching a header block,
-  bring the touched part under these limits; never grow a grandfathered
-  block.
+  ≤15 lines and a one-sentence `@brief` per declaration. When shortening
+  function docs, keep or add concise `@param` notes for relevant details
+  the signature does not convey, such as units, bounds, or sentinel values.
+  Link to the spec rather than repeating it. Bring touched blocks under
+  these limits.
 * When editing a region, trim or delete any violating comment in that
   region; do not preserve bloat to keep the diff small. Untouched files
   stay out of scope.

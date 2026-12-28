@@ -14,17 +14,17 @@
     - !reference [.build-template, script]
     - |
       bash -euo pipefail -c '
-        ctest --preset "$PRESET" -N -R "pty_smoke" 2>&1 | tee "$PTY_LOG"
-        grep -q "tui_pty_smoke" "$PTY_LOG"
-        grep -q "logic_pty_smoke" "$PTY_LOG"
         fail=0
+        ctest --preset "$PRESET" --show-only=json-v1 --no-tests=error \
+          | python3 .gitlab/ci/check_required_tests.py "$BUILD_DIR/required-ci-tests.txt" \
+          2>&1 | tee "$PTY_LOG" || fail=1
         JUNIT_FILE="$CI_PROJECT_DIR/$JUNIT_FILE"
         FLAKY_JUNIT_FILE="$CI_PROJECT_DIR/$FLAKY_JUNIT_FILE"
-        ctest --preset "$PRESET" --no-tests=error -R "^(link_sockets|uart_pub|tcp_worker)$" \
-          --repeat until-pass:2 --output-on-failure \
+        ctest --preset "$PRESET" --no-tests=error -L "^ci-retry$" \
+          --repeat until-pass:2 --verbose \
           --output-junit "$FLAKY_JUNIT_FILE" \
           2>&1 | tee "$FLAKY_LOG" || fail=1
-        ctest --preset "$PRESET" --no-tests=error -E "^(link_sockets|uart_pub|tcp_worker)$" \
+        ctest --preset "$PRESET" --no-tests=error -LE "^ci-retry$" \
           --output-on-failure --output-junit "$JUNIT_FILE" \
           2>&1 | tee "$TEST_LOG" || fail=1
         "$BUILD_DIR/PhysicsSimApp" sim run --steps 100 --particles 1 \

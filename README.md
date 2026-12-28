@@ -139,11 +139,11 @@ and tag pipelines keep running.
   including on failure (one week); GitLab also reads the JUnit reports.
   - smokes: `PhysicsSimApp sim run --steps 100 --particles 1` (asserts
     `steps: 100`) and REPL `printf 'ohm 12V 3A\nexit\n'` (asserts `R = 4`).
-  - PTY smokes inside ctest; jobs assert `python3` + `pty` present and
-    both `*_pty_smoke` tests registered — loud failure, never a silent skip.
-  - flaky loopback/pty trio (`link_sockets`, `uart_pub`, `tcp_worker`):
-    `TIMEOUT 120` in CMake; CI runs them separately with
-    `--repeat until-pass:2`, excluded from the main run for that retry only.
+  - The full preset jobs check for Python's `pty` module and verify both
+    PTY smokes and `assert_probe_rejections` against CTest's JSON inventory.
+  - Tests labeled `ci-retry` in CMake run with `--repeat until-pass:2`
+    and retain verbose output from each attempt. CI runs all other tests
+    once, including `tcp_worker` after the WENGI-58 fix.
 - Benchmark smoke (WENGI-41): on default-branch pushes, tags and schedules,
   `build:bench` builds `bench` once, verifies
   `-O3` and `NDEBUG` in the compile commands, then runs all enabled benchmarks
@@ -176,10 +176,10 @@ and tag pipelines keep running.
   To opt in locally, configure with `-DWENGINE_WARNINGS_AS_ERRORS=ON`.
 - Sanitizers (WENGI-37): `sanitize:asan+ubsan` (GCC `dev` preset, full ctest,
   `ASAN_OPTIONS=detect_leaks=1`) and `sanitize:tsan` (Clang-only, reduced
-  thread-sensitive subset; compiler-rt baked into the cpp image). Both
-  start independently and build with their own instrumentation. GCC
-  expands `undefined` explicitly: its `function`/`null`/`nonnull-attribute`
-  checks break consteval registry static_asserts.
+  thread-sensitive subset; builds `tsan-tests` and runs the matching CTest
+  label `tsan`). Both build independently with their own instrumentation.
+  GCC expands `undefined` explicitly: its `function`/`null`/
+  `nonnull-attribute` checks break consteval registry static_asserts.
 - Parser fuzzing (WENGI-64): `fuzz:smoke` runs the [Clang libFuzzer parser
   smoke tests](docs/tests/index.md#parser-fuzz-smoke) and uploads failing inputs.
 - Security scans (WENGI-66): `semgrep-sast` and `secret_detection` use the

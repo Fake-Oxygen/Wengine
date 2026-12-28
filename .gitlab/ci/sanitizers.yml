@@ -48,7 +48,7 @@ sanitize:asan+ubsan:
         fail=0
         JUNIT_FILE="$CI_PROJECT_DIR/$JUNIT_FILE"
         ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-          ctest --preset "$PRESET" --output-on-failure \
+          ctest --preset "$PRESET" --no-tests=error --output-on-failure \
             --output-junit "$JUNIT_FILE" \
           2>&1 | tee "$TEST_LOG" || fail=1
         exit "$fail"
@@ -79,9 +79,6 @@ sanitize:tsan:
     LIST_LOG: ci-tsan-list.log
     JUNIT_FILE: ci-tsan-junit.xml
     SANITIZE_FLAGS: "-fsanitize=thread"
-    BUILD_TARGETS: "test_link_sockets test_tcp_worker test_tui_async test_link_protocol test_output_queue test_control_server test_logic_parallel"
-    CTEST_REGEX: "^(link_sockets|tcp_worker|tui_async|link_protocol|output_queue|control_server|logic_parallel)$"
-    REQUIRED_TESTS: "link_sockets tcp_worker tui_async link_protocol output_queue control_server logic_parallel"
   before_script:
     - mkdir -p "$CCACHE_DIR"
     - export CCACHE_BASEDIR="$CI_PROJECT_DIR"
@@ -104,16 +101,14 @@ sanitize:tsan:
           -DCMAKE_EXE_LINKER_FLAGS="$SANITIZE_FLAGS" \
           2>&1 | tee "$CONFIGURE_LOG"
         cmake --build --preset "$PRESET" --parallel "$(nproc)" \
-          --target $BUILD_TARGETS \
+          --target tsan-tests \
           2>&1 | tee "$BUILD_LOG"
-        ctest --preset "$PRESET" -N -R "$CTEST_REGEX" 2>&1 | tee "$LIST_LOG"
+        ctest --preset "$PRESET" -N --no-tests=error -L "^tsan$" \
+          2>&1 | tee "$LIST_LOG"
         fail=0
-        for t in $REQUIRED_TESTS; do
-          grep -qw "$t" "$LIST_LOG" || fail=1
-        done
         JUNIT_FILE="$CI_PROJECT_DIR/$JUNIT_FILE"
         TSAN_OPTIONS=halt_on_error=1 \
-          ctest --preset "$PRESET" -R "$CTEST_REGEX" \
+          ctest --preset "$PRESET" --no-tests=error -L "^tsan$" \
             --output-on-failure --output-junit "$JUNIT_FILE" \
           2>&1 | tee "$TEST_LOG" || fail=1
         exit "$fail"

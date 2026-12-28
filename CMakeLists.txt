@@ -607,6 +607,13 @@ endif()
 # ------------------------------------------------------------------
 if(BUILD_TESTS)
     enable_testing()
+
+    add_custom_target(tsan-tests)
+    function(wengine_mark_tsan_test name)
+        set_property(TEST ${name} APPEND PROPERTY LABELS tsan)
+        add_dependencies(tsan-tests test_${name})
+    endfunction()
+
     add_executable(test_ohm_law tests/test_ohm_law.cpp)
     target_link_libraries(test_ohm_law PRIVATE wengine_core)
     add_test(NAME ohm_law COMMAND test_ohm_law)
@@ -648,24 +655,21 @@ if(BUILD_TESTS)
     find_package(Threads REQUIRED)
     target_link_libraries(test_tui_async PRIVATE Threads::Threads)
     add_test(NAME tui_async COMMAND test_tui_async)
+    wengine_mark_tsan_test(tui_async)
 
     # TUI-6 output views: highlight/search/save/resize/no-color (ncurses-free).
     add_executable(test_tui_views tests/test_tui_views.cpp)
     target_link_libraries(test_tui_views PRIVATE wengine_cli)
     add_test(NAME tui_views COMMAND test_tui_views)
 
-    # TUI-7 PTY smoke: launch/run/complete/recall/quit headlessly in CI.
-    # Real PTY via python3 pty.fork (no display needed); isolated history
-    # via a temp XDG_CACHE_HOME. Needs a cursor-addressable $TERM at run
-    # time (the script sets xterm itself) plus the built PhysicsSimApp.
+    # Full CI checks these against the actual CTest inventory, even without Python at configure time.
+    set(required_ci_tests "tui_pty_smoke\nlogic_pty_smoke\n")
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_FOUND)
         add_test(NAME tui_pty_smoke
             COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/tui_pty_smoke.py
                     --bin $<TARGET_FILE:PhysicsSimApp>)
         set_tests_properties(tui_pty_smoke PROPERTIES TIMEOUT 120)
-        # LOGIC-1 session proof: prompt swap + scoped Tab + back, on a real
-        # PTY (raw-mode editing never engages on pipes).
         add_test(NAME logic_pty_smoke
             COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/logic_pty_smoke.py
                     --bin $<TARGET_FILE:PhysicsSimApp>)
@@ -761,6 +765,7 @@ if(BUILD_TESTS)
     add_executable(test_logic_parallel tests/test_logic_parallel.cpp)
     target_link_libraries(test_logic_parallel PRIVATE wengine_core Threads::Threads)
     add_test(NAME logic_parallel COMMAND test_logic_parallel)
+    wengine_mark_tsan_test(logic_parallel)
 
     # 019 opt-in bulk truth eval (GPU offload + CPU fallback): portable
     # vocabulary + backend seam; the HIP TU (or the stub on
@@ -990,6 +995,7 @@ if(BUILD_TESTS)
     add_executable(test_control_server tests/test_control_server.cpp)
     target_link_libraries(test_control_server PRIVATE wengine_cli)
     add_test(NAME control_server COMMAND test_control_server)
+    wengine_mark_tsan_test(control_server)
 
     # SIG-8 UART HIL track: wire codec (+ shared Zephyr C parsers, built
     # here as C++ for the host cross-check) and pty-loopback publisher.
@@ -1008,7 +1014,7 @@ if(BUILD_TESTS)
     add_executable(test_uart_pub tests/test_uart_pub.cpp)
     target_link_libraries(test_uart_pub PRIVATE wengine_cli)
     add_test(NAME uart_pub COMMAND test_uart_pub)
-    set_tests_properties(uart_pub PROPERTIES TIMEOUT 120)
+    set_tests_properties(uart_pub PROPERTIES TIMEOUT 120 LABELS ci-retry)
 
     add_executable(test_runner tests/test_runner.cpp)
     target_link_libraries(test_runner PRIVATE wengine_core)
@@ -1033,6 +1039,7 @@ if(BUILD_TESTS)
     add_executable(test_link_protocol tests/test_link_protocol.cpp)
     target_link_libraries(test_link_protocol PRIVATE wengine_core)
     add_test(NAME link_protocol COMMAND test_link_protocol)
+    wengine_mark_tsan_test(link_protocol)
 
     add_executable(test_link_shm tests/test_link_shm.cpp)
     target_link_libraries(test_link_shm PRIVATE wengine_core wengine_link_shm)
@@ -1041,11 +1048,13 @@ if(BUILD_TESTS)
     add_executable(test_link_sockets tests/test_link_sockets.cpp)
     target_link_libraries(test_link_sockets PRIVATE wengine_core wengine_link_net)
     add_test(NAME link_sockets COMMAND test_link_sockets)
-    set_tests_properties(link_sockets PROPERTIES TIMEOUT 120)
+    set_tests_properties(link_sockets PROPERTIES TIMEOUT 120 LABELS ci-retry)
+    wengine_mark_tsan_test(link_sockets)
 
     add_executable(test_tcp_worker tests/test_tcp_worker.cpp)
     target_link_libraries(test_tcp_worker PRIVATE wengine_core wengine_link_net)
     add_test(NAME tcp_worker COMMAND test_tcp_worker)
+    wengine_mark_tsan_test(tcp_worker)
     set_tests_properties(tcp_worker PROPERTIES TIMEOUT 120)
 
     add_executable(test_output_health tests/test_output_health.cpp)
@@ -1063,6 +1072,7 @@ if(BUILD_TESTS)
     add_executable(test_output_queue tests/test_output_queue.cpp)
     target_link_libraries(test_output_queue PRIVATE wengine_core)
     add_test(NAME output_queue COMMAND test_output_queue)
+    wengine_mark_tsan_test(output_queue)
 
     add_executable(test_link_receiver tests/test_link_receiver.cpp)
     target_link_libraries(test_link_receiver PRIVATE wengine_core)
@@ -1165,9 +1175,11 @@ if(BUILD_TESTS)
     add_test(NAME assert_probe
         COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/assert_probe_check.sh
             $<TARGET_FILE:assert_fail_probe>)
+    string(APPEND required_ci_tests "assert_probe_rejections\n")
     add_test(NAME assert_probe_rejections
         COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/assert_probe_rejections.sh
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/assert_probe_check.sh)
+    file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/required-ci-tests.txt" CONTENT "${required_ci_tests}")
 
     # Apply the assertion policy to every test executable defined
     # above. Deliberately scoped here (not via link_libraries): bench_*

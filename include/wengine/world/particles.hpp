@@ -80,14 +80,9 @@ struct Particles {
   [[nodiscard]] bool has(std::uint32_t index) const noexcept { return index < present.size() && present[index] != 0; }
 
   /**
-   * @brief Grow arrays so `index` is addressable. New slots are absent
-   *        and zeroed.
-   *
-   * @param[in] index slot that must become addressable.
-   * @note Setup-path allocation (not the hot step): all five vectors
-   *       resize together so the SoA columns stay index-aligned.
+   * @brief Grow all columns together, zeroing new slots.
+   * @param[in] index Highest entity slot that must be addressable.
    */
-  // Grow arrays so `index` is addressable. New slots are absent and zeroed.
   void ensure(std::uint32_t index) {
     const std::size_t need = static_cast<std::size_t>(index) + 1;
     if (need <= present.size()) {
@@ -97,7 +92,7 @@ struct Particles {
     pos_y.resize(need, 0.0);
     vel_x.resize(need, 0.0);
     vel_y.resize(need, 0.0);
-    present.resize(need, 0);
+    present.resize(need);
   }
 
   /**
