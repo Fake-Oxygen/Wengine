@@ -133,10 +133,11 @@ and tags, recursive submodule fetch, and a ccache keyed by compiler and
 and tag pipelines keep running.
 
 - [WEngine hub](https://gitlab-pages.homelab.lan/simulators/wengine/) (GitLab
-  sign-in and project membership required): docs, coverage, benchmark timings,
+  sign-in and project membership required): docs, coverage, benchmark results,
   and build information from the latest published default-branch pipeline.
   The hub displays the commit, branch, pipeline, and UTC publication time.
-  CI and Builds links to the exact jobs and their retained artifacts.
+  Coverage includes source-line drill-down; benchmark results include CSV
+  downloads. Both reports link to their producer jobs.
   See [Pages configuration](docs/dev/regeneration.md#publish-the-wengine-hub).
 - Preset tests (WENGI-69): `test:dev` and `test:test-opt` each configure
   and build their GCC preset once with ccache, then run CTest and CLI smokes

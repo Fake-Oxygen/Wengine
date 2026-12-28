@@ -12,6 +12,8 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from benchmark_smoke import BASELINE_ARGS, enabled_benchmarks
+
 
 def check_deployment_order():
     query = urlencode({
@@ -46,15 +48,16 @@ def job_url(path):
     return f'{os.environ["CI_PROJECT_URL"]}/-/jobs/{int(path.read_text())}'
 
 
-def copy_report(source, target, site):
+def copy_report(source, target, site, producer_url=None):
     if (source / "index.html").stat().st_size == 0:
         raise ValueError(f"Empty report: {source / 'index.html'}")
     shutil.copytree(source, target)
+    producer = f' · <a href="{escape(producer_url)}">Coverage producer job</a>' if producer_url else ""
     for page in target.rglob("*.html"):
         home = os.path.relpath(site, page.parent) + "/"
         nav = (
             '\n<nav aria-label="WEngine hub" style="padding: .5rem 1rem">'
-            f'<a href="{home}">Back to WEngine hub</a></nav>'
+            f'<a href="{home}">Back to WEngine hub</a>{producer}</nav>'
         ).encode()
         html, count = re.subn(
             rb"<body\b[^>]*>", lambda match: match[0] + nav, page.read_bytes(), count=1, flags=re.IGNORECASE
@@ -84,22 +87,34 @@ def build_metadata(project, source):
 """
 
 
-def benchmark_table(source, destination, url_prefix=""):
-    reports = sorted(source.glob("*.csv"))
-    if not reports:
-        raise ValueError(f"No benchmark CSVs in {source}")
+def benchmark_table(source, destination, targets, url_prefix=""):
+    reports = {report.stem: report for report in source.glob("*.csv")}
+    missing = targets - reports.keys()
+    if missing:
+        raise ValueError(f"Missing benchmark CSVs in {source}: {', '.join(sorted(missing))}")
     destination.mkdir(parents=True, exist_ok=True)
-    rows = ["| Benchmark CSV | Measurement |", "| --- | ---: |"]
-    for report in reports:
-        shutil.copyfile(report, destination / report.name)
-        report_link = link(report.stem, f"{url_prefix}{report.name}")
+    rows = [
+        "```{raw} html",
+        '<div class="table-wrapper"><table class="docutils benchmark-results">',
+        "<thead><tr><th>Benchmark</th><th>Value</th><th>Unit</th><th>Original output</th></tr></thead>",
+    ]
+    for target in sorted(targets):
+        report = reports[target]
         with report.open(encoding="utf-8", newline="") as stream:
-            samples = csv.DictReader(stream)
-            timings = [f'{sample["value"]} {sample["unit"]}' for sample in samples]
-        if not timings:
+            samples = list(csv.DictReader(stream))
+        if not samples:
             raise ValueError(f"No measurements in {report}")
-        for timing in timings:
-            rows.append(f"| {report_link} | {timing} |")
+        shutil.copyfile(report, destination / report.name)
+        download = f'<a href="{escape(url_prefix + report.name)}" download>{escape(target)} CSV</a>'
+        rows.append("<tbody>")
+        for index, sample in enumerate(samples):
+            value, unit, output = (sample[column] for column in ("value", "unit", "output"))
+            if not all((value, unit, output)):
+                raise ValueError(f"Incomplete measurement in {report}")
+            benchmark = f'<th scope="rowgroup" rowspan="{len(samples)}">{download}</th>' if index == 0 else ""
+            rows.append(f"<tr>{benchmark}<td>{escape(value)}</td><td>{escape(unit)}</td><td>{escape(output)}</td></tr>")
+        rows.append("</tbody>")
+    rows.extend(["</table></div>", "```"])
     return "\n".join(rows) + "\n"
 
 
@@ -113,12 +128,12 @@ def assemble_site(workspace):
     docs = Path("build/docs")
     coverage = Path("out/ci-coverage")
     bench = Path("out/ci-bench")
-    for source, target in [(docs / "html", "docs"), (coverage / "html", "coverage")]:
-        copy_report(source, site / target, site)
-
     docs_job = job_url(docs / "job-id.txt")
     coverage_job = job_url(coverage / "job-id.txt")
     bench_job = job_url(bench / "job-id.txt")
+    copy_report(docs / "html", site / "docs", site)
+    copy_report(coverage / "html", site / "coverage", site, producer_url=coverage_job)
+
     project = os.environ["CI_PROJECT_URL"]
     source = os.environ["CI_PIPELINE_SOURCE"]
     (source_dir / "release.inc").write_text(build_metadata(project, source), encoding="utf-8")
@@ -138,9 +153,11 @@ def assemble_site(workspace):
     (source_dir / "evidence.inc").write_text(job_links + "\n", encoding="utf-8")
 
     benchmarks = site / "benchmarks"
-    timing_tables = "## Smoke timings\n\n" + benchmark_table(bench, benchmarks)
+    (source_dir / "benchmark-job.inc").write_text(link("Benchmark producer job", bench_job) + "\n", encoding="utf-8")
+    targets = set(enabled_benchmarks(Path("build-bench")))
+    timing_tables = "## Smoke results\n\n" + benchmark_table(bench, benchmarks, targets)
     if source == "schedule":
-        baseline = benchmark_table(bench / "baseline", benchmarks / "baseline", "baseline/")
+        baseline = benchmark_table(bench / "baseline", benchmarks / "baseline", BASELINE_ARGS.keys(), "baseline/")
         timing_tables += "\n## Nightly baseline\n\n" + baseline
     (source_dir / "timings.inc").write_text(timing_tables, encoding="utf-8")
     subprocess.run(
@@ -155,5 +172,5 @@ if __name__ == "__main__":
         check_deployment_order()
         with TemporaryDirectory(dir=".") as workspace:
             assemble_site(Path(workspace))
-    except (OSError, ValueError, TypeError, KeyError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, TypeError, KeyError, csv.Error, subprocess.CalledProcessError) as error:
         sys.exit(f"Pages publication refused: {error}")

@@ -1,4 +1,4 @@
-# Benchmark timings
+# Benchmark results
 
 {doc}`Back to WEngine hub <index>`
 
@@ -6,7 +6,11 @@
 ```
 
 Smoke runs check that the benchmarks complete and produce measurements. They
-have no speed thresholds. The linked CSVs also include the original output.
+have no speed thresholds. Each CSV download contains the original measurements
+for that benchmark.
+
+```{include} benchmark-job.inc
+```
 
 ```{include} timings.inc
 ```
