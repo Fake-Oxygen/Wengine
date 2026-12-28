@@ -32,6 +32,23 @@ vocabulary), and the playbook for each extension point.
   any source finding outside the existing cppcheck suppression, or a tool
   failure blocks the job.
 
+## Sanitizers
+
+- `sanitize:asan+ubsan` uses AddressSanitizer with leak detection and GCC's
+  `undefined` group plus `float-cast-overflow`. This enables `bool`, `builtin`,
+  and `vptr` along with the other checks in the group. `bounds-strict` and
+  `float-divide-by-zero` are outside the group and outside this policy;
+  `function` is not a GCC option.
+- GCC 13.5.0 rejects the command and solver registries' `consteval`
+  function-pointer comparisons against null with any of `null`,
+  `nonnull-attribute`, or `returns-nonnull-attribute` enabled. The job
+  disables those three checks and keeps the remaining UBSan checks fatal.
+- The disposable heap-use-after-free and invalid `bool` probes must each
+  emit the expected diagnostic and exit nonzero. `ci-asan-probes.log`
+  records the image reference, compiler, flags, and stack traces. The
+  Docker runner job trace records the resolved image digest;
+  `compile_commands.json` and CTest logs record the full `dev` run.
+
 Topic guides already shipped with the repository (they live at the
 `docs/` root and join this portal's toctree from there):
 

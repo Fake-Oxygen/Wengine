@@ -174,12 +174,9 @@ and tag pipelines keep running.
   for project code, including link tools, tests, and benchmarks. `build:clang`
   also runs the full CTest suite and CLI smokes, publishing logs and JUnit.
   To opt in locally, configure with `-DWENGINE_WARNINGS_AS_ERRORS=ON`.
-- Sanitizers (WENGI-37): `sanitize:asan+ubsan` (GCC `dev` preset, full ctest,
-  `ASAN_OPTIONS=detect_leaks=1`) and `sanitize:tsan` (Clang-only, reduced
-  thread-sensitive subset; builds `tsan-tests` and runs the matching CTest
-  label `tsan`). Both build independently with their own instrumentation.
-  GCC expands `undefined` explicitly: its `function`/`null`/
-  `nonnull-attribute` checks break consteval registry static_asserts.
+- [Sanitizers](docs/dev/index.md#sanitizers): `sanitize:asan+ubsan` runs
+  diagnostics probes and the full GCC `dev` suite. `sanitize:tsan` uses Clang
+  only and runs the reduced `tsan` CTest subset.
 - Parser fuzzing (WENGI-64): `fuzz:smoke` runs the [Clang libFuzzer parser
   smoke tests](docs/tests/index.md#parser-fuzz-smoke) and uploads failing inputs.
 - Security scans (WENGI-66): `semgrep-sast` and `secret_detection` use the

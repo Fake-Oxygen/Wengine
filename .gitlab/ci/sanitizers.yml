@@ -22,9 +22,6 @@
   after_script:
     - ccache --show-stats || true
 
-# GCC ASan+UBSan over the full dev suite (WENGI-37). The undefined
-# umbrella is expanded below: function/null/nonnull-attribute checks
-# break consteval registry static_asserts and cannot be disabled in GCC.
 sanitize:asan+ubsan:
   extends: .sanitizers-template
   variables:
@@ -32,24 +29,28 @@ sanitize:asan+ubsan:
     BUILD_LOG: ci-asan-build.log
     TEST_LOG: ci-asan-ctest.log
     JUNIT_FILE: ci-asan-junit.xml
-    SANITIZE_FLAGS: "-fsanitize=address,alignment,bounds,enum,float-cast-overflow,integer-divide-by-zero,object-size,pointer-overflow,return,shift,signed-integer-overflow,unreachable,vla-bound"
+    SANITIZE_FLAGS: "-fsanitize=address,undefined,float-cast-overflow -fno-sanitize=null,nonnull-attribute,returns-nonnull-attribute"
   script:
     - |
       bash -euo pipefail -c '
-        g++ --version
+        compiler=$(command -v g++)
+        compile_flags="$SANITIZE_FLAGS -fno-sanitize-recover=all"
+        export ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1
+        bash .gitlab/ci/sanitizer-probes.sh "$compiler" "$compile_flags" "$SANITIZE_FLAGS" \
+          2>&1 | tee ci-asan-probes.log
         cmake --preset "$PRESET" \
+          -DCMAKE_CXX_COMPILER="$compiler" \
           -DCMAKE_C_COMPILER_LAUNCHER=ccache \
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-          -DCMAKE_CXX_FLAGS="$SANITIZE_FLAGS -fno-sanitize-recover=all" \
+          -DCMAKE_CXX_FLAGS="$compile_flags" \
           -DCMAKE_EXE_LINKER_FLAGS="$SANITIZE_FLAGS" \
           2>&1 | tee "$CONFIGURE_LOG"
         cmake --build --preset "$PRESET" --parallel "$(nproc)" \
           2>&1 | tee "$BUILD_LOG"
         fail=0
         JUNIT_FILE="$CI_PROJECT_DIR/$JUNIT_FILE"
-        ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-          ctest --preset "$PRESET" --no-tests=error --output-on-failure \
-            --output-junit "$JUNIT_FILE" \
+        ctest --preset "$PRESET" --no-tests=error --output-on-failure \
+          --output-junit "$JUNIT_FILE" \
           2>&1 | tee "$TEST_LOG" || fail=1
         exit "$fail"
       '
@@ -59,6 +60,7 @@ sanitize:asan+ubsan:
     paths:
       - build-dev/compile_commands.json
       - build-dev/Testing/
+      - ci-asan-probes.log
       - ci-asan-configure.log
       - ci-asan-build.log
       - ci-asan-ctest.log
