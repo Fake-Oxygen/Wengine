@@ -270,7 +270,7 @@ and tag pipelines keep running.
   (`--tui` exits 1, rebuild hint) while baselines set TUI on + ROS2 off
   explicitly; `configure:cli-off` checks the library-only build and runs one engine test;
   `test:no-gui-discovery` runs full CTest with SDL2/Vulkan discovery disabled;
-  advisory `hil:ros2` echoes a live `SignalBlock`.
+  advisory [`hil:ros2`](docs/ros2.md#ci-coverage) runs ROS-enabled tests and live DDS checks.
 - Docs (WENGI-40): `docs:living-spec` runs on every pipeline, including
   code-only changes. See [the local check](docs/dev/regeneration.md#check-the-living-spec).
 

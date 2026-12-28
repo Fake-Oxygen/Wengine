@@ -340,8 +340,9 @@ per-tick record is `SignalBlock`, not the RViz JointState view).
 ## CI coverage
 
 - Default builds: ROS2 explicitly off in CI baselines (WENGI-39).
-- Advisory `hil:ros2` job (WENGI-39, `cpp-ros2` workshop image):
-  builds Release with compiler warnings treated as errors, then
-  waits for a live `SignalBlock` and a `sig_list` response. Wall-clock
-  deadlines bound failures while discovery and communication proceed.
+- Advisory `hil:ros2` builds Release with warnings as errors in `cpp-ros2`.
+  It runs the ROS-enabled `sim` and four `ros2_*` CTests before starting
+  the bridge, then waits for a live `SignalBlock` and `sig_list` response.
+  DDS discovery stays on loopback; CTest logs and JUnit are saved separately
+  from the live-check logs.
 - Still open: security/SROS (Plane follow-up under the signals epic).
