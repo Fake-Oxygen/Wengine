@@ -19,6 +19,16 @@ Without hardware: the host test drives `--emit-uart` through a pty pair
 (see `tests/test_uart_pub.cpp`), and a TX-RX-shorted loopback plug
 exercises a real bridge at real baud rates.
 
+## Firmware builds in CI
+
+- `zephyr:examples` builds `uart` for `hifive1` and `socket` for `qemu_x86`
+  on scheduled pipelines and merge requests that touch the examples or
+  their CI job. The artifacts include both ELFs, build logs, and the toolchain
+  version report. This job checks compilation; hardware bring-up is below.
+- The job uses the workshop `zephyr-full:full-stable` image. The registry
+  expires old digests, so the job follows the supported release tag and
+  records the actual Zephyr and SDK versions in `out/zephyr/toolchain.txt`.
+
 ## Line format
 
 One CSV-shaped row per source per emission (identical to the signals log,

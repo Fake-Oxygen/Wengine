@@ -1,0 +1,32 @@
+zephyr:examples:
+  stage: build
+  image: 192.168.10.154:5050/resources/workshop-images/zephyr-full:full-stable
+  needs: []
+  cache: []
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - examples/zephyr/**/*
+        - .gitlab/ci/zephyr.yml
+  script:
+    - mkdir -p out/zephyr
+    - cp /opt/versions.txt out/zephyr/toolchain.txt
+    - |
+      bash -euo pipefail -c '
+        west build -p always -b hifive1 -d out/zephyr/uart examples/zephyr/uart \
+          2>&1 | tee out/zephyr/uart.log
+        west build -p always -b qemu_x86 -d out/zephyr/socket examples/zephyr/socket \
+          2>&1 | tee out/zephyr/socket.log
+      '
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - out/zephyr/toolchain.txt
+      - out/zephyr/uart.log
+      - out/zephyr/uart/zephyr/zephyr.elf
+      - out/zephyr/socket.log
+      - out/zephyr/socket/zephyr/zephyr.elf

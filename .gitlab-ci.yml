@@ -44,6 +44,7 @@ default:
 
 include:
   - local: .gitlab/ci/build.yml
+  - local: .gitlab/ci/zephyr.yml
   - local: .gitlab/ci/test.yml
   - local: .gitlab/ci/sanitizers.yml
   - local: .gitlab/ci/coverage.yml

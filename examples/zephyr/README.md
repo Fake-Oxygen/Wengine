@@ -13,10 +13,11 @@ cross-checks them against the C++ builders on golden corpora.
 ## UART sample
 
 ```
-west init -m https://github.com/zephyrproject-rtos/zephyr --mr v3.7.0 workspace
-west update && west zephyr-export
-west build -b nrf52dk examples/zephyr/uart
-west flash
+west init -m https://github.com/zephyrproject-rtos/zephyr --mr v4.5.0 workspace
+(cd workspace && west update && west zephyr-export)
+export ZEPHYR_BASE="$PWD/workspace/zephyr"
+west build -b nrf52dk/nrf52832 -d out/zephyr/nrf52dk examples/zephyr/uart
+west flash -d out/zephyr/nrf52dk
 ```
 
 Wire the board's UART0 to the host (`/dev/ttyUSB0`, 115200 8N1) and run:
@@ -52,11 +53,11 @@ the sharing rules.
 Bring-up order (isolates board/flash/serial from the sample):
 
 ```
-west build -b stm32f469i_disco samples/hello_world
-west flash          # openocd via ST-Link; with a J-Link probe: west flash -r jlink
+west build -b stm32f469i_disco -d out/zephyr/hello "$ZEPHYR_BASE/samples/hello_world"
+west flash -d out/zephyr/hello      # add -r jlink for a J-Link probe
 minicom -D /dev/ttyACM0   # expect "Hello World! arm", then quit minicom
-west build -b stm32f469i_disco examples/zephyr/uart
-west flash
+west build -b stm32f469i_disco -d out/zephyr/stm32-uart examples/zephyr/uart
+west flash -d out/zephyr/stm32-uart
 ```
 
 Stream-only first (diagnostics on the console, no control side yet):
@@ -73,8 +74,8 @@ Expect the banner plus `sig id=...` lines (4x decimation: 1 kHz over
 so the device TX carries control frames only:
 
 ```
-west build -b stm32f469i_disco examples/zephyr/uart -- -DCONFIG_WUART_QUIET=y
-west flash
+west build -b stm32f469i_disco -d out/zephyr/stm32-quiet examples/zephyr/uart -- -DCONFIG_WUART_QUIET=y
+west flash -d out/zephyr/stm32-quiet
 ./build/PhysicsSimApp sig run --sig-kind sine --sig-freq 1kHz \
   --sig-amp 3.3V --steps 1000 --dt 0.1ms \
   --emit-uart /dev/ttyACM0 --emit-every 4 --control-uart
@@ -99,7 +100,7 @@ Needs a board or emulator with IP networking. The documented target is
 QEMU x86 with the host reachable at its address:
 
 ```
-west build -b qemu_x86 examples/zephyr/socket \
+west build -b qemu_x86 -d out/zephyr/socket examples/zephyr/socket -- \
   -DCONFIG_WENGINE_HOST='"192.0.2.10"' -DCONFIG_WENGINE_PORT=9000
 ```
 
@@ -118,6 +119,9 @@ signal record is ~1 KiB); sample-block records report their kind and
 are skipped by length — full batch decode is a follow-up.
 
 ## Without hardware
+
+See [firmware builds in CI](../../docs/zephyr-hil.md#firmware-builds-in-ci)
+for the boards and downloadable build artifacts.
 
 Both parsers run on the host: `test_uart_codec` (COBS + line goldens)
 feeds the exact `common/` sources, and the loopback tests drive

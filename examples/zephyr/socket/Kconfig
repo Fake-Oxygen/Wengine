@@ -1,4 +1,5 @@
-# WEngine socket sample options.
+source "Kconfig.zephyr"
+
 config WENGINE_HOST
 	string "Host running `sig run --emit-tcp`"
 	default "192.0.2.10"

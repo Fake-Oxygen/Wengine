@@ -1,4 +1,5 @@
-# WEngine UART sample options.
+source "Kconfig.zephyr"
+
 config WUART_COBS
 	bool "Use COBS framing (match host --emit-uart-mode cobs)"
 	default n

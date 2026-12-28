@@ -238,6 +238,9 @@ docker run --rm -v "$PWD:/work" -w /work cpp:local \
   bash -c 'cmake --preset dev && cmake --build --preset dev && ctest --preset dev'
 ```
 
+For the Zephyr firmware job and its artifacts, see
+[Firmware builds in CI](docs/zephyr-hil.md#firmware-builds-in-ci).
+
 ## Run (CLI)
 
 ```sh
