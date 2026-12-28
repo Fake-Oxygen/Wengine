@@ -44,6 +44,33 @@ completeness against the live registration is audited by
 `docs/audit_catalogs.py` (zero missing entries, zero ghost anchors at
 delivery).
 
+## Parser fuzz smoke
+
+- `BUILD_FUZZERS=ON` requires Clang with the libFuzzer and AddressSanitizer
+  runtimes. It adds `fuzz_link_frame`, `fuzz_uart`, `fuzz_compact`,
+  `fuzz_verilog`, `fuzz_vhdl`, and `fuzz_yaml` and instruments their parser
+  code. The ordinary build and tests do not require those runtimes.
+- Seed corpora live in `tests/fuzz/<family>/seed`. The link, UART, and compact
+  seeds come from `test_link_protocol.cpp`, `test_uart_codec.cpp`, and
+  `test_link_compact.cpp`; the HDL and workspace seeds come from
+  `examples/logic/`.
+- The `fuzz:smoke` job allows up to 60 seconds per harness and 10 seconds per
+  input. It saves crash and timeout inputs under `out/fuzz/fuzz/<family>/artifacts/`
+  and CTest logs under `out/fuzz/Testing/Temporary/`.
+
+Build and run one harness locally:
+
+```sh
+cmake -S . -B out/fuzz -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DBUILD_FUZZERS=ON -DBUILD_TESTS=OFF -DBUILD_CLI=OFF -DBUILD_BENCHMARKS=OFF
+cmake --build out/fuzz --target fuzz_uart
+ctest --test-dir out/fuzz -R '^fuzz_uart$' --no-tests=error --output-on-failure
+```
+
+Build target `fuzzers` and select `-L '^fuzz$'` to run the full smoke suite.
+To replay a saved input, pass its file path directly to the matching binary,
+for example `out/fuzz/fuzz_uart /path/to/crash-input`.
+
 ## Domain map
 
 | Domain | Page | Targets |

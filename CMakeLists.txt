@@ -23,6 +23,7 @@ option(BUILD_GUI "Build GUI app (scaffold, backend TBD per PHYSI-13)" OFF)
 option(BUILD_ROS2 "Build ROS2 bridge (rclcpp, edge-only; OFF keeps builds ROS-free)" OFF)
 option(BUILD_TUI "Build ncurses TUI for PhysicsSimApp (--tui flag, system libncurses)" ON)
 option(BUILD_TESTS "Build lightweight tests (no external deps)" ON)
+option(BUILD_FUZZERS "Build Clang libFuzzer parser harnesses" OFF)
 option(BUILD_BENCHMARKS "Build micro-benchmarks" ON)
 option(WENGINE_WARNINGS_AS_ERRORS "Treat warnings as errors on project targets (CI-enforced)" OFF)
 
@@ -382,6 +383,11 @@ target_link_libraries(wengine_core INTERFACE
     wengine_glm wengine_units wengine_signal wengine_solvers wengine_world wengine_emit wengine_link wengine_logic
 )
 add_library(wengine::core ALIAS wengine_core)
+
+if(BUILD_FUZZERS)
+    enable_testing()
+    include(cmake/Fuzzers.cmake)
+endif()
 
 # ------------------------------------------------------------------
 # CLI: thin adapter only (src/cli/*). No physics here, calls solvers.

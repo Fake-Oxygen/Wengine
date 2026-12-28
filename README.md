@@ -180,6 +180,8 @@ and tag pipelines keep running.
   start independently and build with their own instrumentation. GCC
   expands `undefined` explicitly: its `function`/`null`/`nonnull-attribute`
   checks break consteval registry static_asserts.
+- Parser fuzzing (WENGI-64): `fuzz:smoke` runs the [Clang libFuzzer parser
+  smoke tests](docs/tests/index.md#parser-fuzz-smoke) and uploads failing inputs.
 - Coverage (WENGI-41): on default-branch pushes, tags and schedules,
   `coverage:gcc` runs CTest in a separate GCC
   instrumented `dev` tree. Browse `out/ci-coverage/html/index.html` in the job
@@ -1157,6 +1159,7 @@ examples/cli_smoke.cpp + link_sample.cpp (SHM sample reader, built with CLI)
 include/wengine/{cli,core,emit,link,physics,signal,solvers,units,world}/  (no math dir: glm used directly)
 src/{cli,link,solvers,...}/  (cli + link filled; others reserved for .cpp as needed)
 tests/test_*.cpp and test harnesses
+tests/fuzz/  (parser fuzzers and seed corpora)
 docs/ (user and developer guides, API reference, and catalogs)
 external/ (git submodules; see dependency policy above)
 ```

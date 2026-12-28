@@ -1,0 +1,10 @@
+version: 1
+gates:
+  - {id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}
+  - {id: NOT1, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}
+wires:
+  - {from: AND1.Y, to: NOT1.1}
+ties:
+clocks:
+meta:
+  tool: wengine-logic

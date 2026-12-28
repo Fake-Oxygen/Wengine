@@ -131,3 +131,24 @@ sanitize:tsan:
       - ci-tsan-junit.xml
     reports:
       junit: [ci-tsan-junit.xml]
+
+fuzz:smoke:
+  extends: .rules:standard
+  stage: analysis
+  needs: []
+  timeout: 20m
+  variables:
+    WENGINE_CI_CACHE_TOOLCHAIN: clang19
+  script:
+    - >-
+      cmake -S . -B out/fuzz -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_FUZZERS=ON -DBUILD_TESTS=OFF -DBUILD_CLI=OFF
+      -DBUILD_BENCHMARKS=OFF
+    - cmake --build out/fuzz --target fuzzers --parallel "$(nproc)"
+    - ctest --test-dir out/fuzz -L '^fuzz$' --no-tests=error --output-on-failure
+  artifacts:
+    when: on_failure
+    expire_in: 1 week
+    paths:
+      - out/fuzz/fuzz/*/artifacts/
+      - out/fuzz/Testing/Temporary/
