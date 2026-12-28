@@ -23,6 +23,7 @@ extensions = [
 # --- Sources ---------------------------------------------------------------
 source_suffix = ".md"
 root_doc = "index"
+exclude_patterns = ["hub"]
 
 # --- Theme -----------------------------------------------------------------
 # furo: audience-oriented sidebar, per-page outline, built-in search

@@ -199,7 +199,9 @@ def anchors(path):
 def check_links(errors):
     files = set(run("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0"))
     pages = {"README.md", "AGENTS.md", "GLOSSARY.md"}
-    pages.update(path for path in files if path.startswith("docs/") and path.endswith(".md"))
+    # Hub links resolve against the assembled Pages site.
+    pages.update(path for path in files if path.startswith("docs/") and not path.startswith("docs/hub/")
+                 and path.endswith(".md"))
     targets = files | {parent.as_posix() for path in files for parent in Path(path).parents}
     destination = r"(?:<([^>\n]+)>|((?:[^\s()]|\([^()\n]*\))+))"
     inline = re.compile(r"(?<!\\)\]\(\s*" + destination + r"""(?:\s+["'][^"']*["'])?\s*\)""")

@@ -126,12 +126,17 @@ reconstruct them with a manual `-UNDEBUG`.
 
 GitLab CI (`.gitlab-ci.yml` holds the image tags, variables,
 workflow rules and default cache; jobs live in per-stage files under
-`.gitlab/ci/`): stages `lint → build → test → analysis → docs → package`,
+`.gitlab/ci/`): stages `lint → build → test → analysis → docs → package → publish`,
 workflow/job rules for merge requests, default-branch pushes, schedules
 and tags, recursive submodule fetch, and a ccache keyed by compiler and
 `CMakeLists.txt`. New MR commits cancel superseded jobs; default-branch
 and tag pipelines keep running.
 
+- [WEngine hub](https://gitlab-pages.homelab.lan/simulators/wengine/) (GitLab
+  sign-in and project membership required): docs, coverage, benchmark timings,
+  and build information from the latest published default-branch pipeline.
+  The hub displays the commit and links to the exact job artifacts while
+  retained. See [Pages configuration](docs/dev/regeneration.md#publish-the-wengine-hub).
 - Preset tests (WENGI-69): `test:dev` and `test:test-opt` each configure
   and build their GCC preset once with ccache, then run CTest and CLI smokes
   in the same job. Configure/build logs, `compile_commands.json`, CTest logs,

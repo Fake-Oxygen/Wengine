@@ -1,0 +1,19 @@
+publish:pages:
+  extends: .rules:pages
+  stage: publish
+  image: $WENGINE_DOCS_IMAGE
+  interruptible: false
+  cache: []
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+  resource_group: wengine-pages
+  environment:
+    name: pages
+    url: https://gitlab-pages.homelab.lan/simulators/wengine/
+  # Stage ordering gates publication on jobs beyond the artifact producers.
+  dependencies: [docs:html, coverage:gcc, build:bench]
+  script:
+    - python3 .gitlab/ci/publish_pages.py
+  pages:
+    publish: public
+    expire_in: never

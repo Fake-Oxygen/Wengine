@@ -5,6 +5,7 @@ variables:
   CCACHE_DIR: "$CI_PROJECT_DIR/.ccache"
   CCACHE_POLICY: pull
   WENGINE_CI_CACHE_TOOLCHAIN: gcc13
+  WENGINE_DOCS_IMAGE: "192.168.10.154:5050/resources/workshop-images/docs:stable"
 
 workflow:
   auto_cancel:
@@ -17,7 +18,7 @@ workflow:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
     - if: $CI_COMMIT_TAG
 
-stages: [lint, build, test, analysis, docs, package]
+stages: [lint, build, test, analysis, docs, package, publish]
 
 default:
   interruptible: true
@@ -42,6 +43,10 @@ default:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
     - if: $CI_COMMIT_TAG
 
+.rules:pages:
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "schedule")
+
 include:
   - local: .gitlab/ci/build.yml
   - local: .gitlab/ci/zephyr.yml
@@ -53,3 +58,4 @@ include:
   - local: .gitlab/ci/options.yml
   - local: .gitlab/ci/docs.yml
   - local: .gitlab/ci/package.yml
+  - local: .gitlab/ci/pages.yml

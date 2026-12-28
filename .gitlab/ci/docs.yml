@@ -5,3 +5,24 @@ docs:living-spec:
   cache: []
   script:
     - python3 docs/check_living_spec.py
+
+docs:html:
+  extends: .rules:pages
+  stage: docs
+  needs: []
+  image: $WENGINE_DOCS_IMAGE
+  cache: []
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+  script:
+    - grep -Ev '^(#|$)' docs/requirements.txt | diff -u /opt/workshop-docs/requirements.txt -
+    - mkdir -p build/docs/doxygen-xml
+    - doxygen docs/Doxyfile
+    - sphinx-build -b html -d build/docs/doctrees docs build/docs/html
+    - test -s build/docs/html/index.html
+    - printf '%s\n' "$CI_JOB_ID" > build/docs/job-id.txt
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - build/docs/html/
+      - build/docs/job-id.txt

@@ -31,8 +31,26 @@ The link check covers local Markdown links and headings in `README.md`,
 `AGENTS.md`, `GLOSSARY.md`, and `docs/`, including MyST toctree entries.
 It needs no network and does not check external URLs.
 
-Keep Sphinx, MyST, Doxygen, and Breathe as an opt-in HTML build. CI runs
-the source checks without the renderer or its dependencies.
+## Publish the WEngine hub
+
+- In GitLab **Settings → General → Visibility, project features,
+  permissions**, set **Pages** to **Only Project Members**. The server
+  uses namespace-in-path routing on `gitlab-pages.homelab.lan`. Leave the
+  unique domain and primary-domain redirect disabled for the project URL
+  linked in the README.
+- `docs:html` and `publish:pages` use `workshop-images/docs:stable`.
+  Keep the Python pins in `docs/requirements.txt` aligned with that image.
+  The local `docs/build.sh` also runs the strict API coverage audit.
+- `publish:pages` runs after all earlier stages pass on default-branch
+  pushes and schedules. It downloads only the three producer artifacts
+  from that pipeline and renders the MyST hub in `docs/hub/` using
+  Furo and Bootstrap utilities. The Pages deployment has no expiry and
+  is independent of the producer artifacts' retention.
+- The `wengine-pages` resource group serializes the publishing job. Under
+  that lock it uses `CI_JOB_TOKEN` to read the `pages` environment's last
+  successful deployment and refuses to publish an older pipeline. Keep
+  **Prevent outdated deployment jobs** enabled and disable **Allow job
+  retries for rollback deployments** in **Settings → CI/CD → General pipelines**.
 
 ## Refresh catalogs when inventories change
 
