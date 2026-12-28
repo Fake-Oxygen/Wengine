@@ -64,6 +64,7 @@ test:dev:
     CCACHE_POLICY: pull-push
     PRESET: dev
     BUILD_DIR: build-dev
+    WARNINGS_AS_ERRORS: "ON"
     CONFIGURE_LOG: ci-dev-configure.log
     BUILD_LOG: ci-dev-build.log
     TEST_LOG: ci-dev-ctest.log

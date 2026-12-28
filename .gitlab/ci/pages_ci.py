@@ -74,7 +74,7 @@ def build_summary(project, pipeline_id, source, docs_job, coverage_job, bench_jo
         "| --- | --- | --- | --- |",
     ]
     for title, name, prefix in (
-        ("GCC · `dev` (Debug)", "test:dev", "ci-dev"),
+        ("GCC · `dev` (strict Debug)", "test:dev", "ci-dev"),
         ("GCC · `test-opt` (Release)", "test:test-opt", "ci-test-opt"),
         ("Clang · `dev` (strict Debug)", "build:clang", "ci-clang"),
     ):
@@ -92,9 +92,6 @@ def build_summary(project, pipeline_id, source, docs_job, coverage_job, bench_jo
         rows.append(job_row(title, name, url, status, files, tests))
 
     checks = [
-        ("GCC · `dev` (strict build)", "build:gcc-strict", (
-            ("Configure", "ci-gcc-strict-configure.log"), ("Build", "ci-gcc-strict-build.log"),
-        ), ()),
         ("ASan + UBSan · `dev`", "sanitize:asan+ubsan", (
             ("Configure", "ci-asan-configure.log"), ("Build", "ci-asan-build.log"),
             ("Probes", "ci-asan-probes.log"), ("CTest", "ci-asan-ctest.log"),

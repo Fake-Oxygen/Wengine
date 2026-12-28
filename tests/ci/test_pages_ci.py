@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import sys
 import unittest
 from io import BytesIO
@@ -8,7 +9,8 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / ".gitlab" / "ci"))
+PAGES_SCRIPTS = Path(__file__).resolve().parents[2] / ".gitlab" / "ci"
+sys.path.insert(0, str(PAGES_SCRIPTS))
 
 from pages_ci import build_downloads, build_summary, junit_counts
 from pages_validation import validate_site
@@ -54,10 +56,13 @@ class PagesTest(unittest.TestCase):
         self.write("out/pages-evidence/build:clang.txt", "41 999 success\n")
         self.write("out/pages-evidence/lint:tidy.txt", "42 112 failed\n")
         self.write("ci-dev-junit.xml", '<testsuite><testcase name="runner" status="run"/></testsuite>')
+        self.write("ci-dev-build.log", "Build output")
         self.write("ci-dev-ctest.log", "CTest output")
         self.write("ci-clang-junit.xml", '<testsuite><testcase name="runner" status="run"/></testsuite>')
         summary = self.summary("push")
-        self.assertIn(f"`test:dev`]({PROJECT}/-/jobs/100)) | Passed |", summary)
+        self.assertIn(f"GCC · `dev` (strict Debug) ([`test:dev`]({PROJECT}/-/jobs/100)) | Passed |", summary)
+        self.assertNotIn("`build:gcc-strict`", summary)
+        self.assertIn(f"{PROJECT}/-/jobs/100/artifacts/file/ci-dev-build.log", summary)
         self.assertIn(f"{PROJECT}/-/jobs/100/artifacts/file/ci-dev-ctest.log", summary)
         self.assertIn(f"{PROJECT}/-/jobs/100/artifacts/file/ci-dev-junit.xml): 1 passed, 0 failed, 0 skipped", summary)
         self.assertIn("Retry group: Unavailable", summary)
@@ -124,6 +129,18 @@ class PagesTest(unittest.TestCase):
             fetch.return_value = BytesIO(b'{"message":"Unauthorized"}')
             with self.assertRaisesRegex(ValueError, "Unexpected response"):
                 check_deployment_order()
+
+    def test_publisher_starts_as_a_script(self):
+        environment = os.environ.copy()
+        environment.pop("CI_ENVIRONMENT_NAME", None)
+        result = subprocess.run(
+            [sys.executable, "-E", "-B", str(PAGES_SCRIPTS / "publish_pages.py")],
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr.strip(), "Pages publication refused: 'CI_ENVIRONMENT_NAME'")
 
     def test_rendered_site(self):
         commit_url = f"{PROJECT}/-/commit/abc"

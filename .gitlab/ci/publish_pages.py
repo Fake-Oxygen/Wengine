@@ -12,6 +12,9 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "tests" / "ci"))
+
 from benchmark_smoke import BASELINE_ARGS, enabled_benchmarks
 from pages_ci import build_downloads, build_summary, job_link, link
 from pages_validation import validate_site
@@ -119,7 +122,7 @@ def benchmark_table(source, destination, targets, url_prefix=""):
 
 def assemble_site(workspace):
     source_dir = workspace / "source"
-    shutil.copytree(Path(__file__).resolve().parents[2] / "docs/hub", source_dir)
+    shutil.copytree(REPO_ROOT / "docs" / "hub", source_dir)
     static_dir = source_dir / "_static"
     static_dir.mkdir(exist_ok=True)
     shutil.copyfile(os.environ["WORKSHOP_DOCS_BOOTSTRAP_CSS"], static_dir / "bootstrap-utilities.min.css")

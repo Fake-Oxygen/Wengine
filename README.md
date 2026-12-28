@@ -160,11 +160,18 @@ and tag pipelines keep running.
   downloads. CI and Builds summarizes preset results and links to exact
   job evidence and any release archive published by that pipeline.
   See [Pages configuration](docs/dev/regeneration.md#publish-the-wengine-hub).
-- Preset tests (WENGI-69): `test:dev` and `test:test-opt` each configure
-  and build their GCC preset once with ccache, then run CTest and CLI smokes
-  in the same job. Configure/build logs, `compile_commands.json`, CTest logs,
-  the `Testing/` tree, JUnit XML and smoke logs are uploaded when available,
-  including on failure (one week); GitLab also reads the JUnit reports.
+- Preset tests: each job configures and builds its preset once with ccache,
+  then runs CTest and CLI smokes in the same job.
+
+  | Job | Preset | Compiler and build |
+  |---|---|---|
+  | `test:dev` | `dev` | GCC, strict Debug |
+  | `test:test-opt` | `test-opt` | GCC, Release |
+  | `build:clang` | `dev` | Clang 19, strict Debug |
+
+  - Configure/build logs, `compile_commands.json`, CTest logs, the `Testing/`
+    tree, JUnit XML and smoke logs are uploaded when available, including on
+    failure (one week); GitLab also reads the JUnit reports.
   - smokes: `PhysicsSimApp sim run --steps 100 --particles 1` (asserts
     `steps: 100`) and REPL `printf 'ohm 12V 3A\nexit\n'` (asserts `R = 4`).
   - The full preset jobs check for Python's `pty` module and verify both
@@ -204,11 +211,9 @@ and tag pipelines keep running.
   `out/ci-bench/baseline/`, and runs Memcheck on the runner, signal, and
   logic tests. Valgrind logs live in the Debug job's `Testing/Valgrind/`
   artifact. Schedules do not publish packages.
-- Strict builds (WENGI-62): `build:gcc-strict` and `build:clang`
-  (Clang 19) build all enabled `dev` targets with strict warnings as errors
-  for project code, including link tools, tests, and benchmarks. `build:clang`
-  also runs the full CTest suite and CLI smokes, publishing logs and JUnit.
-  To opt in locally, configure with `-DWENGINE_WARNINGS_AS_ERRORS=ON`.
+- Strict builds: `test:dev` and `build:clang` treat warnings as errors for
+  enabled first-party targets, including the CLI, link tools, tests, and
+  benchmarks. To opt in locally, configure with `-DWENGINE_WARNINGS_AS_ERRORS=ON`.
 - [Sanitizers](docs/dev/index.md#sanitizers): `sanitize:asan+ubsan` runs
   diagnostics probes and the full GCC `dev` suite. `sanitize:tsan` uses Clang
   only and runs the reduced `tsan` CTest subset.
