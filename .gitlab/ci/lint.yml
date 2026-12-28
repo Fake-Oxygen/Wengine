@@ -59,12 +59,15 @@ lint:tidy:
   artifacts:
     when: always
     expire_in: 1 week
+    reports:
+      codequality: ci-tidy-code-quality.json
     paths:
       - build-dev/compile_commands.json
       - ci-tidy-configure.log
       - ci-tidy-files.txt
       - ci-tidy-scope.json
       - ci-tidy-diagnostics.json
+      - ci-tidy-code-quality.json
       - ci-tidy.log
       - out/pages-evidence/$CI_JOB_NAME.txt
 
@@ -88,10 +91,13 @@ lint:cppcheck:
   artifacts:
     when: always
     expire_in: 1 week
+    reports:
+      codequality: ci-cppcheck-code-quality.json
     paths:
       - ci-cppcheck.xml
       - ci-cppcheck-scope.json
       - ci-cppcheck-diagnostics.json
+      - ci-cppcheck-code-quality.json
       - ci-cppcheck-html.log
       - ci-cppcheck-report/
       - out/pages-evidence/$CI_JOB_NAME.txt

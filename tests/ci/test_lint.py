@@ -1,5 +1,6 @@
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
@@ -171,6 +172,9 @@ class LintSelectionTest(unittest.TestCase):
             self.write(f"include/wengine/ros2/{header}")
         self.git("add", "include/wengine")
 
+    def code_quality(self, mode):
+        return json.loads((self.root / f"ci-{mode}-code-quality.json").read_text())
+
     def test_tidy_exact_tool_inputs_and_findings(self):
         self.write_lint_headers()
         self.env["DEPENDENCIES"] = "lint: ../include/wengine/reached.hpp"
@@ -179,6 +183,7 @@ class LintSelectionTest(unittest.TestCase):
         self.write_database([self.root / files[0], f"../{files[0]}", f"../{files[1]}", f"../{files[2]}", alias,
                              "../src/cli-extra/no.cpp", "../external/src/cli/no.cpp"])
         self.assert_selection(self.lint("tidy", "--build-dir", "build"), [str(self.root / path) for path in files])
+        self.assertEqual(self.code_quality("tidy"), [])
         result = self.lint("tidy", "--build-dir", "build", TIDY_OUTPUT="file.cpp:1:2: warning: test finding")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("test finding", result.stdout)
@@ -225,8 +230,37 @@ class LintSelectionTest(unittest.TestCase):
         self.assertEqual(diagnostics["diagnostics"], [{
             "check": check, "location": location, "message": "example", "severity": "warning",
         }])
+        report = self.code_quality("tidy")
+        self.assertEqual(report, [{
+            "check_name": check,
+            "description": "example",
+            "severity": "minor",
+            "fingerprint": report[0]["fingerprint"],
+            "location": {"path": header, "lines": {"begin": 5}},
+        }])
+        self.assertRegex(report[0]["fingerprint"], r"^[0-9a-f]{64}$")
         self.assertNotEqual(self.lint(*args, DEPENDENCY_STATUS="1").returncode, 0)
         self.assertFalse(self.tool_inputs.exists())
+
+    def test_tidy_fingerprints_survive_line_shifts_between_pipeline_types(self):
+        self.write_lint_headers()
+        self.write_database(["../src/cli/a.cpp", "../src/link/b.cpp", "../src/tui/c.cpp"])
+        file = "include/wengine/reached.hpp"
+        fingerprints = []
+        for event, shift in (("merge_request_event", 0), ("push", 2)):
+            output = "\n".join(
+                f"{self.root / file}:{line + shift}:2: warning: {message} [example]"
+                for line, message in ((8, "one"), (8, "two"), (11, "one"))
+            )
+            result = self.lint("tidy", "--build-dir", "build", CI_PIPELINE_SOURCE=event, TIDY_OUTPUT=output)
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            report = self.code_quality("tidy")
+            self.assertEqual([entry["location"] for entry in report], [
+                {"path": file, "lines": {"begin": line + shift}} for line in (8, 8, 11)
+            ])
+            fingerprints.append([entry["fingerprint"] for entry in report])
+        self.assertEqual(len(set(fingerprints[0])), 3)
+        self.assertEqual(*fingerprints)
 
     def test_cppcheck_scope_and_deduplication(self):
         header = "include/wengine/a [b]+.hpp"
@@ -242,6 +276,30 @@ class LintSelectionTest(unittest.TestCase):
         diagnostics = json.loads((self.root / "ci-cppcheck-diagnostics.json").read_text())
         self.assertEqual(diagnostics["counts"], {"example": 1})
         self.assertEqual((self.root / "ci-cppcheck.xml").read_text().count('<error id="example"'), 1)
+        report = self.code_quality("cppcheck")
+        self.assertEqual(len(report), 1)
+        self.assertEqual(report[0]["location"], {"path": header, "lines": {"begin": 3}})
+
+    def test_cppcheck_failure_without_annotation(self):
+        self.write_lint_headers()
+        result = self.lint("cppcheck", TOOL_STATUS="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.code_quality("cppcheck"), [])
+        output = '<results><errors><error id="tool" severity="error" msg="tool failure"/></errors></results>'
+        result = self.lint("cppcheck", CPPCHECK_OUTPUT=output)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.code_quality("cppcheck"), [])
+        self.assertIn("<no location>: error: tool failure [tool]", result.stdout)
+        self.assertIn("tool failure", (self.root / "ci-cppcheck-diagnostics.json").read_text())
+        self.assertIn("tool failure", (self.root / "ci-cppcheck.xml").read_text())
+
+    def test_code_quality_skips_reviewed_and_unannotatable_diagnostics(self):
+        report = runpy.run_path(str(LINT))["code_quality_report"]
+        finding = {"check": "example", "severity": "warning", "message": "example"}
+        self.assertEqual(report([{**finding, "location": "src/a.cpp:3:1", "reviewed": True}]), [])
+        self.assertEqual(report([
+            {**finding, "location": location} for location in ("../outside.cpp:3:1", "src/a.cpp:0:1")
+        ]), [])
 
 
 if __name__ == "__main__":

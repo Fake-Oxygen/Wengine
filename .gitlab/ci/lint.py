@@ -10,6 +10,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 from pathlib import Path
 
 FORMAT_PATHS = [f":(top,glob)**/*.{ext}" for ext in ("c", "cc", "cpp", "cxx", "h", "hh", "hpp", "hxx")]
@@ -185,11 +186,11 @@ def run_tidy(root, args, headers):
                 if match:
                     file, row, column, severity, message, check = match.groups()
                     location = f"{relative_path(root, file)}:{row}:{column}"
-                    key = (check or "unclassified", location)
+                    key = (check or "unclassified", location, message)
                     if key not in findings or severity != "warning":
-                        findings[key] = {"severity": severity, "message": message}
+                        findings[key] = severity
             status = process.wait()
-    publish_findings(args.diagnostics, findings)
+    publish_findings(args.diagnostics, args.code_quality, findings)
     return int(bool(findings) or status != 0)
 
 
@@ -216,24 +217,57 @@ def run_cppcheck(root, args, headers):
             file = relative_path(root, primary.attrib["file"])
             primary.set("file", file)
             location = f"{file}:{primary.get('line', '0')}:{primary.get('column', '0')}"
-        key = (error.attrib["id"], location)
+        key = (error.attrib["id"], location, error.attrib["msg"])
         if key not in unique or error.attrib["severity"] != "warning":
             unique[key] = error
     errors[:] = [unique[key] for key in sorted(unique)]
-    findings = {key: {"severity": error.attrib["severity"], "message": error.attrib["msg"]}
-                for key, error in unique.items()}
+    findings = {key: error.attrib["severity"] for key, error in unique.items()}
     ET.ElementTree(report).write(args.xml, encoding="utf-8", xml_declaration=True)
-    publish_findings(args.diagnostics, findings)
+    publish_findings(args.diagnostics, args.code_quality, findings)
     return int(bool(findings) or result.returncode != 0)
 
 
-def publish_findings(path, findings):
-    counts = Counter(check for check, _ in findings)
+def code_quality_report(diagnostics):
+    severities = {"fatal error": "blocker", "error": "major", "warning": "minor"}
+    located = set()
+    for diagnostic in diagnostics:
+        if diagnostic.get("reviewed"):
+            continue
+        location = re.fullmatch(r"(.+):([0-9]+):([0-9]+)", diagnostic["location"], re.DOTALL)
+        if location is None:
+            continue
+        file, row, column = location.groups()
+        line = int(row)
+        path = Path(file)
+        if line == 0 or not path.parts or path.is_absolute() or ".." in path.parts:
+            continue
+        located.add((file, line, int(column), diagnostic["check"], diagnostic["message"], diagnostic["severity"]))
+
+    occurrences = Counter()
+    report = []
+    for file, line, _, check, message, severity in sorted(located):
+        identity = (file, check, message)
+        # Use source order to distinguish repeated findings without hashing their line positions.
+        occurrences[identity] += 1
+        fingerprint = sha256(json.dumps((*identity, occurrences[identity])).encode("utf-8")).hexdigest()
+        report.append({
+            "description": message,
+            "check_name": check,
+            "fingerprint": fingerprint,
+            "severity": severities.get(severity, "info"),
+            "location": {"path": file, "lines": {"begin": line}},
+        })
+    return report
+
+
+def publish_findings(path, code_quality, findings):
+    counts = Counter(check for check, _, _ in findings)
     diagnostics = []
-    for (check, location), finding in sorted(findings.items()):
-        diagnostics.append({"check": check, "location": location, **finding})
-        print(f"{location}: {finding['severity']}: {finding['message']} [{check}]", file=sys.stderr)
+    for (check, location, message), severity in sorted(findings.items()):
+        diagnostics.append({"check": check, "location": location, "message": message, "severity": severity})
+        print(f"{location}: {severity}: {message} [{check}]", file=sys.stderr)
     write_json(path, {"counts": counts, "diagnostics": diagnostics})
+    write_json(code_quality, code_quality_report(diagnostics))
     print(f"{len(findings)} unique findings: {path}", flush=True)
 
 
@@ -253,6 +287,7 @@ def main():
     for mode, name in [(tidy, "tidy"), (cppcheck, "cppcheck")]:
         mode.add_argument("--scope", type=Path, default=Path(f"ci-{name}-scope.json"))
         mode.add_argument("--diagnostics", type=Path, default=Path(f"ci-{name}-diagnostics.json"))
+        mode.add_argument("--code-quality", type=Path, default=Path(f"ci-{name}-code-quality.json"))
         mode.add_argument("--jobs", type=int, default=min(12, os.cpu_count() or 1))
     args = parser.parse_args()
 

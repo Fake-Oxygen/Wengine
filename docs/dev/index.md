@@ -49,9 +49,11 @@ interruptible MR jobs. Standard jobs run on every admitted pipeline.
   The driver defines the shared header inventory and lists the two ROS2 headers
   excluded from standalone analysis because they require generated messages.
   See each job's `ci-*-scope.json` for its actual inputs and exclusions.
-- Review `ci-*-diagnostics.json` for findings deduplicated by check and source
-  location. There is no reviewed-warning baseline: any reported finding or tool
-  failure blocks the job. Cppcheck also publishes XML and HTML reports.
+- Both jobs publish `ci-*-code-quality.json` for GitLab Code Quality. Findings
+  without a repository file and line stay in the lint evidence. Review
+  `ci-*-diagnostics.json` for findings deduplicated by check, location, and message;
+  cppcheck also publishes XML and HTML. Any reported finding or tool failure
+  blocks the job.
 - Keep generated manifests, logs, reports, and the compile database out of Git.
   The lint jobs in {repo}`.gitlab/ci/lint.yml` list the artifact paths.
 
