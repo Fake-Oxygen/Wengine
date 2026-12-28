@@ -1,16 +1,11 @@
 zephyr:examples:
+  extends: .rules:standard
   stage: build
   image: 192.168.10.154:5050/resources/workshop-images/zephyr-full:full-stable
   needs: []
   cache: []
   variables:
     GIT_SUBMODULE_STRATEGY: none
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes:
-        - examples/zephyr/**/*
-        - .gitlab/ci/zephyr.yml
   script:
     - mkdir -p out/zephyr
     - cp /opt/versions.txt out/zephyr/toolchain.txt

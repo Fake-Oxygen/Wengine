@@ -22,9 +22,9 @@ exercises a real bridge at real baud rates.
 ## Firmware builds in CI
 
 - `zephyr:examples` builds `uart` for `hifive1` and `socket` for `qemu_x86`
-  on scheduled pipelines and merge requests that touch the examples or
-  their CI job. The artifacts include both ELFs, build logs, and the toolchain
-  version report. This job checks compilation; hardware bring-up is below.
+  under the standard build rules: merge requests, scheduled pipelines,
+  default-branch pushes, and tags. The artifacts include both ELFs, build
+  logs, and the toolchain version report.
 - The job uses the workshop `zephyr-full:full-stable` image. The registry
   expires old digests, so the job follows the supported release tag and
   records the actual Zephyr and SDK versions in `out/zephyr/toolchain.txt`.
