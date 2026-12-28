@@ -18,9 +18,9 @@ docs:html:
     - grep -Ev '^(#|$)' docs/requirements.txt | diff -u /opt/workshop-docs/requirements.txt -
     - python3 docs/audit_catalogs.py
     - docs/build.sh
-    - printf '%s\n' "$CI_JOB_ID" > build/docs/job-id.txt
+    - printf '%s %s %s\n' "$CI_PIPELINE_ID" "$CI_COMMIT_SHA" "$CI_JOB_ID" > build/docs/provenance.txt
   artifacts:
     expire_in: 1 week
     paths:
       - build/docs/html/
-      - build/docs/job-id.txt
+      - build/docs/provenance.txt

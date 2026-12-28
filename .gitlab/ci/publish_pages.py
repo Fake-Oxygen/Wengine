@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 
 from benchmark_smoke import BASELINE_ARGS, enabled_benchmarks
 from pages_ci import build_downloads, build_summary, job_link, link
+from pages_validation import validate_site
 
 
 def check_deployment_order():
@@ -37,8 +38,13 @@ def check_deployment_order():
             raise ValueError(f"Pipeline {deployed_pipeline} has already published a newer hub")
 
 
-def job_url(path):
-    return job_link(os.environ["CI_PROJECT_URL"], path.read_text())
+def producer_job(directory):
+    path = directory / "provenance.txt"
+    fields = path.read_text(encoding="utf-8").split()
+    expected = [os.environ["CI_PIPELINE_ID"], os.environ["CI_COMMIT_SHA"]]
+    if len(fields) != 3 or fields[:2] != expected or not re.fullmatch(r"[1-9][0-9]*", fields[2]):
+        raise ValueError(f"{path}: expected pipeline {expected[0]}, commit {expected[1]}, and a valid job ID")
+    return job_link(os.environ["CI_PROJECT_URL"], fields[2])
 
 
 def copy_report(source, target, site, producer_url=None):
@@ -121,9 +127,9 @@ def assemble_site(workspace):
     docs = Path("build/docs")
     coverage = Path("out/ci-coverage")
     bench = Path("out/ci-bench")
-    docs_job = job_url(docs / "job-id.txt")
-    coverage_job = job_url(coverage / "job-id.txt")
-    bench_job = job_url(bench / "job-id.txt")
+    docs_job = producer_job(docs)
+    coverage_job = producer_job(coverage)
+    bench_job = producer_job(bench)
     copy_report(docs / "html", site / "docs", site)
     copy_report(coverage / "html", site / "coverage", site, producer_url=coverage_job)
 
@@ -150,14 +156,18 @@ def assemble_site(workspace):
     (source_dir / "benchmark-job.inc").write_text(" · ".join(benchmark_links) + "\n", encoding="utf-8")
     targets = set(enabled_benchmarks(Path("build-bench")))
     timing_tables = "## Smoke results\n\n" + benchmark_table(bench, benchmarks, targets)
+    csv_paths = {Path(f"benchmarks/{target}.csv") for target in targets}
     if source == "schedule":
         baseline = benchmark_table(bench / "baseline", benchmarks / "baseline", BASELINE_ARGS.keys(), "baseline/")
         timing_tables += "\n## Nightly baseline\n\n" + baseline
+        csv_paths.update(Path(f"benchmarks/baseline/{target}.csv") for target in BASELINE_ARGS)
     (source_dir / "timings.inc").write_text(timing_tables, encoding="utf-8")
     subprocess.run(
         ["sphinx-build", "-W", "-b", "dirhtml", "-d", workspace / "doctrees", source_dir, site],
         check=True,
     )
+    release_links = {f"{project}/-/commit/{os.environ['CI_COMMIT_SHA']}", os.environ["CI_PIPELINE_URL"]}
+    validate_site(site, os.environ["CI_ENVIRONMENT_URL"], csv_paths, release_links)
     site.rename("public")
 
 

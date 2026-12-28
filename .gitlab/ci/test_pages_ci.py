@@ -1,15 +1,22 @@
+import json
 import os
 import unittest
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from pages_ci import build_downloads, build_summary, junit_counts
+from pages_validation import validate_site
+from publish_pages import check_deployment_order, producer_job
 
 
 PROJECT = "https://gitlab.example/simulators/wengine"
+SITE_URL = "https://pages.example/simulators/wengine/"
 
 
-class PagesEvidenceTest(unittest.TestCase):
+class PagesTest(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -76,6 +83,84 @@ class PagesEvidenceTest(unittest.TestCase):
         self.assertIn(f"`format:check:full`]({PROJECT}/-/jobs/102)) | Passed", summary)
         self.assertIn(f"`test:dev`]({PROJECT}/-/jobs/100)) | Passed | — | [test_runner]", summary)
         self.assertNotIn("Skipped (schedule only)", summary)
+
+    def test_producer_provenance(self):
+        path = "artifacts/provenance.txt"
+        commit = "a" * 40
+        environment = {"CI_PROJECT_URL": PROJECT, "CI_PIPELINE_ID": "42", "CI_COMMIT_SHA": commit}
+        with patch.dict(os.environ, environment):
+            with self.assertRaises(FileNotFoundError):
+                producer_job(Path(path).parent)
+            for record in (f"41 {commit} 89", f"42 {'b' * 40} 89", f"42 {commit} 0", "89"):
+                with self.subTest(record=record), self.assertRaisesRegex(ValueError, "expected pipeline 42"):
+                    self.write(path, record)
+                    producer_job(Path(path).parent)
+            self.write(path, f"42 {commit} 89\n")
+            self.assertEqual(producer_job(Path(path).parent), f"{PROJECT}/-/jobs/89")
+
+    def test_deployment_order(self):
+        environment = {
+            "CI_ENVIRONMENT_NAME": "pages", "CI_API_V4_URL": "https://gitlab.example/api/v4", "CI_PROJECT_ID": "1",
+            "CI_JOB_TOKEN": "fixture", "CI_PIPELINE_ID": "42",
+        }
+        with patch.dict(os.environ, environment), patch("publish_pages.urlopen") as fetch:
+            for deployed in (None, 41, 42, 43):
+                with self.subTest(deployed=deployed):
+                    deployments = [] if deployed is None else [{"deployable": {"pipeline": {"id": deployed}}}]
+                    fetch.return_value = BytesIO(json.dumps(deployments).encode())
+                    if deployed == 43:
+                        with self.assertRaisesRegex(ValueError, "Pipeline 43 has already published"):
+                            check_deployment_order()
+                    else:
+                        check_deployment_order()
+            request = fetch.call_args.args[0]
+            self.assertEqual(parse_qs(urlsplit(request.full_url).query), {
+                "environment": ["pages"], "status": ["success"], "order_by": ["finished_at"], "sort": ["desc"],
+                "per_page": ["1"],
+            })
+            fetch.return_value = BytesIO(b'{"message":"Unauthorized"}')
+            with self.assertRaisesRegex(ValueError, "Unexpected response"):
+                check_deployment_order()
+
+    def test_rendered_site(self):
+        commit_url = f"{PROJECT}/-/commit/abc"
+        pipeline_url = f"{PROJECT}/-/pipelines/42"
+        release = f'<a href="{commit_url}">Commit</a><a href="{pipeline_url}">Pipeline</a>'
+        root_links = '<a href="docs/">Docs</a><a href="coverage/">Coverage</a><a href="benchmarks/">Benchmarks</a>'
+        coverage_index = '<a href="../">Hub</a><a href="wengine/core.gcov.html#line1">Source</a>'
+        source = '<a href="../../">Hub</a><a href="../">Coverage</a><p id="line1">Code</p><img src="../up.png">'
+        files = {
+            "index.html": release + root_links + '<a href="ci/">CI</a>',
+            "docs/index.html": '<a href="/simulators/wengine/">Hub</a>',
+            "coverage/index.html": coverage_index,
+            "coverage/wengine/core.gcov.html": source,
+            "coverage/up.png": "present",
+            "benchmarks/index.html": release + '<a href="../">Hub</a><a href="result.csv" download>CSV</a>',
+            "benchmarks/result.csv": "value,unit,output\n1,ns/iter,fixture\n",
+            "ci/index.html": release + '<a href="../">Hub</a><a href="../benchmarks/">Benchmarks</a>',
+            "_static/hub.css": "body {}",
+            "_static/bootstrap-utilities.min.css": "body {}",
+        }
+        for path, content in files.items():
+            self.write(f"public/{path}", content)
+        validation = (Path("public"), SITE_URL, {Path("benchmarks/result.csv")}, {commit_url, pipeline_url})
+        validate_site(*validation)
+        for path, replacement, error in (
+            ("index.html", release + root_links, "missing navigation to ci/index.html"),
+            ("ci/index.html", files["ci/index.html"].replace(release, ""), "missing published commit or pipeline"),
+            ("coverage/index.html", coverage_index.split("</a>")[0] + "</a>", "Unreachable coverage source"),
+            ("coverage/wengine/core.gcov.html", source.replace('id="line1"', 'id="line2"'), "missing Pages anchor"),
+            ("coverage/up.png", "", "missing Pages link target: ../up.png"),
+            ("benchmarks/result.csv", "", "Missing or empty Pages file: benchmarks/result.csv"),
+            ("docs/index.html", '<a href="../../">Hub</a>', "Pages URL leaves the site"),
+        ):
+            with self.subTest(path=path, error=error):
+                self.write(f"public/{path}", replacement)
+                try:
+                    with self.assertRaisesRegex(ValueError, error):
+                        validate_site(*validation)
+                finally:
+                    self.write(f"public/{path}", files[path])
 
 
 if __name__ == "__main__":

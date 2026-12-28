@@ -43,13 +43,36 @@ It needs no network and does not check external URLs.
 - `publish:pages` runs after all earlier stages pass on default-branch
   pushes and schedules. It reads report trees, job status, and JUnit
   from explicit same-pipeline artifact dependencies and renders
-  `docs/hub/` with Furo and Bootstrap utilities. The Pages deployment
-  has no expiry and is independent of the producer artifacts' retention.
+  `docs/hub/` with Furo and Bootstrap utilities. Before uploading, it
+  checks the producers' pipeline and commit, required files, and internal
+  navigation. Producer artifact expiry does not affect the deployed site.
 - The `wengine-pages` resource group serializes the publishing job. Under
   that lock it uses `CI_JOB_TOKEN` to read the `pages` environment's last
   successful deployment and refuses to publish an older pipeline. Keep
   **Prevent outdated deployment jobs** enabled and disable **Allow job
   retries for rollback deployments** in **Settings → CI/CD → General pipelines**.
+
+### Verify the published site
+
+- Bookmark the [WEngine hub](https://gitlab-pages.homelab.lan/simulators/wengine/).
+  In Firefox as a project member, it should open after GitLab sign-in
+  without an artifact confirmation page. The **Published build** block
+  links to the exact commit and pipeline; **CI and Builds** links to
+  individual jobs and retained artifacts.
+- Open Documentation, drill down from Coverage to an annotated source
+  and back to the hub, download a Benchmarks CSV, and open a job link
+  from **CI and Builds**. In a separate session without permission,
+  request both the coverage page and a direct source or asset URL. Expect
+  a sign-in redirect or an access denial, with no report content.
+- Compare **Published build** after two successful default-branch
+  publications. Its pipeline ID should advance. It should stay unchanged
+  after a failed, canceled, or invalid publication, and after an older
+  overlapping pipeline finishes after the newer one.
+- If the bookmark looks stale, compare the pipeline ID with the `pages`
+  environment's deployment history. Check whether `publish:pages` is
+  waiting for the resource group, blocked by an earlier job, or reporting
+  `Pages publication refused`. That message identifies the newer
+  deployment or the provenance, file, or link check that failed.
 
 ## Refresh catalogs when inventories change
 
