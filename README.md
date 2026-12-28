@@ -15,9 +15,29 @@ CLI adapter on top.
 - TUI (`-DBUILD_TUI=ON`, default `ON`): system `libncurses-dev`
   (never vendored — same category as SDL2/the Vulkan loader; without it
   the CLI still builds and `--tui` prints a rebuild hint).
-- GUI only (`-DBUILD_GUI=ON`): Dear ImGui via the `external/imgui`
-  submodule plus system `libsdl2-dev` and
-  `libvulkan-dev` (SDL2 windowing + Vulkan rendering, see policy below).
+- SDL2 (`libsdl2-dev`) enables CLI plotting and schematic drawing.
+- GUI (`-DBUILD_GUI=ON`): Dear ImGui via the `external/imgui` submodule
+  plus system `libsdl2-dev` and `libvulkan-dev`.
+
+### Run the prebuilt Linux CLI
+
+The Linux release archive is tested on Debian 13 (trixie) on the architecture
+in the filename. Install these packages even if you only run headless commands:
+
+```sh
+sudo apt-get update
+sudo apt-get install --no-install-recommends libstdc++6 libsdl2-2.0-0 libncurses6
+```
+
+Download a single archive and its `.sha256` sidecar from **Deploy → Package
+registry → PhysicsSimApp** to the same directory:
+
+```sh
+sha256sum -c PhysicsSimApp-*.sha256 &&
+  tar -xzf PhysicsSimApp-*.tar.gz &&
+  ./PhysicsSimApp-*/bin/PhysicsSimApp ohm 12V 3A &&
+  ./PhysicsSimApp-*/bin/PhysicsSimApp sim run --steps 10 --particles 1
+```
 
 ## Build
 
@@ -164,16 +184,17 @@ and tag pipelines keep running.
   installed `PhysicsSimApp ohm 12V 3A` succeeds and prints `R = 4 Ohm`.
   Consumer logs and JUnit are retained in `out/install-smoke/` even on failure;
   the verified install tree is published as `out/install/`.
-- Releases (WENGI-42): after validation passes, `package:release` publishes
-  the verified install tree as `PhysicsSimApp-<version>-<os>-<arch>.tar.gz`
-  and its `.sha256` file to **Deploy → Package registry → PhysicsSimApp**.
-  Tags must be `v<CMake project version>`; default-branch builds use
-  `<CMake project version>-main.<pipeline IID>`.
+- Releases (WENGI-42, WENGI-86): `package:archive` packages the verified
+  install tree as `PhysicsSimApp-<version>-<os>-<arch>.tar.gz` with a SHA256
+  sidecar. `package:runtime-smoke` checks the checksum, dynamic libraries,
+  Ohm's law output and a ten-step simulation on Debian 13 without a checkout.
+  `package:release` uploads that same pair on default-branch and tag pushes.
+  Tags must be `v<CMake project version>`; branch builds append `-main.<pipeline IID>`.
+  - The smoke job uses the prebuilt `workshop-images/cpp-runtime:stable`
+    image, which supplies the documented runtime libraries.
   - Retries upload only missing files, reject conflicting content, and
     verify both registry files before succeeding. `test:release-publish`
     checks this against a local registry fixture.
-  - Verify a downloaded archive with `sha256sum -c PhysicsSimApp-*.sha256`
-    before extracting it.
 - Release evidence: the preset jobs retain `compile_commands.json`,
   `coverage:gcc` retains the coverage HTML, and `build:bench` retains
   the timing CSVs. GitLab job artifacts request a one-week expiry.

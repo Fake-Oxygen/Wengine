@@ -13,7 +13,7 @@ from threading import Thread
 TOKEN = "fixture-job-token"
 BASIC_AUTH = "Basic " + base64.b64encode(f"gitlab-ci-token:{TOKEN}".encode()).decode()
 REGISTRY = "/api/v4/projects/42/packages/generic/PhysicsSimApp"
-PUBLISH_SCRIPT = Path(__file__).resolve().parents[2] / ".gitlab" / "ci" / "publish_release.sh"
+CI_SCRIPTS = Path(__file__).resolve().parents[2] / ".gitlab" / "ci"
 
 
 class RegistryHandler(BaseHTTPRequestHandler):
@@ -67,8 +67,6 @@ class PublishReleaseTest(unittest.TestCase):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.script = self.root / PUBLISH_SCRIPT.name
-        shutil.copyfile(PUBLISH_SCRIPT, self.script)
         install_bin = self.root / "out/install/bin"
         install_bin.mkdir(parents=True)
         app = install_bin / "PhysicsSimApp"
@@ -80,6 +78,7 @@ class PublishReleaseTest(unittest.TestCase):
             "git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
             "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "Fixture",
         )
+        self.create_archive()
 
         self.registry = HTTPServer(("127.0.0.1", 0), RegistryHandler)
         self.registry.requests = []
@@ -104,20 +103,30 @@ class PublishReleaseTest(unittest.TestCase):
         archive = f"{REGISTRY}/{version}/{name}"
         return archive, f"{archive}.sha256"
 
-    def publish(self, *, tag="v1.2.3", succeeds=True):
+    def create_archive(self, tag="v1.2.3", *, succeeds=True):
+        env = {**os.environ, "CI_COMMIT_SHA": "HEAD", "CI_COMMIT_TAG": tag, "CI_PIPELINE_IID": "7"}
+        result = subprocess.run(
+            ["bash", CI_SCRIPTS / "create_release_archive.sh"],
+            cwd=self.root, env=env, capture_output=True, text=True, timeout=10,
+        )
+        if succeeds:
+            self.assertEqual(result.returncode, 0, result.stderr)
+        else:
+            self.assertNotEqual(result.returncode, 0, result.stderr)
+        return result.stderr
+
+    def publish(self, *, succeeds=True):
         env = {
             **os.environ,
             "CI_API_V4_URL": f"http://127.0.0.1:{self.registry.server_port}/api/v4",
             "CI_PROJECT_ID": "42",
             "CI_JOB_TOKEN": TOKEN,
-            "CI_COMMIT_SHA": "HEAD",
-            "CI_COMMIT_TAG": tag,
-            "CI_PIPELINE_IID": "7",
             "NO_PROXY": "127.0.0.1,localhost",
             "no_proxy": "127.0.0.1,localhost",
         }
         result = subprocess.run(
-            ["bash", "-x", self.script], cwd=self.root, env=env, capture_output=True, text=True, timeout=10,
+            ["bash", "-x", CI_SCRIPTS / "publish_release.sh"],
+            cwd=self.root, env=env, capture_output=True, text=True, timeout=10,
         )
         log = result.stdout + result.stderr
         self.assertNotIn(TOKEN, log)
@@ -137,10 +146,12 @@ class PublishReleaseTest(unittest.TestCase):
         download = self.root / "download"
         download.mkdir()
         for path, data in self.registry.files.items():
+            self.assertEqual(data, (self.root / "out/release" / Path(path).name).read_bytes())
             (download / Path(path).name).write_bytes(data)
         subprocess.run(["sha256sum", "-c", Path(self.checksum).name], cwd=download, check=True, capture_output=True)
 
     def test_clean_publish_and_identical_rerun(self):
+        shutil.rmtree(self.root / "out/install")
         self.publish()
         self.assertEqual(self.registry.requests, [
             ("GET", self.archive), ("GET", self.checksum),
@@ -154,7 +165,8 @@ class PublishReleaseTest(unittest.TestCase):
 
     def test_default_branch_version(self):
         self.archive, self.checksum = self.package_paths("1.2.3-main.7")
-        self.publish(tag="")
+        self.create_archive(tag="")
+        self.publish()
         self.assert_valid_pair()
 
     def test_retry_after_second_file_fails(self):
@@ -193,7 +205,12 @@ class PublishReleaseTest(unittest.TestCase):
                 self.assertEqual(self.uploads(), [])
 
     def test_wrong_tag_never_contacts_registry(self):
-        self.assertIn("does not match CMake version", self.publish(tag="v1.2.4", succeeds=False))
+        self.assertIn("does not match CMake version", self.create_archive(tag="v1.2.4", succeeds=False))
+        self.assertEqual(self.registry.requests, [])
+
+    def test_corrupted_archive_never_contacts_registry(self):
+        (self.root / "out/release" / Path(self.archive).name).write_bytes(b"corrupted")
+        self.assertIn("Release checksum verification failed", self.publish(succeeds=False))
         self.assertEqual(self.registry.requests, [])
 
     def test_rejects_corrupted_upload(self):

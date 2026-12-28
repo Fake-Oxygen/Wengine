@@ -62,15 +62,56 @@ test:release-publish:
   script:
     - python3 tests/ci/test_publish_release.py
 
-package:release:
-  stage: package
-  interruptible: false
-  cache: []
-  resource_group: wengine-release-$CI_COMMIT_REF_SLUG
+.rules:release-push:
   rules:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+package:archive:
+  extends: .rules:release-push
+  stage: package
+  cache: []
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
   dependencies: [test:install-smoke]
+  timeout: 10m
+  script:
+    - bash .gitlab/ci/create_release_archive.sh
+    - cp .gitlab/ci/smoke_release.sh out/smoke_release.sh
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - out/release/
+      - out/release-version.txt
+      - out/smoke_release.sh
+
+package:runtime-smoke:
+  extends: .rules:release-push
+  stage: package
+  image: 192.168.10.154:5050/resources/workshop-images/cpp-runtime:stable
+  needs: [package:archive]
+  cache: []
+  variables:
+    GIT_STRATEGY: empty
+    GIT_SUBMODULE_STRATEGY: none
+  timeout: 10m
+  script:
+    - bash out/smoke_release.sh out/release/PhysicsSimApp-*.tar.gz
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - out/release/
+      - out/release-version.txt
+
+package:release:
+  extends: .rules:release-push
+  stage: package
+  needs: [package:runtime-smoke]
+  interruptible: false
+  cache: []
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+  resource_group: wengine-release-$CI_COMMIT_REF_SLUG
   timeout: 10m
   script:
     - bash .gitlab/ci/publish_release.sh
