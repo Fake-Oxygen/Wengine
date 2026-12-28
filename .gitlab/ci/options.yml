@@ -65,10 +65,12 @@ build:tui-off:
     BUILD_LOG: ci-tui-off-build.log
     SMOKE_LOG: ci-tui-off-smoke.log
     TUI_LOG: ci-tui-off-tui.log
+    PTY_INVENTORY: ci-tui-off-pty.json
+    PTY_LOG: ci-tui-off-pty.log
   before_script:
     - mkdir -p "$CCACHE_DIR"
     - export CCACHE_BASEDIR="$CI_PROJECT_DIR"
-    - touch "$CONFIGURE_LOG" "$BUILD_LOG" "$SMOKE_LOG" "$TUI_LOG"
+    - touch "$CONFIGURE_LOG" "$BUILD_LOG" "$SMOKE_LOG" "$TUI_LOG" "$PTY_LOG"
     - g++ --version
     - ccache --version
     - ccache --show-stats || true
@@ -77,7 +79,7 @@ build:tui-off:
       bash -euo pipefail -c '
         cmake -S . -B build-tui-off -DCMAKE_BUILD_TYPE=Release \
           -DBUILD_GUI=OFF -DBUILD_TUI=OFF -DBUILD_ROS2=OFF \
-          -DBUILD_TESTS=OFF -DBUILD_BENCHMARKS=OFF \
+          -DBUILD_TESTS=ON -DBUILD_BENCHMARKS=OFF \
           -DCMAKE_C_COMPILER_LAUNCHER=ccache \
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
           2>&1 | tee "$CONFIGURE_LOG"
@@ -92,6 +94,13 @@ build:tui-off:
         ./build-tui-off/PhysicsSimApp --tui > "$TUI_LOG" 2>&1 || rc=$?
         test "$rc" = "1"
         grep -q "TUI support is not built" "$TUI_LOG"
+        grep -qF -- "-DBUILD_TUI=ON" "$TUI_LOG"
+        pty_tests="^(logic|tui)_pty_smoke$"
+        ctest --test-dir build-tui-off -R "$pty_tests" --show-only=json-v1 --no-tests=error \
+          > "$PTY_INVENTORY"
+        python3 tests/ci/check_required_tests.py --only logic_pty_smoke < "$PTY_INVENTORY"
+        ctest --test-dir build-tui-off -R "$pty_tests" --no-tests=error --output-on-failure \
+          2>&1 | tee "$PTY_LOG"
       '
   after_script:
     - ccache --show-stats || true
@@ -104,6 +113,8 @@ build:tui-off:
       - ci-tui-off-build.log
       - ci-tui-off-smoke.log
       - ci-tui-off-tui.log
+      - ci-tui-off-pty.json
+      - ci-tui-off-pty.log
 
 # GUI independence (WENGI-39): default tests build and pass with SDL2 and
 # Vulkan package discovery disabled (BUILD_GUI=OFF, TUI retained).

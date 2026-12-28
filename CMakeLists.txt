@@ -665,11 +665,13 @@ if(BUILD_TESTS)
     # Full CI checks these against the actual CTest inventory, even without Python at configure time.
     set(required_ci_tests "tui_pty_smoke\nlogic_pty_smoke\n")
     find_package(Python3 COMPONENTS Interpreter)
-    if(Python3_FOUND)
-        add_test(NAME tui_pty_smoke
-            COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/tui_pty_smoke.py
-                    --bin $<TARGET_FILE:PhysicsSimApp>)
-        set_tests_properties(tui_pty_smoke PROPERTIES TIMEOUT 120)
+    if(Python3_FOUND AND TARGET PhysicsSimApp)
+        if(TARGET wengine_tui)
+            add_test(NAME tui_pty_smoke
+                COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/tui_pty_smoke.py
+                        --bin $<TARGET_FILE:PhysicsSimApp>)
+            set_tests_properties(tui_pty_smoke PROPERTIES TIMEOUT 120)
+        endif()
         add_test(NAME logic_pty_smoke
             COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/logic_pty_smoke.py
                     --bin $<TARGET_FILE:PhysicsSimApp>)
