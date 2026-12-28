@@ -135,8 +135,9 @@ and tag pipelines keep running.
 - [WEngine hub](https://gitlab-pages.homelab.lan/simulators/wengine/) (GitLab
   sign-in and project membership required): docs, coverage, benchmark timings,
   and build information from the latest published default-branch pipeline.
-  The hub displays the commit and links to the exact job artifacts while
-  retained. See [Pages configuration](docs/dev/regeneration.md#publish-the-wengine-hub).
+  The hub displays the commit, branch, pipeline, and UTC publication time.
+  CI and Builds links to the exact jobs and their retained artifacts.
+  See [Pages configuration](docs/dev/regeneration.md#publish-the-wengine-hub).
 - Preset tests (WENGI-69): `test:dev` and `test:test-opt` each configure
   and build their GCC preset once with ccache, then run CTest and CLI smokes
   in the same job. Configure/build logs, `compile_commands.json`, CTest logs,

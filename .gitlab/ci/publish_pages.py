@@ -1,9 +1,12 @@
 import csv
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+from datetime import datetime, timezone
+from html import escape
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlencode
@@ -43,6 +46,44 @@ def job_url(path):
     return f'{os.environ["CI_PROJECT_URL"]}/-/jobs/{int(path.read_text())}'
 
 
+def copy_report(source, target, site):
+    if (source / "index.html").stat().st_size == 0:
+        raise ValueError(f"Empty report: {source / 'index.html'}")
+    shutil.copytree(source, target)
+    for page in target.rglob("*.html"):
+        home = os.path.relpath(site, page.parent) + "/"
+        nav = (
+            '\n<nav aria-label="WEngine hub" style="padding: .5rem 1rem">'
+            f'<a href="{home}">Back to WEngine hub</a></nav>'
+        ).encode()
+        html, count = re.subn(
+            rb"<body\b[^>]*>", lambda match: match[0] + nav, page.read_bytes(), count=1, flags=re.IGNORECASE
+        )
+        if not count:
+            raise ValueError(f"Missing HTML body in {page}")
+        page.write_bytes(html)
+
+
+def build_metadata(project, source):
+    commit = escape(os.environ["CI_COMMIT_SHA"])
+    branch = escape(os.environ["CI_COMMIT_REF_NAME"])
+    pipeline_id = escape(os.environ["CI_PIPELINE_ID"])
+    pipeline_url = escape(os.environ["CI_PIPELINE_URL"])
+    published = datetime.now(timezone.utc)
+    return f"""\
+<dl class="hub-metadata">
+  <dt>Commit</dt>
+  <dd><a href="{escape(project)}/-/commit/{commit}"><code>{commit}</code></a></dd>
+  <dt>Branch</dt>
+  <dd><code>{branch}</code></dd>
+  <dt>Pipeline</dt>
+  <dd><a href="{pipeline_url}">Pipeline {pipeline_id}</a> ({escape(source)})</dd>
+  <dt>Published (UTC)</dt>
+  <dd><time datetime="{published.isoformat(timespec='seconds')}">{published:%Y-%m-%d %H:%M:%S} UTC</time></dd>
+</dl>
+"""
+
+
 def benchmark_table(source, destination, url_prefix=""):
     reports = sorted(source.glob("*.csv"))
     if not reports:
@@ -73,19 +114,16 @@ def assemble_site(workspace):
     coverage = Path("out/ci-coverage")
     bench = Path("out/ci-bench")
     for source, target in [(docs / "html", "docs"), (coverage / "html", "coverage")]:
-        if (source / "index.html").stat().st_size == 0:
-            raise ValueError(f"Empty report: {source / 'index.html'}")
-        shutil.copytree(source, site / target)
+        copy_report(source, site / target, site)
 
     docs_job = job_url(docs / "job-id.txt")
     coverage_job = job_url(coverage / "job-id.txt")
     bench_job = job_url(bench / "job-id.txt")
-    commit = os.environ["CI_COMMIT_SHA"]
     project = os.environ["CI_PROJECT_URL"]
-    commit_link = link(commit, f"{project}/-/commit/{commit}")
-    pipeline_link = link(f'Pipeline #{os.environ["CI_PIPELINE_IID"]}', os.environ["CI_PIPELINE_URL"])
     source = os.environ["CI_PIPELINE_SOURCE"]
-    (source_dir / "release.inc").write_text(f"{pipeline_link} · {source} · Commit {commit_link}\n", encoding="utf-8")
+    (source_dir / "release.inc").write_text(build_metadata(project, source), encoding="utf-8")
+    project_links = f"{link('Source repository', project)} · {link('Releases', f'{project}/-/releases')}"
+    (source_dir / "project-links.inc").write_text(project_links + "\n", encoding="utf-8")
 
     evidence = [
         ("Docs", docs_job, [artifact_link("HTML artifact", docs_job, "build/docs/html/index.html")]),

@@ -1,5 +1,7 @@
 # Benchmark timings
 
+{doc}`Back to WEngine hub <index>`
+
 ```{include} release.inc
 ```
 

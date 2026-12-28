@@ -3,39 +3,46 @@
 :::{container} bg-dark text-white p-3 p-md-4 rounded-3 mb-3
 **Physics simulation engine**
 
-Documentation and CI evidence for the same WEngine release.
+Documentation and CI results from the same default-branch pipeline.
 :::
 
-```{include} release.inc
-```
-
-::::{container} d-flex flex-column flex-lg-row gap-3 mb-4
-:::{container} flex-fill p-3 border rounded-3 shadow-sm
+::::{container} hub-sections gap-3 mb-4
+:::{container} p-3 border rounded-3 shadow-sm
 **[Documentation](docs/)**
 
 Read the user guide, architecture notes, and C++ API reference.
 :::
 
-:::{container} flex-fill p-3 border rounded-3 shadow-sm
-**[GCC coverage](coverage/)**
+:::{container} p-3 border rounded-3 shadow-sm
+**[Coverage](coverage/)**
 
-Browse module and line coverage from the instrumented build.
+Browse module and line coverage from the GCC-instrumented build.
 :::
 
-:::{container} flex-fill p-3 border rounded-3 shadow-sm
-**{doc}`Benchmark timings <benchmarks>`**
+:::{container} p-3 border rounded-3 shadow-sm
+**{doc}`Benchmarks <benchmarks>`**
 
 Inspect smoke measurements and download the timing CSVs.
 :::
+
+:::{container} p-3 border rounded-3 shadow-sm
+**{doc}`CI and Builds <ci>`**
+
+Open the GitLab jobs and artifacts behind this publication.
+:::
 ::::
 
-## CI and build information
+## Published build
 
-```{include} evidence.inc
+```{include} release.inc
+```
+
+```{include} project-links.inc
 ```
 
 ```{toctree}
 :hidden:
 
 benchmarks
+ci
 ```
