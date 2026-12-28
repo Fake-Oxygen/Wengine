@@ -12,8 +12,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
-from audit_catalogs import REPO_ROOT
+from audit_catalogs import REPO_ROOT, benchmark_inventory
 from audit_catalogs import main as audit_catalogs
+
+sys.path.insert(0, str(REPO_ROOT / "tests" / "ci"))
+
+from benchmark_smoke import SMOKE_CASES, enabled_benchmarks
 
 
 def run(*args, env=None):
@@ -63,11 +67,6 @@ def check_commands(readme, errors):
                     errors.append(f"{path}:{line}: unknown CLI command {command!r}")
 
 
-def check_test_catalog(errors):
-    if audit_catalogs(["audit_catalogs.py", "tests"]):
-        errors.append("docs/tests: catalog audit failed (see missing or stale entries above)")
-
-
 def check_ctest_inventory(preset, build, errors):
     expected = {path.stem.removeprefix("test_") for path in (REPO_ROOT / "tests").glob("test_*.cpp")}
     expected.update({"tui_pty_smoke", "logic_pty_smoke", "assert_probe", "assert_probe_rejections"})
@@ -108,6 +107,10 @@ def check_presets(readme, errors):
             run("cmake", "--preset", preset, "-B", str(build), "-DCMAKE_CXX_COMPILER=g++", env=env)
             if preset in {"dev", "test-opt"}:
                 check_ctest_inventory(preset, build, errors)
+            if preset == "bench":
+                sources = benchmark_inventory().keys()
+                compare_set("bench preset targets", set(enabled_benchmarks(build)), sources, errors)
+                compare_set("benchmark smoke cases", SMOKE_CASES.keys(), sources, errors)
             cache_text = (build / "CMakeCache.txt").read_text()
             cmake_cache = dict(re.findall(r"^(\w+):\w+=(.*)$", cache_text, re.MULTILINE))
             keys = ("CMAKE_BUILD_TYPE", "BUILD_TESTS", "BUILD_BENCHMARKS", "BUILD_GUI")
@@ -246,7 +249,8 @@ def main():
     try:
         readme = read("README.md")
         check_commands(readme, errors)
-        check_test_catalog(errors)
+        if audit_catalogs(["audit_catalogs.py"]):
+            errors.append("docs catalogs: audit failed (see missing or stale entries above)")
         check_submodules(readme, errors)
         check_links(errors)
         check_presets(readme, errors)

@@ -19,10 +19,12 @@ the build. The pinned Python toolchain lives in `docs/requirements.txt`.
 ## Check the living spec
 
 Run `python3 docs/check_living_spec.py` with the submodules initialized.
-The blocking `docs:living-spec` job runs the same check in every pipeline.
-It reads the CLI registry and test catalog, configures the GCC presets in
-temporary directories to inspect compiler flags, and checks documented
-submodule versions and commits against the gitlinks.
+The blocking `docs:living-spec` job runs the same check in every pipeline:
+
+- Checks the CLI registry and audits the test, benchmark, and example catalogs.
+- Configures the GCC presets in temporary directories to inspect compiler flags
+  and compare `bench` targets with benchmark sources and smoke cases.
+- Checks documented submodule versions and commits against the gitlinks.
 
 The link check covers local Markdown links and headings in `README.md`,
 `AGENTS.md`, `GLOSSARY.md`, and `docs/`, including MyST toctree entries.

@@ -5,6 +5,7 @@ build-test-opt
 build-bench
 examples/__pycache__
 docs/__pycache__
+tests/ci/__pycache__
 bin/
 obj/
 out/
