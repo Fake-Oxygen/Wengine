@@ -154,7 +154,7 @@ reconstruct them with a manual `-UNDEBUG`.
 
 ### CI
 
-GitLab CI (`.gitlab-ci.yml` holds the image tags, variables,
+GitLab CI ([`.gitlab-ci.yml`](.gitlab-ci.yml) holds the image tags, variables,
 workflow rules and default cache; jobs live in per-stage files under
 `.gitlab/ci/`): stages `lint → build → test → analysis → docs → package → publish`,
 workflow/job rules for merge requests, default-branch pushes, schedules
@@ -261,13 +261,12 @@ and tag pipelines keep running.
   a warmed cache. Record GitLab pipeline duration and queue time against
   the agreed MR budget, and use `out/ci/<job-slug>/ccache.txt` to
   confirm the observed hits and misses.
-- Format (WENGI-38): `format:check` blocks merge requests and
-  default-branch pushes: `clang-format-19 --dry-run --Werror` on
-  files changed vs the MR diff base or push before-SHA, excluding `external/`.
+- Format: `format:check` blocks merge requests and default-branch pushes
+  on formatting errors in C/C++ files changed against the MR diff base or
+  push before-SHA, excluding `external/`.
   An unavailable base falls back to tracked files; Git enumeration errors fail
   the job. `format:check:full` checks the tracked tree on schedules and tags.
-- Tidy/cppcheck (WENGI-38): `lint:tidy` and `lint:cppcheck` block
-  on findings. See [static analysis scope and reports](docs/dev/index.md#static-analysis).
+- Tidy/cppcheck: see [static analysis scope, reports, and review](docs/dev/index.md#static-analysis).
 - Options (WENGI-39): `build:gui` builds `WEngineGui`, headless `--help`
   exits 0 (unknown args 2); `build:tui-off` runs with `BUILD_TUI=OFF`
   (`--tui` exits 1, rebuild hint) while baselines set TUI on + ROS2 off
@@ -279,16 +278,22 @@ and tag pipelines keep running.
 - Docs (WENGI-40): `docs:living-spec` runs on every pipeline, including
   code-only changes. See [the local check](docs/dev/regeneration.md#check-the-living-spec).
 
-Reproduce locally (same pins as CI; the clang-19 tools ship in the
-cpp image below, or use a clang-19 install):
+Reproduce the [lint jobs](.gitlab/ci/lint.yml) from the root of a clean
+checkout of the commit to check, with submodules initialized, in the CI
+`cpp:stable` image. Set `base` to the MR diff base or push before-SHA.
 
 ```sh
-python3 .gitlab/ci/lint.py format --base HEAD~1
-python3 .gitlab/ci/lint.py format --full
-cmake --preset dev
-python3 .gitlab/ci/lint.py tidy
+python3 .gitlab/ci/lint.py format --base "$base"
+python3 .gitlab/ci/lint.py format --full --files ci-format-full-files.txt
 python3 tests/ci/test_lint.py
-python3 .gitlab/ci/lint.py cppcheck
+cmake --preset dev && python3 .gitlab/ci/lint.py tidy
+bash -euo pipefail -c '
+  fail=0
+  python3 .gitlab/ci/lint.py cppcheck || fail=1
+  cppcheck-htmlreport --file=ci-cppcheck.xml --title="WEngine cppcheck" \
+    --report-dir=ci-cppcheck-report --source-dir="$PWD" > ci-cppcheck-html.log 2>&1 || fail=1
+  exit "$fail"
+'
 ```
 
 CI uses the `cpp:stable` and `cpp-ros2:stable` images from

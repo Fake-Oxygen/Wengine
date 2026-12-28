@@ -10,8 +10,6 @@
     - python3 tests/ci/test_lint.py
   after_script: !reference [.pages-evidence, after_script]
 
-# Blocking gate (WENGI-38 Done): MRs and default-branch pushes check only
-# files changed vs their diff base, so untouched legacy files stay green.
 format:check:
   extends: .format-template
   rules:
@@ -28,8 +26,6 @@ format:check:
       - ci-format.log
       - out/pages-evidence/$CI_JOB_NAME.txt
 
-# Full-tree gate for pipelines without a diff base (schedule/tag):
-# blocking, the whole tracked tree is format-clean.
 format:check:full:
   extends: .format-template
   rules:

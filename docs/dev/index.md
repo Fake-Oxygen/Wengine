@@ -39,17 +39,21 @@ interruptible MR jobs. Standard jobs run on every admitted pipeline.
 
 ## Static analysis
 
-- Run `cmake --preset dev`, then `python3 .gitlab/ci/lint.py tidy`.
-  The job measures the CLI, link, and TUI translation units' compiler
-  dependencies and generates one standalone translation unit per uncovered
-  public header. The CI image reaches 135 public headers through existing
-  translation units and checks seven more standalone.
-- Run `python3 .gitlab/ci/lint.py cppcheck` to check `src/` and the public
-  headers as explicit inputs. Both jobs report which ROS2 transport headers
-  they skip because the standard CI image lacks the generated messages.
-- Each job publishes `ci-*-scope.json` and `ci-*-diagnostics.json`. The
-  diagnostics report counts unique findings by check and location. Any
-  reported finding or tool failure blocks the job.
+- Tidy starts with the CLI, link, and TUI translation units in
+  `build-dev/compile_commands.json`. The driver ({repo}`.gitlab/ci/lint.py`)
+  uses compiler dependencies to find which tracked `include/wengine/` headers
+  those units reach. It generates standalone units for the remaining eligible
+  headers in a temporary directory under `build-dev/`. {repo}`.clang-tidy`
+  defines the checks and diagnostic header filter.
+- Cppcheck takes `src/` and each eligible public header as explicit inputs.
+  The driver defines the shared header inventory and lists the two ROS2 headers
+  excluded from standalone analysis because they require generated messages.
+  See each job's `ci-*-scope.json` for its actual inputs and exclusions.
+- Review `ci-*-diagnostics.json` for findings deduplicated by check and source
+  location. There is no reviewed-warning baseline: any reported finding or tool
+  failure blocks the job. Cppcheck also publishes XML and HTML reports.
+- Keep generated manifests, logs, reports, and the compile database out of Git.
+  The lint jobs in {repo}`.gitlab/ci/lint.yml` list the artifact paths.
 
 ## Sanitizers
 
