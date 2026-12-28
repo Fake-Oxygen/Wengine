@@ -13,6 +13,7 @@
  */
 
 #include <string_view>
+#include <utility>
 
 namespace wengine::core {
 
@@ -161,7 +162,7 @@ template <typename T> struct Result {
    * @param[in] v value to carry.
    * @return Result with kOk status carrying v.
    */
-  [[nodiscard]] static constexpr Result success(T v) noexcept { return {{}, v, {}}; }
+  [[nodiscard]] static constexpr Result success(T v) noexcept { return {{}, std::move_if_noexcept(v), {}}; }
   /**
    * @brief Factory for a failed result.
    *

@@ -172,20 +172,20 @@ struct KindPin {
  * combinational).
  */
 struct KindInfo {
-  /** @brief Gate kind this row describes. */
-  GateKind kind;
   /** @brief Uppercase parse/display spelling (e.g. "DFF"). */
   std::string_view name;
-  /** @brief Fan-in used when creation omits the count. */
-  std::uint8_t default_inputs = 2;
-  /** @brief Bit (n-1) set iff fan-in n (1..8) is valid. */
-  std::uint16_t allowed_mask = 0;
-  /** @brief Number of valid entries in pins. */
-  std::uint8_t pin_count = 0;
-  /** @brief Named sequential input pins. */
-  KindPin pins[5]{};
   /** @brief Schematic face letters; empty for combinational kinds. */
   std::string_view face{};
+  /** @brief Named sequential input pins. */
+  KindPin pins[5]{};
+  /** @brief Bit (n-1) set iff fan-in n (1..8) is valid. */
+  std::uint16_t allowed_mask = 0;
+  /** @brief Gate kind this row describes. */
+  GateKind kind;
+  /** @brief Fan-in used when creation omits the count. */
+  std::uint8_t default_inputs = 2;
+  /** @brief Number of valid entries in pins. */
+  std::uint8_t pin_count = 0;
 };
 
 /**
@@ -198,26 +198,26 @@ struct KindInfo {
  *       3 = 0x04.
  */
 inline constexpr KindInfo kKinds[] = {
-    {GateKind::kAnd, "AND", 2, 0xFEu, 0, {}},
-    {GateKind::kOr, "OR", 2, 0xFEu, 0, {}},
-    {GateKind::kNand, "NAND", 2, 0xFEu, 0, {}},
-    {GateKind::kNor, "NOR", 2, 0xFEu, 0, {}},
-    {GateKind::kXor, "XOR", 2, 0xFEu, 0, {}},
-    {GateKind::kXnor, "XNOR", 2, 0xFEu, 0, {}},
-    {GateKind::kNot, "NOT", 1, 0x01u, 0, {}},
-    {GateKind::kBuf, "BUF", 1, 0x01u, 0, {}},
-    {GateKind::kTbuf, "TBUF", 2, 0x02u, 0, {}},
-    {GateKind::kDff,
-     "DFF",
-     2,
-     0x12u,
-     5,
+    {"AND", {}, {}, 0xFEu, GateKind::kAnd},
+    {"OR", {}, {}, 0xFEu, GateKind::kOr},
+    {"NAND", {}, {}, 0xFEu, GateKind::kNand},
+    {"NOR", {}, {}, 0xFEu, GateKind::kNor},
+    {"XOR", {}, {}, 0xFEu, GateKind::kXor},
+    {"XNOR", {}, {}, 0xFEu, GateKind::kXnor},
+    {"NOT", {}, {}, 0x01u, GateKind::kNot, 1},
+    {"BUF", {}, {}, 0x01u, GateKind::kBuf, 1},
+    {"TBUF", {}, {}, 0x02u, GateKind::kTbuf},
+    {"DFF",
+     "D",
      {{"D", 0, 2, 1}, {"CLK", 1, 2, 2, true}, {"RST", 2, 3, 3}, {"SET", 3, 4, 4}, {"EN", 4, 5, 5}},
-     "D"},
-    {GateKind::kDlatch, "DLATCH", 2, 0x02u, 2, {{"D", 0, 2, 1}, {"EN", 1, 2, 2, false, true}}, "DL"},
-    {GateKind::kJk, "JK", 3, 0x04u, 3, {{"J", 0, 3, 1}, {"K", 1, 3, 4}, {"CLK", 2, 3, 2, true}}, "JK"},
-    {GateKind::kT, "T", 2, 0x02u, 2, {{"T", 0, 2, 1}, {"CLK", 1, 2, 2, true}}, "T"},
-    {GateKind::kSrlatch, "SRLATCH", 2, 0x02u, 2, {{"S", 0, 2, 1}, {"R", 1, 2, 4}}, "SR"},
+     0x12u,
+     GateKind::kDff,
+     2,
+     5},
+    {"DLATCH", "DL", {{"D", 0, 2, 1}, {"EN", 1, 2, 2, false, true}}, 0x02u, GateKind::kDlatch, 2, 2},
+    {"JK", "JK", {{"J", 0, 3, 1}, {"K", 1, 3, 4}, {"CLK", 2, 3, 2, true}}, 0x04u, GateKind::kJk, 3, 3},
+    {"T", "T", {{"T", 0, 2, 1}, {"CLK", 1, 2, 2, true}}, 0x02u, GateKind::kT, 2, 2},
+    {"SRLATCH", "SR", {{"S", 0, 2, 1}, {"R", 1, 2, 4}}, 0x02u, GateKind::kSrlatch, 2, 2},
 };
 
 /**

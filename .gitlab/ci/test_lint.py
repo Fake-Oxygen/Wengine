@@ -165,14 +165,14 @@ class LintSelectionTest(unittest.TestCase):
             {"directory": str(build), "file": str(path), "arguments": ["c++", "-c", str(path)]} for path in entries
         ]))
 
-    def write_lint_config(self, **overrides):
-        config = {"excluded_headers": {}, "tidy": {}, "cppcheck": {}}
-        self.write(".gitlab/ci/lint-baseline.json", json.dumps(config | overrides))
+    def write_lint_headers(self):
         self.write("include/wengine/reached.hpp")
+        for header in ("rclcpp_transport.hpp", "ros_control.hpp"):
+            self.write(f"include/wengine/ros2/{header}")
         self.git("add", "include/wengine")
 
     def test_tidy_exact_tool_inputs_and_findings(self):
-        self.write_lint_config()
+        self.write_lint_headers()
         self.env["DEPENDENCIES"] = "lint: ../include/wengine/reached.hpp"
         files = ["src/cli/a [b]+.cpp", "src/link/a\nb.cc", "src/tui/a.cpp"]
         alias = self.root.with_name("repo1 with space") / "src/cli/a bbb.cpp"
@@ -185,7 +185,7 @@ class LintSelectionTest(unittest.TestCase):
         self.assertNotEqual(self.lint("tidy", "--build-dir", "build", TOOL_STATUS="1").returncode, 0)
 
     def test_tidy_missing_scope_fails_before_runner(self):
-        self.write_lint_config()
+        self.write_lint_headers()
         result = self.lint("tidy", "--build-dir", "build")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("compile_commands.json", result.stdout)
@@ -201,39 +201,37 @@ class LintSelectionTest(unittest.TestCase):
 
     def test_tidy_supplements_unreached_headers_and_keeps_source_gate(self):
         header = "include/wengine/unreached.hpp"
-        excluded = "include/wengine/ros.hpp"
         check = "bugprone-example"
         location = f"{header}:5:2"
         self.write(header)
-        self.write(excluded)
-        self.write_lint_config(excluded_headers={excluded: "Requires ROS"}, tidy={check: {location: "Reviewed"}})
+        self.write_lint_headers()
         self.write_database(["../src/cli/a.cpp", "../src/link/b.cpp", "../src/tui/c.cpp"])
         self.env["DEPENDENCIES"] = "lint: ../include/wengine/reached.hpp"
         warning = f"{location}: warning: example [{check}]"
         args = ("tidy", "--build-dir", "build")
         result = self.lint(*args, TIDY_OUTPUT=f"{warning}\n{warning}")
-        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
         scope = json.loads((self.root / "ci-tidy-scope.json").read_text())
         self.assertEqual(scope["headers_from_source_translation_units"], ["include/wengine/reached.hpp"])
         self.assertEqual(scope["headers_from_standalone_translation_units"], [header])
-        self.assertEqual(scope["excluded_headers"], {excluded: "Requires ROS"})
+        self.assertEqual(set(scope["excluded_headers"]), {
+            "include/wengine/ros2/rclcpp_transport.hpp", "include/wengine/ros2/ros_control.hpp",
+        })
         inputs = json.loads(self.tool_inputs.read_text())
         self.assertEqual(len(inputs), 4)
         self.assertEqual(Path(inputs[0]).name, "header-0.cpp")
         diagnostics = json.loads((self.root / "ci-tidy-diagnostics.json").read_text())
         self.assertEqual(diagnostics["counts"], {check: 1})
-        self.assertTrue(diagnostics["diagnostics"][0]["reviewed"])
-        for output in (warning.replace(":5:2:", ":6:2:"), warning.replace(header, "src/cli/a.cpp")):
-            self.assertNotEqual(self.lint(*args, TIDY_OUTPUT=output).returncode, 0)
+        self.assertEqual(diagnostics["diagnostics"], [{
+            "check": check, "location": location, "message": "example", "severity": "warning",
+        }])
         self.assertNotEqual(self.lint(*args, DEPENDENCY_STATUS="1").returncode, 0)
         self.assertFalse(self.tool_inputs.exists())
 
     def test_cppcheck_scope_and_deduplication(self):
         header = "include/wengine/a [b]+.hpp"
-        excluded = "include/wengine/ros.hpp"
         self.write(header)
-        self.write(excluded)
-        self.write_lint_config(excluded_headers={excluded: "Requires ROS"})
+        self.write_lint_headers()
         finding = (
             f'<error id="example" severity="warning" msg="example">'
             f'<location file="{header}" line="3" column="1"/></error>'

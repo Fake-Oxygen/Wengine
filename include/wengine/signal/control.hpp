@@ -264,51 +264,42 @@ namespace detail {
          (running ? "1" : "0");
 }
 
-// Parsed command. Views (`client`, `expr`) borrow the queued line: the
-// caller keeps the line alive until the command is applied (the bus drains
-// from its own stored strings, so this always holds there).
 /**
- * @brief Parsed control command; applying it mutates nothing.
- * @note Views (client, expr) borrow the queued line: the caller keeps the
- * line alive until the command is applied.
+ * @brief Parsed control command whose views borrow the line until the command is applied.
  */
 struct Command {
-  /** @brief Dispatched verb. */
-  Verb verb = Verb::kPing;
   /** @brief Target source serial for SET/START/STOP/DROP/SELECT. */
-  std::uint64_t serial = 0; // SET/START/STOP/DROP/SELECT target
-  // HELLO:
-  /** @brief Offered protocol version (HELLO). */
-  std::uint32_t hello_version = 0;
+  std::uint64_t serial = 0;
+  /** @brief Value for FREQ/AMP/OFFSET/PHASE/DUTY (SET, SI, finite). */
+  double number = 0.0;
+  /** @brief Value for SEED (SET). */
+  std::uint64_t seed = 0;
+  /** @brief Mux input index (SELECT, reserved). */
+  std::uint64_t select_index = 0;
   /** @brief Client name borrowing the HELLO line. */
   std::string_view client;
-  // ADD:
+  /** @brief Rest-of-line program text for kind=expression (ADD EXPR). */
+  std::string_view expr;
+  /** @brief Operand serials for kind=sum (ADD OPS). */
+  std::array<std::uint64_t, SignalParams::kMaxOps> ops{};
+  /** @brief Parametric keys over SignalParams defaults (ADD). */
+  SignalParams params;
+  /** @brief Offered protocol version (HELLO). */
+  std::uint32_t hello_version = 0;
+  /** @brief Dispatched verb. */
+  Verb verb = Verb::kPing;
   /** @brief Requested kind (ADD). */
   SignalKind kind = SignalKind::kSine;
   /** @brief Requested quantity (ADD). */
   QuantityId quantity = QuantityId::kVoltage;
-  /** @brief Parametric keys over SignalParams defaults (ADD). */
-  SignalParams params; // parametric keys over SignalParams defaults
-                       /** @brief Operand serials for kind=sum (ADD OPS). */
-  std::array<std::uint64_t, SignalParams::kMaxOps> ops{};
   /** @brief Number of live serials in ops. */
   std::uint8_t op_count = 0;
-  /** @brief Rest-of-line program text for kind=expression (ADD EXPR). */
-  std::string_view expr; // rest-of-line program text (kind=expression)
-                         /** @brief True when EXPR program text was supplied. */
+  /** @brief True when EXPR program text was supplied. */
   bool has_expr = false;
-  // SET:
   /** @brief Target parameter (SET). */
   Param param = Param::kUnknown;
-  /** @brief Value for FREQ/AMP/OFFSET/PHASE/DUTY (SET, SI, finite). */
-  double number = 0.0;                            // FREQ/AMP/OFFSET/PHASE/DUTY value (SI, finite)
-                                                  /** @brief Value for SEED (SET). */
-  std::uint64_t seed = 0;                         // SEED value
-                                                  /** @brief Value for QUANTITY (SET). */
-  QuantityId set_quantity = QuantityId::kVoltage; // QUANTITY value
-  // SELECT:
-  /** @brief Mux input index (SELECT, reserved). */
-  std::uint64_t select_index = 0;
+  /** @brief Value for QUANTITY (SET). */
+  QuantityId set_quantity = QuantityId::kVoltage;
 };
 
 namespace detail {

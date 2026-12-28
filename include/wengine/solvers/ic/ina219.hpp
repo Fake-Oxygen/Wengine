@@ -218,11 +218,19 @@ public:
 
   /**
    * @brief Round half away from zero (constexpr, libm-free).
-   * @param[in] x value to round.
+   * @param[in] x Finite value whose rounded result fits in long long.
    * @return The nearest integer, ties away from zero.
    */
   [[nodiscard]] static constexpr long long llround_half_away(double x) noexcept {
-    return x >= 0.0 ? static_cast<long long>(x + 0.5) : static_cast<long long>(x - 0.5);
+    const auto whole = static_cast<long long>(x);
+    const double fraction = x - static_cast<double>(whole);
+    if (fraction >= 0.5) {
+      return whole + 1;
+    }
+    if (fraction <= -0.5) {
+      return whole - 1;
+    }
+    return whole;
   }
 
   /**

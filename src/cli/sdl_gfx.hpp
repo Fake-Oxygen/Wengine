@@ -249,12 +249,9 @@ inline void fill_poly(SDL_Renderer *ren, const std::vector<Pt> &poly) noexcept {
   if (poly.size() < 3) {
     return;
   }
-  int ymin = poly[0].y;
-  int ymax = poly[0].y;
-  for (const Pt &p : poly) {
-    ymin = (p.y < ymin) ? p.y : ymin;
-    ymax = (p.y > ymax) ? p.y : ymax;
-  }
+  const auto [lowest, highest] = std::ranges::minmax_element(poly, {}, &Pt::y);
+  const int ymin = lowest->y;
+  const int ymax = highest->y;
   std::vector<double> xs;
   for (int y = ymin; y <= ymax; ++y) {
     xs.clear();

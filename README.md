@@ -218,13 +218,8 @@ and tag pipelines keep running.
   files changed vs the MR diff base or push before-SHA, excluding `external/`.
   An unavailable base falls back to tracked files; Git enumeration errors fail
   the job. `format:check:full` checks the tracked tree on schedules and tags.
-- Tidy/cppcheck (WENGI-38): `lint:tidy` runs `run-clang-tidy-19`
-  on the `wengine_cli`/`wengine_link_shm`/`wengine_link_net`/
-  `wengine_tui` TUs (dev preset `compile_commands.json`);
-  `lint:cppcheck` runs `--enable=warning --error-exitcode=1` on
-  `src/` (HTML/XML reports). Format and tidy publish logs and manifests
-  (one JSON-quoted path per line). Checks and suppressions live in
-  `.clang-tidy`/`.cppcheck-suppressions`.
+- Tidy/cppcheck (WENGI-38): `lint:tidy` and `lint:cppcheck` block
+  on findings. See [static analysis scope and reports](docs/dev/index.md#static-analysis).
 - Options (WENGI-39): `build:gui` builds `WEngineGui`, headless `--help`
   exits 0 (unknown args 2); `build:tui-off` runs with `BUILD_TUI=OFF`
   (`--tui` exits 1, rebuild hint) while baselines set TUI on + ROS2 off
@@ -242,8 +237,7 @@ python3 .gitlab/ci/lint.py format --full
 cmake --preset dev
 python3 .gitlab/ci/lint.py tidy
 python3 .gitlab/ci/test_lint.py
-cppcheck --enable=warning --std=c++20 -Iinclude \
-  --suppressions-list=.cppcheck-suppressions --error-exitcode=1 src/
+python3 .gitlab/ci/lint.py cppcheck
 ```
 
 CI uses the `cpp:stable` and `cpp-ros2:stable` images from

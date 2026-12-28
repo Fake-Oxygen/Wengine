@@ -1460,11 +1460,8 @@ public:
    *         failure is a prepare-time verdict).
    */
   [[nodiscard]] core::Status eval_batch(std::uint64_t word_base, std::span<std::uint64_t> block_outputs) {
-    const core::Status cur = check_current();
-    if (!cur.ok()) {
-      return cur;
-    }
-    if (!need_batch_) {
+    detail::ParallelTeam *team = current_team();
+    if (team == nullptr || !need_batch_) {
       return core::Status::failure(core::StatusCode::kInvalidArgument);
     }
     if (block_outputs.size() != n_outputs_ * kWordBatchWidth) {
@@ -1482,7 +1479,7 @@ public:
     core::Status walk = core::Status::success();
     for (const topo::LevelRange &range : levels_) {
       if (walk.ok()) {
-        walk = team_->run(range.begin, range.end, [&](std::size_t chunk_begin, std::size_t chunk_end, std::uint32_t) {
+        walk = team->run(range.begin, range.end, [&](std::size_t chunk_begin, std::size_t chunk_end, std::uint32_t) {
           return detail::walk_words_range(*nl_, order, chunk_begin, chunk_end, in_pos_.data(), word_base, scratch);
         });
       }
@@ -1517,11 +1514,8 @@ public:
    *         (n_inputs < 31 rule), or a walk refusal.
    */
   [[nodiscard]] core::Status eval_slice(std::uint64_t word_index, std::span<std::uint64_t> block_outputs) {
-    const core::Status cur = check_current();
-    if (!cur.ok()) {
-      return cur;
-    }
-    if (!need_single_) {
+    detail::ParallelTeam *team = current_team();
+    if (team == nullptr || !need_single_) {
       return core::Status::failure(core::StatusCode::kInvalidArgument);
     }
     if (block_outputs.size() != n_outputs_) {
@@ -1538,7 +1532,7 @@ public:
     core::Status walk = core::Status::success();
     for (const topo::LevelRange &range : levels_) {
       if (walk.ok()) {
-        walk = team_->run(range.begin, range.end, [&](std::size_t chunk_begin, std::size_t chunk_end, std::uint32_t) {
+        walk = team->run(range.begin, range.end, [&](std::size_t chunk_begin, std::size_t chunk_end, std::uint32_t) {
           return detail::walk_word_range(*nl_, order, chunk_begin, chunk_end, in_pos_.data(), word_index, scratch);
         });
       }
@@ -1638,16 +1632,16 @@ private:
     return core::Status::success();
   }
 
-  [[nodiscard]] core::Status check_current() const {
+  [[nodiscard]] detail::ParallelTeam *current_team() {
     if (!prepared_ || nl_ == nullptr || !team_.has_value()) {
-      return core::Status::failure(core::StatusCode::kInvalidArgument);
+      return nullptr;
     }
     const Netlist &nl = *nl_;
     if (nl.dirty || nl.topo_comb_only || nl.topo_order.data() != order_data_ || nl.topo_level.data() != level_data_ ||
         nl.topo_order.size() != order_size_ || slot_count(nl) != prepared_slots_ || nl.live_count != live_count_) {
-      return core::Status::failure(core::StatusCode::kInvalidArgument);
+      return nullptr;
     }
-    return core::Status::success();
+    return &*team_;
   }
 
   std::uint64_t *batch_scratch_data() {

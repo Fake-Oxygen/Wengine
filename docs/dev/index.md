@@ -23,14 +23,11 @@ vocabulary), and the playbook for each extension point.
   public header. The CI image reaches 135 public headers through existing
   translation units and checks seven more standalone.
 - Run `python3 .gitlab/ci/lint.py cppcheck` to check `src/` and the public
-  headers as explicit inputs. Both jobs exclude the two ROS2 headers listed in
-  `.gitlab/ci/lint-baseline.json` because the standard image lacks the
-  generated message headers.
+  headers as explicit inputs. Both jobs report which ROS2 transport headers
+  they skip because the standard CI image lacks the generated messages.
 - Each job publishes `ci-*-scope.json` and `ci-*-diagnostics.json`. The
-  latter counts unique findings by check and location and lists the reviewed
-  per-check budgets from `lint-baseline.json`. A finding at a new location,
-  any source finding outside the existing cppcheck suppression, or a tool
-  failure blocks the job.
+  diagnostics report counts unique findings by check and location. Any
+  reported finding or tool failure blocks the job.
 
 ## Sanitizers
 

@@ -12,6 +12,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <span>
 #include <sstream>
 #include <string>
@@ -34,6 +35,11 @@ void test_constants() {
   static_assert(S::config_word(1, 3, 3, 3, 7) == 0x399Fu);
   static_assert(S::adc_time_us_bits(12) == 532.0);
   static_assert(S::adc_time_us_avg(128) == 68100.0);
+  constexpr double below_half = 0.5 - std::numeric_limits<double>::epsilon() / 4.0;
+  static_assert(S::llround_half_away(below_half) == 0);
+  static_assert(S::llround_half_away(-below_half) == 0);
+  static_assert(S::llround_half_away(0.5) == 1);
+  static_assert(S::llround_half_away(-0.5) == -1);
   assert(S::kVbusAbsMaxV == 26.0);
 }
 

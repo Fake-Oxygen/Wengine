@@ -18,6 +18,10 @@ TIDY_SCOPES = ("src/cli", "src/link", "src/tui")
 TIDY_FINDING = re.compile(r"^(.+):(\d+):(\d+): (warning|error|fatal error): (.*?)(?: \[([^\]]+)\])?$")
 PUBLIC_HEADERS = Path("include/wengine")
 HEADER_SUFFIXES = {".h", ".hh", ".hpp", ".hxx", ".ipp", ".tpp", ".txx"}
+ROS2_HEADERS = {
+    "include/wengine/ros2/rclcpp_transport.hpp": "Requires rclcpp and generated SignalBlock headers from the ROS2 build.",
+    "include/wengine/ros2/ros_control.hpp": "Requires rclcpp and generated SigCommand headers from the ROS2 build.",
+}
 
 
 def git(*args, cwd=None, check=True, stderr=None):
@@ -94,11 +98,11 @@ def relative_path(root, path):
     return os.path.relpath(root / path, root)
 
 
-def public_headers(root, exclusions):
+def public_headers(root):
     listing = git("ls-files", "-z", "--deduplicate", "--", str(PUBLIC_HEADERS), cwd=root)
     paths = os.fsdecode(listing.stdout).split("\0")
     headers = sorted(path for path in paths if Path(path).suffix in HEADER_SUFFIXES)
-    if not headers or set(exclusions) - set(headers):
+    if not headers or set(ROS2_HEADERS) - set(headers):
         raise ValueError(f"{PUBLIC_HEADERS}: empty inventory or stale header exclusion")
     return headers
 
@@ -142,7 +146,7 @@ def require_clang_19(name):
     return tool
 
 
-def run_tidy(root, args, headers, exclusions, budget):
+def run_tidy(root, args, headers):
     tidy = require_clang_19("clang-tidy-19")
     build = args.build_dir.resolve()
     database = json.loads((build / "compile_commands.json").read_text(encoding="utf-8"))
@@ -151,12 +155,12 @@ def run_tidy(root, args, headers, exclusions, budget):
     selected = [entry for entry in database if compile_path(root, entry) in files]
     with ThreadPoolExecutor(args.jobs) as pool:
         reached = set().union(*pool.map(lambda entry: dependencies(root, entry), selected))
-    missing = sorted(set(headers) - reached - set(exclusions))
+    missing = sorted(set(headers) - reached - set(ROS2_HEADERS))
     scope = {
         "source_translation_units": [relative_path(root, file) for file in files],
         "headers_from_source_translation_units": sorted(set(headers) & reached),
         "headers_from_standalone_translation_units": missing,
-        "excluded_headers": {header: reason for header, reason in exclusions.items() if header not in reached},
+        "excluded_headers": {header: reason for header, reason in ROS2_HEADERS.items() if header not in reached},
     }
     write_json(args.scope, scope)
     print(f"clang-tidy: {len(files)} source TUs, {len(missing)} standalone header TUs", flush=True)
@@ -185,16 +189,17 @@ def run_tidy(root, args, headers, exclusions, budget):
                     if key not in findings or severity != "warning":
                         findings[key] = {"severity": severity, "message": message}
             status = process.wait()
-    return int(publish_findings(args.diagnostics, findings, budget) or status != 0)
+    publish_findings(args.diagnostics, findings)
+    return int(bool(findings) or status != 0)
 
 
-def run_cppcheck(root, args, headers, exclusions, budget):
+def run_cppcheck(root, args, headers):
     subprocess.run(["cppcheck", "--version"], cwd=root, check=True)
-    headers = sorted(set(headers) - set(exclusions))
-    write_json(args.scope, {"source_tree": "src/", "headers": headers, "excluded_headers": exclusions})
+    headers = sorted(set(headers) - set(ROS2_HEADERS))
+    write_json(args.scope, {"source_tree": "src/", "headers": headers, "excluded_headers": ROS2_HEADERS})
     print(f"cppcheck: src/ and {len(headers)} public headers", flush=True)
     command = [
-        "cppcheck", "--enable=warning", "--std=c++20", "-Iinclude", "--suppressions-list=.cppcheck-suppressions",
+        "cppcheck", "--enable=warning", "--std=c++20", "-Iinclude",
         "-j", str(args.jobs), "--quiet", "--xml", "--xml-version=2", "src/", *headers,
     ]
     result = subprocess.run(command, cwd=root, stderr=subprocess.PIPE)
@@ -218,27 +223,18 @@ def run_cppcheck(root, args, headers, exclusions, budget):
     findings = {key: {"severity": error.attrib["severity"], "message": error.attrib["msg"]}
                 for key, error in unique.items()}
     ET.ElementTree(report).write(args.xml, encoding="utf-8", xml_declaration=True)
-    return int(publish_findings(args.diagnostics, findings, budget) or result.returncode != 0)
+    publish_findings(args.diagnostics, findings)
+    return int(bool(findings) or result.returncode != 0)
 
 
-def publish_findings(path, findings, budget):
+def publish_findings(path, findings):
     counts = Counter(check for check, _ in findings)
-    allowed = Counter({check: len(locations) for check, locations in budget.items()})
     diagnostics = []
-    failures = 0
     for (check, location), finding in sorted(findings.items()):
-        reviewed = (
-            finding["severity"] == "warning"
-            and location.startswith(f"{PUBLIC_HEADERS}/")
-            and location in budget.get(check, {})
-        )
-        diagnostics.append({"check": check, "location": location, "reviewed": reviewed, **finding})
-        if not reviewed:
-            print(f"{location}: {finding['severity']}: {finding['message']} [{check}]", file=sys.stderr)
-            failures += 1
-    write_json(path, {"counts": counts, "budgets": allowed, "diagnostics": diagnostics})
-    print(f"{len(findings)} unique findings, {failures} outside budget: {path}", flush=True)
-    return failures != 0
+        diagnostics.append({"check": check, "location": location, **finding})
+        print(f"{location}: {finding['severity']}: {finding['message']} [{check}]", file=sys.stderr)
+    write_json(path, {"counts": counts, "diagnostics": diagnostics})
+    print(f"{len(findings)} unique findings: {path}", flush=True)
 
 
 def main():
@@ -274,11 +270,9 @@ def main():
 
         if args.jobs < 1:
             raise ValueError("--jobs must be positive")
-        config = json.loads((root / ".gitlab/ci/lint-baseline.json").read_text(encoding="utf-8"))
-        exclusions = config["excluded_headers"]
-        headers = public_headers(root, exclusions)
+        headers = public_headers(root)
         runner = run_tidy if args.mode == "tidy" else run_cppcheck
-        return runner(root, args, headers, exclusions, config[args.mode])
+        return runner(root, args, headers)
     except (OSError, ValueError, TypeError, KeyError, ET.ParseError, subprocess.CalledProcessError) as error:
         print(f"{args.mode}: {error}", file=sys.stderr)
         return 1
