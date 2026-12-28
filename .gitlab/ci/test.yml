@@ -12,7 +12,7 @@
     - python3 -c "import pty"
   script:
     - !reference [.build-template, script]
-    - |
+    - &run_preset_tests |
       bash -euo pipefail -c '
         fail=0
         ctest --preset "$PRESET" --show-only=json-v1 --no-tests=error \
@@ -75,7 +75,9 @@ test:dev:
     REPL_LOG: ci-dev-repl.log
     PTY_LOG: ci-dev-pty-list.log
   script:
-    - !reference [.test-template, script]
+    - !reference [.build-template, script]
+    - python3 tests/ci/check_cli_sdl2.py "$BUILD_DIR/compile_commands.json"
+    - *run_preset_tests
     - |
       if [ "$CI_PIPELINE_SOURCE" = schedule ]; then
         bash tests/ci/valgrind.sh "$BUILD_DIR"

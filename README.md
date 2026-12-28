@@ -269,8 +269,10 @@ and tag pipelines keep running.
   exits 0 (unknown args 2); `build:tui-off` runs with `BUILD_TUI=OFF`
   (`--tui` exits 1, rebuild hint) while baselines set TUI on + ROS2 off
   explicitly; `configure:cli-off` checks the library-only build and runs one engine test;
-  `test:no-gui-discovery` runs full CTest with SDL2/Vulkan discovery disabled;
   advisory [`hil:ros2`](docs/ros2.md#ci-coverage) runs ROS-enabled tests and live DDS checks.
+- CLI drawing (WENGI-93): GCC `test:dev` requires SDL2 in the CLI renderer
+  and runs the headless BMP tests. `test:no-gui-discovery` disables SDL2/Vulkan
+  discovery and runs the CLI refusal tests as part of full CTest.
 - Docs (WENGI-40): `docs:living-spec` runs on every pipeline, including
   code-only changes. See [the local check](docs/dev/regeneration.md#check-the-living-spec).
 
