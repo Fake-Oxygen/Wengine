@@ -15,6 +15,28 @@ vocabulary), and the playbook for each extension point.
 - **Extension points** — where a new solver, command, sink, signal
   quantity, or GUI view plugs in.
 
+## GitLab pipeline events
+
+`workflow:rules` admits pipelines and enables cancellation of superseded
+interruptible MR jobs. Standard jobs run on every admitted pipeline.
+
+| Event | Format | Scans | Bench and coverage | Release package | Pages | Total jobs |
+|---|---|---|---|---|---|---:|
+| Merge request | Diff | Yes | — | — | — | 20 |
+| Default-branch push | Diff | Yes | Yes | Yes | Yes | 27 |
+| Tag push | Full | — | Yes | Yes | — | 23 |
+| Default-branch schedule | Full | Yes | Yes | — | Yes | 24 |
+| Scheduled tag | Full | — | Yes | — | — | 20 |
+| Ordinary feature push | No pipeline | — | — | — | — | 0 |
+| Web on default branch | No pipeline | — | — | — | — | 0 |
+
+- Run the matrix check from the repository root with Node.js 24.14+ and PyYAML:
+  `npm exec --package=gitlab-ci-local@4.79.1 -- python3 tests/ci/test_pipeline_matrix.py`.
+  It lists jobs without running them and checks the merged configuration.
+- In GitLab's project Pipeline Editor, use **Validate** to check includes and
+  references. Its default push simulation covers one row; the local matrix
+  supplies separate source and ref variables for tags and schedules.
+
 ## Static analysis
 
 - Run `cmake --preset dev`, then `python3 .gitlab/ci/lint.py tidy`.

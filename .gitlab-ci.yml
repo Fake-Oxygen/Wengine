@@ -1,5 +1,3 @@
-image: 192.168.10.154:5050/resources/workshop-images/cpp:stable
-
 variables:
   GIT_SUBMODULE_STRATEGY: recursive
   CCACHE_DIR: "$CI_PROJECT_DIR/.ccache"
@@ -21,6 +19,7 @@ workflow:
 stages: [lint, build, test, analysis, docs, package, publish]
 
 default:
+  image: 192.168.10.154:5050/resources/workshop-images/cpp:stable
   interruptible: true
   cache:
     key:
@@ -29,13 +28,9 @@ default:
     paths: [.ccache/]
     policy: $CCACHE_POLICY
 
-# Extend instead of repeating rules; a job's own rules: override these.
 .rules:standard:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
-    - if: $CI_COMMIT_TAG
+    - when: on_success
 
 .rules:main-tag-schedule:
   rules:
