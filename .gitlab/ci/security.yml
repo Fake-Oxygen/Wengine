@@ -1,0 +1,27 @@
+include:
+  - template: Jobs/SAST.gitlab-ci.yml
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
+
+variables:
+  AST_ENABLE_MR_PIPELINES: "true"
+
+.security-scan:
+  stage: analysis
+  needs: []
+  cache: []
+  timeout: 10m
+  allow_failure: false
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+
+semgrep-sast:
+  extends: [.sast-analyzer, .security-scan]
+  variables:
+    SAST_EXCLUDED_PATHS: "spec,test,tests,tmp,/external/"
+
+secret_detection:
+  extends: [.secret-analyzer, .security-scan]
+  variables:
+    SECRET_DETECTION_EXCLUDED_PATHS: "external"
+  artifacts:
+    paths: [gl-secret-detection-report.json]

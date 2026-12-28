@@ -182,6 +182,23 @@ and tag pipelines keep running.
   checks break consteval registry static_asserts.
 - Parser fuzzing (WENGI-64): `fuzz:smoke` runs the [Clang libFuzzer parser
   smoke tests](docs/tests/index.md#parser-fuzz-smoke) and uploads failing inputs.
+- Security scans (WENGI-66): `semgrep-sast` and `secret_detection` use the
+  built-in templates on GitLab CE 19.6.3 and the Linux amd64 Docker runner.
+  They run on merge requests, default-branch pushes, and branch schedules.
+  Both skip submodule checkout and exclude `external/` from findings.
+  Secret detection uses the template's commit-range scan; CI does not
+  enable a full-history scan.
+  - Download `gl-sast-report.json` or `gl-secret-detection-report.json` from
+    the corresponding job's artifacts. Review new findings against the
+    source and record confirmed issues or false positives during MR review.
+    Revoke or rotate confirmed secrets before removing them; keep their
+    values out of review comments. Scanner errors fail the job; findings
+    require manual triage on CE.
+  - [GitLab dependency scanning](https://docs.gitlab.com/user/application_security/dependency_scanning/)
+    is deferred: it requires Ultimate, and WEngine's CMake dependencies
+    and Git submodules aren't inventoried by the default lockfile scan.
+    Revisit when Ultimate is available and CI can generate an SBOM covering
+    those dependencies.
 - Coverage (WENGI-41): on default-branch pushes, tags and schedules,
   `coverage:gcc` runs CTest in a separate GCC
   instrumented `dev` tree. Browse `out/ci-coverage/html/index.html` in the job
