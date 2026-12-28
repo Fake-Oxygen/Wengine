@@ -1,3 +1,8 @@
+.pages-evidence:
+  after_script:
+    - mkdir -p out/pages-evidence
+    - printf '%s %s %s\n' "$CI_PIPELINE_ID" "$CI_JOB_ID" "$CI_JOB_STATUS" > "out/pages-evidence/$CI_JOB_NAME.txt"
+
 publish:pages:
   extends: .rules:pages
   stage: publish
@@ -11,8 +16,23 @@ publish:pages:
     name: pages
     url: https://gitlab-pages.homelab.lan/simulators/wengine/
   # Stage ordering gates publication on jobs beyond the artifact producers.
-  dependencies: [docs:html, coverage:gcc, build:bench]
+  dependencies:
+    - docs:html
+    - coverage:gcc
+    - build:bench
+    - build:gcc-strict
+    - build:clang
+    - test:dev
+    - test:test-opt
+    - format:check
+    - format:check:full
+    - lint:tidy
+    - lint:cppcheck
+    - sanitize:asan+ubsan
+    - sanitize:tsan
+    - package:release
   script:
+    - python3 .gitlab/ci/test_pages_ci.py
     - python3 .gitlab/ci/publish_pages.py
   pages:
     publish: public

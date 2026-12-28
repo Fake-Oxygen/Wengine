@@ -35,6 +35,9 @@
         grep -q "R = 4" "$REPL_LOG" || fail=1
         exit "$fail"
       '
+  after_script:
+    - !reference [.pages-evidence, after_script]
+    - !reference [.build-template, after_script]
   artifacts:
     when: always
     expire_in: 1 week
@@ -51,6 +54,7 @@
       - $REPL_LOG
       - $PTY_LOG
       - ci-ccache.txt
+      - out/pages-evidence/$CI_JOB_NAME.txt
     reports:
       junit: [$JUNIT_FILE, $FLAKY_JUNIT_FILE]
 

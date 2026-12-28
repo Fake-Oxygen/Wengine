@@ -41,10 +41,10 @@ It needs no network and does not check external URLs.
   the complete HTML tree for the hub's `docs/` path. Repository-document
   links in that tree point to the GitLab commit used for the build.
 - `publish:pages` runs after all earlier stages pass on default-branch
-  pushes and schedules. It downloads only the three producer artifacts
-  from that pipeline and renders the MyST hub in `docs/hub/` using
-  Furo and Bootstrap utilities. The Pages deployment has no expiry and
-  is independent of the producer artifacts' retention.
+  pushes and schedules. It reads report trees, job status, and JUnit
+  from explicit same-pipeline artifact dependencies and renders
+  `docs/hub/` with Furo and Bootstrap utilities. The Pages deployment
+  has no expiry and is independent of the producer artifacts' retention.
 - The `wengine-pages` resource group serializes the publishing job. Under
   that lock it uses `CI_JOB_TOKEN` to read the `pages` environment's last
   successful deployment and refuses to publish an older pipeline. Keep

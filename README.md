@@ -137,7 +137,8 @@ and tag pipelines keep running.
   and build information from the latest published default-branch pipeline.
   The hub displays the commit, branch, pipeline, and UTC publication time.
   Coverage includes source-line drill-down; benchmark results include CSV
-  downloads. Both reports link to their producer jobs.
+  downloads. CI and Builds summarizes preset results and links to exact
+  job evidence and any release archive published by that pipeline.
   See [Pages configuration](docs/dev/regeneration.md#publish-the-wengine-hub).
 - Preset tests (WENGI-69): `test:dev` and `test:test-opt` each configure
   and build their GCC preset once with ccache, then run CTest and CLI smokes

@@ -29,7 +29,7 @@ Inspect smoke measurements and download the timing CSVs.
 :::{container} p-3 border rounded-3 shadow-sm
 **{doc}`CI and Builds <ci>`**
 
-Open the GitLab jobs and artifacts behind this publication.
+See preset test results, check logs, and downloads for this pipeline.
 :::
 ::::
 

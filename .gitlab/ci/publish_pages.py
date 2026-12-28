@@ -13,6 +13,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from benchmark_smoke import BASELINE_ARGS, enabled_benchmarks
+from pages_ci import build_downloads, build_summary, job_link, link
 
 
 def check_deployment_order():
@@ -36,16 +37,8 @@ def check_deployment_order():
             raise ValueError(f"Pipeline {deployed_pipeline} has already published a newer hub")
 
 
-def link(label, url):
-    return f"[{label}]({url})"
-
-
-def artifact_link(label, job_url, path):
-    return link(label, f"{job_url}/artifacts/file/{path}")
-
-
 def job_url(path):
-    return f'{os.environ["CI_PROJECT_URL"]}/-/jobs/{int(path.read_text())}'
+    return job_link(os.environ["CI_PROJECT_URL"], path.read_text())
 
 
 def copy_report(source, target, site, producer_url=None):
@@ -136,24 +129,25 @@ def assemble_site(workspace):
 
     project = os.environ["CI_PROJECT_URL"]
     source = os.environ["CI_PIPELINE_SOURCE"]
+    pipeline_id = os.environ["CI_PIPELINE_ID"]
     (source_dir / "release.inc").write_text(build_metadata(project, source), encoding="utf-8")
     project_links = f"{link('Source repository', project)} · {link('Releases', f'{project}/-/releases')}"
     (source_dir / "project-links.inc").write_text(project_links + "\n", encoding="utf-8")
-
-    evidence = [
-        ("Docs", docs_job, [artifact_link("HTML artifact", docs_job, "build/docs/html/index.html")]),
-        ("Coverage", coverage_job, [artifact_link("HTML artifact", coverage_job, "out/ci-coverage/html/index.html")]),
-        ("Benchmarks", bench_job, [
-            link("CSV artifacts", f"{bench_job}/artifacts/browse/out/ci-bench/"),
-            artifact_link("Configure log", bench_job, "ci-bench-configure.log"),
-            artifact_link("Build log", bench_job, "ci-bench-build.log"),
-        ]),
+    summary = build_summary(project, pipeline_id, source, docs_job, coverage_job, bench_job)
+    (source_dir / "ci-summary.inc").write_text(summary, encoding="utf-8")
+    (source_dir / "ci-downloads.inc").write_text(build_downloads(project, pipeline_id, source), encoding="utf-8")
+    release_links = [
+        link("GitLab Releases", f"{project}/-/releases"),
+        link("Package Registry", f"{project}/-/packages"),
     ]
-    job_links = "\n".join(f"- {link(name + ' job', url)} · {' · '.join(artifacts)}" for name, url, artifacts in evidence)
-    (source_dir / "evidence.inc").write_text(job_links + "\n", encoding="utf-8")
+    (source_dir / "rolling-releases.inc").write_text(" · ".join(release_links) + "\n", encoding="utf-8")
 
     benchmarks = site / "benchmarks"
-    (source_dir / "benchmark-job.inc").write_text(link("Benchmark producer job", bench_job) + "\n", encoding="utf-8")
+    benchmark_links = [
+        link("Benchmark producer job", bench_job),
+        link("Original job artifacts", f"{bench_job}/artifacts/browse/out/ci-bench/"),
+    ]
+    (source_dir / "benchmark-job.inc").write_text(" · ".join(benchmark_links) + "\n", encoding="utf-8")
     targets = set(enabled_benchmarks(Path("build-bench")))
     timing_tables = "## Smoke results\n\n" + benchmark_table(bench, benchmarks, targets)
     if source == "schedule":
