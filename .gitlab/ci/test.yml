@@ -95,6 +95,37 @@ test:test-opt:
     SMOKE_LOG: ci-test-opt-smoke.log
     REPL_LOG: ci-test-opt-repl.log
     PTY_LOG: ci-test-opt-pty-list.log
+  script:
+    - !reference [.test-template, script]
+    - |
+      install_dir=$(mktemp -d "$CI_PROJECT_DIR/.test-opt-install.XXXXXX")
+      cmake --install "$BUILD_DIR" --prefix "$install_dir/prefix"
+      if grep -RF --include='*.cmake' "$CI_PROJECT_DIR/" "$install_dir/prefix"; then
+        echo "Installed CMake package references the checkout or producer build" >&2
+        exit 1
+      else
+        test "$?" -eq 1
+      fi
+      sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' "$BUILD_DIR/CMakeCache.txt" > "$install_dir/version.txt"
+      test -s "$install_dir/version.txt"
+      mkdir -p out
+      mv -T "$install_dir" out/test-opt-install
+  artifacts:
+    paths:
+      - $BUILD_DIR/compile_commands.json
+      - $BUILD_DIR/Testing/
+      - $CONFIGURE_LOG
+      - $BUILD_LOG
+      - $TEST_LOG
+      - $FLAKY_LOG
+      - $JUNIT_FILE
+      - $FLAKY_JUNIT_FILE
+      - $SMOKE_LOG
+      - $REPL_LOG
+      - $PTY_LOG
+      - ci-ccache.txt
+      - out/pages-evidence/$CI_JOB_NAME.txt
+      - out/test-opt-install/
 
 build:clang:
   extends: .test-template

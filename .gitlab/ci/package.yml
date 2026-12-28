@@ -1,10 +1,12 @@
 test:install-smoke:
   extends: .rules:standard
   stage: test
-  needs: []
+  needs: [test:test-opt]
+  cache: []
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
   timeout: 30m
   script:
-    - export CCACHE_BASEDIR="$CI_PROJECT_DIR"
     - set -o pipefail
     - evidence="$CI_PROJECT_DIR/out/install-smoke"
     - mkdir -p "$evidence"
@@ -17,33 +19,19 @@ test:install-smoke:
       </testsuite>
       XML
     - work=$(mktemp -d "$CI_PROJECT_DIR/.install-smoke.XXXXXX")
-    - build_cli=ON
-    - |
-      cmake -S . -B "$work/build" -DCMAKE_BUILD_TYPE=Release \
-        -DBUILD_CLI="$build_cli" -DBUILD_TUI=ON -DBUILD_TESTS=OFF -DBUILD_BENCHMARKS=OFF \
-        -DBUILD_GUI=OFF -DBUILD_ROS2=OFF \
-        -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-    - cmake --build "$work/build" --parallel "$(nproc)"
-    - cmake --install "$work/build" --prefix "$work/prefix"
-    - mv -T "$work/prefix" "$work/relocated"
+    - test -s out/test-opt-install/version.txt
+    - mv -T out/test-opt-install/prefix "$work/relocated"
     - cp -r tests/consumer_smoke "$work/consumer"
-    - |
-      if grep -RF --include='*.cmake' "$CI_PROJECT_DIR/" "$work/relocated"; then
-        echo "Installed CMake package references the checkout or producer build" >&2
-        exit 1
-      fi
     - |
       cmake -S "$work/consumer" -B "$work/consumer-build" \
         -DCMAKE_BUILD_TYPE=Release -DWENGINE_INSTALL_PREFIX="$work/relocated" \
-        -DWENGINE_EXPECT_CLI="$build_cli" 2>&1 | tee "$evidence/configure.log"
+        -DWENGINE_EXPECT_CLI=ON 2>&1 | tee "$evidence/configure.log"
     - cmake --build "$work/consumer-build" --parallel "$(nproc)" 2>&1 | tee "$evidence/build.log"
     - |
       ctest --test-dir "$work/consumer-build" --output-on-failure --no-tests=error \
         --output-junit "$evidence/junit.xml" 2>&1 | tee "$evidence/ctest.log"
-    - sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' "$work/build/CMakeCache.txt" > "$work/install-version.txt"
-    - test -s "$work/install-version.txt"
     - mv -T "$work/relocated" out/install
-    - mv "$work/install-version.txt" out/install-version.txt
+    - mv out/test-opt-install/version.txt out/install-version.txt
   artifacts:
     when: always
     expire_in: 1 week
@@ -73,6 +61,7 @@ package:archive:
   cache: []
   variables:
     GIT_SUBMODULE_STRATEGY: none
+  # Stage ordering gates the archive on all blocking checks in earlier stages.
   dependencies: [test:install-smoke]
   timeout: 10m
   script:

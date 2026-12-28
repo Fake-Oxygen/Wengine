@@ -186,11 +186,12 @@ and tag pipelines keep running.
   scalar and batched cases. Timing CSVs and logs are in `out/ci-bench/`;
   configure/build logs and the compile database are also uploaded. Smoke
   checks have no speed thresholds and do not test for constant folding.
-- Install smoke (WENGI-63): `test:install-smoke` builds `tests/consumer_smoke`
-  from a relocated prefix, requires both CLI exports, and checks that the
-  installed `PhysicsSimApp ohm 12V 3A` succeeds and prints `R = 4 Ohm`.
+- Install smoke (WENGI-63, WENGI-88): after its tests pass, `test:test-opt`
+  installs the tested Release build and checks its CMake exports for checkout
+  paths. `test:install-smoke` relocates that prefix, builds `tests/consumer_smoke`
+  against it, and checks both CLI exports and `PhysicsSimApp ohm 12V 3A`.
   Consumer logs and JUnit are retained in `out/install-smoke/` even on failure;
-  the verified install tree is published as `out/install/`.
+  the verified prefix is passed to packaging as `out/install/`.
 - Releases (WENGI-42, WENGI-86): `package:archive` packages the verified
   install tree as `PhysicsSimApp-<version>-<os>-<arch>.tar.gz` with a SHA256
   sidecar. `package:runtime-smoke` checks the checksum, dynamic libraries,
