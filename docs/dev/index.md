@@ -63,7 +63,7 @@ interruptible MR jobs. Standard jobs run on every admitted pipeline.
   `nonnull-attribute`, or `returns-nonnull-attribute` enabled. The job
   disables those three checks and keeps the remaining UBSan checks fatal.
 - The disposable heap-use-after-free and invalid `bool` probes must each
-  emit the expected diagnostic and exit nonzero. `ci-asan-probes.log`
+  emit the expected diagnostic and exit nonzero. `out/ci/sanitize-asan-ubsan/probes.log`
   records the image reference, compiler, flags, and stack traces. The
   Docker runner job trace records the resolved image digest;
   `compile_commands.json` and CTest logs record the full `dev` run.

@@ -4,6 +4,9 @@ from urllib.parse import quote
 from xml.etree import ElementTree
 
 
+BENCH_BUILD_EVIDENCE = Path("out/ci/build-bench")
+
+
 def link(label, url):
     return f"[{label}]({url})"
 
@@ -73,33 +76,33 @@ def build_summary(project, pipeline_id, source, docs_job, coverage_job, bench_jo
         "| Build or check (GitLab job) | Job result | CTest (JUnit) | Logs and artifacts |",
         "| --- | --- | --- | --- |",
     ]
-    for title, name, prefix in (
-        ("GCC · `dev` (strict Debug)", "test:dev", "ci-dev"),
-        ("GCC · `test-opt` (Release)", "test:test-opt", "ci-test-opt"),
-        ("Clang · `dev` (strict Debug)", "build:clang", "ci-clang"),
+    for title, name, directory in (
+        ("GCC · `dev` (strict Debug)", "test:dev", "out/ci/test-dev"),
+        ("GCC · `test-opt` (Release)", "test:test-opt", "out/ci/test-test-opt"),
+        ("Clang · `dev` (strict Debug)", "build:clang", "out/ci/build-clang"),
     ):
         url, status = job_evidence(project, pipeline_id, name)
         files = (
-            ("Configure", f"{prefix}-configure.log"),
-            ("Build", f"{prefix}-build.log"),
-            ("CTest", f"{prefix}-ctest.log"),
-            ("CTest retry", f"{prefix}-flaky-ctest.log"),
-            ("Inventory", f"{prefix}-pty-list.log"),
-            ("CLI smoke", f"{prefix}-smoke.log"),
-            ("REPL smoke", f"{prefix}-repl.log"),
+            ("Configure", f"{directory}/configure.log"),
+            ("Build", f"{directory}/build.log"),
+            ("CTest", f"{directory}/ctest.log"),
+            ("CTest retry", f"{directory}/retry-ctest.log"),
+            ("Inventory", f"{directory}/inventory.log"),
+            ("CLI smoke", f"{directory}/smoke.log"),
+            ("REPL smoke", f"{directory}/repl.log"),
         )
-        tests = (("Standard", f"{prefix}-junit.xml"), ("Retry group", f"{prefix}-flaky-junit.xml"))
+        tests = (("Standard", f"{directory}/junit.xml"), ("Retry group", f"{directory}/retry-junit.xml"))
         rows.append(job_row(title, name, url, status, files, tests))
 
     checks = [
         ("ASan + UBSan · `dev`", "sanitize:asan+ubsan", (
-            ("Configure", "ci-asan-configure.log"), ("Build", "ci-asan-build.log"),
-            ("Probes", "ci-asan-probes.log"), ("CTest", "ci-asan-ctest.log"),
-        ), (("Sanitizer suite", "ci-asan-junit.xml"),)),
+            ("Configure", "out/ci/sanitize-asan-ubsan/configure.log"), ("Build", "out/ci/sanitize-asan-ubsan/build.log"),
+            ("Probes", "out/ci/sanitize-asan-ubsan/probes.log"), ("CTest", "out/ci/sanitize-asan-ubsan/ctest.log"),
+        ), (("Sanitizer suite", "out/ci/sanitize-asan-ubsan/junit.xml"),)),
         ("TSan · `dev`", "sanitize:tsan", (
-            ("Configure", "ci-tsan-configure.log"), ("Build", "ci-tsan-build.log"),
-            ("Inventory", "ci-tsan-list.log"), ("CTest", "ci-tsan-ctest.log"),
-        ), (("Thread-sensitive subset", "ci-tsan-junit.xml"),)),
+            ("Configure", "out/ci/sanitize-tsan/configure.log"), ("Build", "out/ci/sanitize-tsan/build.log"),
+            ("Inventory", "out/ci/sanitize-tsan/inventory.log"), ("CTest", "out/ci/sanitize-tsan/ctest.log"),
+        ), (("Thread-sensitive subset", "out/ci/sanitize-tsan/junit.xml"),)),
         ("Clang-Tidy", "lint:tidy", (("Lint log", "ci-tidy.log"), ("Diagnostics", "ci-tidy-diagnostics.json")), ()),
         ("Cppcheck", "lint:cppcheck", (("HTML", "ci-cppcheck-report/index.html"), ("XML", "ci-cppcheck.xml")), ()),
     ]
@@ -111,7 +114,7 @@ def build_summary(project, pipeline_id, source, docs_job, coverage_job, bench_jo
     for title, name, files, tests in checks:
         rows.append(job_row(title, name, *job_evidence(project, pipeline_id, name), files, tests))
 
-    valgrind_logs = [(path.stem, path) for path in sorted(Path("build-dev/Testing/Valgrind").glob("*.log"))]
+    valgrind_logs = [(path.stem, path) for path in sorted(Path("out/ci/test-dev/Testing/Valgrind").glob("*.log"))]
     if scheduled:
         url, status = job_evidence(project, pipeline_id, "test:dev")
         if status != "Passed" or not valgrind_logs:
@@ -120,7 +123,7 @@ def build_summary(project, pipeline_id, source, docs_job, coverage_job, bench_jo
         url, status = None, "Skipped (schedule only)"
     rows.append(job_row("Valgrind", "test:dev", url, status, valgrind_logs))
 
-    bench_files = (("Configure", "ci-bench-configure.log"), ("Build", "ci-bench-build.log"))
+    bench_files = (("Configure", BENCH_BUILD_EVIDENCE / "configure.log"), ("Build", BENCH_BUILD_EVIDENCE / "build.log"))
     rows.append(job_row("GCC · `bench` (Release smoke)", "build:bench", bench_job, "Passed", bench_files))
     rows.append(job_row("GCC coverage · `dev`", "coverage:gcc", coverage_job, "Passed", (
         ("Build", "out/ci-coverage/build.log"), ("CTest", "out/ci-coverage/ctest.log"),

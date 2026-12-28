@@ -2,9 +2,8 @@
 # (GCC libtsan fails to start on this host class; see AGENTS.md lessons).
 
 .sanitizers-template:
-  extends: .rules:standard
+  extends: .build-template
   stage: analysis
-  needs: []
   timeout: 60m
   allow_failure: false
   variables:
@@ -12,24 +11,25 @@
     BUILD_DIR: build-dev
     CTEST_OUTPUT_ON_FAILURE: "1"
   before_script:
-    - mkdir -p "$CCACHE_DIR"
-    - export CCACHE_BASEDIR="$CI_PROJECT_DIR"
-    - touch "$CONFIGURE_LOG" "$BUILD_LOG" "$TEST_LOG"
-    - g++ --version
-    - clang++ --version
-    - ccache --version
+    - !reference [.build-template, before_script]
     - ccache --show-stats || true
   after_script:
     - !reference [.pages-evidence, after_script]
+    - !reference [.build-template, after_script]
     - ccache --show-stats || true
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - out/ci/$CI_JOB_NAME_SLUG/
+      - out/pages-evidence/$CI_JOB_NAME.txt
+    reports:
+      junit: out/ci/$CI_JOB_NAME_SLUG/junit.xml
 
 sanitize:asan+ubsan:
   extends: .sanitizers-template
   variables:
-    CONFIGURE_LOG: ci-asan-configure.log
-    BUILD_LOG: ci-asan-build.log
-    TEST_LOG: ci-asan-ctest.log
-    JUNIT_FILE: ci-asan-junit.xml
+    CXX: g++
     SANITIZE_FLAGS: "-fsanitize=address,undefined,float-cast-overflow -fno-sanitize=null,nonnull-attribute,returns-nonnull-attribute"
   script:
     - |
@@ -38,37 +38,20 @@ sanitize:asan+ubsan:
         compile_flags="$SANITIZE_FLAGS -fno-sanitize-recover=all"
         export ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1
         bash tests/ci/sanitizer-probes.sh "$compiler" "$compile_flags" "$SANITIZE_FLAGS" \
-          2>&1 | tee ci-asan-probes.log
+          2>&1 | tee "$EVIDENCE_DIR/probes.log"
         cmake --preset "$PRESET" \
           -DCMAKE_CXX_COMPILER="$compiler" \
           -DCMAKE_C_COMPILER_LAUNCHER=ccache \
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
           -DCMAKE_CXX_FLAGS="$compile_flags" \
           -DCMAKE_EXE_LINKER_FLAGS="$SANITIZE_FLAGS" \
-          2>&1 | tee "$CONFIGURE_LOG"
+          2>&1 | tee "$EVIDENCE_DIR/configure.log"
         cmake --build --preset "$PRESET" --parallel "$(nproc)" \
-          2>&1 | tee "$BUILD_LOG"
-        fail=0
-        JUNIT_FILE="$CI_PROJECT_DIR/$JUNIT_FILE"
+          2>&1 | tee "$EVIDENCE_DIR/build.log"
         ctest --preset "$PRESET" --no-tests=error --output-on-failure \
-          --output-junit "$JUNIT_FILE" \
-          2>&1 | tee "$TEST_LOG" || fail=1
-        exit "$fail"
+          --output-junit "$CI_PROJECT_DIR/$EVIDENCE_DIR/junit.xml" \
+          2>&1 | tee "$EVIDENCE_DIR/ctest.log"
       '
-  artifacts:
-    when: always
-    expire_in: 1 week
-    paths:
-      - build-dev/compile_commands.json
-      - build-dev/Testing/
-      - ci-asan-probes.log
-      - ci-asan-configure.log
-      - ci-asan-build.log
-      - ci-asan-ctest.log
-      - ci-asan-junit.xml
-      - out/pages-evidence/$CI_JOB_NAME.txt
-    reports:
-      junit: [ci-asan-junit.xml]
 
 # Clang-only TSan (WENGI-37): never GCC (see file header). The reduced
 # thread-sensitive subset bounds runtime; compiler-rt sanitizer
@@ -77,19 +60,8 @@ sanitize:tsan:
   extends: .sanitizers-template
   variables:
     WENGINE_CI_CACHE_TOOLCHAIN: clang19
-    CONFIGURE_LOG: ci-tsan-configure.log
-    BUILD_LOG: ci-tsan-build.log
-    TEST_LOG: ci-tsan-ctest.log
-    LIST_LOG: ci-tsan-list.log
-    JUNIT_FILE: ci-tsan-junit.xml
+    CXX: clang++
     SANITIZE_FLAGS: "-fsanitize=thread"
-  before_script:
-    - mkdir -p "$CCACHE_DIR"
-    - export CCACHE_BASEDIR="$CI_PROJECT_DIR"
-    - touch "$CONFIGURE_LOG" "$BUILD_LOG" "$TEST_LOG" "$LIST_LOG"
-    - clang++ --version
-    - ccache --version
-    - ccache --show-stats || true
   script:
     - |
       bash -euo pipefail -c '
@@ -103,34 +75,17 @@ sanitize:tsan:
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
           -DCMAKE_CXX_FLAGS="$SANITIZE_FLAGS" \
           -DCMAKE_EXE_LINKER_FLAGS="$SANITIZE_FLAGS" \
-          2>&1 | tee "$CONFIGURE_LOG"
+          2>&1 | tee "$EVIDENCE_DIR/configure.log"
         cmake --build --preset "$PRESET" --parallel "$(nproc)" \
           --target tsan-tests \
-          2>&1 | tee "$BUILD_LOG"
+          2>&1 | tee "$EVIDENCE_DIR/build.log"
         ctest --preset "$PRESET" -N --no-tests=error -L "^tsan$" \
-          2>&1 | tee "$LIST_LOG"
-        fail=0
-        JUNIT_FILE="$CI_PROJECT_DIR/$JUNIT_FILE"
+          2>&1 | tee "$EVIDENCE_DIR/inventory.log"
         TSAN_OPTIONS=halt_on_error=1 \
           ctest --preset "$PRESET" --no-tests=error -L "^tsan$" \
-            --output-on-failure --output-junit "$JUNIT_FILE" \
-          2>&1 | tee "$TEST_LOG" || fail=1
-        exit "$fail"
+            --output-on-failure --output-junit "$CI_PROJECT_DIR/$EVIDENCE_DIR/junit.xml" \
+            2>&1 | tee "$EVIDENCE_DIR/ctest.log"
       '
-  artifacts:
-    when: always
-    expire_in: 1 week
-    paths:
-      - build-dev/compile_commands.json
-      - build-dev/Testing/
-      - ci-tsan-configure.log
-      - ci-tsan-build.log
-      - ci-tsan-ctest.log
-      - ci-tsan-list.log
-      - ci-tsan-junit.xml
-      - out/pages-evidence/$CI_JOB_NAME.txt
-    reports:
-      junit: [ci-tsan-junit.xml]
 
 fuzz:smoke:
   extends: .rules:standard

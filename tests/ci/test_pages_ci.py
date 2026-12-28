@@ -14,7 +14,7 @@ sys.path.insert(0, str(PAGES_SCRIPTS))
 
 from pages_ci import build_downloads, build_summary, junit_counts
 from pages_validation import validate_site
-from publish_pages import check_deployment_order, producer_job
+from publish_pages import assemble_site, check_deployment_order, producer_job
 
 
 PROJECT = "https://gitlab.example/simulators/wengine"
@@ -55,16 +55,17 @@ class PagesTest(unittest.TestCase):
         self.write("out/pages-evidence/test:dev.txt", "42 100 success\n")
         self.write("out/pages-evidence/build:clang.txt", "41 999 success\n")
         self.write("out/pages-evidence/lint:tidy.txt", "42 112 failed\n")
-        self.write("ci-dev-junit.xml", '<testsuite><testcase name="runner" status="run"/></testsuite>')
-        self.write("ci-dev-build.log", "Build output")
-        self.write("ci-dev-ctest.log", "CTest output")
-        self.write("ci-clang-junit.xml", '<testsuite><testcase name="runner" status="run"/></testsuite>')
+        self.write("out/ci/test-dev/junit.xml", '<testsuite><testcase name="runner" status="run"/></testsuite>')
+        self.write("out/ci/test-dev/build.log", "Build output")
+        self.write("out/ci/test-dev/ctest.log", "CTest output")
+        self.write("out/ci/build-clang/junit.xml", '<testsuite><testcase name="runner" status="run"/></testsuite>')
         summary = self.summary("push")
         self.assertIn(f"GCC · `dev` (strict Debug) ([`test:dev`]({PROJECT}/-/jobs/100)) | Passed |", summary)
         self.assertNotIn("`build:gcc-strict`", summary)
-        self.assertIn(f"{PROJECT}/-/jobs/100/artifacts/file/ci-dev-build.log", summary)
-        self.assertIn(f"{PROJECT}/-/jobs/100/artifacts/file/ci-dev-ctest.log", summary)
-        self.assertIn(f"{PROJECT}/-/jobs/100/artifacts/file/ci-dev-junit.xml): 1 passed, 0 failed, 0 skipped", summary)
+        artifacts = f"{PROJECT}/-/jobs/100/artifacts/file/out/ci/test-dev"
+        self.assertIn(f"{artifacts}/build.log", summary)
+        self.assertIn(f"{artifacts}/ctest.log", summary)
+        self.assertIn(f"{artifacts}/junit.xml): 1 passed, 0 failed, 0 skipped", summary)
         self.assertIn("Retry group: Unavailable", summary)
         self.assertIn("`build:clang`) | Unavailable", summary)
         self.assertNotIn("/-/jobs/999", summary)
@@ -86,7 +87,7 @@ class PagesTest(unittest.TestCase):
 
         self.write("out/pages-evidence/format:check:full.txt", "42 102 success\n")
         self.write("out/pages-evidence/test:dev.txt", "42 100 success\n")
-        self.write("build-dev/Testing/Valgrind/test_runner.log", "Valgrind log")
+        self.write("out/ci/test-dev/Testing/Valgrind/test_runner.log", "Valgrind log")
         summary = self.summary("schedule")
         self.assertIn(f"`format:check:full`]({PROJECT}/-/jobs/102)) | Passed", summary)
         self.assertIn(f"`test:dev`]({PROJECT}/-/jobs/100)) | Passed | — | [test_runner]", summary)
@@ -141,6 +142,39 @@ class PagesTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stderr.strip(), "Pages publication refused: 'CI_ENVIRONMENT_NAME'")
+
+    def test_publisher_assembles_from_downloaded_benchmark_artifacts(self):
+        commit = "a" * 40
+        environment = {
+            "CI_PROJECT_URL": PROJECT,
+            "CI_PIPELINE_ID": "42",
+            "CI_PIPELINE_URL": f"{PROJECT}/-/pipelines/42",
+            "CI_COMMIT_SHA": commit,
+            "CI_COMMIT_REF_NAME": "main",
+            "CI_PIPELINE_SOURCE": "push",
+            "CI_ENVIRONMENT_URL": SITE_URL,
+            "WORKSHOP_DOCS_BOOTSTRAP_CSS": "bootstrap.css",
+        }
+        self.write("bootstrap.css", "body {}")
+        for directory in ("build/docs", "out/ci-coverage", "out/ci-bench"):
+            self.write(f"{directory}/provenance.txt", f"42 {commit} 100\n")
+        for directory in ("build/docs", "out/ci-coverage"):
+            self.write(f"{directory}/html/index.html", "<html><body>Report</body></html>")
+        self.write("out/ci/build-bench/compile_commands.json", json.dumps([
+            {"command": "g++ -O3 -DNDEBUG -o CMakeFiles/bench_ohm.dir/bench_ohm.cpp.o -c bench_ohm.cpp"}
+        ]))
+        csv = "value,unit,output\n1,ns/iter,fixture\n"
+        self.write("out/ci-bench/bench_ohm.csv", csv)
+        workspace = Path("workspace")
+        workspace.mkdir()
+        with (
+            patch.dict(os.environ, environment),
+            patch("publish_pages.subprocess.run"),
+            patch("publish_pages.validate_site"),
+        ):
+            assemble_site(workspace)
+        self.assertEqual(Path("public/benchmarks/bench_ohm.csv").read_text(), csv)
+        self.assertIn('href="bench_ohm.csv"', (workspace / "source/timings.inc").read_text())
 
     def test_rendered_site(self):
         commit_url = f"{PROJECT}/-/commit/abc"

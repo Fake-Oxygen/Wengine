@@ -179,10 +179,13 @@ and tag pipelines keep running.
   | `test:test-opt` | `test-opt` | GCC, Release |
   | `build:clang` | `dev` | Clang 19, strict Debug |
 
-  - Configure/build logs, `compile_commands.json`, CTest logs, the `Testing/`
-    tree, JUnit XML and smoke logs are uploaded when available, including on
-    failure (one week); GitLab also reads the JUnit reports.
-  - smokes: `PhysicsSimApp sim run --steps 100 --particles 1` (asserts
+  - Each job uploads its evidence under `out/ci/<job-slug>/`, for example
+    `out/ci/test-dev/`. Available logs, `compile_commands.json`, `Testing/`
+    and JUnit reports are kept for one week, including on failure. GitLab
+    reads `junit.xml` and `retry-junit.xml` from that directory.
+  - After building the preset, run the same checks locally with
+    `tests/ci/run_preset_tests.sh dev build-dev out/ci/local-dev`.
+  - Smokes: `PhysicsSimApp sim run --steps 100 --particles 1` (asserts
     `steps: 100`) and REPL `printf 'ohm 12V 3A\nexit\n'` (asserts `R = 4`).
   - The full preset jobs check for Python's `pty` module and verify both
     PTY smokes and `assert_probe_rejections` against CTest's JSON inventory.
@@ -194,8 +197,8 @@ and tag pipelines keep running.
   `-O3` and `NDEBUG` in the compile commands, then runs all enabled benchmarks
   with short inputs and a 30-second timeout each. `bench_logic --smoke` runs
   scalar and batched cases. Timing CSVs and logs are in `out/ci-bench/`;
-  configure/build logs and the compile database are also uploaded. Smoke
-  checks have no speed thresholds and do not test for constant folding.
+  configure/build logs and the compile database are in `out/ci/build-bench/`.
+  Smoke checks have no speed thresholds and do not test for constant folding.
 - Install smoke (WENGI-63, WENGI-88): after its tests pass, `test:test-opt`
   installs the tested Release build and checks its CMake exports for checkout
   paths. `test:install-smoke` relocates that prefix, builds `tests/consumer_smoke`
@@ -220,7 +223,7 @@ and tag pipelines keep running.
   nightly` on the default branch with `0 2 * * *` in UTC. The schedule
   runs the full matrix, adds benchmark baseline CSVs under
   `out/ci-bench/baseline/`, and runs Memcheck on the runner, signal, and
-  logic tests. Valgrind logs live in the Debug job's `Testing/Valgrind/`
+  logic tests. Valgrind logs live in `out/ci/test-dev/Testing/Valgrind/`
   artifact. Schedules do not publish packages.
 - Strict builds: `test:dev` and `build:clang` treat warnings as errors for
   enabled first-party targets, including the CLI, link tools, tests, and
@@ -256,7 +259,7 @@ and tag pipelines keep running.
 - MR timing: compare completed pipelines for the same commit on the
   same runner class, first with a cleared project runner cache and then
   a warmed cache. Record GitLab pipeline duration and queue time against
-  the agreed MR budget, and use each preset job's `ci-ccache.txt` to
+  the agreed MR budget, and use `out/ci/<job-slug>/ccache.txt` to
   confirm the observed hits and misses.
 - Format (WENGI-38): `format:check` blocks merge requests and
   default-branch pushes: `clang-format-19 --dry-run --Werror` on

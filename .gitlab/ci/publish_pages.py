@@ -16,7 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tests" / "ci"))
 
 from benchmark_smoke import BASELINE_ARGS, enabled_benchmarks
-from pages_ci import build_downloads, build_summary, job_link, link
+from pages_ci import BENCH_BUILD_EVIDENCE, build_downloads, build_summary, job_link, link
 from pages_validation import validate_site
 
 
@@ -157,7 +157,7 @@ def assemble_site(workspace):
         link("Original job artifacts", f"{bench_job}/artifacts/browse/out/ci-bench/"),
     ]
     (source_dir / "benchmark-job.inc").write_text(" · ".join(benchmark_links) + "\n", encoding="utf-8")
-    targets = set(enabled_benchmarks(Path("build-bench")))
+    targets = set(enabled_benchmarks(BENCH_BUILD_EVIDENCE))
     timing_tables = "## Smoke results\n\n" + benchmark_table(bench, benchmarks, targets)
     csv_paths = {Path(f"benchmarks/{target}.csv") for target in targets}
     if source == "schedule":
