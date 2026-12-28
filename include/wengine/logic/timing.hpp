@@ -383,12 +383,12 @@ inline void timing_resolve_input(const Netlist &nl, Slot slot, std::uint8_t inpu
 namespace timing_detail {
 
 /**
- * @brief Checked schedule insert with same-(gate,time) collapse.
- *
- * A pending recompute for the same slot at the same instant already
- * queued collapses into one evaluation reading nets as of that time
- * (research D4): the second insert is silent. Insert beyond the
- * budget refuses loudly (research D9).
+ * @brief Schedule an event, coalescing any duplicate slot and time and failing if the queue is full.
+ * @param scratch Pending-event storage.
+ * @param t Event time in picoseconds.
+ * @param slot Target gate slot.
+ * @param force True to override the gate output rather than recompute it.
+ * @param val Output value used only when force is true.
  */
 [[nodiscard]] inline core::Status schedule_at(TimingScratch &scratch, std::uint64_t t, Slot slot, bool force,
                                               LogicValue val) noexcept {
@@ -410,6 +410,9 @@ namespace timing_detail {
 
 /**
  * @brief Checked time add: overflow refuses loudly, never wraps.
+ * @param now Current time in picoseconds.
+ * @param delay Propagation delay in picoseconds.
+ * @param at Scheduled time in picoseconds, written only on success.
  */
 [[nodiscard]] inline bool checked_fire_at(std::uint64_t now, std::uint64_t delay, std::uint64_t &at) noexcept {
   if (delay > 0xFFFFFFFFFFFFFFFFULL - now) {
@@ -420,7 +423,12 @@ namespace timing_detail {
 }
 
 /**
- * @brief Record one consumer's recompute after its driver's change.
+ * @brief Schedule each consumer's recompute after applying its propagation delay.
+ * @param nl Netlist containing the consumer delays.
+ * @param scratch Reverse sink links and pending-event storage.
+ * @param head Head table for driver slots or primary-input leader flats.
+ * @param key Source index in head.
+ * @param now Source change time in picoseconds.
  */
 [[nodiscard]] inline core::Status schedule_consumers(const Netlist &nl, TimingScratch &scratch, const Slot *head,
                                                      std::size_t key, std::uint64_t now) noexcept {
@@ -440,7 +448,9 @@ namespace timing_detail {
 }
 
 /**
- * @brief Append one event, counting the cap loudly.
+ * @brief Append an event and update the drain time, or fail if the trace is full.
+ * @param trace Output trace with a kMaxTimingEvents capacity.
+ * @param ev Event to record.
  */
 [[nodiscard]] inline core::Status emit_event(TimingTrace &trace, const TimingEvent &ev) noexcept {
   if (trace.n_events >= kMaxTimingEvents) {

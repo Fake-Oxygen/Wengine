@@ -3,7 +3,7 @@
 This page takes you from a clean checkout to your first simulation run.
 It assumes a plain terminal and no prior knowledge of the codebase. For
 the full build matrix, module table, and test list, see
-<a href="../../../../README.md">README.md</a>.
+{repo}`README.md`.
 
 ## Prerequisites
 
@@ -46,7 +46,7 @@ exit code 0 (`build/` already exists, so the rebuild is instant when
 nothing changed).
 
 For reproducible configurations, prefer the presets documented in
-<a href="../../../../README.md">README.md</a> (`dev`, `test-opt`,
+{repo}`README.md` (`dev`, `test-opt`,
 `bench`) over hand-rolled `-D` flags:
 
 ```sh

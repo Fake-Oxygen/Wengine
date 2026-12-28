@@ -27,11 +27,13 @@
  *
  * Documented subset (anything outside fails loudly with `line N: ...`):
  *
+ * @code{.text}
  *   module <name> [ ( <port>, ... ) ] ;
  *     <input|output|wire|supply0|supply1> [wire] <name> [, <name>]* ;
  *     <and|or|nand|nor|xor|xnor|not|buf> [instance] ( <out>, <in>, ... ) ;
  *     assign <name> = <expr> ;
  *   endmodule
+ * @endcode
  *
  * - Exactly one module per file; line/block comments are skipped.
  *   The only backtick directive skipped is `` `timescale ... `` (the

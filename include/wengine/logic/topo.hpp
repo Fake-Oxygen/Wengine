@@ -183,14 +183,13 @@ template <typename Fn> inline void for_each_driver_edge(const Netlist &nl, Slot 
   return depth;
 }
 
-// (016) Per-pop successor update: drain one indegree unit per recorded
-// edge from cur, queueing newly-ready gates. The chain enumerates
-// sinks in ascending (sink, input, extra) order — the same visit order
-// the full-pool scan produced (primaries-then-extras per sink), so
-// queue pushes land identically: decrements commute, pushes fire at
-// the zero crossing, and later same-sink edges skip on the indeg==0
-// guard exactly as before. kCombOnly skips sequential sinks (seq edges
-// cost 0 and seq gates never pop).
+/// @brief Drain successor indegrees and enqueue newly ready gates in ascending sink order.
+/// @param nl Netlist holding the reverse edge chains.
+/// @param filter Edge set; kCombOnly skips sequential sinks.
+/// @param cur Popped driver slot.
+/// @param indeg Remaining indegree by sink slot.
+/// @param queue Ready-gate queue with room for all newly ready gates.
+/// @param tail Next free position in queue, advanced for each newly ready gate.
 inline void drain_successors(const Netlist &nl, EdgeFilter filter, Slot cur, std::uint8_t *indeg, Slot *queue,
                              std::size_t &tail) noexcept {
   if (cur >= nl.succ_head.size()) {

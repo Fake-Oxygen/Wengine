@@ -230,7 +230,10 @@ inline void chain_insert_ordered(Netlist &nl, std::size_t leader, std::size_t fl
   *link = static_cast<Slot>(flat);
 }
 
-// Unlink flat from leader's chain; true when present.
+/// @brief Unlink a member from its leader's chain and return whether it was present.
+/// @param nl Netlist holding the tie-class chains.
+/// @param leader Leader flat indexing the chain head.
+/// @param flat Member flat to unlink.
 [[nodiscard]] inline bool chain_unlink(Netlist &nl, std::size_t leader, std::size_t flat) noexcept {
   if (leader >= nl.tie_head.size() || flat >= nl.tie_next.size()) {
     return false;
@@ -247,8 +250,11 @@ inline void chain_insert_ordered(Netlist &nl, std::size_t leader, std::size_t fl
   return false;
 }
 
-// Merge two ascending chains (la, lb) into one ascending chain headed
-// at keep. Singleton classes contribute their lone leader flat.
+/// @brief Merge two ascending tie classes, including singletons, into one ascending chain.
+/// @param nl Netlist holding the tie-class chains.
+/// @param keep Leader flat indexing the merged chain head.
+/// @param la First class's leader flat.
+/// @param lb Second class's leader flat.
 inline void chain_merge(Netlist &nl, std::size_t keep, std::size_t la, std::size_t lb) noexcept {
   std::size_t a = (nl.tie_head[la] != kNoDriver) ? static_cast<std::size_t>(nl.tie_head[la]) : la;
   bool a_single = (nl.tie_head[la] == kNoDriver);
@@ -297,10 +303,11 @@ inline void chain_merge(Netlist &nl, std::size_t keep, std::size_t la, std::size
     nl.tie_head[lb] = kNoDriver;
   }
 }
-// Reconcile one class chain after its reps were re-starred: link the
-// ascending survivor list under the new minimum (dissolve when the
-// class holds one or zero members). The old key always clears, so a
-// migrated minimum cannot leave a stale keyed chain behind.
+/// @brief Clear the old tie-class chain and relink under the new minimum if at least two members survive.
+/// @param nl Netlist holding the tie-class chains.
+/// @param old_key Previous leader flat indexing the old chain head.
+/// @param members Surviving member flats in ascending order.
+/// @param n Number of surviving members.
 inline void chain_reconcile(Netlist &nl, std::size_t old_key, const std::size_t *members, std::size_t n) noexcept {
   if (old_key < nl.tie_head.size()) {
     nl.tie_head[old_key] = kNoDriver;

@@ -11,13 +11,10 @@ executor's version of the same procedure lives in the feature contract
 docs/build.sh
 ```
 
-This runs Doxygen (`include/wengine/` → `build/docs/doxygen-xml/`) and
-then Sphinx (`docs/` → `build/docs/html/`). It fails loudly on missing
-prerequisites, on any Doxygen warning (broken comment blocks, misused
-`@file`, unknown commands — every warning here is actionable), and on
-any API coverage gap (see below). Nothing is generated inside the
-source tree; deleting `build/docs/` and re-running reproduces the site
-from the pinned toolchain (`docs/requirements.txt`).
+The script runs Doxygen (`include/wengine/` → `build/docs/doxygen-xml/`),
+the API coverage audit, and Sphinx (`docs/` → `build/docs/html/`). Missing
+prerequisites, API coverage gaps, or unsuppressed renderer warnings fail
+the build. The pinned Python toolchain lives in `docs/requirements.txt`.
 
 ## Check the living spec
 
@@ -40,7 +37,9 @@ It needs no network and does not check external URLs.
   linked in the README.
 - `docs:html` and `publish:pages` use `workshop-images/docs:stable`.
   Keep the Python pins in `docs/requirements.txt` aligned with that image.
-  The local `docs/build.sh` also runs the strict API coverage audit.
+  `docs:html` runs the full catalog audit and `docs/build.sh`, then exports
+  the complete HTML tree for the hub's `docs/` path. Repository-document
+  links in that tree point to the GitLab commit used for the build.
 - `publish:pages` runs after all earlier stages pass on default-branch
   pushes and schedules. It downloads only the three producer artifacts
   from that pipeline and renders the MyST hub in `docs/hub/` using

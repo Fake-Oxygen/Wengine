@@ -41,11 +41,11 @@
 namespace wengine::logic {
 
 namespace shared_detail {
-// Bit-layout constants: the only place that names bit positions. A
-// widened kMaxSharedExtra changes these (and the fixed array bounds in
-// types.hpp) — nowhere else names shifts or masks.
+/// @brief Shared-input mark in shared_meta.
 inline constexpr std::uint8_t kMarkBit = 0x01u;
+/// @brief Bit offset of the extra-attachment count in shared_meta.
 inline constexpr unsigned kCountShift = 1u;
+/// @brief Mask for the extra-attachment count after shifting it down.
 inline constexpr std::uint8_t kCountMask = 0x03u;
 static_assert(kMaxSharedExtra <= 3, "extra count must fit bits1..2");
 } // namespace shared_detail

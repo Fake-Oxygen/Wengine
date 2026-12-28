@@ -23,6 +23,7 @@
  *
  * Documented subset (anything outside fails loudly with `line N: ...`):
  *
+ * @code{.text}
  *   [library <name> [, <name>]* ;] [use <dotted.name>.all? ;]*
  *   entity <name> is
  *     [port ( <name> [, <name>]* : <in|out> std_logic ; ... ) ;]
@@ -36,6 +37,7 @@
  *     [<label> :] <target> <= <expr> ;
  *     <label> : <gate>_gate port map ( [<formal> =>] <actual> [, ...] ) ;
  *   end [architecture] [<arch>] ;
+ * @endcode
  *
  * - Exactly one entity/architecture pair per file, in that order; the
  *   architecture's `of <entity>` name and any end names must match.

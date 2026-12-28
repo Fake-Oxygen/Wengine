@@ -406,6 +406,10 @@ namespace wengine::logic {
 }
 
 /// @brief Evaluate a gate from input-major lane words, returning false for unsupported kinds.
+/// @param kind Gate operation.
+/// @param in_words Input words, kWordBatchWidth consecutive lanes per input.
+/// @param n_inputs Gate input count.
+/// @param out_words Storage for kWordBatchWidth output lanes.
 [[nodiscard]] inline bool apply_gate_words(GateKind kind, const std::uint64_t *in_words, std::size_t n_inputs,
                                            std::uint64_t *out_words) noexcept {
   switch (kind) {
@@ -743,12 +747,8 @@ inline constexpr std::size_t kLevelInlineCutoff = 512;
 inline constexpr std::size_t kSliceInlineCutoff = 512;
 
 /**
- * @brief Largest slice wave that inlines for a gate_n-gate net.
- *
- * Converts kSliceInlineCutoff from gate-slices to slices
- * (budget / gate_n, gate_n = compiled gates evaluated per slice),
- * clamped to at least 1 so single-slice tail waves always inline
- * on the calling thread.
+ * @brief Largest slice wave evaluated on the calling thread, at least one.
+ * @param gate_n Compiled gates evaluated per slice (0 uses the full cutoff).
  */
 [[nodiscard]] inline constexpr std::size_t slice_inline_cutoff(std::size_t gate_n) noexcept {
   const std::size_t cutoff = (gate_n == 0) ? kSliceInlineCutoff : kSliceInlineCutoff / gate_n;
@@ -819,10 +819,9 @@ public:
     }
   }
 
+  /// @brief Shut down and join all worker threads.
   ~ParallelTeam() {
-    // Shutdown publishes under the park mutex (same rule as the
-    // dispatch publish): a worker checking the park predicate must
-    // not miss it, or the join below stalls forever.
+    // Hold the park mutex so workers cannot miss the shutdown notification.
     {
       std::lock_guard<std::mutex> lk(mutex_);
       shutdown_.store(true, std::memory_order_release);
@@ -835,7 +834,9 @@ public:
     }
   }
 
+  /// @brief Workers retain their owning team's address.
   ParallelTeam(const ParallelTeam &) = delete;
+  /// @brief A running worker team cannot be copied.
   ParallelTeam &operator=(const ParallelTeam &) = delete;
 
   /** @brief False when construction could not spawn the team. */
@@ -1001,13 +1002,14 @@ private:
 };
 
 /**
- * @brief Scalar gate walk over order[begin,end): mirrors the frozen solve() walk.
- *
- * Spelling mirrors the serial loop gate for gate (resolve_input per
- * pin, eval_gate, loud failure); parity with the frozen body is
- * pinned by test_logic_parallel. Reads drivers of strictly earlier
- * levels only (joined before this range runs); writes gate_out for
- * this range's slots only.
+ * @brief Evaluate a same-level range for a scalar solve.
+ * @param nl Netlist with compiled topology.
+ * @param order Topological order, grouped by level.
+ * @param begin First position in order.
+ * @param end Past-the-end position in order.
+ * @param resolved Pre-resolved dangling-input values, indexed by flat pin.
+ * @param gate_out Slot-indexed values; earlier levels must already be complete.
+ * @param diag Optional output for input-resolution diagnostics.
  */
 [[nodiscard]] inline core::Status walk_solve_range(const Netlist &nl, const Slot *order, std::size_t begin,
                                                    std::size_t end, const LogicValue *resolved, LogicValue *gate_out,
@@ -1027,13 +1029,14 @@ private:
 }
 
 /**
- * @brief Single-slice word walk over order[begin,end): mirrors the frozen eval_block_word walk.
- *
- * Spelling mirrors the serial loop (resolve_word per pin, branchless
- * word fold, kTbuf safety-net failure); parity pinned by
- * test_logic_parallel. The input-position map is precomputed once
- * before dispatch (never rewritten by workers); writes gate_scratch
- * for this range's slots only.
+ * @brief Evaluate a same-level range for a single truth-table word.
+ * @param nl Netlist with compiled topology.
+ * @param order Topological order, grouped by level.
+ * @param begin First position in order.
+ * @param end Past-the-end position in order.
+ * @param in_pos Flat-pin map to primary-input positions.
+ * @param word_index 64-row slice index.
+ * @param gate_scratch Slot-indexed words; earlier levels must already be complete.
  */
 [[nodiscard]] inline core::Status walk_word_range(const Netlist &nl, const Slot *order, std::size_t begin,
                                                   std::size_t end, const Slot *in_pos, std::uint64_t word_index,
@@ -1102,13 +1105,14 @@ private:
 }
 
 /**
- * @brief Batched word walk over order[begin,end): mirrors the frozen eval_block_words walk.
- *
- * Spelling mirrors the serial loop (resolve_word_lane per pin per
- * lane, apply_gate_words, kTbuf safety-net failure); parity pinned by
- * test_logic_parallel. Lane temporaries are chunk-call scoped (same
- * reuse shape as the serial loop); writes slot-major gate_scratch
- * for this range's slots only.
+ * @brief Evaluate a same-level range for kWordBatchWidth consecutive truth-table words.
+ * @param nl Netlist with compiled topology.
+ * @param order Topological order, grouped by level.
+ * @param begin First position in order.
+ * @param end Past-the-end position in order.
+ * @param in_pos Flat-pin map to primary-input positions.
+ * @param word_base First 64-row slice index.
+ * @param gate_scratch Slot-major words with kWordBatchWidth lanes per slot; earlier levels must be complete.
  */
 [[nodiscard]] inline core::Status walk_words_range(const Netlist &nl, const Slot *order, std::size_t begin,
                                                    std::size_t end, const Slot *in_pos, std::uint64_t word_base,
@@ -1135,11 +1139,12 @@ private:
 }
 
 /**
- * @brief Serial slice-range loop over the frozen single-slice entry.
- *
- * Shared by the workers==1 path and the all-narrow fallback of
- * eval_slices_parallel: one eval_block_word per slice in ascending
- * order into slice-major out. Guards and sizes are the caller's job.
+ * @brief Evaluate a contiguous range of truth-table slices without worker dispatch.
+ * @param nl Netlist to evaluate.
+ * @param first First 64-row slice index.
+ * @param count Number of slices.
+ * @param out Slice-major results, with block_output_count(nl) words per slice.
+ * @param scratch Reusable single-slice scratch with at least slot_count(nl) words.
  */
 [[nodiscard]] inline core::Status eval_slice_range_serial(Netlist &nl, std::uint64_t first, std::uint64_t count,
                                                           std::span<std::uint64_t> out,
@@ -1159,12 +1164,10 @@ private:
 } // namespace detail
 
 /**
- * @brief Widest compiled level (0 for an empty order).
- *
- * Single linear prescan the parallel twins run after compile: when
- * every level fits the inline cutoff the entry skips the team
- * entirely (no spawn, no wakeup), so narrow nets stay within noise
- * of the serial body.
+ * @brief Return the widest compiled level (0 for an empty order).
+ * @param order Topological order, grouped by level.
+ * @param n Number of entries in order.
+ * @param levels Level numbers indexed by gate slot.
  */
 [[nodiscard]] inline std::size_t max_level_width(const Slot *order, std::size_t n, const Slot *levels) noexcept {
   std::size_t widest = 0;
@@ -1340,10 +1343,15 @@ private:
  */
 class WordEvalStream {
 public:
+  /// @brief Create an unprepared stream with no scratch storage or workers.
   WordEvalStream() = default;
+  /// @brief A prepared stream's resources have a single owner.
   WordEvalStream(const WordEvalStream &) = delete;
+  /// @brief A prepared stream's resources cannot be copied.
   WordEvalStream &operator=(const WordEvalStream &) = delete;
+  /// @brief The owned worker team requires a stable address.
   WordEvalStream(WordEvalStream &&) = delete;
+  /// @brief The owned worker team cannot be transferred.
   WordEvalStream &operator=(WordEvalStream &&) = delete;
 
   /**
@@ -1806,12 +1814,9 @@ private:
 }
 
 /**
- * @brief Caller-owned scratch words for one eval_slices_parallel team.
- *
- * team * slot_count words, where team = min(workers,
- * detail::kLevelTeamCap): slot p owns [p*slot_count,
- * (p+1)*slot_count). Bounded (team caps at 256, slots at kMaxGates),
- * so the product never wraps on 64-bit size_t.
+ * @brief Size caller-owned scratch for eval_slices_parallel, one slot array per worker.
+ * @param slot_n Netlist slot count, at most kMaxGates.
+ * @param workers Requested worker count, capped at detail::kLevelTeamCap.
  */
 [[nodiscard]] inline std::size_t slice_scratch_words(std::size_t slot_n, std::uint32_t workers) noexcept {
   const std::uint64_t team = (static_cast<std::uint64_t>(workers) < static_cast<std::uint64_t>(detail::kLevelTeamCap))

@@ -2,21 +2,10 @@
 
 /**
  * @file
- * Device-eval backend seam (019) of the logic pipeline: the narrow
- * hardware-free boundary one bulk device path implements.
- *
- * Vocabulary lives in gpu_eval.hpp (DevicePolicy/DeviceAnswer, cutoff);
- * this header only names the two calls the HIP TU behind it provides.
- * The stub TU implements the same seam with no device include: it
- * always reports unavailable so every caller falls back to identical
- * CPU words or a loud standing Status. A second backend later adds
- * one TU implementing these two functions — callers never change.
- *
- * Dependency rules: header-only, allocation-free, exception-free;
- * depends only on types.hpp (Netlist), core/status, and <cstdint> /
- * <span>. No `<hip/...>` include may appear here (or in any engine
- * header): a Windows/CUDA port replaces the TU, never the seam.
- * Consumers: gpu_eval.hpp dispatch only.
+ * Backend interface for bulk device evaluation in gpu_eval.hpp.
+ * The stub reports unavailable so callers can fall back to CPU evaluation.
+ * The interface is allocation- and exception-free and uses standard headers
+ * such as `<cstdint>` and `<span>`; `<hip/...>` stays in the backend TU.
  */
 
 #include "wengine/core/status.hpp"

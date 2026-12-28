@@ -16,10 +16,8 @@ docs:html:
     GIT_SUBMODULE_STRATEGY: none
   script:
     - grep -Ev '^(#|$)' docs/requirements.txt | diff -u /opt/workshop-docs/requirements.txt -
-    - mkdir -p build/docs/doxygen-xml
-    - doxygen docs/Doxyfile
-    - sphinx-build -b html -d build/docs/doctrees docs build/docs/html
-    - test -s build/docs/html/index.html
+    - python3 docs/audit_catalogs.py
+    - docs/build.sh
     - printf '%s\n' "$CI_JOB_ID" > build/docs/job-id.txt
   artifacts:
     expire_in: 1 week

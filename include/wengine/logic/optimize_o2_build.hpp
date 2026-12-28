@@ -358,26 +358,20 @@ inline void restore_masks(const Netlist &nl, Netlist &out, const bool *reach, co
 }
 
 /**
- * @brief Vocabulary-preserving post-cleanup: share identical wired gates
- *        and cancel internal double inverters (both keep all-NAND/
- *        all-NOR and never merge sinks, so output count is stable).
- *
- * Runs to fixpoint with DCE for orphans (roots are original fresh
- * outputs, hidden included, plus every verbatim-carried sequential
- * gate — the same opaque-barrier rule as the O0/O1 fixpoint roots — so
- * orphans that become sinks are removed, not kept as extra outputs).
- *
- * @param[out] out Fresh netlist to clean.
- * @param[in] nl Source netlist (root mapping).
- * @param[in] reach Reachable slots.
- * @param[in] emit_map Orig-to-fresh map (root translation).
- * @param[in] target Conversion target (universal kind).
- * @param[in] post_roots Caller-owned scratch (`slot_count(out)` root flags).
- * @param[in] post_feeds Caller-owned scratch (`slot_count(out)` feed flags).
- * @param[in] keep Caller-owned DCE scratch (`slot_count(out)` keep flags).
- * @param[in] stack Caller-owned DFS stack (`slot_count(out)` slots).
- * @param[in] tie_survivors Caller-owned scratch (`slot_count(out) * kMaxInputs`
- *            flats) for remove_gate's tie-detach sweep.
+ * @brief Simplify the converted netlist to a fixpoint while preserving its gate vocabulary and original roots.
+ * @param[in,out] out Fresh netlist to clean.
+ * @param nl Source netlist defining the original roots, including hidden outputs and sequential gates.
+ * @param reach Reachability flags indexed by source slot.
+ * @param emit_map Source-to-fresh slot map for root translation.
+ * @param target Conversion target (universal gate kind).
+ * @param post_roots Scratch with slot_count(out) root flags.
+ * @param post_feeds Scratch with slot_count(out) sequential-feed flags.
+ * @param keep Dead-gate elimination scratch with slot_count(out) keep flags.
+ * @param stack DFS scratch with slot_count(out) slots.
+ * @param tie_survivors Scratch with slot_count(out) * kMaxInputs flat pins for tie detachment.
+ * @param buckets Scratch with slot_count(out) deduplication bucket keys.
+ * @param bhead Scratch with slot_count(out) deduplication bucket heads.
+ * @param bnext Scratch with slot_count(out) deduplication chain links.
  * @return kNone on success; kTopo/kIter on topology or bound failures.
  */
 [[nodiscard]] inline BuildError post_cleanup(Netlist &out, const Netlist &nl, const bool *reach, const Slot *emit_map,

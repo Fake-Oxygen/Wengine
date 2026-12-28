@@ -159,7 +159,7 @@ Running with ROS needs a sourced ROS env plus the fresh build-tree
 message libraries on the loader path (rosidl loads the rmw typesupport
 by soname at runtime):
 
-```
+```sh
 source /opt/ros/<distro>/setup.bash
 export LD_LIBRARY_PATH="$PWD/build/src/ros2/msgs:$LD_LIBRARY_PATH"
 ./build/PhysicsSimApp sig run --sig-kind sine --steps 100 --emit-ros &

@@ -42,16 +42,9 @@ sample, with run instructions and expected outcomes.
 
 ## Repository documents
 
-The repository's own documents remain canonical for their subjects and
-are linked here rather than copied into the site (so the site's search
-box does not cover them). Links are relative to the built site's
-location (`build/docs/html/`).
-
-<a href="../../../README.md">README.md</a> — repository landing page:
-build configurations, module table, run examples.
-<a href="../../../GLOSSARY.md">GLOSSARY.md</a> — project vocabulary.
-<a href="../../../AGENTS.md">AGENTS.md</a> — the working agreement for
-AI sessions and contributors.
+- {repo}`README.md` — build configurations, module table, and run examples.
+- {repo}`GLOSSARY.md` — project vocabulary.
+- {repo}`AGENTS.md` — working agreement for AI sessions and contributors.
 
 ```{toctree}
 :maxdepth: 2

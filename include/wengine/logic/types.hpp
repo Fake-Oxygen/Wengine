@@ -676,10 +676,7 @@ namespace detail {
 // reserves the pool size), so noexcept holders never allocate.
 
 /**
- * @brief Push one freed slot onto the heap (capacity pre-reserved).
- *
- * Canonical <algorithm> heap with std::greater (min-heap): no bespoke
- * sift — ordering stays with the standard library.
+ * @brief Push one freed slot onto the `<algorithm>` min-heap (capacity pre-reserved).
  *
  * @param[out] nl Netlist holding the heap.
  * @param[in] s Dead slot index.

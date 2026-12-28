@@ -91,7 +91,7 @@ outputs break loops, so flop feedback validates).
 :project: wengine
 ```
 
-```{doxygenfunction} wengine::logic::solve
+```{doxygenfunction} wengine::logic::solve(Netlist &, std::span<const LogicValue>, std::span<LogicValue>, SolveDiag *)
 :project: wengine
 ```
 

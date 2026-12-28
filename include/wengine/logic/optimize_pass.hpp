@@ -114,12 +114,14 @@ struct Pass {
   PassRun run = nullptr;
 };
 
-// --- Adapters (one per pass; thin, behavior-identical) -----------------------
-
-/** @brief BUF/double-NOT bypass adapter. */
+/// @brief Bypass buffers and double negations.
+/// @param nl Netlist under optimization.
+/// @param ctx Sequential-feed flags and tie-detachment scratch.
 inline bool pass_bypass(Netlist &nl, PassCtx &ctx) noexcept { return bypass_pass(nl, ctx.feeds, ctx.ties); }
 
-/** @brief De Morgan fusion adapter (no-op unless want_fuse). */
+/// @brief Apply De Morgan fusion when enabled.
+/// @param nl Netlist under optimization.
+/// @param ctx Fusion policy, sequential-feed flags, and tie-detachment scratch.
 inline bool pass_fusion(Netlist &nl, PassCtx &ctx) noexcept {
   if (!ctx.want_fuse) {
     return false;
@@ -127,22 +129,30 @@ inline bool pass_fusion(Netlist &nl, PassCtx &ctx) noexcept {
   return fusion_sweep(nl, ctx.feeds, ctx.ties);
 }
 
-/** @brief Constant-folding adapter. */
+/// @brief Fold gates with constant inputs.
+/// @param nl Netlist under optimization.
+/// @param ctx Root flags, constant labels, and tie-detachment scratch.
 inline bool pass_const_fold(Netlist &nl, PassCtx &ctx) noexcept {
   return const_fold_pass(nl, ctx.roots, ctx.labels, ctx.ties);
 }
 
-/** @brief Exact truth-table simplification adapter (self-rebuilding). */
+/// @brief Simplify gates by exact truth-table comparison, rebuilding topology as needed.
+/// @param nl Netlist under optimization.
+/// @param ctx Resolved-input, gate-output, and tie-detachment scratch.
 inline bool pass_exact(Netlist &nl, PassCtx &ctx) {
   return exact_simplify_pass(nl, ctx.resolved, ctx.gate_out, ctx.ties);
 }
 
-/** @brief Dead-gate elimination adapter. */
+/// @brief Remove gates unreachable from the original roots.
+/// @param nl Netlist under optimization.
+/// @param ctx Root flags, reachability scratch, DFS stack, and tie-detachment scratch.
 inline bool pass_dce(Netlist &nl, PassCtx &ctx) noexcept {
   return dce_pass(nl, ctx.roots, ctx.keep, ctx.stack, ctx.ties);
 }
 
-/** @brief Universal-gate dedup adapter (strict vs tied by merge_tied). */
+/// @brief Deduplicate universal gates, optionally merging tied inputs.
+/// @param nl Netlist under optimization.
+/// @param ctx Universal kind, merge policy, sequential-feed flags, deduplication and tie-detachment scratch.
 inline bool pass_dedup(Netlist &nl, PassCtx &ctx) noexcept {
   if (ctx.merge_tied) {
     return dedup_universal_tied_pass(nl, ctx.universe, ctx.feeds, ctx.ties, ctx.bucket, ctx.bhead, ctx.bnext);
@@ -150,7 +160,9 @@ inline bool pass_dedup(Netlist &nl, PassCtx &ctx) noexcept {
   return dedup_universal_pass(nl, ctx.universe, ctx.feeds, ctx.ties, ctx.bucket, ctx.bhead, ctx.bnext);
 }
 
-/** @brief Double-inverter cancellation adapter. */
+/// @brief Cancel pairs of internal universal-gate inverters.
+/// @param nl Netlist under optimization.
+/// @param ctx Universal kind, sequential-feed flags, and tie-detachment scratch.
 inline bool pass_double_inv(Netlist &nl, PassCtx &ctx) noexcept {
   return double_inv_universal_pass(nl, ctx.universe, ctx.feeds, ctx.ties);
 }

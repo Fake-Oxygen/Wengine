@@ -1,24 +1,20 @@
-# Sphinx configuration for the WEngine documentation suite.
-#
-# The site's sources are MyST Markdown (docs/**/*.md). Doxygen extracts
-# include/wengine/** to XML (docs/Doxyfile) and Breathe renders that XML
-# inside the per-module API pages (docs/api/). Output is out-of-tree at
-# build/docs/html/ (BC3). Run via docs/build.sh from the repository root.
+import os
 
 project = "WEngine"
 author = "WEngine contributors"
 copyright = "2026, WEngine contributors"
 
-# --- Extensions ------------------------------------------------------------
-# myst_parser      MyST Markdown sources (the existing topic guides are
-#                  CommonMark and render unmodified).
-# breathe          Doxygen XML -> Sphinx API rendering (docs/api/ pages).
-# sphinx_copybutton  one-click copies on every code block.
 extensions = [
     "myst_parser",
     "breathe",
+    "sphinx.ext.extlinks",
     "sphinx_copybutton",
 ]
+
+repository_files = "https://github.com/Fake-Oxygen/Wengine/blob/main"
+if os.environ.get("GITLAB_CI") == "true":
+    repository_files = f'{os.environ["CI_PROJECT_URL"]}/-/blob/{os.environ["CI_COMMIT_SHA"]}'
+extlinks = {"repo": (f"{repository_files}/%s", "%s")}
 
 # --- Sources ---------------------------------------------------------------
 source_suffix = ".md"
@@ -49,13 +45,5 @@ highlight_language = "cpp"
 # (`## test_<name>`, `## bench_<name>`) deep-linkable (NC4).
 myst_heading_anchors = 3
 
-# --- Warning policy ------------------------------------------------------------
-# BC4: the build must complete without errors; warnings are allowed only
-# from a recorded allow-list. `duplicate_declaration.cpp` is allow-listed
-# BY DESIGN: every API module page pairs curated Key-entity directives
-# with a per-module Complete listing (`doxygennamespace`), so each key
-# entity registers in the C++ domain index twice. That duplication is
-# structural to the mandated page shape, not a content error — the real
-# completeness gate is the XML audit (`docs/check_api_coverage.py`), not
-# the domain index.
+# Curated entities also appear in the complete namespace listings.
 suppress_warnings = ["duplicate_declaration.cpp"]

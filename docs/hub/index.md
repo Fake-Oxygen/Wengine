@@ -10,7 +10,8 @@ Documentation and CI results from the same default-branch pipeline.
 :::{container} p-3 border rounded-3 shadow-sm
 **[Documentation](docs/)**
 
-Read the user guide, architecture notes, and C++ API reference.
+Read the user and developer guides, C++ API reference, and catalogs for
+tests, benchmarks, and examples.
 :::
 
 :::{container} p-3 border rounded-3 shadow-sm
