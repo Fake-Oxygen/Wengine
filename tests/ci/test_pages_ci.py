@@ -1,11 +1,14 @@
 import json
 import os
+import sys
 import unittest
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / ".gitlab" / "ci"))
 
 from pages_ci import build_downloads, build_summary, junit_counts
 from pages_validation import validate_site

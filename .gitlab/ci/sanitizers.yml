@@ -37,7 +37,7 @@ sanitize:asan+ubsan:
         compiler=$(command -v g++)
         compile_flags="$SANITIZE_FLAGS -fno-sanitize-recover=all"
         export ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1
-        bash .gitlab/ci/sanitizer-probes.sh "$compiler" "$compile_flags" "$SANITIZE_FLAGS" \
+        bash tests/ci/sanitizer-probes.sh "$compiler" "$compile_flags" "$SANITIZE_FLAGS" \
           2>&1 | tee ci-asan-probes.log
         cmake --preset "$PRESET" \
           -DCMAKE_CXX_COMPILER="$compiler" \

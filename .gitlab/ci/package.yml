@@ -54,10 +54,19 @@ test:install-smoke:
     reports:
       junit: out/install-smoke/junit.xml
 
+test:release-publish:
+  extends: .rules:standard
+  stage: test
+  needs: []
+  cache: []
+  script:
+    - python3 tests/ci/test_publish_release.py
+
 package:release:
   stage: package
   interruptible: false
   cache: []
+  resource_group: wengine-release-$CI_COMMIT_REF_SLUG
   rules:
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

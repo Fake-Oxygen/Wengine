@@ -7,7 +7,7 @@
     FORCE_FULL_TREE: "0"
   script:
     - bash -euo pipefail -c 'python3 .gitlab/ci/lint.py format 2>&1 | tee "$FORMAT_LOG"'
-    - python3 .gitlab/ci/test_lint.py
+    - python3 tests/ci/test_lint.py
   after_script: !reference [.pages-evidence, after_script]
 
 # Blocking gate (WENGI-38 Done): MRs and default-branch pushes check only

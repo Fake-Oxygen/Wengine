@@ -32,7 +32,7 @@ publish:pages:
     - sanitize:tsan
     - package:release
   script:
-    - python3 .gitlab/ci/test_pages_ci.py
+    - python3 tests/ci/test_pages_ci.py
     - python3 .gitlab/ci/publish_pages.py
   pages:
     publish: public

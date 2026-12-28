@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-LINT = Path(__file__).with_name("lint.py").resolve()
+LINT = Path(__file__).resolve().parents[2] / ".gitlab" / "ci" / "lint.py"
 TOOL = """#!/usr/bin/env python3
 import json
 import os

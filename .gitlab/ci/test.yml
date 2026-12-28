@@ -16,7 +16,7 @@
       bash -euo pipefail -c '
         fail=0
         ctest --preset "$PRESET" --show-only=json-v1 --no-tests=error \
-          | python3 .gitlab/ci/check_required_tests.py "$BUILD_DIR/required-ci-tests.txt" \
+          | python3 tests/ci/check_required_tests.py "$BUILD_DIR/required-ci-tests.txt" \
           2>&1 | tee "$PTY_LOG" || fail=1
         JUNIT_FILE="$CI_PROJECT_DIR/$JUNIT_FILE"
         FLAKY_JUNIT_FILE="$CI_PROJECT_DIR/$FLAKY_JUNIT_FILE"
@@ -77,7 +77,7 @@ test:dev:
     - !reference [.test-template, script]
     - |
       if [ "$CI_PIPELINE_SOURCE" = schedule ]; then
-        bash .gitlab/ci/valgrind.sh "$BUILD_DIR"
+        bash tests/ci/valgrind.sh "$BUILD_DIR"
       fi
 
 test:test-opt:

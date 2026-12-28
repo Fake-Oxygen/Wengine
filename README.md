@@ -168,8 +168,12 @@ and tag pipelines keep running.
   the verified install tree as `PhysicsSimApp-<version>-<os>-<arch>.tar.gz`
   and its `.sha256` file to **Deploy → Package registry → PhysicsSimApp**.
   Tags must be `v<CMake project version>`; default-branch builds use
-  `<CMake project version>-main.<pipeline IID>`. Verify a downloaded
-  archive with `sha256sum -c PhysicsSimApp-*.sha256` before extracting it.
+  `<CMake project version>-main.<pipeline IID>`.
+  - Retries upload only missing files, reject conflicting content, and
+    verify both registry files before succeeding. `test:release-publish`
+    checks this against a local registry fixture.
+  - Verify a downloaded archive with `sha256sum -c PhysicsSimApp-*.sha256`
+    before extracting it.
 - Release evidence: the preset jobs retain `compile_commands.json`,
   `coverage:gcc` retains the coverage HTML, and `build:bench` retains
   the timing CSVs. GitLab job artifacts request a one-week expiry.
@@ -240,7 +244,7 @@ python3 .gitlab/ci/lint.py format --base HEAD~1
 python3 .gitlab/ci/lint.py format --full
 cmake --preset dev
 python3 .gitlab/ci/lint.py tidy
-python3 .gitlab/ci/test_lint.py
+python3 tests/ci/test_lint.py
 python3 .gitlab/ci/lint.py cppcheck
 ```
 

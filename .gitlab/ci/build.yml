@@ -39,10 +39,10 @@ build:bench:
     BUILD_LOG: ci-bench-build.log
   script:
     - !reference [.build-template, script]
-    - python3 .gitlab/ci/benchmark_smoke.py build-bench out/ci-bench
+    - python3 tests/ci/benchmark_smoke.py build-bench out/ci-bench
     - |
       if [ "$CI_PIPELINE_SOURCE" = schedule ]; then
-        python3 .gitlab/ci/benchmark_smoke.py build-bench out/ci-bench/baseline --baseline
+        python3 tests/ci/benchmark_smoke.py build-bench out/ci-bench/baseline --baseline
       fi
     - printf '%s %s %s\n' "$CI_PIPELINE_ID" "$CI_COMMIT_SHA" "$CI_JOB_ID" > out/ci-bench/provenance.txt
   artifacts:
