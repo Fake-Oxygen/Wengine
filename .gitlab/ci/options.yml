@@ -174,6 +174,22 @@ test:no-gui-discovery:
     reports:
       junit: [ci-nogui-junit.xml]
 
+configure:cli-off:
+  extends: .rules:standard
+  stage: build
+  needs: []
+  cache: []
+  script:
+    - |
+      bash -euo pipefail -c '
+        cmake --preset dev -B build-cli-off -DBUILD_CLI=OFF -DBUILD_BENCHMARKS=OFF
+        ctest --test-dir build-cli-off -R "^(ohm_law|(logic|tui)_pty_smoke)$" \
+          --show-only=json-v1 --no-tests=error \
+          | python3 tests/ci/check_required_tests.py --only ohm_law
+        cmake --build build-cli-off --target test_ohm_law
+        ctest --test-dir build-cli-off -R "^ohm_law$" --no-tests=error --output-on-failure
+      '
+
 # Advisory ROS2 HIL (WENGI-39): live DDS check in cpp-ros2 — SignalBlock
 # echo + sig_list call. Full build so build-tree fastrtps typesupport
 # libs exist for the runtime loader (targeted builds skip them).

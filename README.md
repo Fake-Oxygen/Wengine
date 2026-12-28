@@ -91,6 +91,16 @@ cmake -S . -B build -DBUILD_CLI=ON -DBUILD_TESTS=ON -DBUILD_BENCHMARKS=ON -DBUIL
 # GUI blank app: cmake -S . -B build-gui -DBUILD_GUI=ON && cmake --build build-gui
 ```
 
+For a library-only build, set `BUILD_CLI=OFF` and leave `BUILD_GUI=OFF`.
+`BUILD_TESTS=ON` keeps tests that do not require the CLI library or
+`PhysicsSimApp`. `BUILD_TESTS=OFF` builds without tests in either CLI mode.
+
+```sh
+cmake --preset dev -B build-cli-off -DBUILD_CLI=OFF
+cmake --build build-cli-off
+ctest --test-dir build-cli-off --no-tests=error --output-on-failure
+```
+
 Run tests and benchmarks:
 
 ```sh
@@ -258,8 +268,9 @@ and tag pipelines keep running.
 - Options (WENGI-39): `build:gui` builds `WEngineGui`, headless `--help`
   exits 0 (unknown args 2); `build:tui-off` runs with `BUILD_TUI=OFF`
   (`--tui` exits 1, rebuild hint) while baselines set TUI on + ROS2 off
-  explicitly; `test:no-gui-discovery` runs full ctest with SDL2/Vulkan
-  discovery disabled; advisory `hil:ros2` echoes a live `SignalBlock`.
+  explicitly; `configure:cli-off` checks the library-only build and runs one engine test;
+  `test:no-gui-discovery` runs full CTest with SDL2/Vulkan discovery disabled;
+  advisory `hil:ros2` echoes a live `SignalBlock`.
 - Docs (WENGI-40): `docs:living-spec` runs on every pipeline, including
   code-only changes. See [the local check](docs/dev/regeneration.md#check-the-living-spec).
 

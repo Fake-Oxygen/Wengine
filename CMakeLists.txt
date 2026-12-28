@@ -448,6 +448,7 @@ if(BUILD_CLI)
     )
     target_link_libraries(wengine_cli PUBLIC wengine_core wengine_link_shm wengine_link_net wengine_signal_lua wengine_ros2 wengine_logic_yaml wengine_logic_verilog wengine_logic_vhdl wengine_logic_gpu)
 
+    add_library(wengine::cli ALIAS wengine_cli)
     wengine_strict_warnings(wengine_cli)
 
     # Live `sig run --plot` window (system SDL2, like ncurses for the TUI:
@@ -622,105 +623,97 @@ if(BUILD_TESTS)
     target_link_libraries(test_math_units PRIVATE wengine_core)
     add_test(NAME math_units COMMAND test_math_units)
 
-    add_executable(test_cli_args tests/test_cli_args.cpp)
-    target_link_libraries(test_cli_args PRIVATE wengine_cli)
-    if(TARGET SDL2::SDL2)
-        target_compile_definitions(test_cli_args PRIVATE WENGINE_TEST_HAVE_SDL2=1)
-    endif()
-    add_test(NAME cli_args COMMAND test_cli_args)
-
-    # TUI executor parity: links wengine_cli only (no terminal needed).
-    add_executable(test_tui_exec tests/test_tui_exec.cpp)
-    target_link_libraries(test_tui_exec PRIVATE wengine_cli)
-    add_test(NAME tui_exec COMMAND test_tui_exec)
-
-    # TUI closed-form guided forms: compose-only parity matrix.
-    add_executable(test_tui_forms tests/test_tui_forms.cpp)
-    target_link_libraries(test_tui_forms PRIVATE wengine_cli)
-    add_test(NAME tui_forms COMMAND test_tui_forms)
-
-    # TUI sim/sig run builders: compose-only parity matrix + async routing.
-    add_executable(test_tui_batches tests/test_tui_batches.cpp)
-    target_link_libraries(test_tui_batches PRIVATE wengine_cli)
-    add_test(NAME tui_batches COMMAND test_tui_batches)
-
-    # TUI enum-choice dialogs: static + registry-derived options + model.
-    add_executable(test_tui_choice tests/test_tui_choice.cpp)
-    target_link_libraries(test_tui_choice PRIVATE wengine_cli)
-    add_test(NAME tui_choice COMMAND test_tui_choice)
-
-    # TUI async worker: parity + busy/cancel/progress/emit-csv (needs threads).
-    add_executable(test_tui_async tests/test_tui_async.cpp)
-    target_link_libraries(test_tui_async PRIVATE wengine_cli)
-    find_package(Threads REQUIRED)
-    target_link_libraries(test_tui_async PRIVATE Threads::Threads)
-    add_test(NAME tui_async COMMAND test_tui_async)
-    wengine_mark_tsan_test(tui_async)
-
-    # TUI-6 output views: highlight/search/save/resize/no-color (ncurses-free).
-    add_executable(test_tui_views tests/test_tui_views.cpp)
-    target_link_libraries(test_tui_views PRIVATE wengine_cli)
-    add_test(NAME tui_views COMMAND test_tui_views)
-
-    # Full CI checks these against the actual CTest inventory, even without Python at configure time.
-    set(required_ci_tests "tui_pty_smoke\nlogic_pty_smoke\n")
-    find_package(Python3 COMPONENTS Interpreter)
-    if(Python3_FOUND AND TARGET PhysicsSimApp)
-        if(TARGET wengine_tui)
-            add_test(NAME tui_pty_smoke
-                COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/tui_pty_smoke.py
-                        --bin $<TARGET_FILE:PhysicsSimApp>)
-            set_tests_properties(tui_pty_smoke PROPERTIES TIMEOUT 120)
+    set(required_ci_tests "")
+    if(TARGET wengine::cli)
+        add_executable(test_cli_args tests/test_cli_args.cpp)
+        target_link_libraries(test_cli_args PRIVATE wengine::cli)
+        if(TARGET SDL2::SDL2)
+            target_compile_definitions(test_cli_args PRIVATE WENGINE_TEST_HAVE_SDL2=1)
         endif()
-        add_test(NAME logic_pty_smoke
-            COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/logic_pty_smoke.py
-                    --bin $<TARGET_FILE:PhysicsSimApp>)
-        set_tests_properties(logic_pty_smoke PROPERTIES TIMEOUT 120)
-    endif()
+        add_test(NAME cli_args COMMAND test_cli_args)
 
-    add_executable(test_s0 tests/test_s0.cpp)
-    target_link_libraries(test_s0 PRIVATE wengine_cli)
-    add_test(NAME s0 COMMAND test_s0)
+        # These TUI unit tests also run without ncurses.
+        add_executable(test_tui_exec tests/test_tui_exec.cpp)
+        target_link_libraries(test_tui_exec PRIVATE wengine::cli)
+        add_test(NAME tui_exec COMMAND test_tui_exec)
 
-    add_executable(test_i2c tests/test_i2c.cpp)
-    target_link_libraries(test_i2c PRIVATE wengine_cli)
-    add_test(NAME i2c COMMAND test_i2c)
+        add_executable(test_tui_forms tests/test_tui_forms.cpp)
+        target_link_libraries(test_tui_forms PRIVATE wengine::cli)
+        add_test(NAME tui_forms COMMAND test_tui_forms)
 
-    add_executable(test_ldo tests/test_ldo.cpp)
-    target_link_libraries(test_ldo PRIVATE wengine_cli)
-    add_test(NAME ldo COMMAND test_ldo)
+        add_executable(test_tui_batches tests/test_tui_batches.cpp)
+        target_link_libraries(test_tui_batches PRIVATE wengine::cli)
+        add_test(NAME tui_batches COMMAND test_tui_batches)
 
-    add_executable(test_led tests/test_led.cpp)
-    target_link_libraries(test_led PRIVATE wengine_cli)
-    add_test(NAME led COMMAND test_led)
+        add_executable(test_tui_choice tests/test_tui_choice.cpp)
+        target_link_libraries(test_tui_choice PRIVATE wengine::cli)
+        add_test(NAME tui_choice COMMAND test_tui_choice)
 
-    add_executable(test_ic tests/test_ic.cpp)
-    target_link_libraries(test_ic PRIVATE wengine_cli)
-    add_test(NAME ic COMMAND test_ic)
+        add_executable(test_tui_async tests/test_tui_async.cpp)
+        target_link_libraries(test_tui_async PRIVATE wengine::cli Threads::Threads)
+        add_test(NAME tui_async COMMAND test_tui_async)
+        wengine_mark_tsan_test(tui_async)
 
-    add_executable(test_ap63205 tests/test_ap63205.cpp)
-    target_link_libraries(test_ap63205 PRIVATE wengine_cli)
-    add_test(NAME ap63205 COMMAND test_ap63205)
+        add_executable(test_tui_views tests/test_tui_views.cpp)
+        target_link_libraries(test_tui_views PRIVATE wengine::cli)
+        add_test(NAME tui_views COMMAND test_tui_views)
 
-    add_executable(test_ina219 tests/test_ina219.cpp)
-    target_link_libraries(test_ina219 PRIVATE wengine_cli)
-    add_test(NAME ina219 COMMAND test_ina219)
+        # Full CI requires both PTY tests even if Python or ncurses discovery fails.
+        string(APPEND required_ci_tests "tui_pty_smoke\nlogic_pty_smoke\n")
+        find_package(Python3 COMPONENTS Interpreter)
+        if(Python3_FOUND AND TARGET PhysicsSimApp)
+            if(TARGET wengine_tui)
+                add_test(NAME tui_pty_smoke
+                    COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/tui_pty_smoke.py
+                            --bin $<TARGET_FILE:PhysicsSimApp>)
+                set_tests_properties(tui_pty_smoke PROPERTIES TIMEOUT 120)
+            endif()
+            add_test(NAME logic_pty_smoke
+                COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/logic_pty_smoke.py
+                        --bin $<TARGET_FILE:PhysicsSimApp>)
+            set_tests_properties(logic_pty_smoke PROPERTIES TIMEOUT 120)
+        endif()
 
-    add_executable(test_tmc22xx tests/test_tmc22xx.cpp)
-    target_link_libraries(test_tmc22xx PRIVATE wengine_cli)
-    add_test(NAME tmc22xx COMMAND test_tmc22xx)
+        add_executable(test_s0 tests/test_s0.cpp)
+        target_link_libraries(test_s0 PRIVATE wengine::cli)
+        add_test(NAME s0 COMMAND test_s0)
 
-    add_executable(test_sim tests/test_sim.cpp)
-    target_link_libraries(test_sim PRIVATE wengine_cli)
-    add_test(NAME sim COMMAND test_sim)
-    if(BUILD_ROS2)
-        # Live `sig run --emit-ros` in test_sim dlopens the rmw typesupport
-        # by soname (standard rosidl dispatch): prepend the fresh build-tree
-        # msgs lib dir so the just-built SignalBlock/SigCommand support is
-        # found without a sourced install (sourcing ROS itself stays the
-        # caller's job, like every other ROS run).
-        set_tests_properties(sim PROPERTIES ENVIRONMENT_MODIFICATION
-            "LD_LIBRARY_PATH=path_list_prepend:${CMAKE_CURRENT_BINARY_DIR}/src/ros2/msgs")
+        add_executable(test_i2c tests/test_i2c.cpp)
+        target_link_libraries(test_i2c PRIVATE wengine::cli)
+        add_test(NAME i2c COMMAND test_i2c)
+
+        add_executable(test_ldo tests/test_ldo.cpp)
+        target_link_libraries(test_ldo PRIVATE wengine::cli)
+        add_test(NAME ldo COMMAND test_ldo)
+
+        add_executable(test_led tests/test_led.cpp)
+        target_link_libraries(test_led PRIVATE wengine::cli)
+        add_test(NAME led COMMAND test_led)
+
+        add_executable(test_ic tests/test_ic.cpp)
+        target_link_libraries(test_ic PRIVATE wengine::cli)
+        add_test(NAME ic COMMAND test_ic)
+
+        add_executable(test_ap63205 tests/test_ap63205.cpp)
+        target_link_libraries(test_ap63205 PRIVATE wengine::cli)
+        add_test(NAME ap63205 COMMAND test_ap63205)
+
+        add_executable(test_ina219 tests/test_ina219.cpp)
+        target_link_libraries(test_ina219 PRIVATE wengine::cli)
+        add_test(NAME ina219 COMMAND test_ina219)
+
+        add_executable(test_tmc22xx tests/test_tmc22xx.cpp)
+        target_link_libraries(test_tmc22xx PRIVATE wengine::cli)
+        add_test(NAME tmc22xx COMMAND test_tmc22xx)
+
+        add_executable(test_sim tests/test_sim.cpp)
+        target_link_libraries(test_sim PRIVATE wengine::cli)
+        add_test(NAME sim COMMAND test_sim)
+        if(BUILD_ROS2)
+            # ROSIDL loads the fresh build-tree typesupport by soname.
+            set_tests_properties(sim PROPERTIES ENVIRONMENT_MODIFICATION
+                "LD_LIBRARY_PATH=path_list_prepend:${CMAKE_CURRENT_BINARY_DIR}/src/ros2/msgs")
+        endif()
     endif()
 
     add_executable(test_solver_registry tests/test_solver_registry.cpp)
@@ -806,42 +799,12 @@ if(BUILD_TESTS)
     target_link_libraries(test_logic_seq_runner PRIVATE wengine_core)
     add_test(NAME logic_seq_runner COMMAND test_logic_seq_runner)
 
-    # DFF full control set (RST/SET/EN, opt-in 5-input fan-in): fan-in
-    # rules, named pins, priority truth table, async-apply, hold,
-    # wired reset, zero-migration, plus session (Shell) scenario goldens
-    # and YAML round-trip. Links wengine_cli (Shell + yaml store seam).
-    add_executable(test_logic_seq_controls tests/test_logic_seq_controls.cpp)
-    target_link_libraries(test_logic_seq_controls PRIVATE wengine_cli)
-    add_test(NAME logic_seq_controls COMMAND test_logic_seq_controls)
-
     # Sequential named pins (D/CLK/EN/Q) + NQ negated output: parse
     # aliases, NQ inversion (solve/word/step), fanout/interface counts,
     # YAML round-trip. Links wengine_logic_yaml for the store seam.
     add_executable(test_logic_seq_cli_pins tests/test_logic_seq_cli_pins.cpp)
     target_link_libraries(test_logic_seq_cli_pins PRIVATE wengine_logic_yaml)
     add_test(NAME logic_seq_cli_pins COMMAND test_logic_seq_cli_pins)
-
-    # US1 `step` verb goldens: advance/selective domains, zero-cycle,
-    # errors, determinism replay, completion. Drives wengine_cli Shell.
-    add_executable(test_logic_seq_cli_step tests/test_logic_seq_cli_step.cpp)
-    target_link_libraries(test_logic_seq_cli_step PRIVATE wengine_cli)
-    # Shipped-example transcripts (006): absolute source dir, same recipe
-    # as test_logic_yaml.
-    target_compile_definitions(test_logic_seq_cli_step PRIVATE
-        "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
-    add_test(NAME logic_seq_cli_step COMMAND test_logic_seq_cli_step)
-
-    # US2 `poke` verb goldens: drive/release/list, aliases, duplicates,
-    # unwireable targets, composition into step. Drives wengine_cli Shell.
-    add_executable(test_logic_seq_cli_poke tests/test_logic_seq_cli_poke.cpp)
-    target_link_libraries(test_logic_seq_cli_poke PRIVATE wengine_cli)
-    add_test(NAME logic_seq_cli_poke COMMAND test_logic_seq_cli_poke)
-
-    # US3 `peek` verb goldens: scopes, Q+NQ format, empty workspace,
-    # errors, serial stability, completion. Drives wengine_cli Shell.
-    add_executable(test_logic_seq_cli_peek tests/test_logic_seq_cli_peek.cpp)
-    target_link_libraries(test_logic_seq_cli_peek PRIVATE wengine_cli)
-    add_test(NAME logic_seq_cli_peek COMMAND test_logic_seq_cli_peek)
 
     # LOGIC-6 workspace store: yaml-cpp seam TU + yaml-free header. Links
     # wengine_logic_yaml only (never wengine_cli); test_logic above stays
@@ -855,74 +818,63 @@ if(BUILD_TESTS)
         "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
     add_test(NAME logic_yaml COMMAND test_logic_yaml)
 
-    # LOGIC-V2-IO1 Verilog subset importer: engine builder goldens over
-    # the shipped examples/logic/verilog/*.v files plus inline-string
-    # refusals (line-numbered), and the `import-verilog` verb through
-    # Shell. Links wengine_cli (verb + workspace) and the builder seam.
-    add_executable(test_logic_verilog tests/test_logic_verilog.cpp)
-    target_link_libraries(test_logic_verilog PRIVATE wengine_cli wengine_logic_verilog)
-    target_compile_definitions(test_logic_verilog PRIVATE
-        "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
-    add_test(NAME logic_verilog COMMAND test_logic_verilog)
+    if(TARGET wengine::cli)
+        add_executable(test_logic_seq_controls tests/test_logic_seq_controls.cpp)
+        target_link_libraries(test_logic_seq_controls PRIVATE wengine::cli)
+        add_test(NAME logic_seq_controls COMMAND test_logic_seq_controls)
 
-    # LOGIC-V2-IO2 Verilog exporter: pure Netlist+SeqState -> text
-    # goldens (round-trip import(export(x)) on the shipped examples,
-    # sequential/TBUF/shared/delay external forms) plus the
-    # `export-verilog` verb through Shell.
-    add_executable(test_logic_verilog_export tests/test_logic_verilog_export.cpp)
-    target_link_libraries(test_logic_verilog_export PRIVATE wengine_cli wengine_logic_verilog)
-    target_compile_definitions(test_logic_verilog_export PRIVATE
-        "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
-    add_test(NAME logic_verilog_export COMMAND test_logic_verilog_export)
+        add_executable(test_logic_seq_cli_step tests/test_logic_seq_cli_step.cpp)
+        target_link_libraries(test_logic_seq_cli_step PRIVATE wengine::cli)
+        target_compile_definitions(test_logic_seq_cli_step PRIVATE
+            "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
+        add_test(NAME logic_seq_cli_step COMMAND test_logic_seq_cli_step)
 
-    # LOGIC-V2-IO3 VHDL subset importer: engine builder goldens over
-    # the shipped examples/logic/vhdl/*.vhd file plus inline-string
-    # refusals (line-numbered), and the `import-vhdl` verb through
-    # Shell. Links wengine_cli (verb + workspace) and the builder seam.
-    add_executable(test_logic_vhdl tests/test_logic_vhdl.cpp)
-    target_link_libraries(test_logic_vhdl PRIVATE wengine_cli wengine_logic_vhdl)
-    target_compile_definitions(test_logic_vhdl PRIVATE
-        "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
-    add_test(NAME logic_vhdl COMMAND test_logic_vhdl)
+        add_executable(test_logic_seq_cli_poke tests/test_logic_seq_cli_poke.cpp)
+        target_link_libraries(test_logic_seq_cli_poke PRIVATE wengine::cli)
+        add_test(NAME logic_seq_cli_poke COMMAND test_logic_seq_cli_poke)
 
-    # 011-multi-driver-nets: engine seam (mark lifecycle, span resolution,
-    # contention counting) through CLI verbs to YAML round-trip. Links
-    # wengine_cli + wengine_logic_yaml to prove the seam-to-verb chain.
-    add_executable(test_logic_shared tests/test_logic_shared.cpp)
-    target_link_libraries(test_logic_shared PRIVATE wengine_cli wengine_logic_yaml)
-    add_test(NAME logic_shared COMMAND test_logic_shared)
+        add_executable(test_logic_seq_cli_peek tests/test_logic_seq_cli_peek.cpp)
+        target_link_libraries(test_logic_seq_cli_peek PRIVATE wengine::cli)
+        add_test(NAME logic_seq_cli_peek COMMAND test_logic_seq_cli_peek)
 
-    # 012-gated-buffer-pulls: enable-gated buffer + per-net pulls.
-    # Engine seam through CLI verbs to YAML round-trip; reference-
-    # anchored goldens (FR-013). Links wengine_cli + wengine_logic_yaml
-    # to prove the seam-to-verb-to-artifact chain.
-    add_executable(test_logic_buffer tests/test_logic_buffer.cpp)
-    target_link_libraries(test_logic_buffer PRIVATE wengine_cli wengine_logic_yaml)
-    add_test(NAME logic_buffer COMMAND test_logic_buffer)
+        add_executable(test_logic_verilog tests/test_logic_verilog.cpp)
+        target_link_libraries(test_logic_verilog PRIVATE wengine::cli wengine_logic_verilog)
+        target_compile_definitions(test_logic_verilog PRIVATE
+            "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
+        add_test(NAME logic_verilog COMMAND test_logic_verilog)
 
-    # 013-delay-annotation-verbs: exact whole-ps parse through verb
-    # lifecycle, inertness, optimizer preserve/reset, save/load
-    # round-trip, removal pins. Links wengine_cli + wengine_logic_yaml
-    # to prove the seam-to-verb-to-artifact chain.
-    add_executable(test_logic_delay tests/test_logic_delay.cpp)
-    target_link_libraries(test_logic_delay PRIVATE wengine_cli wengine_logic_yaml)
-    target_compile_definitions(test_logic_delay PRIVATE
-        "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
-    add_test(NAME logic_delay COMMAND test_logic_delay)
+        add_executable(test_logic_verilog_export tests/test_logic_verilog_export.cpp)
+        target_link_libraries(test_logic_verilog_export PRIVATE wengine::cli wengine_logic_verilog)
+        target_compile_definitions(test_logic_verilog_export PRIVATE
+            "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
+        add_test(NAME logic_verilog_export COMMAND test_logic_verilog_export)
 
-    # 014-delay-honoring-evaluator: opt-in transport-delay wheel beside
-    # the zero-delay fast path. Hand-derived trace goldens (pulse
-    # widths, drain times, race offsets, 4-state transient windows),
-    # refusals (cap, overflow, settled X/Z, S=R=1), parity (wheel
-    # end-state == zero-delay; trajectories equal), determinism
-    # re-runs, and --with-delays CLI representation. Links
-    # wengine_cli + wengine_logic_yaml to prove the seam-to-verb
-    # chain. wengine_logic stays INTERFACE (no TU added).
-    add_executable(test_logic_timing tests/test_logic_timing.cpp)
-    target_link_libraries(test_logic_timing PRIVATE wengine_cli wengine_logic_yaml)
-    target_compile_definitions(test_logic_timing PRIVATE
-        "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
-    add_test(NAME logic_timing COMMAND test_logic_timing)
+        add_executable(test_logic_vhdl tests/test_logic_vhdl.cpp)
+        target_link_libraries(test_logic_vhdl PRIVATE wengine::cli wengine_logic_vhdl)
+        target_compile_definitions(test_logic_vhdl PRIVATE
+            "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
+        add_test(NAME logic_vhdl COMMAND test_logic_vhdl)
+
+        add_executable(test_logic_shared tests/test_logic_shared.cpp)
+        target_link_libraries(test_logic_shared PRIVATE wengine::cli wengine_logic_yaml)
+        add_test(NAME logic_shared COMMAND test_logic_shared)
+
+        add_executable(test_logic_buffer tests/test_logic_buffer.cpp)
+        target_link_libraries(test_logic_buffer PRIVATE wengine::cli wengine_logic_yaml)
+        add_test(NAME logic_buffer COMMAND test_logic_buffer)
+
+        add_executable(test_logic_delay tests/test_logic_delay.cpp)
+        target_link_libraries(test_logic_delay PRIVATE wengine::cli wengine_logic_yaml)
+        target_compile_definitions(test_logic_delay PRIVATE
+            "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
+        add_test(NAME logic_delay COMMAND test_logic_delay)
+
+        add_executable(test_logic_timing tests/test_logic_timing.cpp)
+        target_link_libraries(test_logic_timing PRIVATE wengine::cli wengine_logic_yaml)
+        target_compile_definitions(test_logic_timing PRIVATE
+            "WENGINE_LOGIC_EXAMPLE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/examples/logic\"")
+        add_test(NAME logic_timing COMMAND test_logic_timing)
+    endif()
 
     # 014 four-state value tables: table-driven parity seam between the
     # four_state.hpp tables and the zero-delay 2-state eval_gate (D10:
@@ -994,10 +946,12 @@ if(BUILD_TESTS)
     target_link_libraries(test_signal_control PRIVATE wengine_core)
     add_test(NAME signal_control COMMAND test_signal_control)
 
-    add_executable(test_control_server tests/test_control_server.cpp)
-    target_link_libraries(test_control_server PRIVATE wengine_cli)
-    add_test(NAME control_server COMMAND test_control_server)
-    wengine_mark_tsan_test(control_server)
+    if(TARGET wengine::cli)
+        add_executable(test_control_server tests/test_control_server.cpp)
+        target_link_libraries(test_control_server PRIVATE wengine::cli)
+        add_test(NAME control_server COMMAND test_control_server)
+        wengine_mark_tsan_test(control_server)
+    endif()
 
     # SIG-8 UART HIL track: wire codec (+ shared Zephyr C parsers, built
     # here as C++ for the host cross-check) and pty-loopback publisher.
@@ -1013,10 +967,12 @@ if(BUILD_TESTS)
         examples/zephyr/common/wcompact.c PROPERTIES LANGUAGE CXX)
     add_test(NAME uart_codec COMMAND test_uart_codec)
 
-    add_executable(test_uart_pub tests/test_uart_pub.cpp)
-    target_link_libraries(test_uart_pub PRIVATE wengine_cli)
-    add_test(NAME uart_pub COMMAND test_uart_pub)
-    set_tests_properties(uart_pub PROPERTIES TIMEOUT 120 LABELS ci-retry)
+    if(TARGET wengine::cli)
+        add_executable(test_uart_pub tests/test_uart_pub.cpp)
+        target_link_libraries(test_uart_pub PRIVATE wengine::cli)
+        add_test(NAME uart_pub COMMAND test_uart_pub)
+        set_tests_properties(uart_pub PROPERTIES TIMEOUT 120 LABELS ci-retry)
+    endif()
 
     add_executable(test_runner tests/test_runner.cpp)
     target_link_libraries(test_runner PRIVATE wengine_core)
@@ -1095,9 +1051,11 @@ if(BUILD_TESTS)
     target_link_libraries(test_run_config PRIVATE wengine_core)
     add_test(NAME run_config COMMAND test_run_config)
 
-    add_executable(test_paced tests/test_paced.cpp)
-    target_link_libraries(test_paced PRIVATE wengine_cli)
-    add_test(NAME paced COMMAND test_paced)
+    if(TARGET wengine::cli)
+        add_executable(test_paced tests/test_paced.cpp)
+        target_link_libraries(test_paced PRIVATE wengine::cli)
+        add_test(NAME paced COMMAND test_paced)
+    endif()
 
     add_executable(test_determinism tests/test_determinism.cpp)
     target_link_libraries(test_determinism PRIVATE wengine_core)
