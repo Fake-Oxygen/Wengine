@@ -304,6 +304,56 @@ void test_cli_soak_and_summary() {
   }
 }
 
+void test_sim_cli_uart_stride() {
+  using wengine::cli::ArgCursor;
+  Pty pty = open_pty();
+  // sim signal runs one default 1 Hz sine (serial 0); uart stride 2 over
+  // 6 steps forwards steps 2,4,6 only (3 matched, 3 dropped).
+  std::array<std::string_view, 11> t{"run",
+                                     "--solver",
+                                     "signal",
+                                     "--steps",
+                                     "6",
+                                     "--dt",
+                                     "0.1s",
+                                     "--emit-uart",
+                                     std::string_view(pty.slave.data(), pty.slave.size()),
+                                     "--emit-uart-stride",
+                                     "2"};
+  std::span<const std::string_view> args{t.data(), t.size()};
+  ArgCursor cur{args};
+  std::ostringstream out;
+  const int rc = cli::commands::SimSpec::run(cur, out);
+  assert(rc == 0);
+  const std::string text = out.str();
+  assert(text.find("sim run: solver=signal") != std::string::npos);
+  assert(text.find("uart: " + pty.slave +
+                   " (3 frames, 3 lines, 0 lines dropped, mode=ascii baud=115200, stride=2 matched=3 dropped=3)") !=
+         std::string::npos);
+  const std::string wire = read_available(pty.master);
+  std::vector<std::string> lines;
+  std::size_t begin = 0;
+  for (std::size_t k = 0; k <= wire.size(); ++k) {
+    if (k == wire.size() || wire[k] == '\n') {
+      if (k > begin) {
+        lines.push_back(wire.substr(begin, k - begin));
+      }
+      begin = k + 1;
+    }
+  }
+  assert(lines.size() == 3);
+  for (std::size_t k = 0; k < lines.size(); ++k) {
+    link::uart::StreamSample s;
+    assert(link::uart::parse_stream_line(lines[k], s).ok());
+    const std::uint64_t want_step = (k + 1) * 2;
+    assert(s.step == want_step && s.sig_id == 0 && s.quantity == "U");
+    const double want_time = static_cast<double>(want_step) * 0.1;
+    const double want = 1.0 * std::sin(2.0 * 3.141592653589793 * 1.0 * want_time);
+    // near(), not ==: sim time accumulates by repeated += dt (see soak).
+    assert(near(s.time, want_time) && near(s.value, want));
+  }
+}
+
 void test_cli_control_uart_smoke() {
   using wengine::cli::ArgCursor;
   Pty pty = open_pty();
@@ -354,7 +404,8 @@ void test_cli_usage_errors() {
   assert(run({"run", "--emit-uart", "/dev/ttyUSB0,12345"}) == 2);             // bad baud
   assert(run({"run", "--emit-uart", "/nonexistent-tty-xyz"}) == 1);           // open fails
   assert(sim({"run", "--emit-uart", "/dev/pts/99"}) == 2);                    // projectile: not signal
-  assert(sim({"run", "--solver", "signal", "--emit-uart-select", "7"}) == 2); // serial 7
+  assert(sim({"run", "--solver", "signal", "--emit-uart-select", "0"}) == 2); // needs --emit-uart
+  assert(sim({"run", "--solver", "signal", "--emit-uart", "/dev/pts/99", "--emit-uart-select", "7"}) == 2); // serial 7
 }
 
 } // namespace
@@ -366,6 +417,7 @@ int main() {
   test_control_cobs_roundtrip_and_resync();
   test_flood_drops_without_stall();
   test_cli_soak_and_summary();
+  test_sim_cli_uart_stride();
   test_cli_control_uart_smoke();
   test_cli_usage_errors();
   std::cout << "test_uart_pub: OK\n";

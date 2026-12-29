@@ -336,7 +336,8 @@ here for the host cross-check). No serial hardware needed.
 (master peer, termios-configured slave exactly like `/dev/ttyUSB0`),
 control ASCII round-trips through `solvers::ControlBus`, COBS control
 round-trips with resync, flood drops without stalls, a decimated soak
-through the real CLI, control-UART smoke, and CLI usage errors.
+and a `sim run` UART stride run through the real CLI, control-UART
+smoke, and CLI usage errors.
 
 **Purpose**: the UART publisher and control path work over genuine ttys
 without any embedded hardware — `posix_openpt` gives a faithful loopback
