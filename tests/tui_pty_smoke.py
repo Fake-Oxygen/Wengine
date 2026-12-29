@@ -9,6 +9,9 @@ like a user, and asserts the no-drift contract end to end:
   - typing `ohm 12V 3A` + Enter shows the CLI-identical `R = 4` text
   - Tab single-completes (`o` -> `ohm `) and multi-candidate popups stay loud
   - Up recalls history and re-runs byte-identical output
+  - F2 palette filters (incl. no-match/backspace), F1 pinned help pages
+    and closes without losing the typed line, Enter runs from pinned
+    help, and palette Enter inserts the selected command (`R = 4`)
   - F10 quits with exit 0; the shared history file holds the typed line
   - non-TTY `--tui` refuses loudly (exit 1); `--tui extra` is usage (exit 2)
 
@@ -292,6 +295,121 @@ def main():
         rerun = wait_for(fd, b"R = 4", timeout=8.0)
         assert b"R = 4" in rerun, f"history re-run missing text: {rerun[-2000:]!r}"
         print("history recall ok")
+
+        # F2 palette + pinned F1 help: a partially typed command must
+        # survive palette -> help -> Esc, then run from the pinned help.
+        os.write(fd, b"ohm 12V")
+        time.sleep(0.3)
+        read_available(fd, 1.0)
+        os.write(fd, b"\x1bOQ")  # F2 palette (SS3 Q in application mode)
+        palette = wait_for(fd, b"Commands -- type to filter", timeout=6.0)
+        assert b"Commands -- type to filter" in palette, (
+            f"F2 did not open the palette: {palette[-1200:]!r}"
+        )
+        assert b"palette --" in palette, f"palette status missing: {palette[-1200:]!r}"
+        os.write(fd, b"simm")
+        no_match = wait_for(fd, b"(no match)", timeout=6.0)
+        assert b"(no match)" in no_match, (
+            f"over-filtered palette did not say no match: {no_match[-1200:]!r}"
+        )
+        os.write(fd, b"\r")  # Enter on an empty view stays in the palette
+        no_match_enter = wait_for(fd, b"keep typing", timeout=6.0)
+        assert b"keep typing" in no_match_enter, (
+            f"Enter on no match did not stay loud: {no_match_enter[-1200:]!r}"
+        )
+        os.write(fd, b"\x7f")  # Backspace: filter back to `sim`
+        filtered = wait_for(fd, b"sim - Run stepped simulation", timeout=6.0)
+        assert b"sim - Run stepped simulation" in filtered, (
+            f"palette filter did not narrow to sim: {filtered[-1200:]!r}"
+        )
+        print("palette filter ok")
+
+        # F1 from the palette pins help for the selected command. `sim`
+        # help is multi-page at this size: PgDn reaches the defaults tail
+        # (absent from page one), PgUp returns to the opening lines.
+        os.write(fd, b"\x1bOP")  # F1 help for the selected command
+        help_top = wait_for(fd, b"help sim", timeout=6.0)
+        assert b"help sim" in help_top, f"F1 did not open sim help: {help_top[-1200:]!r}"
+        assert b"sim run [--solver" in help_top, (
+            f"sim help first page missing: {help_top[-1600:]!r}"
+        )
+        assert b"Defaults: steps=100" not in help_top, "sim help tail already on first page"
+        paged = b""
+        for _ in range(8):
+            os.write(fd, b"\x1b[6~")  # PgDn
+            paged = wait_for(fd, b"Defaults: steps=100", timeout=2.0)
+            if b"Defaults: steps=100" in paged:
+                break
+        assert b"Defaults: steps=100" in paged, (
+            f"PgDn did not reach sim help tail: {paged[-1200:]!r}"
+        )
+        paged = b""
+        for _ in range(8):
+            os.write(fd, b"\x1b[5~")  # PgUp
+            paged = wait_for(fd, b"sim run [--solver", timeout=2.0)
+            if b"sim run [--solver" in paged:
+                break
+        assert b"sim run [--solver" in paged, (
+            f"PgUp did not return to sim help top: {paged[-1200:]!r}"
+        )
+        os.write(fd, b"\x1b")  # Esc closes pinned help onto the prompt
+        closed = wait_for(fd, b"ready", timeout=6.0)
+        assert b"ready" in closed, f"Esc did not close help: {closed[-1200:]!r}"
+        print("pinned help paging + Esc close ok")
+
+        # The typed `ohm 12V` survived: F1 pins ohm help (its topic comes
+        # from the preserved first token), and finishing the line inside
+        # the pinned pane + Enter runs it and closes the pane.
+        os.write(fd, b"\x1bOP")  # F1 context help from the main view
+        pinned = wait_for(fd, b"help ohm", timeout=6.0)
+        assert b"help ohm" in pinned, (
+            f"F1 lost the typed command topic: {pinned[-1200:]!r}"
+        )
+        assert b"ohm --u 12V --r 4Ohm" in pinned, (
+            f"ohm help topic wrong: {pinned[-1600:]!r}"
+        )
+        os.write(fd, b" 3A\r")
+        pinned_run = wait_for(fd, b"R = 4", timeout=8.0)
+        assert b"R = 4" in pinned_run, (
+            f"pinned-help run did not preserve + run the typed line: {pinned_run[-2000:]!r}"
+        )
+        print("run from pinned help ok (partial line preserved)")
+
+        # Palette Esc closes without inserting; reopening and pressing
+        # Enter inserts the selected command -- only appending the
+        # arguments may then run (nothing else was typed on that line).
+        os.write(fd, b"\x1bOQ")  # F2 palette
+        palette = wait_for(fd, b"Commands -- type to filter", timeout=6.0)
+        assert b"Commands -- type to filter" in palette, (
+            f"F2 did not reopen the palette: {palette[-1200:]!r}"
+        )
+        os.write(fd, b"\x1b")  # Esc closes the palette
+        # The status redraw is incremental (`palette -- ...` -> `palette
+        # closed` shares a prefix), so match the emitted suffix plus the
+        # main-view redraw that follows the close, not the full phrase.
+        pal_closed = wait_for(fd, b"closed", timeout=6.0)
+        assert b"closed" in pal_closed and b"WEngine TUI -- same commands" in pal_closed, (
+            f"Esc did not close the palette: {pal_closed[-1200:]!r}"
+        )
+        os.write(fd, b"\x1bOQ")  # F2 palette again
+        palette = wait_for(fd, b"Commands -- type to filter", timeout=6.0)
+        assert b"Commands -- type to filter" in palette, (
+            f"F2 did not reopen the palette: {palette[-1200:]!r}"
+        )
+        os.write(fd, b"ohm")
+        time.sleep(0.3)
+        read_available(fd, 1.0)
+        os.write(fd, b"\r")
+        inserted = wait_for(fd, b"inserted `ohm`", timeout=6.0)
+        assert b"inserted `ohm`" in inserted, (
+            f"palette Enter did not insert ohm: {inserted[-1200:]!r}"
+        )
+        os.write(fd, b"12V 3A\r")
+        insert_run = wait_for(fd, b"R = 4", timeout=8.0)
+        assert b"R = 4" in insert_run, (
+            f"inserted ohm command did not run: {insert_run[-2000:]!r}"
+        )
+        print("palette insertion ok")
 
         os.write(fd, b"\x1b[21~")  # F10
         rc = wait_eof(pid, fd, timeout=10.0)

@@ -203,8 +203,9 @@ positional, `exit`/`quit` signals, `help <cmd>` per entry), completion
 candidates equal to `cli::complete_line` outputs, and history-file sharing
 with the REPL (same default path, same format/cap, proven by round-trip).
 `tests/tui_pty_smoke.py` (`ctest -R tui_pty_smoke`) drives launch, run,
-single/multi completion, history recall + re-run, F10 quit, the shared
-history file, non-TTY refusal (exit 1), and `--tui extra` usage (exit 2)
+single/multi completion, history recall + re-run, palette filter/insertion
+and pinned-help paging/run, F10 quit, the shared history file, non-TTY
+refusal (exit 1), and `--tui extra` usage (exit 2)
 headlessly on a PTY. Session setup creates the history parent dir (same as
 `LineReader`), so the first TUI run on a fresh `$XDG_CACHE_HOME` persists.
 

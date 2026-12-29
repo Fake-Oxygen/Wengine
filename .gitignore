@@ -3,6 +3,7 @@ build-gui
 build-dev
 build-test-opt
 build-bench
+__pycache__/
 examples/__pycache__
 docs/__pycache__
 tests/ci/__pycache__

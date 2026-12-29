@@ -186,7 +186,10 @@ Ohm U+R pair (`I = 3.1 A`) plus the S0 mode-specific profile switch,
 F4 builders switch projectile/signal profiles and submit a square run,
 typed `ohm 12V 3A` prints CLI-identical `R = 4` text, single- and
 multi-candidate Tab completion, Up history recall with byte-identical
-re-run, F10 quit with exit 0, shared history-file contents, theme
+re-run, F2 palette filter/no-match/backspace and Enter insertion, F1
+pinned help (`sim` PgDn/PgUp paging, Esc close preserving a typed
+partial line, `ohm` run from the pinned pane), F10 quit with exit 0,
+shared history-file contents, theme
 persistence across restart, and the non-TTY refusal (exit 1) plus
 extra-args usage error (exit 2).
 
