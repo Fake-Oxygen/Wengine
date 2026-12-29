@@ -176,6 +176,28 @@ void test_schema_change_seals() {
   assert(tail.serials == want_serials_b);
   const std::vector<double> want_tail{40.0};
   assert(tail.values == want_tail);
+
+  // Quantity-only change (same serials) seals too: schema is serial+quantity.
+  {
+    link::sample::SampleBlockBuilder quant_builder;
+    const std::vector<std::uint8_t> qty0{0};
+    const std::vector<std::uint8_t> qty1{1};
+    link::sample::SampleBlock qsealed;
+    bool qhas = true;
+    assert(quant_builder.push(make_snapshot(10, 1.0, serials_a, qty0, {7.0}), qsealed, qhas).ok());
+    assert(!qhas);
+    assert(quant_builder.push(make_snapshot(11, 1.1, serials_a, qty1, {8.0}), qsealed, qhas).ok());
+    assert(qhas && qsealed.sample_count() == 1);
+    assert(qsealed.quantities == qty0);
+    const std::vector<double> want_q0{7.0};
+    assert(qsealed.values == want_q0);
+    link::sample::SampleBlock qtail;
+    bool qhas_tail = false;
+    assert(quant_builder.flush(qtail, qhas_tail).ok());
+    assert(qhas_tail && qtail.quantities == qty1);
+    const std::vector<double> want_q1{8.0};
+    assert(qtail.values == want_q1);
+  }
 }
 
 void test_partial_blocks_and_count_seal() {
@@ -382,9 +404,16 @@ void test_over_bound() {
     link::sample::SampleBlock sealed;
     bool has = true;
     assert(!builder.push(s, sealed, has).ok());
+    const std::vector<std::uint8_t> qty_edge{static_cast<std::uint8_t>(signal::kQuantityCount)};
+    const world::Snapshot edge = make_snapshot(0, 0.0, serials, qty_edge, {1.0});
+    assert(!builder.push(edge, sealed, has).ok()); // exact boundary, not just 99
+    assert(!builder.has_schema() && builder.pending_samples() == 0);
     link::sample::SampleBlock bad = golden_block();
     bad.quantities[0] = 99;
     assert(link::sample::encoded_size(bad) != 0); // size is structural
+    assert(!link::sample::encode_block(bad, "signal", 0, 0, buf.data(), buf.size(), len).ok());
+    assert(untouched());
+    bad.quantities[0] = static_cast<std::uint8_t>(signal::kQuantityCount);
     assert(!link::sample::encode_block(bad, "signal", 0, 0, buf.data(), buf.size(), len).ok());
     assert(untouched());
   }
@@ -495,6 +524,11 @@ void test_malformed() {
   {
     auto b = good; // unknown quantity code
     b[68 + 8] = 0x7F;
+    refuses(b);
+  }
+  {
+    auto b = good; // first invalid quantity code (exact boundary), not just 0x7F
+    b[68 + 8] = static_cast<unsigned char>(signal::kQuantityCount);
     refuses(b);
   }
   // Frame bytes are not blocks (and blocks are not frames): loud kind report.
