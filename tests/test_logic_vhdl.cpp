@@ -362,6 +362,92 @@ void test_refusals() {
              "line 6:", "exactly one entity/architecture pair");
 }
 
+void test_subset_boundaries() {
+  // One minimal entity (a in, y out) per case; only the varied line moves.
+  const std::string head = "entity m is\n" // line 1
+                           "  port (\n"
+                           "    a : in std_logic;\n"
+                           "    y : out std_logic\n"
+                           "  );\n"
+                           "end entity m;\n"
+                           "architecture rtl of m is\n"; // line 7
+  const std::string tail = "begin\n"                  // line 8
+                           "  y <= a;\n"
+                           "end architecture rtl;\n";
+
+  logic::Netlist control = parse_ok(head + tail);
+  assert(control.live_count == 1); // BUF (y <= a)
+  assert(logic::block_input_count(control) == 1);
+  assert(logic::block_output_count(control) == 1);
+  const std::vector<logic::LogicValue> in0{kL}, in1{kH}, out0{kL}, out1{kH};
+  expect_row(control, in0, out0);
+  expect_row(control, in1, out1);
+
+  // Lexer lowercases identifiers, so A collides with a on its own line.
+  const std::string dup_head = "entity m is\n"
+                               "  port (\n"
+                               "    a : in std_logic;\n"
+                               "    A : out std_logic\n"
+                               "  );\n"
+                               "end entity m;\n"
+                               "architecture rtl of m is\n";
+  expect_err(dup_head + tail, "line 4:", "duplicate port 'a'");
+  const std::string dup_list_head = "entity m is\n"
+                                    "  port (\n"
+                                    "    a, A : in std_logic;\n"
+                                    "    y : out std_logic\n"
+                                    "  );\n"
+                                    "end entity m;\n"
+                                    "architecture rtl of m is\n";
+  expect_err(dup_list_head + tail, "line 3:", "duplicate port 'a'");
+
+  const std::string buffer_head = "entity m is\n"
+                                  "  port (\n"
+                                  "    a : in std_logic;\n"
+                                  "    y : buffer std_logic\n"
+                                  "  );\n"
+                                  "end entity m;\n"
+                                  "architecture rtl of m is\n";
+  expect_err(buffer_head + tail, "line 4:", "'buffer' ports are outside the subset");
+  const std::string nomode_head = "entity m is\n"
+                                  "  port (\n"
+                                  "    a : std_logic;\n"
+                                  "    y : out std_logic\n"
+                                  "  );\n"
+                                  "end entity m;\n"
+                                  "architecture rtl of m is\n";
+  expect_err(nomode_head + tail, "line 3:", "expected port mode 'in' or 'out' (found 'std_logic')");
+
+  const std::string default_head = "entity m is\n"
+                                   "  port (\n"
+                                   "    a : in std_logic := '0';\n"
+                                   "    y : out std_logic\n"
+                                   "  );\n"
+                                   "end entity m;\n"
+                                   "architecture rtl of m is\n";
+  expect_err(default_head + tail, "line 3:", "default port expressions are outside the subset");
+
+  const std::string ext_head = "entity m is\n"
+                               "  port (\n"
+                               "    \\a-b\\ : in std_logic;\n"
+                               "    y : out std_logic\n"
+                               "  );\n"
+                               "end entity m;\n"
+                               "architecture rtl of m is\n";
+  expect_err(ext_head + tail, "line 3:", "extended identifiers (\\name\\) are outside the subset");
+
+  expect_err(head + "begin\n  y <= a and '2';\nend architecture rtl;\n", "line 9:",
+             "only '0' and '1' literals are in the subset (found '2')");
+  expect_err(head + "begin\n  y <= a or '?';\nend architecture rtl;\n", "line 9:",
+             "x/z literals are outside the subset (found '?')");
+  expect_err(head + "begin\n  y <= a and \"1\";\nend architecture rtl;\n", "line 9:",
+             "string literals are outside the subset");
+  expect_err(head + "  signal w : std_logic := 'x';\nbegin\n  y <= a and w;\nend architecture rtl;\n", "line 8:",
+             "only '0' and '1' signal initializers are in the subset (found 'x')");
+  expect_err(head + "  signal w : std_logic := 1;\nbegin\n  y <= a and w;\nend architecture rtl;\n", "line 8:",
+             "signal initializers are outside the subset (want '0' or '1')");
+}
+
 // --- verb layer ---------------------------------------------------------------
 
 void no_history(cli::Shell &sh) { sh.set_history_file(""); }
@@ -422,6 +508,68 @@ void test_verb_errors_keep_workspace() {
   std::filesystem::remove(bad, ec);
 }
 
+void test_verb_failed_import_keeps_solving() {
+  const std::filesystem::path good = std::filesystem::temp_directory_path() / "wengine_v133_control.vhd";
+  const std::filesystem::path bad = std::filesystem::temp_directory_path() / "wengine_v133_dup.vhd";
+  const auto write_file = [](const std::filesystem::path &path, const std::string &text) {
+    std::ofstream f(path, std::ios::binary | std::ios::trunc);
+    assert(f);
+    f << text;
+  };
+  write_file(good, "entity m is\n"
+                   "  port (\n"
+                   "    a : in std_logic;\n"
+                   "    y : out std_logic\n"
+                   "  );\n"
+                   "end entity m;\n"
+                   "architecture rtl of m is\n"
+                   "begin\n"
+                   "  y <= a;\n"
+                   "end architecture rtl;\n");
+  write_file(bad, "entity m is\n"
+                  "  port (\n"
+                  "    a : in std_logic;\n"
+                  "    A : out std_logic\n"
+                  "  );\n"
+                  "end entity m;\n"
+                  "architecture rtl of m is\n"
+                  "begin\n"
+                  "  A <= a;\n"
+                  "end architecture rtl;\n");
+
+  cli::Shell sh;
+  no_history(sh);
+  std::ostringstream out;
+  assert(sh.execute("logic reset", out) == 0);
+  out.str("");
+  out.clear();
+  assert(sh.execute("logic import-vhdl " + good.string(), out) == 0);
+  assert(contains(out.str(), "imported 1 gates 0 wires"));
+  out.str("");
+  out.clear();
+  assert(sh.execute("logic solve --in 1", out) == 0);
+  assert(contains(out.str(), "BUF1.Y=1"));
+
+  // Rejected import reports line and reason and leaves the circuit solving.
+  out.str("");
+  out.clear();
+  assert(sh.execute("logic import-vhdl " + bad.string(), out) == 1);
+  assert(contains(out.str(), "line 4:"));
+  assert(contains(out.str(), "duplicate port 'a'"));
+  out.str("");
+  out.clear();
+  assert(sh.execute("logic solve --in 1", out) == 0);
+  assert(contains(out.str(), "BUF1.Y=1"));
+  out.str("");
+  out.clear();
+  assert(sh.execute("logic solve --in 0", out) == 0);
+  assert(contains(out.str(), "BUF1.Y=0"));
+
+  std::error_code ec;
+  std::filesystem::remove(good, ec);
+  std::filesystem::remove(bad, ec);
+}
+
 } // namespace
 
 int main() {
@@ -434,8 +582,10 @@ int main() {
   test_output_tap();
   test_unread_driven_signal_hidden();
   test_refusals();
+  test_subset_boundaries();
   test_verb_import_and_solve();
   test_verb_errors_keep_workspace();
+  test_verb_failed_import_keeps_solving();
   std::cout << "test_logic_vhdl: OK\n";
   return 0;
 }
