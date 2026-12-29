@@ -15,7 +15,6 @@ from pathlib import Path
 
 FORMAT_PATHS = [f":(top,glob)**/*.{ext}" for ext in ("c", "cc", "cpp", "cxx", "h", "hh", "hpp", "hxx")]
 FORMAT_PATHS.append(":(top,exclude,glob)external/**")
-TIDY_SCOPES = ("src/cli", "src/link", "src/tui")
 TIDY_FINDING = re.compile(r"^(.+):(\d+):(\d+): (warning|error|fatal error): (.*?)(?: \[([^\]]+)\])?$")
 PUBLIC_HEADERS = Path("include/wengine")
 HEADER_SUFFIXES = {".h", ".hh", ".hpp", ".hxx", ".ipp", ".tpp", ".txx"}
@@ -73,17 +72,10 @@ def compile_path(root, entry):
 
 def tidy_files(root, build, database):
     paths = {compile_path(root, entry) for entry in database}
-    selected = set()
-    missing = []
-    for scope in TIDY_SCOPES:
-        matches = {path for path in paths if root / scope in Path(path).parents}
-        if matches:
-            selected.update(matches)
-        else:
-            missing.append(scope)
-    if missing:
-        raise ValueError(f"{build / 'compile_commands.json'}: no tidy files for {', '.join(missing)}")
-    return sorted(selected)
+    selected = sorted(path for path in paths if root / "src" in Path(path).parents)
+    if not selected:
+        raise ValueError(f"{build / 'compile_commands.json'}: no tidy files under src/")
+    return selected
 
 
 def write_manifest(path, files):

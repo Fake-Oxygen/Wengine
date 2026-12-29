@@ -312,7 +312,7 @@ int det_pairs(lua_State *l) {
   lua_newtable(l);                 // key array
   for (std::size_t i = 0; i < keys.size(); ++i) {
     push_sort_key(l, keys[i]);
-    lua_rawseti(l, -2, static_cast<lua_Integer>(i + 1));
+    lua_rawseti(l, -2, static_cast<lua_Integer>(i) + 1);
   }
   // Closure over (table, array, 0); results are (iter, table, nil) like
   // stock pairs. Stack slots below the top 3 are discarded on C return.

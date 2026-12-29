@@ -735,7 +735,6 @@ private:
       text += ";\n";
     }
 
-    // Sequential always blocks with power-on inits, in slot order.
     for (Slot s = 0; s < slot_count(nl_); ++s) {
       const Gate &g = nl_.slots[s];
       if (!g.live || !is_sequential_kind(g.kind)) {
@@ -752,41 +751,45 @@ private:
       if (g.kind == GateKind::kDff) {
         const std::string clk = sens_text(s, 1);
         if (g.input_count == 5) {
-          text += "  always @(posedge " + clk + " or posedge " + sens_text(s, 2) + " or posedge " + sens_text(s, 3) +
-                  ") begin\n";
-          text += "    if (" + term_text(term(s, 2)) + ") " + q + " <= 1'b0;\n";
-          text += "    else if (" + term_text(term(s, 3)) + ") " + q + " <= 1'b1;\n";
-          text += "    else if (" + term_text(term(s, 4)) + ") " + q + " <= " + d + ";\n";
+          text.append("  always @(posedge ").append(clk).append(" or posedge ").append(sens_text(s, 2));
+          text.append(" or posedge ").append(sens_text(s, 3)).append(") begin\n");
+          text.append("    if (").append(term_text(term(s, 2))).append(") ").append(q).append(" <= 1'b0;\n");
+          text.append("    else if (").append(term_text(term(s, 3))).append(") ").append(q).append(" <= 1'b1;\n");
+          text.append("    else if (").append(term_text(term(s, 4))).append(") ");
+          text.append(q).append(" <= ").append(d).append(";\n");
           text += "  end\n";
         } else {
-          text += "  always @(posedge " + clk + ") begin\n";
-          text += "    " + q + " <= " + d + ";\n";
+          text.append("  always @(posedge ").append(clk).append(") begin\n");
+          text.append("    ").append(q).append(" <= ").append(d).append(";\n");
           text += "  end\n";
         }
       } else if (g.kind == GateKind::kJk) {
-        text += "  always @(posedge " + sens_text(s, 2) + ") begin\n";
-        text += "    case ({" + term_text(term(s, 0)) + ", " + term_text(term(s, 1)) + "})\n";
-        text += "      2'b00: " + q + " <= " + q + ";\n";
-        text += "      2'b01: " + q + " <= 1'b0;\n";
-        text += "      2'b10: " + q + " <= 1'b1;\n";
-        text += "      2'b11: " + q + " <= ~" + q + ";\n";
+        text.append("  always @(posedge ").append(sens_text(s, 2)).append(") begin\n");
+        text.append("    case ({").append(term_text(term(s, 0))).append(", ");
+        text.append(term_text(term(s, 1))).append("})\n");
+        text.append("      2'b00: ").append(q).append(" <= ").append(q).append(";\n");
+        text.append("      2'b01: ").append(q).append(" <= 1'b0;\n");
+        text.append("      2'b10: ").append(q).append(" <= 1'b1;\n");
+        text.append("      2'b11: ").append(q).append(" <= ~").append(q).append(";\n");
         text += "    endcase\n";
         text += "  end\n";
       } else if (g.kind == GateKind::kT) {
-        text += "  always @(posedge " + sens_text(s, 1) + ") begin\n";
-        text += "    if (" + d + ") " + q + " <= ~" + q + ";\n";
+        text.append("  always @(posedge ").append(sens_text(s, 1)).append(") begin\n");
+        text.append("    if (").append(d).append(") ").append(q).append(" <= ~").append(q).append(";\n");
         text += "  end\n";
       } else if (g.kind == GateKind::kDlatch) {
         text += "  always @* begin\n";
-        text += "    if (" + term_text(term(s, 1)) + ") " + q + " = " + d + ";\n";
+        text.append("    if (").append(term_text(term(s, 1))).append(") ");
+        text.append(q).append(" = ").append(d).append(";\n");
         text += "  end\n";
       } else { // kSrlatch: S=R=1 holds here (the engine refuses it loudly)
+        const std::string r = term_text(term(s, 1));
         text += "  always @* begin\n";
-        text += "    if (" + d + " && !" + term_text(term(s, 1)) + ") " + q + " = 1'b1;\n";
-        text += "    else if (" + term_text(term(s, 1)) + " && !" + d + ") " + q + " = 1'b0;\n";
+        text.append("    if (").append(d).append(" && !").append(r).append(") ").append(q).append(" = 1'b1;\n");
+        text.append("    else if (").append(r).append(" && !").append(d).append(") ").append(q).append(" = 1'b0;\n");
         text += "  end\n";
       }
-      text += "  initial begin " + q + " = 1'b" + bit + "; end\n";
+      text.append("  initial begin ").append(q).append(" = 1'b").append(bit).append("; end\n");
     }
 
     text += "endmodule\n";

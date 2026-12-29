@@ -39,12 +39,12 @@ interruptible MR jobs. Standard jobs run on every admitted pipeline.
 
 ## Static analysis
 
-- Tidy starts with the CLI, link, and TUI translation units in
-  `build-dev/compile_commands.json`. The driver ({repo}`.gitlab/ci/lint.py`)
+- Tidy checks all `src/` translation units in `build-dev/compile_commands.json`.
+  This leaves out vendor and generated sources outside `src/` and optional
+  sources the dev configuration does not compile. The driver ({repo}`.gitlab/ci/lint.py`)
   uses compiler dependencies to find which tracked `include/wengine/` headers
-  those units reach. It generates standalone units for the remaining eligible
-  headers in a temporary directory under `build-dev/`. {repo}`.clang-tidy`
-  defines the checks and diagnostic header filter.
+  those units reach, then generates standalone units for the remaining eligible
+  headers. {repo}`.clang-tidy` defines the checks and diagnostic header filter.
 - Cppcheck takes `src/` and each eligible public header as explicit inputs.
   The driver defines the shared header inventory and lists the two ROS2 headers
   excluded from standalone analysis because they require generated messages.

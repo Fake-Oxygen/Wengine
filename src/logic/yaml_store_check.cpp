@@ -315,13 +315,7 @@ namespace wengine::logic::yaml::detail {
   return true;
 }
 
-// --- Generic row-collection loop ---
-//
-// Every sequence section had the same block: reserve, iterate, reject
-// non-map rows with the section shape string, run the checker, append.
-// One template now serves all six sections; the table below supplies
-// the per-section destination vector (via the thin collect_* wrappers)
-// and the shape string.
+namespace {
 
 template <typename Row, bool (*Check)(const YAML::Node &, Row &, std::string &)>
 bool collect_typed(const YAML::Node &sec, std::vector<Row> &rows, const char *row_err, std::string &err) {
@@ -340,8 +334,6 @@ bool collect_typed(const YAML::Node &sec, std::vector<Row> &rows, const char *ro
   }
   return true;
 }
-
-namespace {
 
 bool collect_gates(const YAML::Node &sec, Collected &out, const char *row_err, std::string &err) {
   return collect_typed<GateRow, check_gate_map>(sec, out.gates, row_err, err);

@@ -178,18 +178,22 @@ class LintSelectionTest(unittest.TestCase):
     def test_tidy_exact_tool_inputs_and_findings(self):
         self.write_lint_headers()
         self.env["DEPENDENCIES"] = "lint: ../include/wengine/reached.hpp"
-        files = ["src/cli/a [b]+.cpp", "src/link/a\nb.cc", "src/tui/a.cpp"]
+        files = [
+            "src/cli/a [b]+.cpp", "src/link/a\nb.cc", "src/tui/a.cpp", "src/logic/a.cpp",
+            "src/ros2/a.cpp", "src/signal/a.cpp", "src/new_module/a.cpp",
+        ]
         alias = self.root.with_name("repo1 with space") / "src/cli/a bbb.cpp"
-        self.write_database([self.root / files[0], f"../{files[0]}", f"../{files[1]}", f"../{files[2]}", alias,
-                             "../src/cli-extra/no.cpp", "../external/src/cli/no.cpp"])
+        self.write("src/ros2/optional.cpp")
+        self.write_database([self.root / files[0], *(f"../{file}" for file in files), alias,
+                             "../src-extra/no.cpp", "../external/src/cli/no.cpp", "generated/src/no.cpp"])
         self.assert_selection(self.lint("tidy", "--build-dir", "build"), [str(self.root / path) for path in files])
         self.assertEqual(self.code_quality("tidy"), [])
-        result = self.lint("tidy", "--build-dir", "build", TIDY_OUTPUT="file.cpp:1:2: warning: test finding")
+        result = self.lint("tidy", "--build-dir", "build", TIDY_OUTPUT="src/logic/a.cpp:1:2: warning: test finding")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("test finding", result.stdout)
         self.assertNotEqual(self.lint("tidy", "--build-dir", "build", TOOL_STATUS="1").returncode, 0)
 
-    def test_tidy_missing_scope_fails_before_runner(self):
+    def test_tidy_missing_sources_fails_before_runner(self):
         self.write_lint_headers()
         result = self.lint("tidy", "--build-dir", "build")
         self.assertNotEqual(result.returncode, 0)
@@ -197,11 +201,11 @@ class LintSelectionTest(unittest.TestCase):
         self.write_database([])
         result = self.lint("tidy", "--build-dir", "build")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("no tidy files for src/cli, src/link, src/tui", result.stdout)
-        self.write_database(["../src/cli/a.cpp", "../src/link/b.cpp", "../external/src/tui/c.cpp"])
+        self.assertIn("no tidy files under src/", result.stdout)
+        self.write_database(["../external/src/cli/a.cpp", "generated/src/b.cpp"])
         result = self.lint("tidy", "--build-dir", "build")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("no tidy files for src/tui", result.stdout)
+        self.assertIn("no tidy files under src/", result.stdout)
         self.assertFalse(self.tool_inputs.exists())
 
     def test_tidy_supplements_unreached_headers_and_keeps_source_gate(self):
