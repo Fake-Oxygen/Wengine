@@ -188,8 +188,11 @@ typed `ohm 12V 3A` prints CLI-identical `R = 4` text, single- and
 multi-candidate Tab completion, Up history recall with byte-identical
 re-run, F2 palette filter/no-match/backspace and Enter insertion, F1
 pinned help (`sim` PgDn/PgUp paging, Esc close preserving a typed
-partial line, `ohm` run from the pinned pane), F10 quit with exit 0,
-shared history-file contents, theme
+partial line, `ohm` run from the pinned pane), `/` scrollback search
+over two `R = 3.14286 Ohm` results (prompt Ctrl-U clear, Enter confirms
+`match 1/2`, n/N wrap both ways, Esc clears) plus F5 save cancel (no
+file) and a successful temp-dir save holding both results, F10 quit with
+exit 0, shared history-file contents, theme
 persistence across restart, and the non-TTY refusal (exit 1) plus
 extra-args usage error (exit 2).
 

@@ -1084,7 +1084,8 @@ dialog model, future-field scaling),
 `test_tui_views` (highlight/search/save/reflow/scroll/no-color), plus the
 headless PTY smoke `tests/tui_pty_smoke.py` (`ctest -R tui_pty_smoke`:
 launch/run/complete/recall/quit, history sharing, choice-dialog open/cancel,
-palette filter/insertion + pinned-help flow, non-TTY + extra-args shapes), plus `tests/repl_pty_smoke.py` (`ctest -R repl_pty_smoke`:
+palette filter/insertion + pinned-help flow, scrollback search n/N + F5
+save/cancel, non-TTY + extra-args shapes), plus `tests/repl_pty_smoke.py` (`ctest -R repl_pty_smoke`:
 arrow/Delete editing, queued typeahead, history draft restore, ambiguous completion).
 All PTY smokes require Python and `PhysicsSimApp`;
 `logic_pty_smoke` and `repl_pty_smoke` also run without ncurses, while `tui_pty_smoke` requires TUI support.

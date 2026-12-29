@@ -13,6 +13,10 @@ like a user, and asserts the no-drift contract end to end:
     and closes without losing the typed line, Enter runs from pinned
     help, and palette Enter inserts the selected command (`R = 4`)
   - F10 quits with exit 0; the shared history file holds the typed line
+  - scrollback search (`/` + token): prompt Ctrl-U clear, Enter confirms
+    `match 1/2`, n/N wrap in both directions, Esc clears the search
+  - F5 save prompt: Esc cancels (no file written), Enter writes the raw
+    scrollback (both searched results) to a private temp file
   - non-TTY `--tui` refuses loudly (exit 1); `--tui extra` is usage (exit 2)
 
 Headless/CI use: `python3 tests/tui_pty_smoke.py --bin ./build/PhysicsSimApp`.
@@ -410,6 +414,73 @@ def main():
             f"inserted ohm command did not run: {insert_run[-2000:]!r}"
         )
         print("palette insertion ok")
+
+        # Scrollback search over two known results sharing one token:
+        # both ohm runs print `R = 3.14286 Ohm` (22/7 and 44/14), a line
+        # that occurs nowhere else in this session's scrollback.
+        os.write(fd, b"ohm 22V 7A\r")
+        run1 = wait_for(fd, b"R = 3.14286", timeout=8.0)
+        assert b"R = 3.14286" in run1, f"first token run missing: {run1[-2000:]!r}"
+        os.write(fd, b"ohm 44V 14A\r")
+        run2 = wait_for(fd, b"P = 616 W", timeout=8.0)
+        assert b"P = 616 W" in run2, f"second token run missing: {run2[-2000:]!r}"
+        os.write(fd, b"/R = 3.14286")
+        prompt = wait_for(fd, b"(Enter: find, Esc: cancel)", timeout=6.0)
+        assert b"(Enter: find, Esc: cancel)" in prompt, (
+            f"search prompt did not open: {prompt[-1200:]!r}"
+        )
+        # Ctrl-U clears the prompt query; only the retyped token may match.
+        os.write(fd, b"\x15R = 3.14286\r")
+        found = wait_for(fd, b"match 1/2 for `R = 3.14286`", timeout=6.0)
+        assert b"match 1/2 for `R = 3.14286`" in found, (
+            f"Enter did not confirm match 1/2: {found[-1600:]!r}"
+        )
+        # n/N rewrite only the match digits (single-cell diffs), so the
+        # phrase never re-emits contiguously; a one-line run rewrites the
+        # status bar and the full match suffix with it.
+        for key, want in ((b"n", b"match 2/2"), (b"n", b"match 1/2"),
+                          (b"N", b"match 2/2"), (b"N", b"match 1/2")):
+            os.write(fd, key + b"ohm 12V 3A\r")
+            nav = wait_for(fd, want + b" for `R = 3.14286`", timeout=8.0)
+            assert want + b" for `R = 3.14286`" in nav, (
+                f"{key!r} did not navigate to {want!r}: {nav[-1600:]!r}"
+            )
+        os.write(fd, b"\x1b")  # Esc clears the search
+        cleared = wait_for(fd, b"search cleared", timeout=6.0)
+        assert b"search cleared" in cleared, f"Esc did not clear search: {cleared[-1200:]!r}"
+        print("scrollback search (prompt clear, n/N wraps, Esc clear) ok")
+
+        # F5 save: cancel first (no file may appear), then a real save
+        # into a private temp dir holding both searched results.
+        save_dir = tempfile.mkdtemp(prefix="wengine_tui_save_")
+        cancel_path = os.path.join(save_dir, "cancel.txt")
+        saved_path = os.path.join(save_dir, "saved.txt")
+        os.write(fd, b"\x1b[15~")  # F5
+        prompt = wait_for(fd, b"save pane to:", timeout=6.0)
+        assert b"save pane to:" in prompt, f"F5 did not open save prompt: {prompt[-1200:]!r}"
+        os.write(fd, b"\x15" + cancel_path.encode() + b"\x1b")  # Ctrl-U path, Esc cancels
+        cancelled = wait_for(fd, b"save cancelled", timeout=6.0)
+        assert b"save cancelled" in cancelled, f"Esc did not cancel save: {cancelled[-1200:]!r}"
+        assert not os.path.exists(cancel_path), f"cancelled save wrote {cancel_path}"
+        os.write(fd, b"\x1b[15~")  # F5 again; path still holds the cancel target
+        prompt = wait_for(fd, b"save pane to:", timeout=6.0)
+        assert b"save pane to:" in prompt, f"F5 did not reopen save prompt: {prompt[-1200:]!r}"
+        os.write(fd, b"\x15" + saved_path.encode() + b"\r")
+        saved = wait_for(fd, b"saved ", timeout=6.0)
+        assert b"saved " in saved, f"F5 Enter did not save: {saved[-1600:]!r}"
+        assert os.path.exists(saved_path), f"saved scrollback missing: {saved_path}"
+        with open(saved_path, encoding="utf-8", errors="replace") as f:
+            saved_lines = f.read().splitlines()
+        assert saved_lines.count("R = 3.14286 Ohm") == 2, (
+            f"saved file does not hold exactly both results: {saved_lines[-12:]!r}"
+        )
+        assert "> ohm 22V 7A" in saved_lines and "> ohm 44V 14A" in saved_lines, (
+            f"saved file missing a searched command: {saved_lines[-12:]!r}"
+        )
+        assert "P = 154 W" in saved_lines and "P = 616 W" in saved_lines, (
+            f"saved file missing a full result: {saved_lines[-12:]!r}"
+        )
+        print("F5 save cancel (no file) + save (both results) ok")
 
         os.write(fd, b"\x1b[21~")  # F10
         rc = wait_eof(pid, fd, timeout=10.0)
