@@ -57,6 +57,8 @@ delivery).
   The compact sample-block seed (`sample::encode_block`, 3 channels) exercises
   `decode_block`; the multi-channel seed (`compact::encode_record`, 2 items +
   3 channels incl. a NaN payload) exercises host/embedded agreement in `fuzz_compact`.
+  The link-frame seeds are the valid round-trip record plus bad-count,
+  unterminated-name, and bad-identity mutations of it for `fuzz_link_frame`.
   HDL and workspace seeds come from `examples/logic/`.
   The signal-expression seeds combine `test_signal.cpp` primitives (valid,
   nested/unary, and `1/(t-1)`/`log`/`sqrt` domain failures).
