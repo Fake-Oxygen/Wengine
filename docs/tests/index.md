@@ -52,11 +52,12 @@ delivery).
   `fuzz_uart`, `fuzz_compact`, `fuzz_verilog`, `fuzz_vhdl`, and `fuzz_yaml` and
   instruments their parser code. The ordinary build and tests do not require
   those runtimes.
-- Seed corpora live in `tests/fuzz/<family>/seed`. The link, UART, and frame compact
-  seeds come from `test_link_protocol.cpp`, `test_uart_codec.cpp`, and
-  `test_link_compact.cpp`; the compact sample-block seed is generated with
-  `sample::encode_block` (3 channels) and exercises `decode_block` in `fuzz_compact`.
-  The HDL and workspace seeds come from `examples/logic/`.
+- Seed corpora live in `tests/fuzz/<family>/seed`. Link, UART, and compact frame
+  seeds come from `test_link_protocol.cpp`, `test_uart_codec.cpp`, and `test_link_compact.cpp`.
+  The compact sample-block seed (`sample::encode_block`, 3 channels) exercises
+  `decode_block`; the multi-channel seed (`compact::encode_record`, 2 items +
+  3 channels incl. a NaN payload) exercises host/embedded agreement in `fuzz_compact`.
+  HDL and workspace seeds come from `examples/logic/`.
   The signal-expression seeds combine `test_signal.cpp` primitives (valid,
   nested/unary, and `1/(t-1)`/`log`/`sqrt` domain failures).
   The signal-control seeds are `test_signal_control.cpp` lines (HELLO, SET,

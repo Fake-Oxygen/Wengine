@@ -44,10 +44,48 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size
   std::uint64_t run_id = 0;
   std::uint64_t seq = 0;
   link::compact::RecordKind kind{};
-  (void)link::compact::decode_record(data, size, "", out, run_id, seq, kind);
+  const bool host_ok = link::compact::decode_record(data, size, "", out, run_id, seq, kind).ok();
 
-  wcompact_frame_t embedded;
-  (void)wcompact_decode(data, size, &embedded);
+  wcompact_frame_t embedded{};
+  const bool embedded_ok = wcompact_decode(data, size, &embedded) == 0;
+
+  // Embedded skips items and never validates their flags, so a bad item flag is the only allowed split.
+  bool item_flags_bad = false;
+  if (size >= link::compact::kHeaderSize) {
+    const std::size_t n_items = link::compact::detail::get_u32_le(data + 76);
+    if (n_items <= link::kMaxItems && link::compact::kHeaderSize + n_items * link::compact::kItemSize <= size) {
+      for (std::size_t k = 0; k < n_items; ++k) {
+        const std::size_t flag_at = link::compact::kHeaderSize + k * link::compact::kItemSize;
+        const bool bad_velocity = data[flag_at + 60] != 0 && data[flag_at + 60] != 1;
+        const bool bad_identity = data[flag_at + 61] != 0 && data[flag_at + 61] != 1;
+        if (bad_velocity || bad_identity) {
+          item_flags_bad = true;
+          break;
+        }
+      }
+    }
+  }
+  check(!embedded_ok || host_ok || item_flags_bad);
+  check(!host_ok || embedded_ok);
+  if (host_ok && embedded_ok) {
+    check(run_id == embedded.run_id);
+    check(seq == embedded.frame_seq);
+    check(out.step == embedded.step_index);
+    check(std::bit_cast<std::uint64_t>(out.time) == std::bit_cast<std::uint64_t>(embedded.sim_time));
+    check(out.channels.size() == static_cast<std::size_t>(embedded.n_channels));
+    // Embedded names carry no length, so recover each wire name_len to compare raw bytes incl. embedded NULs.
+    std::size_t channel_at = link::compact::kHeaderSize + out.items.size() * link::compact::kItemSize;
+    for (std::size_t k = 0; k < out.channels.size(); ++k) {
+      check(channel_at < size);
+      const std::size_t name_len = data[channel_at];
+      check(name_len == out.channels[k].name.size());
+      check(std::memcmp(out.channels[k].name.data(), embedded.ch[k].name, name_len) == 0);
+      check(embedded.ch[k].name[name_len] == '\0');
+      check(std::bit_cast<std::uint64_t>(out.channels[k].value) == std::bit_cast<std::uint64_t>(embedded.ch[k].value));
+      channel_at += 1 + name_len + sizeof(double);
+    }
+    check(channel_at == size);
+  }
 
   namespace sample = link::sample;
   sample::SampleBlock block;
