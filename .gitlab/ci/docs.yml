@@ -1,4 +1,4 @@
-docs:living-spec:
+check:living-spec:
   extends: .rules:fast-and-full
   stage: docs
   needs: []
@@ -6,7 +6,7 @@ docs:living-spec:
   script:
     - python3 docs/check_living_spec.py
 
-docs:html:
+render:docs-html:
   extends: .rules:pages
   stage: docs
   needs: []

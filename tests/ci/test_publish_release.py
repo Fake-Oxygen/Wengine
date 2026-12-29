@@ -19,11 +19,11 @@ REGISTRY = f"{PROJECT}/packages/generic/PhysicsSimApp"
 CI_SCRIPTS = Path(__file__).resolve().parents[2] / ".gitlab" / "ci"
 SHA = "a" * 40
 EVIDENCE_JOBS = (
-    "build:bench", "build:clang", "build:gui", "build:tui-off", "configure:cli-off",
-    "coverage:gcc", "docs:html", "docs:living-spec", "format:check:full", "fuzz:smoke",
-    "lint:cppcheck", "lint:tidy", "publish:pages", "sanitize:asan+ubsan", "sanitize:tsan",
-    "secret_detection", "semgrep-sast", "test:dev", "test:install-smoke", "test:no-gui-discovery",
-    "test:release-publish", "test:test-opt", "zephyr:examples",
+    "benchmark:gcc:release", "build:zephyr-examples", "check:living-spec", "coverage:gcc", "lint:clang-tidy",
+    "lint:cppcheck", "lint:format:full", "publish:pages", "render:docs-html", "sanitize:asan-ubsan",
+    "sanitize:tsan", "secret_detection", "semgrep-sast", "smoke:cli-off", "smoke:gui-cli", "smoke:install-consumer",
+    "smoke:parser-fuzz", "smoke:tui-off", "test:clang:dev", "test:gcc:dev", "test:gcc:test-opt",
+    "test:no-gui-discovery", "test:release-publish-fixture",
 )
 
 

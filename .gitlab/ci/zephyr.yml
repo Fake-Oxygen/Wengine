@@ -1,4 +1,4 @@
-zephyr:examples:
+build:zephyr-examples:
   rules:
     - !reference [.rules:full, rules]
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_COMMIT_BEFORE_SHA == "0000000000000000000000000000000000000000"'

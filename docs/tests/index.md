@@ -54,7 +54,7 @@ delivery).
   seeds come from `test_link_protocol.cpp`, `test_uart_codec.cpp`, and
   `test_link_compact.cpp`; the HDL and workspace seeds come from
   `examples/logic/`.
-- The `fuzz:smoke` job allows up to 60 seconds per harness and 10 seconds per
+- The `smoke:parser-fuzz` job allows up to 60 seconds per harness and 10 seconds per
   input. It saves crash and timeout inputs under `out/fuzz/fuzz/<family>/artifacts/`
   and CTest logs under `out/fuzz/Testing/Temporary/`.
 

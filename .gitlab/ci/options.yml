@@ -3,7 +3,7 @@
 
 # GUI build (WENGI-39): WEngineGui compiles against SDL2+Vulkan from the
 # cpp image; --help must exit 0 headlessly (it returns before SDL_Init).
-build:gui:
+smoke:gui-cli:
   rules:
     - !reference [.rules:full, rules]
     - if: &first_branch_push '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_COMMIT_BEFORE_SHA == "0000000000000000000000000000000000000000"'
@@ -75,7 +75,7 @@ build:gui:
 
 # TUI-off build (WENGI-39): CLI builds and runs without ncurses TUI;
 # --tui fails loudly with the rebuild hint (exit 1), never silently.
-build:tui-off:
+smoke:tui-off:
   extends: .rules:full
   stage: build
   needs: []
@@ -198,7 +198,7 @@ test:no-gui-discovery:
     reports:
       junit: [ci-nogui-junit.xml]
 
-configure:cli-off:
+smoke:cli-off:
   extends: .rules:full
   stage: build
   needs: []
@@ -215,7 +215,7 @@ configure:cli-off:
       '
 
 # Keep the full ROS2 build: targeted builds can skip runtime-loaded typesupport.
-hil:ros2:
+test:ros2-hil:
   rules:
     - !reference [.rules:full, rules]
     - if: *first_branch_push

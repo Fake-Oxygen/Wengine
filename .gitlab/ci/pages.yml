@@ -17,18 +17,18 @@ publish:pages:
     url: https://gitlab-pages.homelab.lan/simulators/wengine/
   # Stage ordering gates publication on jobs beyond the artifact producers.
   dependencies:
-    - docs:html
+    - render:docs-html
     - coverage:gcc
-    - build:bench
-    - build:clang
-    - test:dev
-    - test:test-opt
-    - format:check:full
-    - lint:tidy
+    - benchmark:gcc:release
+    - test:clang:dev
+    - test:gcc:dev
+    - test:gcc:test-opt
+    - lint:format:full
+    - lint:clang-tidy
     - lint:cppcheck
-    - sanitize:asan+ubsan
+    - sanitize:asan-ubsan
     - sanitize:tsan
-    - package:release
+    - publish:package
   script:
     - python3 tests/ci/test_pages_ci.py
     - python3 .gitlab/ci/publish_pages.py

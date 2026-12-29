@@ -36,6 +36,8 @@ interruptible MR jobs. Standard jobs run on every admitted pipeline.
 - In GitLab's project Pipeline Editor, use **Validate** to check includes and
   references. Its default push simulation covers one row; the local matrix
   supplies separate source and ref variables for tags and schedules.
+- Job names use `action:subject[:variant]` with lowercase kebab-case segments.
+  `semgrep-sast` and `secret_detection` keep their GitLab template names.
 
 ## Static analysis
 
@@ -59,14 +61,15 @@ interruptible MR jobs. Standard jobs run on every admitted pipeline.
 
 ## Logic GPU coverage
 
-- The preset jobs, `test:no-gui-discovery`, `sanitize:asan+ubsan` and
+- The preset jobs, `test:no-gui-discovery`, `sanitize:asan-ubsan` and
   `coverage:gcc` record the selected backend in their `*logic-gpu-backend.log`
   artifacts. They require `src/logic/gpu_stub.cpp`; `logic_gpu` in these
   jobs exercises CPU fallback.
-- `build:hip` uses the workshop `cpp-rocm:stable` image on default-branch
+- `build:logic-hip` uses the workshop `cpp-rocm:stable` image on default-branch
   schedules with `WENGINE_CI_HIP_COMPILE=1`. The image must be published
-  before enabling the variable. The job saves the compile database and
-  verbose build log; it checks for `src/logic/gpu_hip.cpp` in HIP mode with
+  before enabling the variable. It keeps the compile database in `out/ci-hip/`
+  and the compile log at the fixed path `out/ci/build-hip/compile.log`.
+  The job checks for `src/logic/gpu_hip.cpp` in HIP mode with
   `--offload-arch=gfx1030` before building `wengine_logic_gpu`.
 - To run the same check in the image or on a ROCm host with the toolchain
   discoverable by CMake, run `bash tests/ci/build_logic_hip.sh out/ci-hip`.
@@ -75,7 +78,7 @@ interruptible MR jobs. Standard jobs run on every admitted pipeline.
 
 ## Sanitizers
 
-- `sanitize:asan+ubsan` uses AddressSanitizer with leak detection and GCC's
+- `sanitize:asan-ubsan` uses AddressSanitizer with leak detection and GCC's
   `undefined` group plus `float-cast-overflow`. This enables `bool`, `builtin`,
   and `vptr` along with the other checks in the group. `bounds-strict` and
   `float-divide-by-zero` are outside the group and outside this policy;

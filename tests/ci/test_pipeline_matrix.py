@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 from pathlib import Path
 from runpy import run_path
@@ -9,38 +10,38 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 STANDARD = {
-    "build:clang",
-    "build:gui",
-    "build:tui-off",
-    "configure:cli-off",
-    "docs:living-spec",
-    "fuzz:smoke",
-    "hil:ros2",
+    "build:zephyr-examples",
+    "check:living-spec",
+    "lint:clang-tidy",
     "lint:cppcheck",
-    "lint:tidy",
-    "sanitize:asan+ubsan",
+    "sanitize:asan-ubsan",
     "sanitize:tsan",
-    "test:dev",
-    "test:install-smoke",
+    "smoke:cli-off",
+    "smoke:gui-cli",
+    "smoke:install-consumer",
+    "smoke:parser-fuzz",
+    "smoke:tui-off",
+    "test:clang:dev",
+    "test:gcc:dev",
+    "test:gcc:test-opt",
     "test:no-gui-discovery",
-    "test:release-publish",
-    "test:test-opt",
-    "zephyr:examples",
+    "test:release-publish-fixture",
+    "test:ros2-hil",
 }
 SCANS = {"semgrep-sast", "secret_detection"}
-MEASURE = {"build:bench", "coverage:gcc"}
-PACKAGE = {"package:archive", "package:runtime-smoke", "package:release"}
-PAGES = {"docs:html", "publish:pages"}
-FULL_FORMAT = {"format:check:full"}
-FAST = {"test:dev", "format:check", "docs:living-spec", "test:release-publish"} | SCANS
+MEASURE = {"benchmark:gcc:release", "coverage:gcc"}
+PACKAGE = {"package:cli-archive", "smoke:release-runtime", "publish:package"}
+PAGES = {"render:docs-html", "publish:pages"}
+FULL_FORMAT = {"lint:format:full"}
+FAST = {"test:gcc:dev", "lint:format:changed", "check:living-spec", "test:release-publish-fixture"} | SCANS
 FULL = STANDARD | FULL_FORMAT | MEASURE
 HIP = {"WENGINE_CI_HIP_COMPILE": "1"}
 SNAPSHOT = {"WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "1"}
 UNPROTECTED = {"CI_COMMIT_REF_PROTECTED": "false"}
 OPEN_MR = {"CI_OPEN_MERGE_REQUESTS": "simulators/wengine!12"}
-GUI = {"build:gui"}
-ZEPHYR = {"zephyr:examples"}
-ROS2 = {"hil:ros2"}
+GUI = {"smoke:gui-cli"}
+ZEPHYR = {"build:zephyr-examples"}
+ROS2 = {"test:ros2-hil"}
 FIRST_PUSH = {"CI_COMMIT_BEFORE_SHA": "0" * 40}
 CASES = (
     ("default push", "push", "main", "", FAST, HIP | SNAPSHOT),
@@ -67,7 +68,7 @@ CASES = (
     ),
     (
         "default schedule with HIP opt-in", "schedule", "main", "",
-        FULL | SCANS | PAGES | {"build:hip"}, HIP,
+        FULL | SCANS | PAGES | {"build:logic-hip"}, HIP,
     ),
     ("scheduled tag", "schedule", "", "v1.0.0", FULL, HIP | SNAPSHOT),
     ("web on main", "web", "main", "", set()),
@@ -95,15 +96,19 @@ PUSH_CHANGES = (
 )
 PROBE = "workflow-admission-probe"
 NEEDS = {
-    "test:install-smoke": "test:test-opt",
-    "package:runtime-smoke": "package:archive",
-    "package:release": "package:runtime-smoke",
+    "smoke:install-consumer": "test:gcc:test-opt",
+    "smoke:release-runtime": "package:cli-archive",
+    "publish:package": "smoke:release-runtime",
 }
 PAGES_DEPENDENCIES = {
-    "docs:html", "coverage:gcc", "build:bench", "build:clang", "test:dev", "test:test-opt", "format:check:full",
-    "lint:tidy", "lint:cppcheck", "sanitize:asan+ubsan", "sanitize:tsan", "package:release",
+    "render:docs-html", "coverage:gcc", "benchmark:gcc:release", "test:clang:dev", "test:gcc:dev",
+    "test:gcc:test-opt", "lint:format:full", "lint:clang-tidy", "lint:cppcheck", "sanitize:asan-ubsan",
+    "sanitize:tsan", "publish:package",
 }
-STAGE_ORDERED = {"format:check", "format:check:full", "lint:tidy", "lint:cppcheck", "package:archive", "publish:pages"}
+STAGE_ORDERED = {
+    "lint:format:changed", "lint:format:full", "lint:clang-tidy", "lint:cppcheck", "package:cli-archive",
+    "publish:pages",
+}
 
 
 class GitLabLoader(yaml.SafeLoader):
@@ -143,30 +148,54 @@ def fixture_repo(workspace):
     return git("rev-parse", "HEAD")
 
 
-def check_merged(merged, full_rules):
+def check_merged(merged, config):
     assert merged["stages"].index("test") < merged["stages"].index("package") < merged["stages"].index("publish")
-    archive = merged["package:archive"]
+    archive = merged["package:cli-archive"]
     assert all(merged[name]["stage"] == "package" for name in PACKAGE)
-    assert merged["test:install-smoke"]["stage"] == "test"
+    assert merged["smoke:install-consumer"]["stage"] == "test"
     assert "needs" not in archive
-    assert archive["dependencies"] == ["test:install-smoke"]
+    assert archive["dependencies"] == ["smoke:install-consumer"]
     assert "needs" not in merged["publish:pages"]
     assert set(merged["publish:pages"]["dependencies"]) == PAGES_DEPENDENCIES
-    for name in FULL | FAST | PACKAGE | PAGES | {"build:hip"}:
-        assert merged[name].get("interruptible", True) == (name not in {"package:release", "publish:pages"}), name
+    names = FULL | FAST | PACKAGE | PAGES | {"build:logic-hip"}
+    defined_jobs = {
+        name for name, job in config.items() if not name.startswith(".") and isinstance(job, dict) and "script" in job
+    }
+    for include in config["include"]:
+        local = yaml.load((ROOT / include["local"]).read_text(), Loader=GitLabLoader)
+        defined_jobs.update(name for name in local if name not in {"include", "variables"} and not name.startswith("."))
+    assert defined_jobs == names
+    slugs = set()
+    segment = r"[a-z0-9]+(?:-[a-z0-9]+)*"
+    for name in names:
+        assert name in SCANS or re.fullmatch(rf"{segment}(?::{segment}){{1,2}}", name), name
+        slug = re.sub(r"[^a-z0-9]", "-", name.lower())[:63].strip("-")
+        assert len(name.encode()) <= 63 and slug not in slugs, name
+        slugs.add(slug)
+        assert merged[name].get("interruptible", True) == (name not in {"publish:package", "publish:pages"}), name
     evidence = run_path(str(ROOT / ".gitlab/ci/check_release_evidence.py"))["REQUIRED_JOBS"]
-    assert evidence == (FULL | SCANS | PAGES) - {"hil:ros2"}
-    assert merged["format:check"]["variables"]["FORCE_FULL_TREE"] == "0"
-    assert merged["format:check:full"]["variables"]["FORCE_FULL_TREE"] == "1"
-    for name in {"format:check", "format:check:full", "test:release-publish"}:
+    assert evidence == (FULL | SCANS | PAGES) - ROS2
+    assert merged["lint:format:changed"]["variables"]["FORCE_FULL_TREE"] == "0"
+    assert merged["lint:format:full"]["variables"]["FORCE_FULL_TREE"] == "1"
+    for name in {"lint:format:changed", "lint:format:full", "test:release-publish-fixture"}:
         assert merged[name]["variables"]["GIT_SUBMODULE_STRATEGY"] == "none", name
         assert merged[name]["cache"] == [], name
     assert merged["variables"]["GIT_SUBMODULE_STRATEGY"] == "recursive"
-    for name in {"test:dev", "docs:living-spec"}:
+    for name in {"test:gcc:dev", "check:living-spec"}:
         assert merged[name].get("variables", {}).get("GIT_SUBMODULE_STRATEGY", "recursive") == "recursive", name
-    assert merged["test:dev"]["image"]["name"].endswith("/cpp:stable")
-    assert merged["hil:ros2"]["image"]["name"].endswith("/cpp-ros2:stable")
-    assert merged["build:hip"]["image"]["name"].endswith("/cpp-rocm:stable")
+    assert merged["test:gcc:dev"]["image"]["name"].endswith("/cpp:stable")
+    assert merged["test:ros2-hil"]["image"]["name"].endswith("/cpp-ros2:stable")
+    assert merged["build:logic-hip"]["image"]["name"].endswith("/cpp-rocm:stable")
+    for name in {"test:gcc:dev", "test:gcc:test-opt", "test:clang:dev", "sanitize:asan-ubsan", "sanitize:tsan"}:
+        artifacts = merged[name]["artifacts"]
+        assert "out/pages-evidence/$CI_JOB_NAME.txt" in artifacts["paths"], name
+        assert "out/ci/$CI_JOB_NAME_SLUG/" in artifacts["paths"], name
+        junit = artifacts["reports"]["junit"]
+        if name.startswith("test:"):
+            assert junit == ["out/ci/$CI_JOB_NAME_SLUG/junit.xml", "out/ci/$CI_JOB_NAME_SLUG/retry-junit.xml"], name
+        else:
+            assert junit == "out/ci/$CI_JOB_NAME_SLUG/junit.xml", name
+    full_rules = config[".rules:full"]["rules"]
     for name in GUI | ROS2 | ZEPHYR:
         *full, first_push, existing_push = merged[name]["rules"]
         assert full == full_rules, name
@@ -181,7 +210,7 @@ def check_merged(merged, full_rules):
 
 def check_matrix(workspace, before_sha):
     config = yaml.load((ROOT / ".gitlab-ci.yml").read_text(), Loader=GitLabLoader)
-    check_merged(yaml.safe_load(ci_local(workspace, "--preview")), config[".rules:full"]["rules"])
+    check_merged(yaml.safe_load(ci_local(workspace, "--preview")), config)
     assert config["default"]["interruptible"] is True
     workflow = config["workflow"]
     assert workflow["auto_cancel"] == {"on_new_commit": "none"}
@@ -261,13 +290,13 @@ def check_matrix(workspace, before_sha):
         for name in actual:
             job = active[name]
             assert job["when"] == "on_success", (event, name, job["when"])
-            assert job["allow_failure"] == (name == "hil:ros2"), (event, name, job["allow_failure"])
+            assert job["allow_failure"] == (name in ROS2), (event, name, job["allow_failure"])
             needs = job.get("needs")
             expected_needs = [{"job": NEEDS[name], "artifacts": True, "optional": False}] if name in NEEDS else []
             assert needs == (None if name in STAGE_ORDERED else expected_needs), (event, name, needs)
             assert all(need["job"] in actual for need in expected_needs), (event, name, needs)
         if "publish:pages" in actual:
-            assert PAGES_DEPENDENCIES - {"package:release"} <= actual, event
+            assert PAGES_DEPENDENCIES - {"publish:package"} <= actual, event
         print(f"{event}: {len(actual)} jobs" if actual else f"{event}: no pipeline")
 
 

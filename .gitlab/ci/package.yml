@@ -1,7 +1,7 @@
-test:install-smoke:
+smoke:install-consumer:
   extends: .rules:full
   stage: test
-  needs: [test:test-opt]
+  needs: [test:gcc:test-opt]
   cache: []
   variables:
     GIT_SUBMODULE_STRATEGY: none
@@ -42,7 +42,7 @@ test:install-smoke:
     reports:
       junit: out/install-smoke/junit.xml
 
-test:release-publish:
+test:release-publish-fixture:
   extends: .rules:fast-and-full
   stage: test
   needs: []
@@ -59,14 +59,14 @@ test:release-publish:
         $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
         && $CI_COMMIT_REF_PROTECTED == "true" && $WENGINE_CI_PUBLISH_MAIN_SNAPSHOT == "1"
 
-package:archive:
+package:cli-archive:
   extends: .rules:release
   stage: package
   cache: []
   variables:
     GIT_SUBMODULE_STRATEGY: none
   # Stage ordering gates the archive on all blocking checks in earlier stages.
-  dependencies: [test:install-smoke]
+  dependencies: [smoke:install-consumer]
   timeout: 10m
   script:
     - python3 .gitlab/ci/check_release_evidence.py
@@ -79,11 +79,11 @@ package:archive:
       - out/release-version.txt
       - out/smoke_release.sh
 
-package:runtime-smoke:
+smoke:release-runtime:
   extends: .rules:release
   stage: package
   image: 192.168.10.154:5050/resources/workshop-images/cpp-runtime:stable
-  needs: [package:archive]
+  needs: [package:cli-archive]
   cache: []
   variables:
     GIT_STRATEGY: empty
@@ -97,10 +97,10 @@ package:runtime-smoke:
       - out/release/
       - out/release-version.txt
 
-package:release:
+publish:package:
   extends: .rules:release
   stage: package
-  needs: [package:runtime-smoke]
+  needs: [smoke:release-runtime]
   interruptible: false
   cache: []
   variables:

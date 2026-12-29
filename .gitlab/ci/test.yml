@@ -26,7 +26,7 @@
         - out/ci/$CI_JOB_NAME_SLUG/junit.xml
         - out/ci/$CI_JOB_NAME_SLUG/retry-junit.xml
 
-test:dev:
+test:gcc:dev:
   extends: [.test-template, .rules:fast-and-full]
   variables:
     CCACHE_POLICY: pull-push
@@ -46,7 +46,7 @@ test:dev:
         bash tests/ci/valgrind.sh "$BUILD_DIR"
       fi
 
-test:test-opt:
+test:gcc:test-opt:
   extends: .test-template
   variables:
     PRESET: test-opt
@@ -72,7 +72,7 @@ test:test-opt:
       - out/pages-evidence/$CI_JOB_NAME.txt
       - out/test-opt-install/
 
-build:clang:
+test:clang:dev:
   extends: .test-template
   stage: build
   variables:

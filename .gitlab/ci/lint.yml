@@ -11,7 +11,7 @@
     - python3 tests/ci/test_lint.py
   after_script: !reference [.pages-evidence, after_script]
 
-format:check:
+lint:format:changed:
   extends: [.format-template, .rules:fast]
   variables:
     FORMAT_FILES: ci-format-files.txt
@@ -24,7 +24,7 @@ format:check:
       - ci-format.log
       - out/pages-evidence/$CI_JOB_NAME.txt
 
-format:check:full:
+lint:format:full:
   extends: [.format-template, .rules:full]
   variables:
     FORCE_FULL_TREE: "1"
@@ -38,7 +38,7 @@ format:check:full:
       - ci-format-full.log
       - out/pages-evidence/$CI_JOB_NAME.txt
 
-lint:tidy:
+lint:clang-tidy:
   extends: .rules:full
   stage: lint
   cache: []
