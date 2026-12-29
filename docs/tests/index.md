@@ -49,9 +49,9 @@ delivery).
 
 - `BUILD_FUZZERS=ON` requires Clang with the libFuzzer and AddressSanitizer
   runtimes. It adds `fuzz_link_frame`, `fuzz_signal_expr`, `fuzz_signal_control`,
-  `fuzz_csv`, `fuzz_uart`, `fuzz_compact`, `fuzz_verilog`, `fuzz_vhdl`, and
-  `fuzz_yaml` and instruments their parser code. The ordinary build and tests
-  do not require those runtimes.
+  `fuzz_csv`, `fuzz_checkpoint`, `fuzz_uart`, `fuzz_compact`, `fuzz_verilog`,
+  `fuzz_vhdl`, and `fuzz_yaml` and instruments their parser code. The ordinary
+  build and tests do not require those runtimes.
 - Seed corpora live in `tests/fuzz/<family>/seed`. Link, UART, and compact frame
   seeds come from `test_link_protocol.cpp`, `test_uart_codec.cpp`, and `test_link_compact.cpp`.
   The compact sample-block seed (`sample::encode_block`, 3 channels) exercises
@@ -71,6 +71,12 @@ delivery).
 - The CSV seeds for `fuzz_csv` are valid legacy and v3 logs plus a
   `time,value` table, each with a late-failure variant (decreasing step,
   short row, non-increasing time) whose partial output must be discarded.
+- The checkpoint seeds for `fuzz_checkpoint` drive bounded semantic
+  mutations of a fixed tiny v1 `State` (signals incl. sum/table/expr/Lua and
+  a dead slot, particles, two-flop sequential pool) before saving — never
+  raw wire counts — plus truncation and header-flip cases; accepted loads
+  must re-save byte-identically, rejected loads must leave the target
+  cleared.
 - The `smoke:parser-fuzz` job allows up to 60 seconds per harness and 10 seconds per
   input. It saves crash and timeout inputs under `out/fuzz/fuzz/<family>/artifacts/`
   and CTest logs under `out/fuzz/Testing/Temporary/`.

@@ -28,6 +28,7 @@ wengine_add_fuzzer(link_frame 80000)
 wengine_add_fuzzer(signal_expr 4096)
 wengine_add_fuzzer(signal_control 8192)
 wengine_add_fuzzer(csv 8192)
+wengine_add_fuzzer(checkpoint 4096)
 
 set(zephyr_dir examples/zephyr/common)
 set_source_files_properties(${zephyr_dir}/wuart.c ${zephyr_dir}/wcompact.c PROPERTIES LANGUAGE CXX)
