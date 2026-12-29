@@ -7,7 +7,9 @@ check:living-spec:
     - python3 docs/check_living_spec.py
 
 render:docs-html:
-  extends: .rules:pages
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - !reference [.rules:pages, rules]
   stage: docs
   needs: []
   image: $WENGINE_DOCS_IMAGE

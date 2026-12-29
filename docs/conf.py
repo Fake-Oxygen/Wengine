@@ -11,10 +11,15 @@ extensions = [
     "sphinx_copybutton",
 ]
 
-repository_files = "https://github.com/Fake-Oxygen/Wengine/blob/main"
+repository = "https://github.com/Fake-Oxygen/Wengine"
+repository_ref = "main"
 if os.environ.get("GITLAB_CI") == "true":
-    repository_files = f'{os.environ["CI_PROJECT_URL"]}/-/blob/{os.environ["CI_COMMIT_SHA"]}'
-extlinks = {"repo": (f"{repository_files}/%s", "%s")}
+    repository = f'{os.environ["CI_PROJECT_URL"]}/-'
+    repository_ref = os.environ["CI_COMMIT_SHA"]
+extlinks = {
+    "repo": (f"{repository}/blob/{repository_ref}/%s", "%s"),
+    "repo-tree": (f"{repository}/tree/{repository_ref}/%s", "%s"),
+}
 
 # --- Sources ---------------------------------------------------------------
 source_suffix = ".md"

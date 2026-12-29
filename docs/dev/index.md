@@ -22,7 +22,7 @@ interruptible MR jobs. Standard jobs run on every admitted pipeline.
 
 | Event | Format | Scans | Bench and coverage | Release package | Pages | Total jobs |
 |---|---|---|---|---|---|---:|
-| Merge request | Diff | Yes | — | — | — | 20 |
+| Merge request | Diff | Yes | — | — | Render only | 23 |
 | Default-branch push | Diff | Yes | Yes | Yes | Yes | 27 |
 | Tag push | Full | — | Yes | Yes | — | 23 |
 | Default-branch schedule | Full | Yes | Yes | — | Yes | 24 |

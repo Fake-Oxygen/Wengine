@@ -96,26 +96,26 @@ for example `out/fuzz/fuzz_uart /path/to/crash-input`.
 
 | Test source | Catalog | Covers |
 | --- | --- | --- |
-| [`tests/core/`](../../tests/core/) | [Core and world](core-world.md) | Runner, world state, simulation, determinism, solver registry |
-| [`tests/solvers/`](../../tests/solvers/) | [Solvers](solvers.md) | Units, closed-form solvers, IC calculators |
-| [`tests/emit/`](../../tests/emit/) | [Emit and routing](emit-routing.md) | Sinks, routing, queues, pacing, SDL plots |
-| [`tests/signal/`](../../tests/signal/) | [Signals and scripting](signal-scripting.md), [control server](integrations-fabric.md#test_control_server) | Signal sources, Lua, command parsing, control server |
-| [`tests/link/`](../../tests/link/) | [Link transport](link-transport.md) | Frame codecs, SHM, sockets, UART, bridge and reader tools |
-| [`tests/logic/`](../../tests/logic/) | [Logic](logic.md) | Netlists, shared pins, CLI PTY smoke |
-| [`tests/logic/evaluation/`](../../tests/logic/evaluation/) | [Logic](logic.md) | Timing, four-state values, batch, parallel and GPU evaluation |
-| [`tests/logic/formats/`](../../tests/logic/formats/) | [Logic](logic.md) | YAML workspaces, Verilog, VHDL |
-| [`tests/logic/sequential/`](../../tests/logic/sequential/) | [Logic](logic.md) | Sequential state, stepping, and related CLI commands |
-| [`tests/cli/`](../../tests/cli/) | [Integrations and fabric](integrations-fabric.md) | Argument parsing and REPL PTY smoke |
-| [`tests/tui/`](../../tests/tui/) | [TUI](tui.md) | Executor, forms, batches, async worker, views, PTY smoke |
-| [`tests/gui/`](../../tests/gui/) | [GUI models](gui-models.md), [Logic](logic.md) | Controllers, panels, canvas, logic layout and drawing |
-| [`tests/ros2/`](../../tests/ros2/) | [Integrations and fabric](integrations-fabric.md) | ROS 2 bridge, publisher, control, and lifecycle |
-| [`tests/assertions/`](../../tests/assertions/) | [Integrations and fabric](integrations-fabric.md) | Assertion policy, failure probe, and checker |
+| {repo-tree}`tests/core/` | [Core and world](core-world.md) | Runner, world state, simulation, determinism, solver registry |
+| {repo-tree}`tests/solvers/` | [Solvers](solvers.md) | Units, closed-form solvers, IC calculators |
+| {repo-tree}`tests/emit/` | [Emit and routing](emit-routing.md) | Sinks, routing, queues, pacing, SDL plots |
+| {repo-tree}`tests/signal/` | [Signals and scripting](signal-scripting.md), [control server](integrations-fabric.md#test_control_server) | Signal sources, Lua, command parsing, control server |
+| {repo-tree}`tests/link/` | [Link transport](link-transport.md) | Frame codecs, SHM, sockets, UART, bridge and reader tools |
+| {repo-tree}`tests/logic/` | [Logic](logic.md) | Netlists, shared pins, CLI PTY smoke |
+| {repo-tree}`tests/logic/evaluation/` | [Logic](logic.md) | Timing, four-state values, batch, parallel and GPU evaluation |
+| {repo-tree}`tests/logic/formats/` | [Logic](logic.md) | YAML workspaces, Verilog, VHDL |
+| {repo-tree}`tests/logic/sequential/` | [Logic](logic.md) | Sequential state, stepping, and related CLI commands |
+| {repo-tree}`tests/cli/` | [Integrations and fabric](integrations-fabric.md) | Argument parsing and REPL PTY smoke |
+| {repo-tree}`tests/tui/` | [TUI](tui.md) | Executor, forms, batches, async worker, views, PTY smoke |
+| {repo-tree}`tests/gui/` | [GUI models](gui-models.md), [Logic](logic.md) | Controllers, panels, canvas, logic layout and drawing |
+| {repo-tree}`tests/ros2/` | [Integrations and fabric](integrations-fabric.md) | ROS 2 bridge, publisher, control, and lifecycle |
+| {repo-tree}`tests/assertions/` | [Integrations and fabric](integrations-fabric.md) | Assertion policy, failure probe, and checker |
 
-CI checks are in [`tests/ci/`](../../tests/ci/), installed-package checks in
-[`tests/consumer_smoke/`](../../tests/consumer_smoke/), and fuzz harnesses
-and seeds in [`tests/fuzz/`](../../tests/fuzz/).
+CI checks are in {repo-tree}`tests/ci/`, installed-package checks in
+{repo-tree}`tests/consumer_smoke/`, and fuzz harnesses
+and seeds in {repo-tree}`tests/fuzz/`.
 
-Register new tests in [`tests/CTestSuite.cmake`](../../tests/CTestSuite.cmake).
+Register new tests in {repo}`tests/CTestSuite.cmake`.
 
 ```{toctree}
 :maxdepth: 1

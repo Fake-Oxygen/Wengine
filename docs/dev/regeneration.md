@@ -39,9 +39,9 @@ It needs no network and does not check external URLs.
   linked in the README.
 - `render:docs-html` and `publish:pages` use `workshop-images/docs:stable`.
   Keep the Python pins in `docs/requirements.txt` aligned with that image.
-  `render:docs-html` runs the full catalog audit and `docs/build.sh`, then exports
-  the complete HTML tree for the hub's `docs/` path. Repository-document
-  links in that tree point to the GitLab commit used for the build.
+  `render:docs-html` runs the full catalog audit and `docs/build.sh` in merge
+  requests and pipelines that publish Pages. Its HTML artifact links to the
+  GitLab commit used for the build.
 - `publish:pages` runs after all earlier stages pass on protected default-branch
   pushes and schedules. It reads report trees, job status, and JUnit
   from explicit same-pipeline artifact dependencies and renders

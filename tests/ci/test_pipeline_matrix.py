@@ -31,7 +31,8 @@ STANDARD = {
 SCANS = {"semgrep-sast", "secret_detection"}
 MEASURE = {"benchmark:gcc:release", "coverage:gcc"}
 PACKAGE = {"package:cli-archive", "smoke:release-runtime", "publish:package"}
-PAGES = {"render:docs-html", "publish:pages"}
+DOCS_RENDER = {"render:docs-html"}
+PAGES = DOCS_RENDER | {"publish:pages"}
 FULL_FORMAT = {"lint:format:full"}
 FAST = {"test:gcc:dev", "lint:format:changed", "check:living-spec", "test:release-publish-fixture"} | SCANS
 FULL = STANDARD | FULL_FORMAT | MEASURE
@@ -49,8 +50,8 @@ CASES = (
     ("feature push", "push", "feature", "", FAST, UNPROTECTED),
     ("feature push with open MR", "push", "feature", "", set(), OPEN_MR),
     ("default push with open MR", "push", "main", "", FULL | SCANS | PAGES | PACKAGE, OPEN_MR),
-    ("merge request", "merge_request_event", "", "", FULL | SCANS, OPEN_MR | UNPROTECTED),
-    ("merge request with HIP opt-in", "merge_request_event", "", "", FULL | SCANS, HIP | SNAPSHOT),
+    ("merge request", "merge_request_event", "", "", FULL | SCANS | DOCS_RENDER, OPEN_MR | UNPROTECTED),
+    ("merge request with HIP opt-in", "merge_request_event", "", "", FULL | SCANS | DOCS_RENDER, HIP | SNAPSHOT),
     ("release tag push", "push", "", "v1.0.0", FULL | PACKAGE),
     ("unprotected tag push", "push", "", "v1.0.0", FULL, UNPROTECTED | SNAPSHOT),
     ("non-version tag push", "push", "", "experimental", FULL),
