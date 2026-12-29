@@ -943,6 +943,70 @@ void test_restart_step_all_checkpoint() {
   }
 }
 
+// WENGI-110: inconsistent sequential checkpoints refuse and clear the target.
+void test_checkpoint_rejects_inconsistent_sequential() {
+  world::State valid;
+  populate_seq_pool(valid, make_two_domain(), {kH, kH});
+  valid.seq_members = {0};
+  valid.seq.q[1] = kH;
+  assert(valid.seq.serial[0] == 0 && valid.seq.serial[1] == 1 && valid.seq.next_serial == 2);
+  assert(valid.seq.live_count == 2 && valid.seq_outputs.size() == 2);
+  auto save_bytes = [](const world::State &s) {
+    std::ostringstream bytes;
+    assert(world::save_state(s, bytes).ok());
+    return bytes.str();
+  };
+  const std::string good = save_bytes(valid);
+  auto expect_reject = [&](const std::string &bytes) {
+    world::State dst = valid;
+    dst.sim_time = 9.0;
+    dst.step_index = 99;
+    assert(!(dst == world::State{}));
+    std::istringstream in(bytes);
+    const core::Status st = world::load_state(dst, in);
+    assert(!st.ok() && st.code == core::StatusCode::kInvalidArgument);
+    assert(dst == world::State{});
+  };
+  {
+    world::State dst;
+    std::istringstream in(good);
+    assert(world::load_state(dst, in).ok());
+    assert_two_domain(dst, kL, kH, kL, kL);
+    const std::vector<LogicValue> want_inputs{kH, kH};
+    assert(dst.seq_inputs == want_inputs);
+    const std::vector<logic::Slot> want_members{0};
+    assert(dst.seq_members == want_members);
+  }
+  {
+    world::State bad = valid;
+    bad.seq.serial[1] = bad.seq.serial[0];
+    expect_reject(save_bytes(bad));
+  }
+  {
+    world::State bad = valid;
+    bad.seq.next_serial = bad.seq.serial[1]; // == max live serial
+    expect_reject(save_bytes(bad));
+  }
+  {
+    world::State bad = valid;
+    bad.seq_members = {0, 0};
+    expect_reject(save_bytes(bad));
+  }
+  {
+    // step_all is derived on save, so flip its tail byte (before outputs_len + outputs).
+    std::string bad = good;
+    const std::size_t out_len = valid.seq_outputs.size();
+    assert(bad.size() > out_len + 5);
+    const std::size_t step_all_pos = bad.size() - out_len - 5;
+    assert(static_cast<unsigned char>(bad[step_all_pos]) == 0);
+    bad[step_all_pos] = 1;
+    expect_reject(bad);
+  }
+  {
+    expect_reject(good.substr(0, good.size() - 1)); // truncation inside outputs
+  }
+}
+
 } // namespace
 
 int main() {
@@ -973,6 +1037,7 @@ int main() {
   test_control_en_hold();
   test_restart_selective_member_checkpoint();
   test_restart_step_all_checkpoint();
+  test_checkpoint_rejects_inconsistent_sequential();
   std::cout << "test_logic_seq_runner: OK\n";
   return 0;
 }
