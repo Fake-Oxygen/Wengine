@@ -1,17 +1,17 @@
 // test_logic_seq_runner: sequential solver + configured driver — counter/
 // divider/latch goldens, determinism replay, clock-domain selection, snapshot
-// and CSV observation parity, and loud mid-run refusals. Guards runner parity.
+// and CSV observation parity, loud mid-run refusals, v1 checkpoint restart.
 #include "wengine/core/runner.hpp"
 #include "wengine/emit/logic_sink.hpp"
 #include "wengine/logic/clock_domains.hpp"
 #include "wengine/logic/netlist.hpp"
 #include "wengine/logic/seq_state.hpp"
-#include "wengine/logic/seq_step.hpp"
 #include "wengine/logic/topo.hpp"
 #include "wengine/logic/types.hpp"
 #include "wengine/solvers/configured_run.hpp"
 #include "wengine/solvers/run.hpp"
 #include "wengine/solvers/sequential.hpp"
+#include "wengine/world/serialize.hpp"
 #include "wengine/world/state.hpp"
 
 #include <cassert>
@@ -805,6 +805,144 @@ void test_control_en_hold() {
   assert(runner.state().seq.q[0] == kL);
 }
 
+// WENGI-109: v1 checkpoint restart (live Q/serial + member paths).
+
+void assert_two_domain(const world::State &s, LogicValue q0, LogicValue q1, LogicValue out0, LogicValue out1) {
+  assert(s.seq.q.size() >= 2 && s.seq.q[0] == q0 && s.seq.q[1] == q1);
+  assert(s.seq.valid[0] != 0 && s.seq.valid[1] != 0);
+  assert(s.seq.serial[0] == 0 && s.seq.serial[1] == 1);
+  assert(s.seq.next_serial == 2 && s.seq.live_count == 2);
+  const std::vector<LogicValue> want_outputs{out0, out1};
+  assert(s.seq_outputs == want_outputs);
+}
+
+void test_restart_selective_member_checkpoint() {
+  solvers::SequentialSolver solver_live;
+  core::Runner live{{.dt = 0.01}};
+  live.add_solver(solver_live);
+  populate_seq_pool(live.state(), make_two_domain(), {kH, kH});
+  const std::vector<logic::Slot> want_members{0};
+  live.state().seq_members = want_members;
+  live.state().seq.q[1] = kH; // held flop starts nonzero: a load reset reads Low
+  double want_time = 0.0;
+  const LogicValue want_q0[3] = {kH, kL, kH};
+  for (int step = 0; step < 3; ++step) {
+    assert(live.run(1).ok());
+    want_time += 0.01;
+    assert(live.state().step_index == static_cast<std::uint64_t>(step + 1));
+    assert(live.state().sim_time == want_time);
+    assert_two_domain(live.state(), want_q0[step], kH, want_q0[step], kH);
+  }
+  std::ostringstream bytes;
+  assert(world::save_state(live.state(), bytes).ok());
+  world::State restored;
+  {
+    std::istringstream in(bytes.str());
+    assert(world::load_state(restored, in).ok());
+  }
+  assert(restored.step_index == 3 && restored.sim_time == want_time);
+  assert_two_domain(restored, kH, kH, kH, kH);
+  const std::vector<LogicValue> want_inputs{kH, kH};
+  assert(restored.seq_inputs == want_inputs);
+  assert(restored.seq_members == want_members);
+  const world::Snapshot snap = world::take_snapshot(restored);
+  assert(snap.step_index == 3 && snap.sim_time == want_time);
+  assert(snap.seq_serial.size() == 2 && snap.seq_serial[0] == 0 && snap.seq_serial[1] == 1);
+  assert(snap.seq_value[0] == 1 && snap.seq_value[1] == 1);
+  assert(snap.seq_output.size() == 2 && snap.seq_output[0] == 1 && snap.seq_output[1] == 1);
+  assert(snap == world::take_snapshot(live.state()));
+  solvers::SequentialSolver solver_restarted;
+  core::Runner restarted{{.dt = 0.01}};
+  restarted.add_solver(solver_restarted);
+  restarted.state() = restored;
+  // T0.T=Low holds the member; membership still holds T1 despite T1.T=High.
+  struct PostStep {
+    LogicValue in0;
+    LogicValue want_q0;
+    LogicValue want_out0;
+  };
+  const PostStep post[3] = {{kL, kH, kH}, {kH, kL, kL}, {kH, kH, kH}};
+  for (int step = 0; step < 3; ++step) {
+    live.state().seq_inputs[0] = post[step].in0;
+    restarted.state().seq_inputs[0] = post[step].in0;
+    assert(live.run(1).ok());
+    assert(restarted.run(1).ok());
+    want_time += 0.01;
+    const std::uint64_t want_step = static_cast<std::uint64_t>(step) + 4UL;
+    assert(live.state().step_index == want_step && restarted.state().step_index == want_step);
+    assert(live.state().sim_time == want_time && restarted.state().sim_time == want_time);
+    assert_two_domain(live.state(), post[step].want_q0, kH, post[step].want_out0, kH);
+    assert_two_domain(restarted.state(), post[step].want_q0, kH, post[step].want_out0, kH);
+    assert(restarted.state().seq_inputs == live.state().seq_inputs);
+    assert(restarted.state().seq_members == want_members);
+    assert(restarted.state() == live.state());
+    assert(world::take_snapshot(restarted.state()) == world::take_snapshot(live.state()));
+  }
+}
+
+void test_restart_step_all_checkpoint() {
+  solvers::SequentialSolver solver_live;
+  core::Runner live{{.dt = 0.01}};
+  live.add_solver(solver_live);
+  populate_seq_pool(live.state(), make_two_domain(), {kH, kH});
+  assert(live.state().seq_members.empty());
+  double want_time = 0.0;
+  const LogicValue want_q[3] = {kH, kL, kH};
+  for (int step = 0; step < 3; ++step) {
+    assert(live.run(1).ok());
+    want_time += 0.01;
+    assert(live.state().step_index == static_cast<std::uint64_t>(step + 1));
+    assert(live.state().sim_time == want_time);
+    assert_two_domain(live.state(), want_q[step], want_q[step], want_q[step], want_q[step]);
+  }
+  std::ostringstream bytes;
+  assert(world::save_state(live.state(), bytes).ok());
+  world::State restored;
+  {
+    std::istringstream in(bytes.str());
+    assert(world::load_state(restored, in).ok());
+  }
+  assert(restored.step_index == 3 && restored.sim_time == want_time);
+  assert_two_domain(restored, kH, kH, kH, kH);
+  const std::vector<LogicValue> want_inputs{kH, kH};
+  assert(restored.seq_inputs == want_inputs);
+  assert(restored.seq_members.empty());
+  const world::Snapshot snap = world::take_snapshot(restored);
+  assert(snap.step_index == 3 && snap.sim_time == want_time);
+  assert(snap.seq_serial.size() == 2 && snap.seq_serial[0] == 0 && snap.seq_serial[1] == 1);
+  assert(snap.seq_value[0] == 1 && snap.seq_value[1] == 1);
+  assert(snap.seq_output.size() == 2 && snap.seq_output[0] == 1 && snap.seq_output[1] == 1);
+  assert(snap == world::take_snapshot(live.state()));
+  solvers::SequentialSolver solver_restarted;
+  core::Runner restarted{{.dt = 0.01}};
+  restarted.add_solver(solver_restarted);
+  restarted.state() = restored;
+  // T1.T=Low holds T1 through the input; T0 still toggles every step.
+  struct PostStep {
+    LogicValue in1;
+    LogicValue want_q0;
+    LogicValue want_q1;
+  };
+  const PostStep post[3] = {{kL, kL, kH}, {kL, kH, kH}, {kH, kL, kL}};
+  for (int step = 0; step < 3; ++step) {
+    live.state().seq_inputs[1] = post[step].in1;
+    restarted.state().seq_inputs[1] = post[step].in1;
+    assert(live.run(1).ok());
+    assert(restarted.run(1).ok());
+    want_time += 0.01;
+    const std::uint64_t want_step = static_cast<std::uint64_t>(step) + 4UL;
+    assert(live.state().step_index == want_step && restarted.state().step_index == want_step);
+    assert(live.state().sim_time == want_time && restarted.state().sim_time == want_time);
+    assert_two_domain(live.state(), post[step].want_q0, post[step].want_q1, post[step].want_q0, post[step].want_q1);
+    assert_two_domain(restarted.state(), post[step].want_q0, post[step].want_q1, post[step].want_q0,
+                      post[step].want_q1);
+    assert(restarted.state().seq_inputs == live.state().seq_inputs);
+    assert(restarted.state().seq_members.empty() && live.state().seq_members.empty());
+    assert(restarted.state() == live.state());
+    assert(world::take_snapshot(restarted.state()) == world::take_snapshot(live.state()));
+  }
+}
+
 } // namespace
 
 int main() {
@@ -833,6 +971,8 @@ int main() {
   test_refusal_xz_stimulus();
   test_control_rst_beats_set();
   test_control_en_hold();
+  test_restart_selective_member_checkpoint();
+  test_restart_step_all_checkpoint();
   std::cout << "test_logic_seq_runner: OK\n";
   return 0;
 }
