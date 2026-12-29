@@ -122,8 +122,7 @@ struct ParsedGateId {
  * @return True when max+1 slots stay within 4 per live gate plus 1024 slack.
  */
 [[nodiscard]] constexpr bool counter_is_dense(std::uint32_t max_counter, std::size_t live_count) noexcept {
-  return static_cast<std::uint64_t>(max_counter) + 1u <=
-         4u * static_cast<std::uint64_t>(live_count) + 1024u;
+  return static_cast<std::uint64_t>(max_counter) + 1u <= 4u * static_cast<std::uint64_t>(live_count) + 1024u;
 }
 } // namespace detail
 
