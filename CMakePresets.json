@@ -31,7 +31,7 @@
     {
       "name": "bench",
       "displayName": "bench (Release, optimized benchmarks)",
-      "description": "Benchmark build: -O3 -DNDEBUG (GCC Release defaults), no test assertion policy applied to bench_* targets. Effective flags are echoed at configure time and recorded in build-bench/CMakeCache.txt (CMAKE_CXX_FLAGS_RELEASE) and compile_commands.json.",
+      "description": "Benchmark build: -O3 -DNDEBUG (GCC Release defaults), no test assertion policy applied to bench_* targets. See build-bench/compile_commands.json for the actual compiler commands.",
       "generator": "Unix Makefiles",
       "binaryDir": "${sourceDir}/build-bench",
       "cacheVariables": {

@@ -146,11 +146,11 @@ from the build type). `ctest -R 'assert_policy|assert_probe'` pins
 it: `assert_policy` fails the build if `NDEBUG` is defined or the run
 if an assert side effect is skipped. `assert_probe` requires both
 `SIGABRT` and the intentional assertion diagnostic; `assert_probe_rejections`
-checks that the same wrapper rejects unrelated failures. Benchmarks never link the
-policy target, and their effective flags are echoed at configure time
-plus recorded in `build-bench/CMakeCache.txt`
-(`CMAKE_CXX_FLAGS_RELEASE`) and `compile_commands.json` — never
-reconstruct them with a manual `-UNDEBUG`.
+checks that the same wrapper rejects unrelated failures. Benchmarks never link the policy target.
+
+The benchmark configure summary reports the compiler and build type.
+For the actual flags used by each benchmark, see `compile_commands.json`
+in the preset's build directory (`build-dev/` or `build-bench/`).
 
 ### CI
 

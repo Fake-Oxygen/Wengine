@@ -1162,14 +1162,9 @@ if(BUILD_TESTS)
 endif()
 
 if(BUILD_BENCHMARKS)
-    # Benchmarks keep the build-type NDEBUG/optimization untouched and
-    # never link wengine_test_assert (see above). Effective flags are
-    # reported at configure time and pinned by the bench preset in
-    # CMakePresets.json; verify with build-bench/CMakeCache.txt
-    # (CMAKE_CXX_FLAGS_RELEASE) or compile_commands.json.
     message(STATUS "WEngine benchmarks: BUILD_TYPE='${CMAKE_BUILD_TYPE}' "
         "CXX=${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION} "
-        "FLAGS='${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_RELEASE}'")
+        "(see compile_commands.json for per-target compiler flags)")
     add_executable(bench_ohm benchmarks/bench_ohm.cpp)
     target_link_libraries(bench_ohm PRIVATE wengine_core)
 
