@@ -658,8 +658,8 @@ if(BUILD_TESTS)
         target_link_libraries(test_tui_views PRIVATE wengine::cli)
         add_test(NAME tui_views COMMAND test_tui_views)
 
-        # Full CI requires both PTY tests even if Python or ncurses discovery fails.
-        string(APPEND required_ci_tests "tui_pty_smoke\nlogic_pty_smoke\n")
+        # Full CI requires all PTY tests even if Python or ncurses discovery fails.
+        string(APPEND required_ci_tests "tui_pty_smoke\nlogic_pty_smoke\nrepl_pty_smoke\n")
         find_package(Python3 COMPONENTS Interpreter)
         if(Python3_FOUND AND TARGET PhysicsSimApp)
             if(TARGET wengine_tui)
@@ -672,6 +672,10 @@ if(BUILD_TESTS)
                 COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/logic_pty_smoke.py
                         --bin $<TARGET_FILE:PhysicsSimApp>)
             set_tests_properties(logic_pty_smoke PROPERTIES TIMEOUT 120)
+            add_test(NAME repl_pty_smoke
+                COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/repl_pty_smoke.py
+                        --bin $<TARGET_FILE:PhysicsSimApp>)
+            set_tests_properties(repl_pty_smoke PROPERTIES TIMEOUT 120)
         endif()
 
         add_executable(test_s0 tests/test_s0.cpp)

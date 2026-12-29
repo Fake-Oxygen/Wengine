@@ -69,7 +69,7 @@ def check_commands(readme, errors):
 
 def check_ctest_inventory(preset, build, errors):
     expected = {path.stem.removeprefix("test_") for path in (REPO_ROOT / "tests").glob("test_*.cpp")}
-    expected.update({"tui_pty_smoke", "logic_pty_smoke", "assert_probe", "assert_probe_rejections"})
+    expected.update({"tui_pty_smoke", "logic_pty_smoke", "repl_pty_smoke", "assert_probe", "assert_probe_rejections"})
     inventory = json.loads(run("ctest", "--test-dir", str(build), "--show-only=json-v1"))
     tests = {test["name"]: test for test in inventory["tests"]}
     location = f"{preset} CTest inventory"

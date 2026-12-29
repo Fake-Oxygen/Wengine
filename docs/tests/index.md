@@ -90,13 +90,13 @@ for example `out/fuzz/fuzz_uart /path/to/crash-input`.
 | Logic | [Logic](logic.md) | logic solver, sequential extensions, workspace store, CLI verbs |
 | TUI | [TUI](tui.md) | TUI executor, forms, batches, async worker, views, `tui_pty_smoke.py` |
 | GUI models | [GUI models](gui-models.md) | stream sources, sim control, panels, viewport, frame source, canvas |
-| Integrations and fabric | [Integrations and fabric](integrations-fabric.md) | ROS 2 bridge, control server, `assert_fail_probe` + `assert_probe_check.sh`, CLI args |
+| Integrations and fabric | [Integrations and fabric](integrations-fabric.md) | ROS 2 bridge, control server, `assert_fail_probe` + `assert_probe_check.sh`, CLI args, `repl_pty_smoke.py` |
 
 Support scripts and probes live on their domain pages: the PTY smokes
-(`logic_pty_smoke.py`, `tui_pty_smoke.py`, needing a real PTY via
-`python3 pty.fork` and the built `PhysicsSimApp`) on the logic and TUI
-pages, and the assertion-policy probe (`assert_fail_probe`,
-`assert_probe_check.sh`) on the integrations page.
+(`logic_pty_smoke.py`, `repl_pty_smoke.py`, `tui_pty_smoke.py`, needing a
+real PTY via `python3 pty.fork` and the built `PhysicsSimApp`) on the
+logic, integrations, and TUI pages, and the assertion-policy probe
+(`assert_fail_probe`, `assert_probe_check.sh`) on the integrations page.
 
 ```{toctree}
 :maxdepth: 1
