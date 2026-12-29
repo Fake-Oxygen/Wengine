@@ -1,7 +1,6 @@
 // test_tmc22xx: TMC22xx stepper-driver IC solver goldens (current/Rdson/
 // chop/velocity/stealth/standby/thermal/UART/OTP/CRC equations) plus the
 // `ic tmc22xx` CLI glue, shell run paths, and completion. Guards driver math.
-#include "wengine/cli/command_registry.hpp"
 #include "wengine/cli/ic/tmc22xx.hpp"
 #include "wengine/cli/ic_dispatch.hpp"
 #include "wengine/cli/ic_registry.hpp"
@@ -160,7 +159,7 @@ void test_standby_thermal_uart() {
   assert(crc == 0xFEu);
 }
 
-std::pair<int, std::string> run_chip(std::string line) {
+std::pair<int, std::string> run_chip(std::string_view line) {
   std::array<std::string_view, kMaxArgs> buf{};
   const std::size_t n = tokenize_into(line, buf);
   const std::size_t m = n < buf.size() ? n : buf.size();
@@ -479,6 +478,65 @@ void test_cli_otp_uart_crc_spec() {
   }
 }
 
+void test_cli_limits() {
+  // fCLK 4..18MHz is inclusive: endpoints reach the solver, just outside is usage (2).
+  {
+    auto [rc, s] = run_chip("pwmfreq --fclk 4MHz --sel 0");
+    assert(rc == 0 && s.find("7.8125 kHz at fCLK = 4 MHz") != std::string::npos);
+  }
+  {
+    auto [rc, s] = run_chip("pwmfreq --fclk 18MHz --sel 0");
+    assert(rc == 0 && s.find("35.1562 kHz at fCLK = 18 MHz") != std::string::npos);
+  }
+  {
+    auto [rc, s] = run_chip("velocity --tpwmthrs 500 --fclk 4MHz");
+    assert(rc == 0 && s.find("8000 usteps/s") != std::string::npos);
+  }
+  {
+    auto [rc, s] = run_chip("pwmfreq --fclk 3.9MHz --sel 0");
+    assert(rc == 2 && s.find("--fclk must be within 4..18MHz") != std::string::npos);
+  }
+  {
+    auto [rc, s] = run_chip("pwmfreq --fclk 18.1MHz --sel 0");
+    assert(rc == 2 && s.find("--fclk must be within 4..18MHz") != std::string::npos);
+  }
+  {
+    auto [rc, s] = run_chip("velocity --tpwmthrs 500 --fclk 18.1MHz");
+    assert(rc == 2 && s.find("--fclk must be within 4..18MHz") != std::string::npos);
+  }
+  {
+    auto [rc, s] = run_chip("current --rsense 220mOhm --irun 31 --ihold 31");
+    assert(rc == 0 && s.find("IRUN = 31/32") != std::string::npos && s.find("IHOLD = 31/32") != std::string::npos);
+  }
+  {
+    auto [rc, s] = run_chip("current --rsense 220mOhm --irun 32");
+    assert(rc == 2 && s.find("current scale must be 0..31") != std::string::npos);
+  }
+  {
+    auto [rc, s] = run_chip("current --rsense 220mOhm --ihold 32");
+    assert(rc == 2 && s.find("current scale must be 0..31") != std::string::npos);
+  }
+  // Eq.1 inverse needs RSENSE <= 0 past 0.325/(0.03*sqrt(2)) = 7.66A (vsense=0): infeasible (1), not usage (2).
+  {
+    auto [rc, s] = run_chip("rsense --imax 10A");
+    assert(rc == 1 && s.find("FAIL: target current unreachable (need RSENSE <= 0)") != std::string::npos);
+  }
+  // Eq.4 floor: peaks at/below the 0.12A offset have no RREF; infeasible (1), not usage (2).
+  {
+    auto [rc, s] = run_chip("rdson --ipeak 0.1A");
+    assert(rc == 1 && s.find("FAIL: target below the 120mA RREF offset floor") != std::string::npos);
+  }
+  {
+    auto [rc, s] = run_chip("rdson --ipeak 0.12A");
+    assert(rc == 1 && s.find("FAIL: target below the 120mA RREF offset floor") != std::string::npos);
+  }
+  {
+    auto [rc, s] = run_chip("rdson --irms 0.08A");
+    assert(rc == 1 && s.find("Target peak = 0.113137") != std::string::npos &&
+           s.find("FAIL: target below the 120mA RREF offset floor") != std::string::npos);
+  }
+}
+
 void test_cli_complete_shell() {
   static_assert(IcRegistry::find("tmc22xx") != nullptr);
   {
@@ -528,6 +586,7 @@ int main() {
   test_cli_velocity_stealth_grad();
   test_cli_standby_thermal_mres();
   test_cli_otp_uart_crc_spec();
+  test_cli_limits();
   test_cli_complete_shell();
   std::cout << "test_tmc22xx: OK\n";
   return 0;
