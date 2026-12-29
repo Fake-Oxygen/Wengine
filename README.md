@@ -164,7 +164,7 @@ and tag pipelines keep running.
 
 - [WEngine hub](https://gitlab-pages.homelab.lan/simulators/wengine/) (GitLab
   sign-in and project membership required): docs, coverage, benchmark results,
-  and build information from the latest published default-branch pipeline.
+  and build information from the latest published default-branch schedule.
   The hub displays the commit, branch, pipeline, and UTC publication time.
   Coverage includes source-line drill-down; benchmarks show local vs. CI results,
   machine details, per-case deltas, and CSV downloads. CI and Builds links to
@@ -215,8 +215,10 @@ and tag pipelines keep running.
   install tree as `PhysicsSimApp-<version>-<os>-<arch>.tar.gz` with a SHA256
   sidecar. `package:runtime-smoke` checks the checksum, dynamic libraries,
   Ohm's law output and a ten-step simulation on Debian 13 without a checkout.
-  `package:release` uploads that same pair on default-branch and tag pushes.
-  Tags must be `v<CMake project version>`; branch builds append `-main.<pipeline IID>`.
+  `package:release` uploads that same pair for eligible version tags and
+  opted-in default-branch schedules.
+  - Push a protected `v<CMake project version>` tag after full scheduled
+    validation passes for that SHA. See the [tag gate](docs/dev/regeneration.md#gate-versioned-packages).
   - The smoke job uses the prebuilt `workshop-images/cpp-runtime:stable`
     image, which supplies the documented runtime libraries.
   - Retries upload only missing files, reject conflicting content, and
@@ -225,11 +227,11 @@ and tag pipelines keep running.
 - Release evidence: the preset jobs retain `compile_commands.json`,
   `coverage:gcc` retains the coverage HTML, and `build:bench` retains
   the timing CSVs. GitLab job artifacts request a one-week expiry.
-- Nightly (WENGI-42): in **Build → Pipeline schedules**, create `WEngine
-  nightly` on the default branch with `0 2 * * *` in UTC. The schedule
-  runs the full matrix, including Memcheck on the runner, signal, and logic
-  tests. Valgrind logs are in the `out/ci/test-dev/Testing/Valgrind/` artifact.
-  Schedules do not publish packages.
+- The `Full compilation` schedule runs on the protected default branch
+  on Wednesdays at 20:00 Europe/Warsaw. It runs the full matrix, including
+  Memcheck on the runner, signal, and logic tests. Valgrind logs are in
+  `out/ci/test-dev/Testing/Valgrind/`. Set `WENGINE_CI_PUBLISH_MAIN_SNAPSHOT=1`
+  on the trusted schedule to publish `-main.<pipeline IID>` packages.
 - Strict builds: `test:dev` and `build:clang` treat warnings as errors for
   enabled first-party targets, including the CLI, link tools, tests, and
   benchmarks. To opt in locally, configure with `-DWENGINE_WARNINGS_AS_ERRORS=ON`.

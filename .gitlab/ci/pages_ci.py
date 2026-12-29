@@ -23,7 +23,7 @@ def artifact_link(label, job_url, path, *, download=False):
 def job_evidence(project, pipeline_id, name):
     try:
         pipeline, job_id, status = Path(f"out/pages-evidence/{name}.txt").read_text().split()
-        if int(pipeline) != int(pipeline_id):
+        if int(pipeline) != int(pipeline_id) or int(job_id) <= 0:
             return None, "Unavailable"
         result = {"success": "Passed", "failed": "Failed", "canceled": "Canceled", "skipped": "Skipped"}[status]
         return job_link(project, job_id), result
@@ -133,9 +133,9 @@ def build_summary(project, pipeline_id, source, docs_job, coverage_job, bench_jo
     return "\n".join(rows) + "\n"
 
 
-def build_downloads(project, pipeline_id, source):
-    if source == "schedule":
-        return "Skipped: scheduled pipelines do not publish release packages.\n"
+def build_downloads(project, pipeline_id, snapshot_enabled):
+    if not snapshot_enabled:
+        return "Skipped: main snapshot publication was not enabled for this schedule.\n"
     url, status = job_evidence(project, pipeline_id, "package:release")
     if not url:
         return "Unavailable: no packaging job evidence for this pipeline.\n"

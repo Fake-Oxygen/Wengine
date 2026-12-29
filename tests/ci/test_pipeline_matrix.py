@@ -1,6 +1,7 @@
 import json
 import subprocess
 from pathlib import Path
+from runpy import run_path
 from tempfile import TemporaryDirectory
 
 import yaml
@@ -31,17 +32,34 @@ PACKAGE = {"package:archive", "package:runtime-smoke", "package:release"}
 PAGES = {"docs:html", "publish:pages"}
 DIFF_FORMAT = {"format:check"}
 FULL_FORMAT = {"format:check:full"}
+HIP = {"WENGINE_CI_HIP_COMPILE": "1"}
+SNAPSHOT = {"WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "1"}
+UNPROTECTED = {"CI_COMMIT_REF_PROTECTED": "false"}
 CASES = (
     ("merge request", "merge_request_event", "", "", STANDARD | SCANS | DIFF_FORMAT),
-    ("merge request with HIP opt-in", "merge_request_event", "", "", STANDARD | SCANS | DIFF_FORMAT, "1"),
-    ("default push", "push", "main", "", STANDARD | SCANS | DIFF_FORMAT | MEASURE | PACKAGE | PAGES),
+    ("merge request with HIP opt-in", "merge_request_event", "", "", STANDARD | SCANS | DIFF_FORMAT, HIP | SNAPSHOT),
+    ("default push", "push", "main", "", STANDARD | SCANS | DIFF_FORMAT | MEASURE, SNAPSHOT),
     ("tag push", "push", "", "v1.0.0", STANDARD | FULL_FORMAT | MEASURE | PACKAGE),
+    ("unprotected tag push", "push", "", "v1.0.0", STANDARD | FULL_FORMAT | MEASURE, UNPROTECTED | SNAPSHOT),
+    ("non-version tag push", "push", "", "experimental", STANDARD | FULL_FORMAT | MEASURE),
     ("default schedule", "schedule", "main", "", STANDARD | SCANS | FULL_FORMAT | MEASURE | PAGES),
     (
-        "default schedule with HIP opt-in", "schedule", "main", "",
-        STANDARD | SCANS | FULL_FORMAT | MEASURE | PAGES | {"build:hip"}, "1",
+        "default schedule with snapshot opt-in", "schedule", "main", "",
+        STANDARD | SCANS | FULL_FORMAT | MEASURE | PAGES | PACKAGE, SNAPSHOT,
     ),
-    ("scheduled tag", "schedule", "", "v1.0.0", STANDARD | FULL_FORMAT | MEASURE, "1"),
+    (
+        "unprotected schedule with snapshot opt-in", "schedule", "main", "",
+        STANDARD | SCANS | FULL_FORMAT | MEASURE, UNPROTECTED | SNAPSHOT,
+    ),
+    (
+        "feature schedule with snapshot opt-in", "schedule", "feature", "",
+        STANDARD | SCANS | FULL_FORMAT | MEASURE, SNAPSHOT,
+    ),
+    (
+        "default schedule with HIP opt-in", "schedule", "main", "",
+        STANDARD | SCANS | FULL_FORMAT | MEASURE | PAGES | {"build:hip"}, HIP,
+    ),
+    ("scheduled tag", "schedule", "", "v1.0.0", STANDARD | FULL_FORMAT | MEASURE, HIP | SNAPSHOT),
     ("feature push", "push", "feature", "", set()),
     ("web on main", "web", "main", "", set()),
 )
@@ -69,6 +87,10 @@ def check_merged(merged):
     assert merged["package:release"]["needs"] == [
         {"job": "package:runtime-smoke", "artifacts": True, "optional": False},
     ]
+    assert "needs" not in merged["publish:pages"]
+    assert "package:release" in merged["publish:pages"]["dependencies"]
+    evidence = run_path(str(ROOT / ".gitlab/ci/check_release_evidence.py"))["REQUIRED_JOBS"]
+    assert evidence == (STANDARD | SCANS | FULL_FORMAT | MEASURE | PAGES) - {"hil:ros2"}
     assert merged["format:check"]["variables"]["FORCE_FULL_TREE"] == "0"
     assert merged["format:check:full"]["variables"]["FORCE_FULL_TREE"] == "1"
     assert merged["test:dev"]["image"]["name"].endswith("/cpp:stable")
@@ -98,8 +120,19 @@ def check_matrix(workspace):
         PROBE: {"stage": ".pre", "rules": probe_rules, "script": ["true"]},
     }
     probe_file.write_text(yaml.safe_dump(probe_config))
-    for event, source, branch, tag, expected, *hip_opt_in in CASES:
+    for event, source, branch, tag, expected, *overrides in CASES:
+        variables = {
+            "CI_PIPELINE_SOURCE": source,
+            "CI_DEFAULT_BRANCH": "main",
+            "CI_COMMIT_REF_PROTECTED": "true",
+            "WENGINE_CI_HIP_COMPILE": "0",
+            "WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "0",
+        }
+        if overrides:
+            variables.update(overrides[0])
         ref_args = []
+        for variable, value in variables.items():
+            ref_args.extend(("--variable", f"{variable}={value}"))
         for variable, value in (("CI_COMMIT_BRANCH", branch), ("CI_COMMIT_TAG", tag)):
             ref_args.extend(("--variable", f"{variable}={value}") if value else ("--unset-variable", variable))
         output = ci_local(
@@ -108,13 +141,7 @@ def check_matrix(workspace):
             str(probe_file),
             "--list-json",
             "--ignore-predefined-vars",
-            "CI_PIPELINE_SOURCE,CI_DEFAULT_BRANCH,CI_COMMIT_BRANCH,CI_COMMIT_TAG",
-            "--variable",
-            f"CI_PIPELINE_SOURCE={source}",
-            "--variable",
-            "CI_DEFAULT_BRANCH=main",
-            "--variable",
-            f"WENGINE_CI_HIP_COMPILE={hip_opt_in[0] if hip_opt_in else '0'}",
+            "CI_PIPELINE_SOURCE,CI_DEFAULT_BRANCH,CI_COMMIT_BRANCH,CI_COMMIT_TAG,CI_COMMIT_REF_PROTECTED",
             *ref_args,
         )
         jobs = json.loads(output)

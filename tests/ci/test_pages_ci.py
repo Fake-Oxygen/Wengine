@@ -74,18 +74,25 @@ class PagesTest(unittest.TestCase):
         self.assertIn("Formatting (changed files)", summary)
         self.assertIn("Skipped (schedule only)", summary)
 
-    def test_schedule_and_build_downloads(self):
+    def test_schedule_snapshot_downloads_require_opt_in_and_matching_evidence(self):
         name = "PhysicsSimApp-1.0.0-main.7-linux-x86_64.tar.gz"
         self.write(f"out/release/{name}", "archive")
-        self.assertIn("Unavailable", build_downloads(PROJECT, "42", "push"))
-        self.write("out/pages-evidence/package:release.txt", "42 101 success\n")
-        self.assertIn("checksum evidence is unavailable", build_downloads(PROJECT, "42", "push"))
         self.write(f"out/release/{name}.sha256", "checksum")
-        downloads = build_downloads(PROJECT, "42", "push")
+        for evidence in ("41 101 success\n", "42 0 success\n"):
+            self.write("out/pages-evidence/package:release.txt", evidence)
+            self.assertIn("Unavailable", build_downloads(PROJECT, "42", True))
+        self.write("out/pages-evidence/package:release.txt", "42 101 failed\n")
+        self.assertIn("No confirmed release download", build_downloads(PROJECT, "42", True))
+        self.write("out/pages-evidence/package:release.txt", "42 101 success\n")
+        self.assertTrue(build_downloads(PROJECT, "42", False).startswith("Skipped:"))
+        Path(f"out/release/{name}.sha256").unlink()
+        self.assertIn("checksum evidence is unavailable", build_downloads(PROJECT, "42", True))
+        self.write(f"out/release/{name}.sha256", "checksum")
+        downloads = build_downloads(PROJECT, "42", True)
         self.assertIn(f"{PROJECT}/-/jobs/101/artifacts/raw/out/release/{name}", downloads)
         self.assertIn(f"{name}.sha256", downloads)
-        self.assertTrue(build_downloads(PROJECT, "42", "schedule").startswith("Skipped:"))
 
+    def test_schedule_summary_links_full_format_and_valgrind(self):
         self.write("out/pages-evidence/format:check:full.txt", "42 102 success\n")
         self.write("out/pages-evidence/test:dev.txt", "42 100 success\n")
         self.write("out/ci/test-dev/Testing/Valgrind/test_runner.log", "Valgrind log")
@@ -169,8 +176,9 @@ class PagesTest(unittest.TestCase):
             "CI_PIPELINE_URL": f"{PROJECT}/-/pipelines/42",
             "CI_COMMIT_SHA": commit,
             "CI_COMMIT_REF_NAME": "main",
-            "CI_PIPELINE_SOURCE": "push",
+            "CI_PIPELINE_SOURCE": "schedule",
             "CI_ENVIRONMENT_URL": SITE_URL,
+            "WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "0",
             "WORKSHOP_DOCS_BOOTSTRAP_CSS": "bootstrap.css",
         }
         self.write("bootstrap.css", "body {}")
@@ -200,6 +208,7 @@ class PagesTest(unittest.TestCase):
         ):
             assemble_site(workspace)
         self.assertEqual(Path("public/benchmarks/bench_ohm.csv").read_text(), smoke_csv)
+        self.assertIn("Skipped: main snapshot publication", (workspace / "source/ci-downloads.inc").read_text())
         self.assertEqual(Path("public/benchmarks/current/bench_ohm.csv").read_text(), performance_csv)
         self.assertEqual(
             Path("public/benchmarks/baseline/bench_ohm.csv").read_bytes(), (baseline / "bench_ohm.csv").read_bytes()
