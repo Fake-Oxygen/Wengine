@@ -13,16 +13,15 @@
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
-#include <csignal>
 #include <fstream>
 #include <iostream>
+#include <poll.h>
 #include <sstream>
 #include <string>
 #include <sys/mman.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#include <poll.h>
 #include <vector>
 
 using namespace wengine;
@@ -196,9 +195,7 @@ struct RunResult {
   bool timed_out = false;
 };
 
-bool contains(const std::string &text, const std::string &needle) {
-  return text.find(needle) != std::string::npos;
-}
+bool contains(const std::string &text, const std::string &needle) { return text.find(needle) != std::string::npos; }
 
 // Bounded child run: drains both pipes under a hard deadline; on expiry the
 // child is killed and reaped, so a hung tool never outlives this test.
@@ -288,8 +285,7 @@ void test_process_record(const std::string &bridge_path) {
     snap.vel_y = {4.0, 9.75};
     pub.on_snapshot(snap);
     assert(pub.ok() && pub.stats().published == 1);
-    const RunResult rec =
-        run_tool(bridge_path, {"record", seg, rec_path, "--frames", "1", "--timeout-ms", "5000"});
+    const RunResult rec = run_tool(bridge_path, {"record", seg, rec_path, "--frames", "1", "--timeout-ms", "5000"});
     assert(!rec.timed_out && rec.exit_code == 0);
     assert(contains(rec.out, "recorded 1 frames"));
   }

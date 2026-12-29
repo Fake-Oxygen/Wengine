@@ -7,15 +7,14 @@
 #include <cassert>
 #include <cerrno>
 #include <chrono>
-#include <csignal>
 #include <cstdio>
 #include <cstring>
 #include <iostream>
+#include <poll.h>
 #include <string>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#include <poll.h>
 #include <vector>
 
 using namespace wengine;
@@ -29,9 +28,7 @@ struct RunResult {
   bool timed_out = false;
 };
 
-bool contains(const std::string &text, const std::string &needle) {
-  return text.find(needle) != std::string::npos;
-}
+bool contains(const std::string &text, const std::string &needle) { return text.find(needle) != std::string::npos; }
 
 // Bounded child run: drains both pipes under a hard deadline; on expiry the
 // child is killed and reaped, so a hung tool never outlives this test.

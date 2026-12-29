@@ -106,7 +106,7 @@ void test_bad_dt() {
   assert(s.particles.live_count == 0 && s.sim_time == 0.0);
 }
 
-std::pair<int, std::string> run_sim(std::string line) {
+std::pair<int, std::string> run_sim(std::string_view line) {
   std::array<std::string_view, kMaxArgs> buf{};
   const std::size_t n = tokenize_into(line, buf);
   std::span<const std::string_view> args{buf.data(), n};
@@ -251,7 +251,7 @@ void test_cli_shm() {
   assert(run_sim("run --steps 5 --emit-udp host:0").first == 2);
 }
 
-std::pair<int, std::string> run_sig(std::string line) {
+std::pair<int, std::string> run_sig(std::string_view line) {
   std::array<std::string_view, kMaxArgs> buf{};
   const std::size_t n = tokenize_into(line, buf);
   std::span<const std::string_view> args{buf.data(), n};
@@ -639,7 +639,7 @@ void test_cli_udp_on_wire() {
     std::uint64_t seq = 0;
     wengine::link::compact::RecordKind kind{};
     assert(wengine::link::compact::decode_record(buf.data(), static_cast<std::size_t>(n), "signal", got, got_run, seq,
-                                                  kind)
+                                                 kind)
                .ok());
     assert(kind == wengine::link::compact::RecordKind::kFrame);
     assert(got.step == kSteps[k]);
@@ -653,7 +653,7 @@ void test_cli_udp_on_wire() {
       std::uint64_t foreign_seq = 0;
       wengine::link::compact::RecordKind foreign_kind{};
       assert(!wengine::link::compact::decode_record(buf.data(), static_cast<std::size_t>(n), "projectile", foreign,
-                                                     foreign_run, foreign_seq, foreign_kind)
+                                                    foreign_run, foreign_seq, foreign_kind)
                   .ok());
     } else {
       assert(got_run == run_id);
