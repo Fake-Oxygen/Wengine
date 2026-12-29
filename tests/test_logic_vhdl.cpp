@@ -371,7 +371,7 @@ void test_subset_boundaries() {
                            "  );\n"
                            "end entity m;\n"
                            "architecture rtl of m is\n"; // line 7
-  const std::string tail = "begin\n"                  // line 8
+  const std::string tail = "begin\n"                     // line 8
                            "  y <= a;\n"
                            "end architecture rtl;\n";
 
@@ -436,16 +436,16 @@ void test_subset_boundaries() {
                                "architecture rtl of m is\n";
   expect_err(ext_head + tail, "line 3:", "extended identifiers (\\name\\) are outside the subset");
 
-  expect_err(head + "begin\n  y <= a and '2';\nend architecture rtl;\n", "line 9:",
-             "only '0' and '1' literals are in the subset (found '2')");
-  expect_err(head + "begin\n  y <= a or '?';\nend architecture rtl;\n", "line 9:",
-             "x/z literals are outside the subset (found '?')");
-  expect_err(head + "begin\n  y <= a and \"1\";\nend architecture rtl;\n", "line 9:",
-             "string literals are outside the subset");
-  expect_err(head + "  signal w : std_logic := 'x';\nbegin\n  y <= a and w;\nend architecture rtl;\n", "line 8:",
-             "only '0' and '1' signal initializers are in the subset (found 'x')");
-  expect_err(head + "  signal w : std_logic := 1;\nbegin\n  y <= a and w;\nend architecture rtl;\n", "line 8:",
-             "signal initializers are outside the subset (want '0' or '1')");
+  expect_err(head + "begin\n  y <= a and '2';\nend architecture rtl;\n",
+             "line 9:", "only '0' and '1' literals are in the subset (found '2')");
+  expect_err(head + "begin\n  y <= a or '?';\nend architecture rtl;\n",
+             "line 9:", "x/z literals are outside the subset (found '?')");
+  expect_err(head + "begin\n  y <= a and \"1\";\nend architecture rtl;\n",
+             "line 9:", "string literals are outside the subset");
+  expect_err(head + "  signal w : std_logic := 'x';\nbegin\n  y <= a and w;\nend architecture rtl;\n",
+             "line 8:", "only '0' and '1' signal initializers are in the subset (found 'x')");
+  expect_err(head + "  signal w : std_logic := 1;\nbegin\n  y <= a and w;\nend architecture rtl;\n",
+             "line 8:", "signal initializers are outside the subset (want '0' or '1')");
 }
 
 // --- verb layer ---------------------------------------------------------------

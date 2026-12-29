@@ -8,7 +8,6 @@
 #include "wengine/cli/logic_registry.hpp"
 #include "wengine/cli/shell.hpp"
 #include "wengine/cli/subshell.hpp"
-#include "wengine/logic/eval.hpp"
 #include "wengine/logic/layout.hpp"
 #include "wengine/logic/topo.hpp"
 
@@ -144,7 +143,7 @@ void test_registry_compile_time() {
 }
 
 void test_ohm_handler() {
-  auto run = [](std::string line) {
+  auto run = [](std::string_view line) {
     std::array<std::string_view, kMaxArgs> buf{};
     // Keep owned storage alive: tokenize views into `line`, then copy
     // views into a stable vector<string_view> is unnecessary here since
@@ -195,7 +194,7 @@ void test_ohm_handler() {
 void test_sig_control_usage() {
   // SIG-6 per-source family: argument validation only (no server here —
   // live exchanges live in test_control_server.cpp).
-  auto run = [](std::string line) {
+  auto run = [](std::string_view line) {
     std::array<std::string_view, kMaxArgs> buf{};
     std::size_t n = tokenize_into(line, buf);
     std::span<const std::string_view> args{buf.data(), n};
@@ -254,7 +253,7 @@ void test_sig_control_usage() {
   }
   {
     auto [rc, s] = run("add --control-tcp 127.0.0.1:1 --sig-operands 0");
-    assert(rc == 2); // operands need sum
+    assert(rc == 2 && s.find("--sig-operands needs --sig-kind sum") != std::string::npos);
   }
   {
     auto [rc, s] = run("add --control-tcp 127.0.0.1:1 --sig-kind table");
@@ -270,11 +269,24 @@ void test_sig_control_usage() {
   }
   {
     auto [rc, s] = run("add --control-tcp 127.0.0.1:1 --sig-kind square --sig-duty 7");
-    assert(rc == 2); // engine re-validates; CLI reports usage errors
+    assert(rc == 2 && s.find("invalid signal params") != std::string::npos);
   }
   {
     auto [rc, s] = run("add --control-tcp 127.0.0.1:1 --sig-kind sine --sig-amp 2mA");
     assert(rc == 2); // dimensional firewall: mA as volts fails
+  }
+  // Dead endpoint: rc 2 proves rejection before connecting.
+  {
+    auto [rc, s] = run("add --control-tcp 127.0.0.1:1 --sig-kind sine --sig-freq 5V");
+    assert(rc == 2 && s.find("invalid signal frequency") != std::string::npos);
+  }
+  {
+    auto [rc, s] = run("add --control-tcp 127.0.0.1:1 --sig-kind sine --sig-lua x.lua");
+    assert(rc == 2 && s.find("--sig-lua needs a batch run") != std::string::npos);
+  }
+  {
+    auto [rc, s] = run("add --control-tcp 127.0.0.1:1 --sig-kind sine --sig-seed 9223372036854775808");
+    assert(rc == 2 && s.find("invalid signal seed") != std::string::npos);
   }
   {
     auto [rc, s] = run("list --control-tcp 127.0.0.1:1 --plot");
@@ -289,7 +301,7 @@ void test_sig_control_usage() {
 void test_sig_run_finite() {
   // Batch boundary: non-finite numerics fail loudly instead of sampling
   // inf/nan; unknown kinds fail at parse. Sinkless one-step runs.
-  auto run = [](std::string line) {
+  auto run = [](std::string_view line) {
     std::array<std::string_view, kMaxArgs> buf{};
     std::size_t n = tokenize_into(line, buf);
     std::span<const std::string_view> args{buf.data(), n};
@@ -1229,7 +1241,7 @@ void test_logic_verbs() {
         assert(data[r].size() == header.size());
         for (int k = 1; k <= 33; ++k) {
           const std::size_t g = static_cast<std::size_t>(k);
-          const std::size_t ord_first = static_cast<std::size_t>((k - 1) * 2);
+          const std::size_t ord_first = (static_cast<std::size_t>(k) - 1) * 2;
           const char exp_first = expected_input(static_cast<std::uint64_t>(r), ord_first);
           const char exp_second = expected_input(static_cast<std::uint64_t>(r), ord_first + 1);
           assert(data[r][in_first[g]].size() == 1 && data[r][in_first[g]][0] == exp_first);
@@ -1275,6 +1287,7 @@ void test_logic_verbs() {
       assert(header_at + 2 + static_cast<std::size_t>(rows) <= lines.size());
       const std::vector<std::string> header = split_pretty(lines[header_at]);
       std::vector<std::vector<std::string>> data;
+      data.reserve(static_cast<std::size_t>(rows));
       for (std::uint64_t r = 0; r < rows; ++r) {
         data.push_back(split_pretty(lines[header_at + 2 + static_cast<std::size_t>(r)]));
       }
@@ -1356,7 +1369,10 @@ void test_logic_verbs() {
       const bool kTimings[] = {false, true};
       for (const bool timing : kTimings) {
         const std::string t = timing ? " --with-delays" : "";
-        auto [rc_ref, s_ref] = run("logic truth --limit " + lim + t);
+        std::string cmd = "logic truth --limit ";
+        cmd += lim;
+        cmd += t;
+        auto [rc_ref, s_ref] = run(cmd);
         assert(rc_ref == 0);
         if (timing) {
           assert(s_ref.find("| settle") != std::string::npos);
@@ -1364,13 +1380,22 @@ void test_logic_verbs() {
           assert(s_ref.find("settle") == std::string::npos);
         }
         for (const std::string_view suffix : kModeSuffixes) {
-          auto [rc_m, s_m] = run("logic truth --limit " + lim + std::string(suffix) + t);
+          std::string cmd_mode = "logic truth --limit ";
+          cmd_mode += lim;
+          cmd_mode.append(suffix);
+          cmd_mode += t;
+          auto [rc_m, s_m] = run(cmd_mode);
           assert(rc_m == 0);
           assert(s_m == s_ref);
         }
         std::remove(csv_ref.c_str());
         std::remove(csv_mode.c_str());
-        assert(run("logic truth --limit " + lim + " --csv " + csv_ref + t).first == 0);
+        std::string cmd_ref = "logic truth --limit ";
+        cmd_ref += lim;
+        cmd_ref += " --csv ";
+        cmd_ref += csv_ref;
+        cmd_ref += t;
+        assert(run(cmd_ref).first == 0);
         const std::string ref_csv = read_file(csv_ref);
         if (timing) {
           const std::size_t want = ref_csv.find(",settle_ps\n");
@@ -1391,7 +1416,13 @@ void test_logic_verbs() {
           assert(varied);
         }
         for (const std::string_view suffix : kModeSuffixes) {
-          assert(run("logic truth --limit " + lim + " --csv " + csv_mode + std::string(suffix) + t).first == 0);
+          std::string cmd_csv = "logic truth --limit ";
+          cmd_csv += lim;
+          cmd_csv += " --csv ";
+          cmd_csv += csv_mode;
+          cmd_csv.append(suffix);
+          cmd_csv += t;
+          assert(run(cmd_csv).first == 0);
           assert(read_file(csv_mode) == ref_csv);
         }
         std::remove(csv_ref.c_str());

@@ -413,6 +413,64 @@ void test_cli_signal() {
   }
 }
 
+void test_cli_signal_validation() {
+  const std::string path = "/tmp/wengine_test_sim_sig_invalid.csv";
+  auto rejected = [&](std::string_view line, const char *fragment) {
+    std::remove(path.c_str());
+    const auto [rc, s] = run_sig(std::string{line} + " --emit-csv " + path);
+    assert(rc == 2);
+    assert(s.find(fragment) != std::string::npos);
+    std::ifstream in(path);
+    assert(!static_cast<bool>(in)); // rejected before the CSV sink opens
+  };
+  rejected("run --steps 2 --sig-kind sine --sig-freq 5V", "invalid signal frequency");
+  rejected("run --steps 2 --sig-amp 2mA", "invalid signal amplitude");
+  rejected("run --steps 2 --sig-offset 5V --sig-quantity I", "invalid signal offset");
+  rejected("run --steps 2 --sig-seed 9223372036854775808", "invalid signal seed");
+  rejected("run --steps 2 --sig-count 9223372036854775808", "invalid signal count");
+  rejected("run --steps 2 --sig-count -1", "invalid signal params");
+  rejected("run --steps 2 --sig-kind square --sig-duty -0.1", "invalid signal params");
+  rejected("run --steps 2 --sig-kind square --sig-duty 1.1", "invalid signal params");
+  rejected("run --steps 2 --sig-kind square --sig-duty abc", "invalid signal duty");
+  rejected("run --steps 2 --sig-operands 0,1", "--sig-operands needs sig add --sig-kind sum");
+  rejected("run --steps 2 --sig-kind sum --sig-operands 0,1", "--sig-operands needs sig add --sig-kind sum");
+  rejected("run --steps 2 --sig-kind expression --sig-expr t --sig-lua x.lua",
+           "--sig-lua is lua-only (no script in an expression source)");
+  rejected("run --steps 2 --sig-kind table --sig-table x.csv --sig-expr t",
+           "--sig-expr is expression-only (no program in a table source)");
+  rejected("run --steps 2 --sig-kind table --sig-table x.csv --sig-lua x.lua",
+           "--sig-lua is lua-only (no script in a table source)");
+  rejected("run --steps 2 --sig-kind lua --sig-lua x.lua --sig-expr t",
+           "--sig-expr is expression-only (no program in a lua source)");
+  rejected("run --steps 2 --sig-kind lua --sig-lua x.lua --sig-table x.csv",
+           "--sig-table is table-only (no CSV in a lua source)");
+  {
+    const auto [rc, s] = run_sig("run --steps 25 --dt 10ms --sig-kind sine --sig-freq 1000mHz --sig-amp 2V");
+    assert(rc == 0 && s.find("s0: sine value=2 U") != std::string::npos);
+  }
+  {
+    const auto [rc, s] = run_sig("run --steps 2 --sig-kind noise --sig-seed 0");
+    assert(rc == 0 && s.find("s0: noise value=") != std::string::npos);
+  }
+  {
+    const auto [rc, s] = run_sig("run --steps 2 --sig-kind noise --sig-seed 9223372036854775807");
+    assert(rc == 0 && s.find("s0: noise value=") != std::string::npos);
+  }
+  {
+    const auto [rc, s] = run_sig("run --steps 2 --sig-kind dc --sig-count 0");
+    assert(rc == 0 && s.find("signals: 0") != std::string::npos);
+  }
+  {
+    const auto [rc, s] = run_sig("run --steps 2 --sig-kind square --sig-amp 5V --sig-duty 0");
+    assert(rc == 0 && s.find("s0: square value=-5 U") != std::string::npos);
+  }
+  {
+    const auto [rc, s] = run_sig("run --steps 2 --sig-kind square --sig-amp 5V --sig-duty 1");
+    assert(rc == 0 && s.find("s0: square value=5 U") != std::string::npos);
+  }
+  std::remove(path.c_str());
+}
+
 void test_cli_per_output_sampling() {
   // Per-output stride: decimated CSV keeps step-aligned steps only.
   {
@@ -792,6 +850,7 @@ int main() {
   test_cli_solver_selection();
   test_cli_errors();
   test_cli_signal();
+  test_cli_signal_validation();
   test_cli_per_output_sampling();
   test_cli_udp_on_wire();
   test_cli_ros();
