@@ -725,6 +725,58 @@ void test_malformed_line_numbers() {
   }
 }
 
+// One valid gate row, one field broken per case: every refusal names
+// line 3 with a stable fragment and leaves the target untouched.
+void test_malformed_gate_definitions() {
+  const std::string kValid = "id: AND1, kind: and, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0";
+  const auto text_for = [](const std::string &row) {
+    return "version: 1\ngates:\n  - {" + row + "}\nwires:\nties:\nclocks:\nmeta:\n  tool: wengine-logic\n";
+  };
+  const auto variant = [&](const std::string &from, const std::string &to) {
+    std::string row = kValid;
+    const std::size_t at = row.find(from);
+    assert(at != std::string::npos);
+    row.replace(at, from.size(), to);
+    return row;
+  };
+  {
+    logic::yaml::Workspace ws;
+    std::string err;
+    assert(logic::yaml::load_text(text_for(kValid), ws, err));
+    assert(ws.netlist.live_count == 1);
+  }
+  const auto expect_refused = [&](const std::string &row, const char *fragment) {
+    logic::yaml::Workspace ws;
+    std::string err;
+    assert(!logic::yaml::load_text(text_for(row), ws, err));
+    assert(contains(err, "line 3:"));
+    assert(contains(err, fragment));
+    assert(workspaces_equal(ws, logic::yaml::Workspace{})); // atomic
+  };
+  expect_refused(variant("kind: and", "kind: or"), "gate id/kind mismatch");
+  expect_refused(variant("inputs: 2", "inputs: 1"), "bad fan-in for kind");
+  expect_refused(variant("ignore: []", "ignore: [2, 1]"), "ignore indices must ascend");
+  expect_refused(variant("ignore: []", "ignore: [1, 1]"), "ignore indices must ascend");
+  expect_refused(variant("ignore: []", "ignore: [3]"), "ignore index out of range");
+  expect_refused(variant("ignore: []", "ignore: [0]"), "ignore index out of range");
+  expect_refused(variant("ignore_output: false", "ignore_output: maybe"), "ignore_output must be true|false");
+  expect_refused(kValid + ", ignore_nq: maybe", "ignore_nq must be true|false");
+  {
+    // Failed import into a populated workspace: preserved exactly (the
+    // CLI session relies on this via its load wrapper).
+    logic::yaml::Workspace ws;
+    ws.netlist = make_pair();
+    ws.init = zero_inits(ws.netlist);
+    ws.init[0] = kH;
+    const logic::yaml::Workspace before = ws;
+    std::string err;
+    assert(!logic::yaml::load_text(text_for(variant("kind: and", "kind: or")), ws, err));
+    assert(contains(err, "line 3:"));
+    assert(contains(err, "gate id/kind mismatch"));
+    assert(workspaces_equal(ws, before));
+  }
+}
+
 void test_examples() {
   // Shipped examples stay loadable and keep their documented goldens.
   // Same fixture-directory recipe as test_lua (absolute source dir at
@@ -1326,6 +1378,7 @@ int main() {
   test_sr_round_trip();
   test_sequential_feedback_round_trip();
   test_malformed_line_numbers();
+  test_malformed_gate_definitions();
   test_shared_round_trip();
   test_shared_inverted_extra_round_trip();
   test_shared_schema_refusals();

@@ -1758,6 +1758,24 @@ void test_logic_verbs() {
       assert(s.find("bad gate kind") != std::string::npos);
       std::remove(unk.c_str());
     }
+    {
+      const std::string bad_gate = "/tmp/wengine_logic_ws_bad_gate.yaml";
+      {
+        std::ofstream f(bad_gate, std::ios::binary | std::ios::trunc);
+        assert(!!f);
+        f << "version: 1\ngates:\n"
+             "  - {id: AND1, kind: or, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}\n"
+             "wires:\nties:\nclocks:\nmeta:\n  tool: wengine-logic\n";
+      }
+      auto [rc, s] = run(std::string("logic load ") + bad_gate);
+      assert(rc == 1);
+      assert(s.find("line 3:") != std::string::npos);
+      assert(s.find("gate id/kind mismatch") != std::string::npos);
+      auto [lrc, ls] = run("logic list");
+      assert(lrc == 0);
+      assert(ls.find("AND1") != std::string::npos); // workspace kept
+      std::remove(bad_gate.c_str());
+    }
     auto [rc, s] = run("logic list");
     assert(rc == 0);
     assert(s.find("AND1") != std::string::npos); // kept through failures
