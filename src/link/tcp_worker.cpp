@@ -32,6 +32,10 @@
 
 namespace wengine::link {
 
+#ifdef WENGINE_TEST_TCP_WORKER_DEQUEUE
+void test_after_tcp_worker_dequeue();
+#endif
+
 namespace {
 
 // Worker poll slices: idle queue polling (delivery latency) and socket
@@ -169,13 +173,18 @@ core::Status TcpBlockWorker::finish(int timeout_ms) noexcept {
     attempted_.fetch_add(1, std::memory_order_relaxed);
     (void)queue_.try_push(std::move(tail));
   }
+  // A dequeued block can be in flight before it appears in the held gauges.
+  // The worker publishes each terminal count after updating the associated health data.
+  const std::uint64_t pushed = queue_.stats().pushed_blocks;
   const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
   for (;;) {
     if (sticky_.load(std::memory_order_acquire) != core::StatusCode::kOk) {
       return status();
     }
-    if (queue_.empty() && held_blocks_.load(std::memory_order_acquire) == 0 &&
-        pending_bytes_.load(std::memory_order_acquire) == 0) {
+    const std::uint64_t published = published_blocks_.load(std::memory_order_acquire);
+    const std::uint64_t dropped = send_drops_.load(std::memory_order_acquire);
+    const std::uint64_t coalesced = coalesced_blocks_.load(std::memory_order_acquire);
+    if (published + dropped + coalesced == pushed) {
       return core::Status::success();
     }
     if (std::chrono::steady_clock::now() >= deadline) {
@@ -280,7 +289,6 @@ void TcpBlockWorker::worker_loop() noexcept {
       pending_off += sent;
       pending_bytes_.store(pending_total - pending_off, std::memory_order_release);
       if (r == socket_internal::SendResult::kComplete) {
-        published_blocks_.fetch_add(1, std::memory_order_relaxed);
         published_samples_.fetch_add(pending_samples, std::memory_order_relaxed);
         bytes_accepted_.fetch_add(static_cast<std::uint64_t>(pending_total), std::memory_order_relaxed);
         pending_off = 0;
@@ -288,6 +296,7 @@ void TcpBlockWorker::worker_loop() noexcept {
         pending_samples = 0;
         held_blocks_.store(0, std::memory_order_release);
         held_samples_.store(0, std::memory_order_release);
+        published_blocks_.fetch_add(1, std::memory_order_release);
         continue;
       }
       if (r == socket_internal::SendResult::kDead) {
@@ -304,8 +313,8 @@ void TcpBlockWorker::worker_loop() noexcept {
       bool any = false;
       while (queue_.try_pop(newest)) {
         if (any) {
-          coalesced_blocks_.fetch_add(1, std::memory_order_relaxed);
           coalesced_samples_.fetch_add(static_cast<std::uint64_t>(block.steps.size()), std::memory_order_relaxed);
+          coalesced_blocks_.fetch_add(1, std::memory_order_release);
         }
         block = std::move(newest);
         any = true;
@@ -318,6 +327,9 @@ void TcpBlockWorker::worker_loop() noexcept {
       sleep_ms(kIdlePollMs);
       continue;
     }
+#ifdef WENGINE_TEST_TCP_WORKER_DEQUEUE
+    test_after_tcp_worker_dequeue();
+#endif
     const std::uint64_t samples = static_cast<std::uint64_t>(block.steps.size());
     held_blocks_.store(1, std::memory_order_release);
     held_samples_.store(samples, std::memory_order_release);
@@ -338,11 +350,11 @@ void TcpBlockWorker::worker_loop() noexcept {
     const socket_internal::SendResult r = socket_internal::send_all(fd_, wire.data(), total, sent, err);
     if (r == socket_internal::SendResult::kComplete) {
       ++send_seq;
-      published_blocks_.fetch_add(1, std::memory_order_relaxed);
       published_samples_.fetch_add(samples, std::memory_order_relaxed);
       bytes_accepted_.fetch_add(static_cast<std::uint64_t>(total), std::memory_order_relaxed);
       held_blocks_.store(0, std::memory_order_release);
       held_samples_.store(0, std::memory_order_release);
+      published_blocks_.fetch_add(1, std::memory_order_release);
       continue;
     }
     if (r == socket_internal::SendResult::kDead) {
@@ -352,10 +364,10 @@ void TcpBlockWorker::worker_loop() noexcept {
     if (sent == 0 && cfg_.mode == TcpWorkerMode::kLatest) {
       // Nothing entered the stream: the fresh block may go loudly while a
       // newer one is already queuing (transient, counted, never sticky).
-      send_drops_.fetch_add(1, std::memory_order_relaxed);
       send_drop_samples_.fetch_add(samples, std::memory_order_relaxed);
       held_blocks_.store(0, std::memory_order_release);
       held_samples_.store(0, std::memory_order_release);
+      send_drops_.fetch_add(1, std::memory_order_release);
       continue;
     }
     // Partial (or ordered zero-byte) send: hold the tail — discarding it

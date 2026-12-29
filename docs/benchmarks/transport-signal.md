@@ -136,8 +136,8 @@ counts, and worker health; success requires zero gaps and zero drops.
 
 **Pitfalls**: tick values are `step * 10 + c` (self-describing, verified per
 value by the reader); a `volatile` wobble guard keeps the pattern opaque.
-The 100 ms start settle and 200 ms tail settle are indicative pacing, not
-completeness proof — tests own exactness.
+The 100 ms start settle is outside the measurement. After the worker
+drains, it closes the sender so the reader can verify receipt through EOF.
 
 ## bench_signal
 

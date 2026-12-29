@@ -19,11 +19,13 @@
 
 #include <array>
 #include <cassert>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <iostream>
 #include <netinet/in.h>
+#include <semaphore>
 #include <string>
 #include <sys/socket.h>
 #include <thread>
@@ -35,6 +37,28 @@ using namespace wengine;
 namespace {
 
 constexpr int kIoTimeoutSec = 15;
+
+struct DequeuePause {
+  std::binary_semaphore dequeued{0};
+  std::binary_semaphore resume{0};
+};
+
+DequeuePause *dequeue_pause = nullptr;
+
+} // namespace
+
+namespace wengine::link {
+
+void test_after_tcp_worker_dequeue() {
+  if (dequeue_pause != nullptr) {
+    dequeue_pause->dequeued.release();
+    dequeue_pause->resume.acquire();
+  }
+}
+
+} // namespace wengine::link
+
+namespace {
 
 void set_recv_timeout(int fd) {
   timeval tv{};
@@ -501,6 +525,45 @@ void test_stalled_sibling_isolation() {
   ::close(listen_b);
 }
 
+void test_finish_waits_for_dequeued_tail() {
+  DequeuePause pause;
+  dequeue_pause = &pause;
+
+  std::uint16_t port = 0;
+  const int listen_fd = make_listener(port);
+  assert(listen_fd >= 0);
+  link::TcpWorkerConfig cfg;
+  cfg.endpoint = endpoint_for(port);
+  link::TcpBlockWorker worker(cfg);
+  assert(worker.ok());
+  const int peer = ::accept(listen_fd, nullptr, nullptr);
+  assert(peer >= 0);
+
+  world::Snapshot snapshot;
+  snapshot.step_index = 1;
+  snapshot.sim_time = 0.01;
+  snapshot.sig_serial.push_back(1);
+  snapshot.sig_quantity.push_back(0);
+  snapshot.sig_value.push_back(2.0);
+  worker.on_snapshot(snapshot);
+
+  (void)worker.finish(0); // Flush the partial block so the worker can reach the pause.
+  assert(pause.dequeued.try_acquire_for(std::chrono::seconds(kIoTimeoutSec)));
+  assert(!worker.finish(0).ok());
+  assert(worker.ok());
+  pause.resume.release();
+
+  assert(worker.finish(10000).ok());
+  worker.shutdown();
+  dequeue_pause = nullptr;
+  const auto health = worker.health();
+  assert(health.published_blocks == 1 && health.published_samples == 1);
+  assert(health.abandoned_blocks == 0);
+  check_conservation(health, true);
+  ::close(peer);
+  ::close(listen_fd);
+}
+
 void test_shutdown_and_construction_paths() {
   // Failed construction (nobody listening): sticky, admissions disabled,
   // accounting still balances.
@@ -574,6 +637,7 @@ int main() {
   test_ordered_loopback_exact();
   test_latest_coalesces_under_pressure();
   test_stalled_sibling_isolation();
+  test_finish_waits_for_dequeued_tail();
   test_shutdown_and_construction_paths();
   std::cout << "test_tcp_worker: OK\n";
   return 0;

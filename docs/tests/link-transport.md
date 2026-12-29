@@ -284,7 +284,8 @@ never stall physics.
 
 **Guards against**: sim-callback blocking on sockets, cross-client
 interference, conservation leaks at shutdown, and latest-mode value
-staleness.
+staleness. A barrier pauses the worker immediately after it dequeues the
+tail to verify that `finish(0)` still reports the drain as incomplete.
 
 **How to run**:
 
