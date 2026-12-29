@@ -8,7 +8,7 @@
  * optional power-rating verdict. Owns the pure textbook math only —
  * depends on units (and math) and i2c.hpp's E12 helper, never CLI
  * types; input validation (VS > 0, VF > 0, IF > 0, ...) is the CLI
- * layer's job. Consumed by the `led` CLI command and tests/test_led.cpp.
+ * layer's job. Consumed by the `led` CLI command and tests/solvers/test_led.cpp.
  */
 
 // Generic LED series-resistor solver.

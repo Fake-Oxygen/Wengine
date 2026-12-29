@@ -357,7 +357,7 @@ dimmed). Enum-valued fields show a `[choice]` marker: Space opens an
 option dialog (Up/Down moves, Enter picks, Esc cancels) instead of typing,
 with static options declared once per field and registry vocabularies
 (solvers, signal kinds, `ic` chips/ops) resolved centrally, so future
-enum arguments scale without pane changes. `tests/tui_pty_smoke.py` checks Ohm pair selection and S0 mode
+enum arguments scale without pane changes. `tests/tui/tui_pty_smoke.py` checks Ohm pair selection and S0 mode
 switching. F4 opens run builders; both builders use the same two-pane
 pattern with solver/kind-specific options and prerequisite states (`sim run`
 hides signal-only UART/selects under projectile and gravity under signal;
@@ -841,7 +841,7 @@ tests/  benchmarks/  examples/
 | `solvers` | `wengine/solvers/ohm_law.hpp`, `s0_pulse.hpp`, `i2c.hpp`, `ldo.hpp`, `led.hpp`, `projectile.hpp`, `signal.hpp`, `sequential.hpp`, `registry.hpp`, `solver_registry.hpp`, `run.hpp`, `signal_control.hpp` | Pure stepping/calculation functions, e.g. `OhmLawSolver::solve_from_ui/ir/ur`, `S0PulseSolver::frequency_hz/power_w_from_frequency/pulses_from_power_time`, `I2cBusSolver::solve_pullup/solve_series`, `LdoSolver::solve` (headroom/dropout, pass+quiescent power, efficiency, TJ), `LedSolver::solve` (series Rs, E12 pick, actual current, power-rating check), `ProjectileSolver::step`, `SignalSolver::step`, `SequentialSolver::step` (fixed-step flop/latch edge over the singleton sequential pool, driven by the nested `RunConfig` section) — no I/O; compile-time `SolverRegistry` catalog (mirrors the CLI registry); `ControlBus` step-boundary command drain with fixed channel order, last-writer-wins, and replay log (SIG-10). Part-specific datasheet calculators live apart in `wengine/solvers/ic/` (starter: `template.hpp`), all served through the single `ic` command |
 | `signal` | `wengine/signal/types.hpp`, `expr.hpp`, `table.hpp`, `lua.hpp`, `control.hpp` | Signal kinds/params/quantity tags, pure `eval_signal` closed forms, seeded splitmix64 noise, kind/quantity parsing + validation, single quantity table + `DimensionFor`/`stamp` typed binding, sum combinator (operands by stable serial), closed expression programs (RPN, from_chars parsing, div-by-zero/out-of-domain to Status), table CSV replay (linear interp, clamped, bit-exact hits), Lua scripting source (sandboxed 5.4 runtime in an isolated TU — this header is Lua-free), control-plane line protocol vocabulary (strict verb parsing + response builders, no state, no I/O) — no I/O; pool lives in `world` |
 | `core` | `wengine/core/status.hpp`, `solver.hpp`, `runner.hpp`, `run_config.hpp` | Unified errors: `Status`/`StatusCode` + `Result<T>` (no exceptions/heap strings), `to_exit_code`/`kExitOk/Runtime/Usage` mapping, `ISolver::step(State&, dt)` interface, `Runner` fixed-step loop (`run`/`advance`) |
-| `world` | `wengine/world/entity.hpp`, `particles.hpp`, `signals.hpp`, `state.hpp`, `serialize.hpp` | `Entity` registry (freelist + generations), `Particles` SoA pool, `Signals` SoA pool (stable serials, sum operands, expression programs, append-only table/script stores, entity-attached), `State` (clock + entities + pools), deep-copy `Snapshot` (+ stable particle index+generation + serial-carrying signal arrays, `select_signals` subset filter; `fill_snapshot`/`select_signals_into` reuse caller-owned capacity so steady emission is allocation-free, `take_snapshot` stays the owning-copy convenience), versioned binary save/load (v6; v5/v4/v3/v2/v1 load with an empty sequential pool; v4 loads with empty script ranges, v3 with zeroed custom columns, v2 with synthesized serials, v1 with empty signals) |
+| `world` | `wengine/world/entity.hpp`, `particles.hpp`, `signals.hpp`, `state.hpp`, `serialize.hpp` | `Entity` registry (freelist + generations), `Particles` SoA pool, `Signals` SoA pool (stable serials, sum operands, expression programs, append-only table/script stores, entity-attached), `State` (clock + entities + pools), deep-copy `Snapshot` (+ stable particle index+generation + serial-carrying signal arrays, `select_signals` subset filter; `fill_snapshot`/`select_signals_into` reuse caller-owned capacity so steady emission is allocation-free, `take_snapshot` stays the owning-copy convenience), versioned binary save/load (v1 only; older checkpoints refused) |
 | `link` | `wengine/link/frame.hpp`, `protocol.hpp`, `socket_publisher.hpp`, `shm_publisher.hpp`, `control_server.hpp`, `uart_codec.hpp`, `uart_publisher.hpp` | Solver-agnostic `Frame` adapters (stable particle IDs) + versioned wire codec (SHM v3 72 B items, socket v3 70 B items); app-edge SHM publisher and POSIX TCP/UDP stream publishers (`wengine_link_net`), exact version/domain gates, compact UDP frames, and lag/loss accounting; domain-free TCP line server for the control plane (same package); UART serial publisher + control pump with COBS framing (same package) |
 | `emit` | `wengine/emit/sink.hpp`, `console_sink.hpp`, `csv_sink.hpp`, `signal_sink.hpp`, `routing.hpp` | `ISink::on_snapshot()` observers: human-readable console lines, replay-grade CSV log (`step,time,slot,entity_index,entity_generation,x,y,vx,vy` v3 with stable IDs, legacy 7-col still parses as unavailable, full double precision), signals CSV log (`step,time,sig_id,value,quantity`, exact round-trip + parser), routing wrappers (`SignalSubsetSink` serial subscriptions over a reused scratch buffer, `StrideSink` step-aligned decimation, drop counters); the snapshot reference is valid only for the call — retaining sinks copy or enqueue-owned before returning |
 | `physics` | `wengine/physics/components.hpp` | Component declarations solvers operate on |
@@ -1002,19 +1002,29 @@ observable counters, lifecycle transition graph + sim-time sync; no rclcpp),
 `test_world`, `test_emit`, `test_snapshot_reuse`
 (warmed fixed-population capture/emission performs zero allocations,
 bounded cold growth, retained-copy independence, subset-scratch reuse),
+`test_plot_sdl` (headless SDL plot-window lifecycle on the dummy video
+driver: open/render/push/`SDL_QUIT` latch/close/reopen; SDL2 builds only),
+`test_logic_draw_imgui` (headless `show_schematic` smoke on the dummy
+video driver: real window/renderer/ImGui frames over a wired layout,
+quit queued after window creation, repeatable open/close; canvas
+builds only),
 `test_link_protocol` (solver-agnostic items/channels wire frame, particle
 adapter, encode/decode exactness, seqlock states incl. threaded hammer,
 version gate, lag accounting), `test_link_shm` (segment create/publish/
  read-back, headless fan-out exactness, drop-oldest, failure paths, reader
- attach/poll), `test_link_bridge` (CSV parse fidelity + rejection, inverse
-    adapter, CSV->bus->CSV byte-identity),
+ attach/poll), `test_link_tools` (built `link_sample`/`link_fastread`
+ binaries against a live publisher: known-frame output, receipt summary,
+ exit 0/2/1), `test_link_bridge` (CSV parse fidelity + rejection, inverse
+    adapter, CSV->bus->CSV byte-identity, built `link_bridge` play/record
+     processes: recorded-field exactness, exit 0/1/2),
     `test_link_receiver` (reorder window + duplicates, session resets,
     pre-attach/skipped/confirmed separation, trailing-loss gating),
     `test_link_sockets` (TCP hello/version
    gate, length-prefixed loopback exactness, UDP compact codec/datagrams,
    UDP payload budget (exact fit/one-over, endpoint forms, representative
    sizes),
-    transient backpressure, partial-TCP-frame preservation, sub-Hz/100-kHz soaks
+    transient backpressure, partial-TCP-frame preservation, publisher moves
+    over live connections, sub-Hz/100-kHz soaks
      and lag accounting),     `test_link_sample_block` (batched consecutive ticks
     without decimation: golden wire bytes, schema-change seals, empty
     selections, partial blocks, flatten(batch(stream)) equality, >63
@@ -1078,10 +1088,13 @@ REPL `complete_line`, shared-history file proof, palette/help/popup),
 dialog model, future-field scaling),
 `test_tui_async` (worker parity, busy/cancel/progress/emit-csv),
 `test_tui_views` (highlight/search/save/reflow/scroll/no-color), plus the
-headless PTY smoke `tests/tui_pty_smoke.py` (`ctest -R tui_pty_smoke`:
+headless PTY smoke `tests/tui/tui_pty_smoke.py` (`ctest -R tui_pty_smoke`:
 launch/run/complete/recall/quit, history sharing, choice-dialog open/cancel,
-non-TTY + extra-args shapes). Both PTY smokes require Python and `PhysicsSimApp`;
-`logic_pty_smoke` also runs without ncurses, while `tui_pty_smoke` requires TUI support.
+palette filter/insertion + pinned-help flow, scrollback search n/N + F5
+save/cancel, non-TTY + extra-args shapes), plus `tests/cli/repl_pty_smoke.py` (`ctest -R repl_pty_smoke`:
+arrow/Delete editing, queued typeahead, history draft restore, ambiguous completion).
+All PTY smokes require Python and `PhysicsSimApp`;
+`logic_pty_smoke` and `repl_pty_smoke` also run without ncurses, while `tui_pty_smoke` requires TUI support.
 Benchmarks:
 `bench_ohm`, `bench_s0`, `bench_i2c`, `bench_projectile`, `bench_signal`
 (ns/source-step over a live Runner + SignalSolver, opaque params), `bench_logic`
@@ -1209,7 +1222,8 @@ and UI refresh rate (waveform frequency is none of those).
    implement `run` in `src/cli/commands/<name>.cpp`, append the spec to
    `CliRegistry`, add the `.cpp` to `wengine_cli` sources in
    `CMakeLists.txt`.
-3. Add `tests/test_<name>.cpp` + `add_executable`/`add_test` entry.
+3. Add `test_<name>.cpp` in the matching `tests/` domain and register it in
+   [`tests/CTestSuite.cmake`](tests/CTestSuite.cmake).
 
 ## Layout
 
@@ -1249,7 +1263,7 @@ examples/cli_smoke.cpp + link_sample.cpp (SHM sample reader, built with CLI)
   link_receiver_accounting.py the shared reorder/session accounting)
 include/wengine/{cli,core,emit,link,physics,signal,solvers,units,world}/  (no math dir: glm used directly)
 src/{cli,link,solvers,...}/  (cli + link filled; others reserved for .cpp as needed)
-tests/test_*.cpp and test harnesses
+tests/<domain>/test_*.cpp and test harnesses
 tests/fuzz/  (parser fuzzers and seed corpora)
 docs/ (user and developer guides, API reference, and catalogs)
 external/ (git submodules; see dependency policy above)

@@ -117,15 +117,8 @@ struct Collected {
   std::vector<ClockRow> clocks;
 };
 
-// --- Bulk pin resolution (LOGIC bulk-load split, no format change) ---
-//
-// Pin text (`AND12.1`) resolves through one accept set owned by
-// pins.hpp::detail::parse_gate_id: LinearScanResolver for interactive
-// verbs, IndexedBulkResolver for bulk replay. Bulk replay builds one
-// IndexedBulkResolver per pin-heavy section from tmp's slots (O(N)) and
-// every pin resolves O(1) after; replay_gates needs no resolver (slots do
-// not exist yet), so the SectionSpec replay signature carries none — the
-// old GateIndex hash parameter is gone.
+// Pin text resolves through pins.hpp::detail::parse_gate_id (LinearScanResolver interactive,
+// IndexedBulkResolver bulk: dense pins O(1), sparse pins O(log n) after one build per section).
 
 // --- Per-row checkers (yaml_store_check.cpp) ---
 

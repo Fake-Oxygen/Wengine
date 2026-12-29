@@ -171,6 +171,38 @@ ctest --test-dir build -R cli_args
 **Boundaries**: per-solver numerics live on the solvers page; TUI
 executor parity lives in `test_tui_exec`.
 
+## repl_pty_smoke.py
+
+**What it checks**: the live REPL on a real PTY: Left/Delete/Right edit a
+wrong numeric argument (`ohm 19V 3A` executes as 12V, `R = 4`), two
+commands sent in one write both run in order (`R = 5` then `R = 3`), a
+draft survives Up/Up/Down/Down history browsing (executes `R = 6`, not a
+history line), ambiguous `s`/`si` Tab lists candidates and disambiguated
+`sim` runs (`steps: 3`), `exit` quits 0, and the isolated history file
+keeps every executed line in order.
+
+**Purpose**: raw-mode escape decoding, history draft handling, and
+queued-typeahead preservation only engage on a TTY; pipes bypass them.
+
+**Guards against**: CSI/SS3 decoding regressions, draft loss across
+history browsing, ambiguous-completion buffer corruption, and input
+flushing between successive reads.
+
+**How to run**:
+
+```sh
+ctest --test-dir build -R repl_pty_smoke
+python3 tests/cli/repl_pty_smoke.py --bin ./build/PhysicsSimApp
+```
+
+**Prerequisites**: the built `PhysicsSimApp` plus a real PTY via
+`python3 pty.fork` (no display needed); isolated history via a temp
+`XDG_CACHE_HOME`. Without a PTY-capable host the CTest fails at spawn
+rather than silently skipping.
+
+**Boundaries**: completion candidate logic lives in `test_cli_args`;
+this script proves only the live terminal interaction end to end.
+
 ## test_assert_policy
 
 **What it checks**: the suite-wide assertion policy: a compile-time
@@ -242,7 +274,7 @@ of `WILL_FAIL`-on-crash as a substitute for this harness.
 
 ```sh
 ctest --test-dir build -R assert_probe
-sh tests/assert_probe_check.sh ./build/assert_fail_probe
+sh tests/assertions/assert_probe_check.sh ./build/assert_fail_probe
 ```
 
 **Prerequisites**: standard build only; takes the probe binary path as

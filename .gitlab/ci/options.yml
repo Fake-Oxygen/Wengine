@@ -115,10 +115,10 @@ smoke:tui-off:
         test "$rc" = "1"
         grep -q "TUI support is not built" "$TUI_LOG"
         grep -qF -- "-DBUILD_TUI=ON" "$TUI_LOG"
-        pty_tests="^(logic|tui)_pty_smoke$"
+        pty_tests="^(logic|repl|tui)_pty_smoke$"
         ctest --test-dir build-tui-off -R "$pty_tests" --show-only=json-v1 --no-tests=error \
           > "$PTY_INVENTORY"
-        python3 tests/ci/check_required_tests.py --only logic_pty_smoke < "$PTY_INVENTORY"
+        python3 tests/ci/check_required_tests.py --only logic_pty_smoke repl_pty_smoke < "$PTY_INVENTORY"
         ctest --test-dir build-tui-off -R "$pty_tests" --no-tests=error --output-on-failure \
           2>&1 | tee "$PTY_LOG"
       '
@@ -207,7 +207,7 @@ smoke:cli-off:
     - |
       bash -euo pipefail -c '
         cmake --preset dev -B build-cli-off -DBUILD_CLI=OFF -DBUILD_BENCHMARKS=OFF
-        ctest --test-dir build-cli-off -R "^(ohm_law|(logic|tui)_pty_smoke)$" \
+        ctest --test-dir build-cli-off -R "^(ohm_law|(logic|repl|tui)_pty_smoke)$" \
           --show-only=json-v1 --no-tests=error \
           | python3 tests/ci/check_required_tests.py --only ohm_law
         cmake --build build-cli-off --target test_ohm_law
@@ -234,9 +234,10 @@ test:ros2-hil:
           - 'include/wengine/{core,emit,link,physics,ros2,signal,solvers,units,world}/**/*'
           - 'src/{link,ros2,signal}/**/*'
           - 'src/cli/commands/{sig,sim}.cpp'
+          - tests/CTestSuite.cmake
           - tests/ci/check_required_tests.py
-          - tests/test_ros2_*.cpp
-          - tests/test_sim.cpp
+          - tests/ros2/test_ros2_*.cpp
+          - tests/core/test_sim.cpp
     - if: *existing_branch_push
       changes:
         paths: *ros2_paths

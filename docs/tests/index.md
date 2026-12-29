@@ -39,21 +39,42 @@ itself is pinned by `test_assert_policy`, and the intentional-failure
 probe (`assert_fail_probe` + `assert_probe_check.sh`) proves asserts
 cannot be silently compiled out.
 
-The suite totals 74 registered CTest targets plus support artifacts;
-completeness against the live registration is audited by
-`docs/audit_catalogs.py` (zero missing entries, zero ghost anchors at
-delivery).
+Use `ctest --test-dir build -N` to list tests enabled in your build.
+Run `python3 docs/audit_catalogs.py` to check the catalog against the
+test registrations and support files.
 
 ## Parser fuzz smoke
 
 - `BUILD_FUZZERS=ON` requires Clang with the libFuzzer and AddressSanitizer
-  runtimes. It adds `fuzz_link_frame`, `fuzz_uart`, `fuzz_compact`,
-  `fuzz_verilog`, `fuzz_vhdl`, and `fuzz_yaml` and instruments their parser
-  code. The ordinary build and tests do not require those runtimes.
-- Seed corpora live in `tests/fuzz/<family>/seed`. The link, UART, and compact
-  seeds come from `test_link_protocol.cpp`, `test_uart_codec.cpp`, and
-  `test_link_compact.cpp`; the HDL and workspace seeds come from
-  `examples/logic/`.
+  runtimes. It adds `fuzz_link_frame`, `fuzz_signal_expr`, `fuzz_signal_control`,
+  `fuzz_csv`, `fuzz_checkpoint`, `fuzz_uart`, `fuzz_compact`, `fuzz_verilog`,
+  `fuzz_vhdl`, and `fuzz_yaml` and instruments their parser code. The ordinary
+  build and tests do not require those runtimes.
+- Seed corpora live in `tests/fuzz/<family>/seed`. Link, UART, and compact frame
+  seeds come from `test_link_protocol.cpp`, `test_uart_codec.cpp`, and `test_link_compact.cpp`.
+  The compact sample-block seed (`sample::encode_block`, 3 channels) exercises
+  `decode_block`; the multi-channel seed (`compact::encode_record`, 2 items +
+  3 channels incl. a NaN payload) exercises host/embedded agreement in `fuzz_compact`.
+  The link-frame seeds are the valid round-trip record plus bad-count,
+  unterminated-name, and bad-identity mutations of it for `fuzz_link_frame`.
+  HDL and workspace seeds come from `examples/logic/`.
+  The signal-expression seeds combine `test_signal.cpp` primitives (valid,
+  nested/unary, and `1/(t-1)`/`log`/`sqrt` domain failures).
+  The signal-control seeds are `test_signal_control.cpp` lines (HELLO, SET,
+  ADD, ADD sum) plus malformed, embedded-NUL, and overlong (`>kMaxLineBytes`)
+  inputs for `parse_line`.
+- The YAML seeds for `fuzz_yaml` (`nand_pair` plus sequential-init, shared-pin, and
+  tied-pin canonical workspaces) drive the save/load/save byte-stability check for
+  accepted workspaces; rejected inputs must leave the bundle untouched.
+- The CSV seeds for `fuzz_csv` are valid legacy and v3 logs plus a
+  `time,value` table, each with a late-failure variant (decreasing step,
+  short row, non-increasing time) whose partial output must be discarded.
+- The checkpoint seeds for `fuzz_checkpoint` drive bounded semantic
+  mutations of a fixed tiny v1 `State` (signals incl. sum/table/expr/Lua and
+  a dead slot, particles, two-flop sequential pool) before saving — never
+  raw wire counts — plus truncation and header-flip cases; accepted loads
+  must re-save byte-identically, rejected loads must leave the target
+  cleared.
 - The `smoke:parser-fuzz` job allows up to 60 seconds per harness and 10 seconds per
   input. It saves crash and timeout inputs under `out/fuzz/fuzz/<family>/artifacts/`
   and CTest logs under `out/fuzz/Testing/Temporary/`.
@@ -73,23 +94,28 @@ for example `out/fuzz/fuzz_uart /path/to/crash-input`.
 
 ## Domain map
 
-| Domain | Page | Targets |
+| Test source | Catalog | Covers |
 | --- | --- | --- |
-| Core and world | [Core and world](core-world.md) | `test_runner`, `test_world`, `test_sim`, `test_run_config`, `test_determinism`, `test_snapshot_reuse`, `test_particle_identity`, `test_solver_registry` |
-| Solvers | [Solvers](solvers.md) | `test_math_units`, `test_ohm_law`, `test_s0`, `test_i2c`, `test_ic`, `test_ldo`, `test_led`, `test_ina219`, `test_ap63205`, `test_tmc22xx` |
-| Emit and routing | [Emit and routing](emit-routing.md) | `test_emit`, `test_routing`, `test_output_health`, `test_output_queue`, `test_paced` |
-| Signals and scripting | [Signals and scripting](signal-scripting.md) | `test_signal`, `test_signal_control`, `test_lua` |
-| Link transport | [Link transport](link-transport.md) | `test_link_shm`, `test_link_protocol`, `test_link_compact`, `test_link_bridge`, `test_link_receiver`, `test_link_sample_block`, `test_link_sockets`, `test_tcp_worker`, `test_uart_codec`, `test_uart_pub` |
-| Logic | [Logic](logic.md) | logic solver, sequential extensions, workspace store, CLI verbs |
-| TUI | [TUI](tui.md) | TUI executor, forms, batches, async worker, views, `tui_pty_smoke.py` |
-| GUI models | [GUI models](gui-models.md) | stream sources, sim control, panels, viewport, frame source, canvas |
-| Integrations and fabric | [Integrations and fabric](integrations-fabric.md) | ROS 2 bridge, control server, `assert_fail_probe` + `assert_probe_check.sh`, CLI args |
+| [`tests/core/`](../../tests/core/) | [Core and world](core-world.md) | Runner, world state, simulation, determinism, solver registry |
+| [`tests/solvers/`](../../tests/solvers/) | [Solvers](solvers.md) | Units, closed-form solvers, IC calculators |
+| [`tests/emit/`](../../tests/emit/) | [Emit and routing](emit-routing.md) | Sinks, routing, queues, pacing, SDL plots |
+| [`tests/signal/`](../../tests/signal/) | [Signals and scripting](signal-scripting.md), [control server](integrations-fabric.md#test_control_server) | Signal sources, Lua, command parsing, control server |
+| [`tests/link/`](../../tests/link/) | [Link transport](link-transport.md) | Frame codecs, SHM, sockets, UART, bridge and reader tools |
+| [`tests/logic/`](../../tests/logic/) | [Logic](logic.md) | Netlists, shared pins, CLI PTY smoke |
+| [`tests/logic/evaluation/`](../../tests/logic/evaluation/) | [Logic](logic.md) | Timing, four-state values, batch, parallel and GPU evaluation |
+| [`tests/logic/formats/`](../../tests/logic/formats/) | [Logic](logic.md) | YAML workspaces, Verilog, VHDL |
+| [`tests/logic/sequential/`](../../tests/logic/sequential/) | [Logic](logic.md) | Sequential state, stepping, and related CLI commands |
+| [`tests/cli/`](../../tests/cli/) | [Integrations and fabric](integrations-fabric.md) | Argument parsing and REPL PTY smoke |
+| [`tests/tui/`](../../tests/tui/) | [TUI](tui.md) | Executor, forms, batches, async worker, views, PTY smoke |
+| [`tests/gui/`](../../tests/gui/) | [GUI models](gui-models.md), [Logic](logic.md) | Controllers, panels, canvas, logic layout and drawing |
+| [`tests/ros2/`](../../tests/ros2/) | [Integrations and fabric](integrations-fabric.md) | ROS 2 bridge, publisher, control, and lifecycle |
+| [`tests/assertions/`](../../tests/assertions/) | [Integrations and fabric](integrations-fabric.md) | Assertion policy, failure probe, and checker |
 
-Support scripts and probes live on their domain pages: the PTY smokes
-(`logic_pty_smoke.py`, `tui_pty_smoke.py`, needing a real PTY via
-`python3 pty.fork` and the built `PhysicsSimApp`) on the logic and TUI
-pages, and the assertion-policy probe (`assert_fail_probe`,
-`assert_probe_check.sh`) on the integrations page.
+CI checks are in [`tests/ci/`](../../tests/ci/), installed-package checks in
+[`tests/consumer_smoke/`](../../tests/consumer_smoke/), and fuzz harnesses
+and seeds in [`tests/fuzz/`](../../tests/fuzz/).
+
+Register new tests in [`tests/CTestSuite.cmake`](../../tests/CTestSuite.cmake).
 
 ```{toctree}
 :maxdepth: 1

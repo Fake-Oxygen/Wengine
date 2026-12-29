@@ -12,7 +12,7 @@
  * datasheet, document DS41326 Rev. 3-2 (November 2024) — equations and
  * worked goldens preserved in the banner below. Consumed by the
  * `ic ap63205` CLI glue (src/cli/commands/ic/ap63205.cpp) and
- * tests/test_ap63205.cpp.
+ * tests/solvers/test_ap63205.cpp.
  */
 
 // AP63205WU-7 synchronous buck converter design solver.
@@ -32,7 +32,7 @@
 //   Eq.8  IL_PEAK = ILOAD + dIL/2                            (peak current)
 //   Eq.9  VOUT_ripple = dIL * ESR                            (output ripple)
 //   Eq.10 COUT > L*(IOUT + dIL/2)^2 / ((dV + VOUT)^2 - VOUT^2) (transient)
-// Worked goldens (hand-derived, see tests/test_ap63205.cpp):
+// Worked goldens (hand-derived, see tests/solvers/test_ap63205.cpp):
 //   VIN=12V, dIL=0.8A -> L = 3.3143939uH, IL_PEAK(2A) = 2.4A
 //   dIL=0.6A (30%) -> L = 4.4191919uH ~= Table 3 pick 4.7uH
 //   VON=8V, VOFF=7V -> R5 = 111.2195kOhm, R6 = 18.7879kOhm

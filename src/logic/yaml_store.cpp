@@ -173,8 +173,8 @@ namespace {
   // Replay in engine-seam dependency order (not file order): slots,
   // shared marks (wires read them), wires, ties (disjoint from marks),
   // pulls (after ties and wires). Each pin-heavy section builds its own
-  // IndexedBulkResolver from tmp's slots (one O(N) build per section;
-  // every pin then O(1)) — no index crosses the SectionSpec signature.
+  // IndexedBulkResolver from tmp's slots (one build per section; dense
+  // pins then O(1), sparse pins O(log n)) — no index crosses the signature.
   Netlist tmp{};
   constexpr const char *kReplayOrder[5] = {"gates", "shared", "wires", "ties", "pulls"};
   for (const char *name : kReplayOrder) {

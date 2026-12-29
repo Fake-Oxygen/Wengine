@@ -8,7 +8,7 @@
  * validation (VDD > 0, Cb >= 0, ...) is the CLI layer's job per the
  * solver error convention. Reference: NXP UM10204 "I2C-bus
  * specification and user manual" Rev. 7 (details preserved in the
- * banner below). Consumed by the `i2c` CLI command and tests/test_i2c.cpp.
+ * banner below). Consumed by the `i2c` CLI command and tests/solvers/test_i2c.cpp.
  */
 
 // I2C-bus resistor solver: pull-up Rp sizing + series Rs checks.

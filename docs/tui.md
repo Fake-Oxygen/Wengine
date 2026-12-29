@@ -20,11 +20,11 @@ history        -> cli::History (same file as the REPL)
 Consequences:
 
 - TUI output is byte-identical to the REPL/headless CLI by construction;
-  `tests/test_tui_exec.cpp` pins executor-vs-`Shell` parity (codes + text);
+  `tests/tui/test_tui_exec.cpp` pins executor-vs-`Shell` parity (codes + text);
 - Every line runs on the async worker (TUI-5): `tui::AsyncTask` owns one
   worker thread + its own `Shell`, the UI thread only sets the global
   `cli::request_cancel()` atom and reads the `cli::progress_*` atoms
-  (TSAN-clean). `tests/test_tui_async.cpp` pins worker-vs-`Shell` parity,
+  (TSAN-clean). `tests/tui/test_tui_async.cpp` pins worker-vs-`Shell` parity,
   busy rejection, step-boundary cancel with flushed sinks, progress, and
   `--emit-csv` file outputs.
 - New commands work in the TUI with no TUI-side change (same guarantee as
@@ -52,7 +52,7 @@ Scaffolding (TUI-1): `include/wengine/tui/exec.hpp` (executor seam),
 `include/wengine/tui/run.hpp` + `src/tui/` (`wengine_tui` STATIC TUs, one per
 work domain — `state`/`text`/`submit`/`edit`/`draw_main`/`panes_help`/
 `panes_forms`/`panes_batches`/`keys` behind the thin `run.cpp` assembly),
-`--tui` flag, `BUILD_TUI` option, `tests/test_tui_exec.cpp`, README updates.
+`--tui` flag, `BUILD_TUI` option, `tests/tui/test_tui_exec.cpp`, README updates.
 
 Palette + help browser (TUI-2): `include/wengine/tui/palette.hpp`
 (registry-derived entries + prefix filter + F1 context token, all
@@ -91,14 +91,14 @@ picks, Esc cancels, typing jumps to the first matching initial), so values
 are picked, never mistyped. Static options are declared once on the field
 (`FormField::choices`); registry vocabularies resolve through
 `form_field_choices` -- new enum arguments only declare, never touch pane
-logic (`tests/test_tui_choice.cpp` pins every enum field incl. a
+logic (`tests/tui/test_tui_choice.cpp` pins every enum field incl. a
 synthetic future one). The dialog is a themed floating panel (solid accent
 block, inverted-accent selection, drop shadow; reverse-video fallback on
 no-color terminals) drawn once in `draw_main.cpp` -- still ASCII-only, so
 the C-locale width guarantee holds. Forms never
 validate: empty fields are omitted and the CLI owns every error, so
 invalid input shows the CLI usage-error text verbatim.
-`tests/test_tui_forms.cpp` pins the composition + executor-vs-`Shell`
+`tests/tui/test_tui_forms.cpp` pins the composition + executor-vs-`Shell`
 parity matrix (every option, every `ic` op, plus usage-error shapes).
 Verified on a real PTY (F3 browser, ohm prefill submit `R = 22.963`,
 Esc back, scrollback mirror).
@@ -122,7 +122,7 @@ panel, backed by the shared `wengine/tui/choice.hpp` model and
 validate: empty fields are omitted, bare flags (`--paced`, `--forever`,
 `--emit-health`, `--control-uart`) emit only when enabled, and the CLI
 owns every error.
-`tests/test_tui_batches.cpp` pins the composition + executor-vs-`Shell`
+`tests/tui/test_tui_batches.cpp` pins the composition + executor-vs-`Shell`
 parity matrix (projectile batches, every batch signal kind incl. the
 batch-rejected `sum` refusal, expression/table/lua file kinds, paced
 runs, csv strides/selects with on-disk CSV proof, plus usage-error
@@ -147,7 +147,7 @@ batches and `sig` finite/control/forever/paced paths all poll
 `cli::cancel_requested()` (combined with their SIGINT flag), report
 `cli::progress_*` per chunk, and print the partial `interrupted by Ctrl-C`
 prefix on success + partial (sinks still flushed/closed, TCP finished).
-`tests/test_tui_async.cpp` pins parity, busy rejection, cancel (finite +
+`tests/tui/test_tui_async.cpp` pins parity, busy rejection, cancel (finite +
 forever, CSV flushed with partial rows), progress, and emit-csv outputs;
 Clang-TSAN clean (never GCC per AGENTS.md). Verified on a real PTY
 (20M-step run: progress counts up, `abc` typing echoes live, Ctrl-C tails
@@ -187,24 +187,25 @@ needs a cursor-addressable terminal; verified hang-free via PTY — the
 full-screen layout has no `cup` there, function keys are undefined, and
 flow-control swallows Ctrl-Q, so garbling is refused, not attempted);
 `NO_COLOR` on a capable terminal still runs full-screen, only without
-colors. `tests/test_tui_views.cpp` pins classification (incl. the
+colors. `tests/tui/test_tui_views.cpp` pins classification (incl. the
 `PASS/FAIL`-doc exclusion + `Unknown command` errors), theme selection,
 color and full-screen gates, search across a 600-line tail, wrap/reflow geometry,
 scroll math + indicator, save byte-identity + loud failure, and a
 no-per-command proof that runs one line per solver family through the real
-`Shell`. Verified on a real PTY (`tests/tui_pty_smoke.py`: F9 preview/apply,
+`Shell`. Verified on a real PTY (`tests/tui/tui_pty_smoke.py`: F9 preview/apply,
 xterm PASS with color escapes, `/V` find + `n` step, F5 save byte-identical to
 the scrollback, narrow-resize reflow with continued interaction, F10 quit
 0; dumb refusal exit 1; `NO_COLOR=1` xterm boots and runs PASS).
 
-Parity hardening (TUI-7): `tests/test_tui_exec.cpp` pins the executor over
+Parity hardening (TUI-7): `tests/tui/test_tui_exec.cpp` pins the executor over
 the full registry (every command golden + usage-error shape + stray
 positional, `exit`/`quit` signals, `help <cmd>` per entry), completion
 candidates equal to `cli::complete_line` outputs, and history-file sharing
 with the REPL (same default path, same format/cap, proven by round-trip).
-`tests/tui_pty_smoke.py` (`ctest -R tui_pty_smoke`) drives launch, run,
-single/multi completion, history recall + re-run, F10 quit, the shared
-history file, non-TTY refusal (exit 1), and `--tui extra` usage (exit 2)
+`tests/tui/tui_pty_smoke.py` (`ctest -R tui_pty_smoke`) drives launch, run,
+single/multi completion, history recall + re-run, palette filter/insertion
+and pinned-help paging/run, F10 quit, the shared history file, non-TTY
+refusal (exit 1), and `--tui extra` usage (exit 2)
 headlessly on a PTY. Session setup creates the history parent dir (same as
 `LineReader`), so the first TUI run on a fresh `$XDG_CACHE_HOME` persists.
 
@@ -222,7 +223,7 @@ Automated (runs in CI, no display needed):
 
 ```sh
 ctest --test-dir build -R "tui_exec|tui_forms|tui_batches|tui_choice|tui_async|tui_views|tui_pty_smoke"
-python3 tests/tui_pty_smoke.py --bin ./build/PhysicsSimApp
+python3 tests/tui/tui_pty_smoke.py --bin ./build/PhysicsSimApp
 ```
 
 Manual feel (no input-automation tooling exists, same as the GUI panels):

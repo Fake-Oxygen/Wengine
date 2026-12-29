@@ -44,6 +44,37 @@ Linux/macOS only. Segments are PID-tagged and unlinked by the test.
 `test_link_protocol`), socket transports (see `test_link_sockets`), or
 the replay bridge (see `test_link_bridge`).
 
+## test_link_tools
+
+**What it checks**: the built `link_sample` and `link_fastread` binaries
+against a live in-process `ShmPublisher` holding one known frame
+(step 7, `t=0.07`, one particle at `(1.5, 2.5)`, velocity `(3, 4)`):
+`--frames 1` exits 0 with the known frame in the sample output and the
+`done received=1 ... last_seq=1` receipt summary in fastread; an unknown
+flag exits 2 with usage; a missing segment exits 1 by bounded
+`--timeout-ms` expiry.
+
+**Purpose**: argument handling, stopping rules, and tool output are only
+visible across the process boundary — endpoint tests cannot cover them.
+
+**Guards against**: silent tool regressions in flag parsing, frame
+printing, and exit-code contract.
+
+**How to run**:
+
+```sh
+ctest --test-dir build -R link_tools
+./build/test_link_tools
+```
+
+**Prerequisites**: `BUILD_CLI` (registers only when the `link_sample` and
+`link_fastread` targets exist) and POSIX SHM. Children run under a hard
+kill deadline; no fixed sleeps or throughput values are asserted.
+
+**Boundaries**: does not cover end-of-run stall scenarios (see
+`examples/link_fastread_stall_repro.py`) or endpoint semantics (see
+`test_link_shm`).
+
 ## test_link_protocol
 
 **What it checks**: header init/check (version, capacities, domain size,
@@ -212,14 +243,16 @@ poisoning, UDP round-trips, sub-Hz TCP pacing, 100 kHz TCP and UDP soaks,
 service-pending idle behavior (no dummy snapshots), finish
 completion/timeout/disconnect accounting, empty and max records, stall/
 pending/finish interplay, and the UDP payload budget (representative
-sizes, `need=` diagnostics on indivisible records).
+sizes, `need=` diagnostics on indivisible records), publisher move construction/assignment
+over live connections.
 
 **Purpose**: sockets are the ordered bounded sample-streaming path —
 transient backpressure counts in `dropped_send`, never stalls the sim,
 with loopback peers standing in for Zephyr-side readers.
 
 **Guards against**: stalls under backpressure, silent over-bound sends,
-hello/version bypass, finish-accounting leaks, and budget overruns.
+hello/version bypass, finish-accounting leaks, budget overruns, and
+double-close on publisher moves.
 
 **How to run**:
 
@@ -251,7 +284,8 @@ never stall physics.
 
 **Guards against**: sim-callback blocking on sockets, cross-client
 interference, conservation leaks at shutdown, and latest-mode value
-staleness.
+staleness. A barrier pauses the worker immediately after it dequeues the
+tail to verify that `finish(0)` still reports the drain as incomplete.
 
 **How to run**:
 
@@ -305,7 +339,8 @@ here for the host cross-check). No serial hardware needed.
 (master peer, termios-configured slave exactly like `/dev/ttyUSB0`),
 control ASCII round-trips through `solvers::ControlBus`, COBS control
 round-trips with resync, flood drops without stalls, a decimated soak
-through the real CLI, control-UART smoke, and CLI usage errors.
+and a `sim run` UART stride run through the real CLI, control-UART
+smoke, and CLI usage errors.
 
 **Purpose**: the UART publisher and control path work over genuine ttys
 without any embedded hardware — `posix_openpt` gives a faithful loopback

@@ -17,7 +17,7 @@
  * returns; never includes CLI types beyond the generic parsing
  * machinery (logic -> core/status only at the engine edge; this is
  * CLI-layer text handling). Consumers: the set-delay verb and
- * tests/test_logic_delay.cpp.
+ * tests/logic/evaluation/test_logic_delay.cpp.
  */
 
 #include "wengine/cli/args.hpp"

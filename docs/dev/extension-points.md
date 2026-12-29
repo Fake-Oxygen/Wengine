@@ -24,7 +24,7 @@ Sequence:
 3. Add reference-anchored tests plus `static_assert` checks where the
    result is exactly representable.
 
-Tests to update: a new `tests/test_<name>.cpp` (or an extension of the
+Tests to update: a new `tests/solvers/test_<name>.cpp` (or an extension of the
 matching suite) with solver goldens, registered with
 `add_executable`/`add_test`.
 
@@ -44,8 +44,8 @@ Sequence:
    maintain the registry-size `static_assert`.
 5. If the solver carries state: pool it in `world::State` in SoA shape
    with `despawn_entity` detaching it, extend `Snapshot` and
-   `take_snapshot` in slot order, bump the serialization version with
-   a fallback loader for prior versions, add one `link::Frame` adapter
+   `take_snapshot` in slot order, bump the serialization version
+   (prior checkpoints refused — no fallback loaders), add one `link::Frame` adapter
    plus one frame-source registry entry, and give `RunConfig` one
    nested section struct (never flat fields; `--gravity` is
    grandfathered).
@@ -74,7 +74,7 @@ Sequence:
    runtime failures return exit 1, and stray positionals are errors,
    never silently ignored.
 4. Cover `complete()` for modes, option names, and `--opt=` value forms.
-5. Update `tests/test_cli_args.cpp` and check every other
+5. Update `tests/cli/test_cli_args.cpp` and check every other
    registry-size assertion.
 6. Update README run examples, the module table, and the test list.
 
@@ -105,8 +105,8 @@ Sequence:
    unique via compile-time validation) and add the `.cpp` to the
    `wengine_cli` sources in `CMakeLists.txt`. Shared two-level
    plumbing lives in `ic_dispatch.hpp`; do not duplicate it per chip.
-5. Add `tests/test_<chip>.cpp` (solver goldens plus CLI run, usage,
-   stray, and completion coverage) or extend `tests/test_ic.cpp`,
+5. Add `tests/solvers/test_<chip>.cpp` (solver goldens plus CLI run, usage,
+   stray, and completion coverage) or extend `tests/solvers/test_ic.cpp`,
    with `add_executable`/`add_test` entries.
 
 Tests to update: the chip suite above; touch `test_cli_args` only if

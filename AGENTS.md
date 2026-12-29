@@ -158,7 +158,7 @@ apps/gui/{backend,controllers,models,panels,views}/
                                  GUI layers (see GUI rules below)
 examples/link_{sample,bridge,fastread}.cpp
                                  link tools (built with CLI)
-tests/test_<domain>.cpp          domain tests
+tests/<domain>/test_*.cpp        domain tests
 docs/signals.md                  signal subsystem design + decision log
 docs/delivery.md                 delivery guarantees + clock separation
 ```
@@ -439,11 +439,9 @@ Signal state (`world::Signals` pool, entity-attached like `Particles`):
   channels (`sig.<serial>.U`), and control-plane addressing use serials;
 * `Snapshot` carries dense serial/value/quantity arrays in slot order;
   `select_signals` filters by serial at the edge (never in `Runner`);
-* serialization versions bump with fallback loaders (`v6` current:
-  sequential pool + expr/table/Lua columns and stores; `v5`–`v1` load
-  with an empty sequential pool, `v4` with empty script ranges, `v3`
-  with zeroed custom columns, `v2` synthesizes serials as slot indices,
-  `v1` loads with empty signals); kind bytes are append-only;
+* serialization is single-version (`v1` current: sequential pool +
+  expr/table/Lua columns and stores; older checkpoints are refused —
+  no fallback loaders); kind bytes are append-only;
 * N:M routing lives in edge-side wrappers (`emit/routing.hpp`):
   `SignalSubsetSink` (serial allowlists, mid-run reconfig, every tick
   forwarded even when empty so reader lag accounting stays exact) and
@@ -525,8 +523,8 @@ Registration should remain a single obvious entry.
 
 If the solver carries state, pool it in `world::State` (SoA, entity-
 attached, `despawn_entity` detaches), extend `Snapshot` + `take_snapshot`
-in slot order, bump the serialization version with a fallback loader for
-prior versions, add one `link::Frame` adapter + one frame-source registry
+in slot order, bump the serialization version (prior checkpoints refused,
+no fallback loaders), add one `link::Frame` adapter + one frame-source registry
 entry, and give `RunConfig` one nested section struct (never flat fields).
 
 ### New CLI command
@@ -543,7 +541,7 @@ entry, and give `RunConfig` one nested section struct (never flat fields).
 7. Runtime/check failures return code `1`.
 8. Stray positional arguments are errors; never silently ignore them.
 9. `complete()` must cover modes, option names, and `--opt=` value forms.
-10. Update `tests/test_cli_args.cpp`.
+10. Update `tests/cli/test_cli_args.cpp`.
 11. Maintain the registry-size `static_assert`.
 12. Update README examples, module table, and test list.
 
@@ -586,9 +584,9 @@ commands:
    lives in `include/wengine/cli/ic_dispatch.hpp`
    (`ic::dispatch`/`ic::complete` over any chip registry — `IcSpec` is a
    thin call with `IcRegistry`); do not duplicate it per chip.
-5. Add `tests/test_<chip>.cpp` (solver goldens + CLI run/usage/stray +
-   completion) or extend `tests/test_ic.cpp`, with an
-   `add_executable`/`add_test` entry. Update `tests/test_cli_args.cpp`
+5. Add `tests/solvers/test_<chip>.cpp` (solver goldens + CLI run/usage/stray +
+   completion) or extend `tests/solvers/test_ic.cpp`, with an
+   `add_executable`/`add_test` entry. Update `tests/cli/test_cli_args.cpp`
    only if top-level completion changes.
 
 ### New unit
@@ -715,7 +713,7 @@ When adding or changing user-visible functionality:
 * update Run examples;
 * update the module table;
 * update the test list;
-* check the `tests/test_{...}.cpp` glob/documentation line.
+* check the `tests/<domain>/test_*.cpp` documentation line.
 
 Do not modify documentation merely to make unrelated wording changes while
 working on another task.

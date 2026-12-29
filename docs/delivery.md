@@ -250,6 +250,5 @@ is read off `SignalBlock.step` gaps.
   byte-identical round-trips). Empty snapshots leave no rows, so they
   do not survive a CSV round trip by design.
 - Authoritative restart state is the versioned binary checkpoint
-  (`world/serialize.hpp`, `save_state` / `load_state` with fallback
-  loaders). A CSV replay is never a substitute for a checkpoint, and
+  (`world/serialize.hpp`, `save_state` / `load_state`, v1 only). A CSV replay is never a substitute for a checkpoint, and
   a checkpoint is never a substitute for a complete recording.

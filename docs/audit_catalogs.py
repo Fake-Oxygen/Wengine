@@ -7,9 +7,9 @@ catalog-schemas.md CS5). This is the SC-001/SC-004 gate: "auditable by
 construction" means running this script at delivery reports zero gaps.
 
 Inventory sources (what MUST be documented):
-  * tests      -- every ``add_test(...)`` registration in CMakeLists.txt,
-                  plus every test-support file in tests/ (``*.sh``,
-                  ``*.py``, ``*.hpp``).
+  * tests      -- every ``add_test(...)`` registration in tests/CTestSuite.cmake,
+                   plus support files (``*.sh``, ``*.py``, ``*.hpp``) in
+                   test domain directories.
   * benchmarks -- every file in benchmarks/.
   * examples   -- every file in examples/ (recursive; the Zephyr embedded
                   sample is one unit, ``zephyr/``, covering its whole tree).
@@ -39,13 +39,14 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-CMAKE_FILE = REPO_ROOT / "CMakeLists.txt"
 TESTS_DIR = REPO_ROOT / "tests"
+CTEST_SUITE = TESTS_DIR / "CTestSuite.cmake"
 BENCHMARKS_DIR = REPO_ROOT / "benchmarks"
 EXAMPLES_DIR = REPO_ROOT / "examples"
 DOCS_TESTS = Path(__file__).resolve().parent / "tests"
 DOCS_BENCHMARKS = Path(__file__).resolve().parent / "benchmarks"
 DOCS_EXAMPLES = Path(__file__).resolve().parent / "examples"
+TEST_SUPPORT_EXCLUDE_DIRS = {"ci", "consumer_smoke", "fuzz", "__pycache__"}
 
 # Files/directories never treated as example artifacts.
 EXAMPLE_EXCLUDE_DIRS = {"__pycache__"}
@@ -89,11 +90,11 @@ def test_inventory() -> dict[str, str]:
       * plain ``test_*`` targets   -> ``test_<target>``
       * ``$<TARGET_FILE:X>`` where X is a probe/test binary -> ``X``
       * referenced ``*.py``/``*.sh`` scripts -> file name
-    plus every support file in tests/ (``*.sh``, ``*.py``, ``*.hpp``).
+    plus support files in test domain directories (``*.sh``, ``*.py``, ``*.hpp``).
     """
     units: dict[str, str] = {}
 
-    cmake_text = CMAKE_FILE.read_text(encoding="utf-8")
+    cmake_text = CTEST_SUITE.read_text(encoding="utf-8")
     for region in slice_add_tests(cmake_text):
         # Plain test targets referenced as COMMAND tokens.
         for token in re.findall(r"(?<![\w./$>-])test_\w+", region):
@@ -106,12 +107,12 @@ def test_inventory() -> dict[str, str]:
         for script in re.findall(r"[\w.-]+\.(?:py|sh)\b", region):
             units.setdefault(script, "CTest-invoked support script")
 
-    # Support artifacts living in tests/ that no add_test names directly
-    # (fixture headers, checker scripts).
-    if TESTS_DIR.is_dir():
-        for path in sorted(TESTS_DIR.iterdir()):
-            if path.suffix in {".sh", ".py", ".hpp"}:
-                units.setdefault(path.name, f"test-support file ({path.name})")
+    for path in sorted(TESTS_DIR.rglob("*")):
+        rel = path.relative_to(TESTS_DIR)
+        if rel.parts[0] in TEST_SUPPORT_EXCLUDE_DIRS:
+            continue
+        if path.is_file() and path.suffix in {".sh", ".py", ".hpp"}:
+            units.setdefault(path.name, f"test-support file ({rel})")
 
     return units
 

@@ -25,6 +25,10 @@ function(wengine_add_fuzzer family max_len)
 endfunction()
 
 wengine_add_fuzzer(link_frame 80000)
+wengine_add_fuzzer(signal_expr 4096)
+wengine_add_fuzzer(signal_control 8192)
+wengine_add_fuzzer(csv 8192)
+wengine_add_fuzzer(checkpoint 4096)
 
 set(zephyr_dir examples/zephyr/common)
 set_source_files_properties(${zephyr_dir}/wuart.c ${zephyr_dir}/wcompact.c PROPERTIES LANGUAGE CXX)
@@ -39,6 +43,7 @@ wengine_add_fuzzer(yaml 16384
     src/logic/yaml_store.cpp
     src/logic/yaml_store_check.cpp
     src/logic/yaml_store_replay.cpp
+    src/logic/yaml_store_save.cpp
     ${WENGINE_YAML_SOURCES}
 )
 target_include_directories(fuzz_yaml SYSTEM PRIVATE external/yaml-cpp/include)

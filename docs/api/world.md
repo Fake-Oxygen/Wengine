@@ -87,8 +87,7 @@ allocation-free after warmup. `Snapshot` carries dense particle identity
 (`particle_index` + `particle_generation` per live slot), and the
 `select_signals` family filters by source serial at the edge. Versioned
 binary persistence lives in `world/serialize.hpp`
-(`save_state`/`load_state`, current format v6 with fallback loaders for
-v1–v5 files) — checkpoints, distinct from snapshot CSV output.
+(`save_state`/`load_state`, format v1 only — older checkpoints refused) — checkpoints, distinct from snapshot CSV output.
 
 ## Complete module listing
 

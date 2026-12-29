@@ -27,7 +27,7 @@
 
 #include <algorithm>
 #include <array>
-#include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -101,6 +101,23 @@ void set_recv_timeout(int fd, long secs) {
   tv.tv_sec = secs;
   tv.tv_usec = 0;
   ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+}
+
+bool read_to_eof(int fd, std::vector<unsigned char> &bytes) {
+  std::array<unsigned char, 65536> chunk{};
+  for (;;) {
+    const ssize_t n = ::recv(fd, chunk.data(), chunk.size(), 0);
+    if (n == 0) {
+      return true;
+    }
+    if (n < 0) {
+      if (errno == EINTR) {
+        continue;
+      }
+      return false;
+    }
+    bytes.insert(bytes.end(), chunk.begin(), chunk.begin() + n);
+  }
 }
 
 // Deterministic synthetic tick: `sources` channels, value = step * 10 + c
@@ -188,7 +205,7 @@ int run_flood(std::uint64_t snapshots, std::size_t sources, bool latest) {
   set_recv_timeout(peer, 30);
 
   std::vector<unsigned char> bytes;
-  std::atomic<bool> reader_done{false};
+  bool reader_done = false;
   FloodResult res;
   res.snapshots = snapshots;
   std::thread reader([&] {
@@ -196,6 +213,9 @@ int run_flood(std::uint64_t snapshots, std::size_t sources, bool latest) {
     std::size_t got = 0;
     while (got < sizeof(hello)) {
       const ssize_t n = ::recv(peer, reinterpret_cast<unsigned char *>(&hello) + got, sizeof(hello) - got, 0);
+      if (n < 0 && errno == EINTR) {
+        continue;
+      }
       if (n <= 0) {
         return;
       }
@@ -204,15 +224,7 @@ int run_flood(std::uint64_t snapshots, std::size_t sources, bool latest) {
     if (!wengine::link::check_tcp_hello(hello, "bench").ok()) {
       return;
     }
-    std::array<unsigned char, 65536> chunk{};
-    for (;;) {
-      const ssize_t n = ::recv(peer, chunk.data(), chunk.size(), 0);
-      if (n <= 0) {
-        reader_done.store(true, std::memory_order_release);
-        return;
-      }
-      bytes.insert(bytes.end(), chunk.begin(), chunk.begin() + n);
-    }
+    reader_done = read_to_eof(peer, bytes);
   });
 
   std::vector<double> callback_us;
@@ -230,11 +242,7 @@ int run_flood(std::uint64_t snapshots, std::size_t sources, bool latest) {
   const double wall = std::chrono::duration<double>(Clock::now() - t0).count();
   const double cpu = cpu_seconds() - c0;
   const auto finish_st = worker.finish(30000);
-  // Settle so the reader usually captures the accepted tail too (indicative
-  // goodput, not a completeness proof — tests own exactness).
-  std::this_thread::sleep_for(std::chrono::milliseconds(200));
-  // Reader stops at EOF: shutdown our side after the worker drained.
-  ::shutdown(peer, SHUT_RDWR);
+  worker.shutdown();
   reader.join();
   ::close(peer);
   ::close(listen_fd);
@@ -249,15 +257,17 @@ int run_flood(std::uint64_t snapshots, std::size_t sources, bool latest) {
             << " max=" << percentile_sorted(callback_us, 1.0) << " worker_max_ns=" << h.callback_ns_max << "\n";
   std::cout << "wall_s=" << wall << " cpu_s=" << cpu << " bytes=" << bytes.size() << "\n";
   std::cout << "received: blocks=" << res.blocks << " samples=" << res.samples << " value_errors=" << res.value_errors
-            << " step_gaps=" << res.step_gaps << " goodput_samples_per_s=" << recv_samples_per_s << "\n";
+            << " step_gaps=" << res.step_gaps << " goodput_samples_per_s=" << recv_samples_per_s
+            << " eof=" << (reader_done ? "yes" : "NO") << "\n";
   std::cout << "worker: attempted=" << h.attempted << " published=" << h.published_blocks
             << " queue_full=" << h.queue.dropped_blocks << " coalesced=" << h.coalesced_blocks
             << " send_drops=" << h.dropped_send << " over_bound=" << h.dropped_over_bound
             << " finish=" << (finish_st.ok() ? "ok" : "FAIL") << "\n";
   // Latest mode coalesces by design (gaps expected, counted); ordered must
   // be gap-free into its absorbent queue.
-  const bool ordered_loss = !latest && (res.step_gaps != 0 || h.queue.dropped_blocks != 0);
-  return (res.value_errors == 0 && finish_st.ok() && !ordered_loss) ? 0 : 1;
+  const bool ordered_loss = !latest && (res.step_gaps != 0 || h.queue.dropped_blocks != 0 || res.samples != snapshots);
+  const bool received_all = reader_done && res.value_errors == 0 && res.samples == h.published_samples;
+  return received_all && finish_st.ok() && !ordered_loss ? 0 : 1;
 }
 
 struct EngineRecorder : public wengine::emit::ISink {
@@ -293,16 +303,8 @@ int run_engine(std::uint64_t steps) {
   set_recv_timeout(peer, 30);
 
   std::vector<unsigned char> bytes;
-  std::thread reader([&] {
-    std::array<unsigned char, 65536> chunk{};
-    for (;;) {
-      const ssize_t n = ::recv(peer, chunk.data(), chunk.size(), 0);
-      if (n <= 0) {
-        return;
-      }
-      bytes.insert(bytes.end(), chunk.begin(), chunk.begin() + n);
-    }
-  });
+  bool reader_done = false;
+  std::thread reader([&] { reader_done = read_to_eof(peer, bytes); });
 
   wengine::core::RunConfig run_cfg;
   run_cfg.loop.dt = 0.001;
@@ -319,8 +321,7 @@ int run_engine(std::uint64_t steps) {
   const double wall = std::chrono::duration<double>(Clock::now() - t0).count();
   const double cpu = cpu_seconds() - c0;
   const auto finish_st = worker.finish(30000);
-  std::this_thread::sleep_for(std::chrono::milliseconds(200)); // tail settle, as above
-  ::shutdown(peer, SHUT_RDWR);
+  worker.shutdown();
   reader.join();
   ::close(peer);
   ::close(listen_fd);
@@ -364,12 +365,12 @@ int run_engine(std::uint64_t steps) {
             << " state_equal=" << (final_state == ref_state ? "yes" : "NO") << " wall_s=" << wall << " cpu_s=" << cpu
             << "\n";
   std::cout << "stream: blocks=" << records.size() << " samples=" << stream_samples << " step_gaps=" << gaps
-            << " last_step=" << last_step << "\n";
+            << " last_step=" << last_step << " eof=" << (reader_done ? "yes" : "NO") << "\n";
   std::cout << "worker: attempted=" << h.attempted << " published=" << h.published_blocks
             << " queue_full=" << h.queue.dropped_blocks << " callback_max_ns=" << h.callback_ns_max
             << " finish=" << (finish_st.ok() ? "ok" : "FAIL") << "\n";
   const bool ok = run_st.ok() && ref_st.ok() && final_state == ref_state && gaps == 0 && stream_samples == steps &&
-                  h.queue.dropped_blocks == 0 && hello_ok && finish_st.ok();
+                  h.queue.dropped_blocks == 0 && hello_ok && reader_done && finish_st.ok();
   return ok ? 0 : 1;
 }
 

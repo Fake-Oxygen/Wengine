@@ -1,0 +1,1 @@
+ADD sine U FREQ 2 AMP 3

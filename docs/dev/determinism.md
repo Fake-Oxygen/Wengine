@@ -100,12 +100,8 @@ spelling and fail in another.
 ## Serialization versioning
 
 Binary checkpoints (`save_state` / `load_state` in
-`world/serialize.hpp`) are versioned with fallback loaders: the current
-format version loads older files by synthesizing or zeroing the
-columns those versions lacked (serials synthesize as slot indices in
-the oldest signal format; files without a signal section load with
-empty signals; newer custom-source and sequential columns zero out).
-Kind bytes are append-only, so a stored kind always decodes to the
+`world/serialize.hpp`) are single-version (v1): older checkpoints are
+refused, never migrated. Kind bytes are append-only, so a stored kind always decodes to the
 same source kind. Round-trips preserve freelist order, so exact
 spawn-reuse behavior survives a save/load cycle. Corrupt input yields
 `kInvalidArgument` and leaves the target cleared rather than half

@@ -182,11 +182,18 @@ semantics belong to the CLI/TUI exec suites.
 **What it checks**: the live `--tui` session on a real PTY: boot renders
 the title, F9 opens the theme picker (preview Dracula, apply, reopen
 shows active, Esc closes), F3 forms switch panes and submit the dynamic
-Ohm U+R pair (`I = 3.1 A`) plus the S0 mode-specific profile switch,
-F4 builders switch projectile/signal profiles and submit a square run,
+Ohm U+R pair (`I = 3.1 A`; deselect/reselect, stale-I omitted, focus
+recovered) + the S0 profile switch; F4 refuses endpoint-less csv
+stride, cancels a solver choice, submits `stride=2` + a square run,
 typed `ohm 12V 3A` prints CLI-identical `R = 4` text, single- and
 multi-candidate Tab completion, Up history recall with byte-identical
-re-run, F10 quit with exit 0, shared history-file contents, theme
+re-run, F2 palette filter/no-match/backspace and Enter insertion, F1
+pinned help (`sim` PgDn/PgUp paging, Esc close preserving a typed
+partial line, `ohm` run from the pinned pane), `/` scrollback search
+over two `R = 3.14286 Ohm` results (prompt Ctrl-U clear, Enter confirms
+`match 1/2`, n/N wrap both ways, Esc clears) plus F5 save cancel (no
+file) and a successful temp-dir save holding both results, F10 quit with
+exit 0, shared history-file contents, theme
 persistence across restart, and the non-TTY refusal (exit 1) plus
 extra-args usage error (exit 2).
 
@@ -201,7 +208,7 @@ refusals going silent.
 
 ```sh
 ctest --test-dir build -R tui_pty_smoke
-python3 tests/tui_pty_smoke.py --bin ./build/PhysicsSimApp
+python3 tests/tui/tui_pty_smoke.py --bin ./build/PhysicsSimApp
 ```
 
 **Prerequisites**: the built `PhysicsSimApp` with TUI support plus a

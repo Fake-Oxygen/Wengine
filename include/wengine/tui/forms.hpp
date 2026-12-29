@@ -7,7 +7,7 @@
  * stable. The TUI is a front end: forms compose one argv line each for
  * the shared CLI path, never parsing or validating anything themselves.
  * Consumers: the F3 form browser in `src/tui/panes_forms.cpp`,
- * `tests/test_tui_forms.cpp`.
+ * `tests/tui/test_tui_forms.cpp`.
  */
 
 #include "wengine/tui/forms/types.hpp"

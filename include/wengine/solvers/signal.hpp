@@ -8,7 +8,7 @@
  * depends on core/world/signal (units downstream), never CLI types.
  * Registered in solver_registry.hpp; consumed by `sim run --solver
  * signal`, the `sig run` driver, the GUI signal controller, and
- * tests/test_signal.cpp.
+ * tests/signal/test_signal.cpp.
  */
 
 // Signal-source stepped solver: evaluates every live `Signals` pool slot

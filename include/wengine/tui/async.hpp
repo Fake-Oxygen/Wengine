@@ -9,7 +9,7 @@
  * simulation state: the worker executes `cli::Shell::execute` verbatim on
  * its own `Shell`, so output stays byte-identical to the REPL/headless
  * CLI by construction. Consumers: `src/tui/submit.cpp` (input line,
- * forms, batches all submit through this), `tests/test_tui_async.cpp`.
+ * forms, batches all submit through this), `tests/tui/test_tui_async.cpp`.
  * ncurses-free and unit-testable without a terminal.
  *
  * Contract (D-TUI-1 preserved): the worker runs `cli::Shell::execute`

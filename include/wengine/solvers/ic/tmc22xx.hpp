@@ -14,7 +14,7 @@
  * datasheet Rev. 1.14 (2023-FEB-16), B. Dwersteg — all three parts
  * share one die; equations, tables, and worked goldens are preserved
  * in the banner below. Consumed by the `ic tmc22xx` CLI glue
- * (src/cli/commands/ic/tmc22xx.cpp) and tests/test_tmc22xx.cpp.
+ * (src/cli/commands/ic/tmc22xx.cpp) and tests/solvers/test_tmc22xx.cpp.
  */
 
 // TMC2202 / TMC2208 / TMC2224 stepper driver design solver.
@@ -60,7 +60,7 @@
 // MRES codes, standalone MS1/MS2 decodes, OTTRIM thresholds, SENDDELAY map,
 // UART frame sizes, electrical limits (Ch.17/18), thermal resistances.
 //
-// Worked goldens (re-derived in decimal, see tests/test_tmc22xx.cpp):
+// Worked goldens (re-derived in decimal, see tests/solvers/test_tmc22xx.cpp):
 //   RSENSE=0.22Ohm, VREF=2.5V -> IRMS = 0.325/0.25/sqrt(2) = 0.9192A
 //   TOFF=(10us*12MHz-24)/32 = 3.0; (10us*16MHz-24)/32 = 4.25
 //   fPWM(12MHz, sel=1) = 24e6/683 = 35139.1Hz

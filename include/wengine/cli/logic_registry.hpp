@@ -14,7 +14,7 @@
  * verb (single-threaded CLI only; tests reset via
  * reset_logic_workspace). To add a verb: declare a spec below, append
  * it to LogicRegistry, and keep the registry-size static_assert in
- * tests/test_cli_args.cpp in sync. Consumers: cli/shell.hpp (session
+ * tests/cli/test_cli_args.cpp in sync. Consumers: cli/shell.hpp (session
  * push), the LogicSpec entry in cli/commands.hpp, and completion via
  * cli/subshell.hpp complete_verbs.
  */
@@ -24,7 +24,7 @@
 //
 // To add a verb: declare one CommandSpec below (kName, kDescription,
 // kUsage, run, optional complete), append it to LogicRegistry, keep the
-// registry-size static_assert in tests/test_cli_args.cpp in sync.
+// registry-size static_assert in tests/cli/test_cli_args.cpp in sync.
 // Verbs dispatch identically one-shot (`logic <verb> ...`) and in-session
 // (`<verb> ...` at the `[logic]> ` prompt); session control
 // (`back`/`exit`/`quit`) is interpreted by Shell, never by verbs —
@@ -1412,7 +1412,7 @@ struct LogicImportVhdlSpec {
  *        pinned by the registry static_assert + tests).
  * @note Append new verb specs here; names stay unique via the
  *       compile-time validation in cli/command.hpp, and the
- *       registry-size static_assert in tests/test_cli_args.cpp must be
+ *       registry-size static_assert in tests/cli/test_cli_args.cpp must be
  *       kept in sync when this list grows.
  */
 using LogicRegistry =
