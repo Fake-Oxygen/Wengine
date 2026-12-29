@@ -1,7 +1,6 @@
 // test_ina219: INA219 current-sense IC solver goldens (calibration,
 // shunt/bus, readout, ADC config) plus the `ic ina219` CLI glue, shell run
 // paths, and completion. Guards part-specific regressions.
-#include "wengine/cli/command_registry.hpp"
 #include "wengine/cli/ic/ina219.hpp"
 #include "wengine/cli/ic_dispatch.hpp"
 #include "wengine/cli/ic_registry.hpp"
@@ -141,7 +140,7 @@ void test_correct_adc_config() {
   assert(S::config_word(0, 0, 11, 11, 6) == 0x05DEu);
 }
 
-std::pair<int, std::string> run_chip(std::string line) {
+std::pair<int, std::string> run_chip(std::string_view line) {
   std::array<std::string_view, kMaxArgs> buf{};
   const std::size_t n = tokenize_into(line, buf);
   const std::size_t m = n < buf.size() ? n : buf.size();
@@ -177,6 +176,33 @@ void test_cli_cal() {
     // 30V bus exceeds the 26V absolute maximum: exit 1.
     auto [rc, s] = run_chip("cal --imax 15A --rshunt 2mOhm --vbus 30V");
     assert(rc == 1 && s.find("absolute maximum") != std::string::npos);
+  }
+  {
+    // Eq.2 min for 15A is 15/32768 = 457.763671875uA; just below warns but still passes.
+    auto [rc, s] = run_chip("cal --imax 15A --rshunt 2mOhm --vbus 12V --lsb 457.7uA");
+    assert(rc == 0 && s.find("WARN: --lsb below the Eq.2 minimum") != std::string::npos);
+    assert(s.find("LSB(used) = 457.7 uA") != std::string::npos && s.find("calibration: PASS") != std::string::npos);
+  }
+  {
+    auto [rc, s] = run_chip("cal --imax 15A --rshunt 2mOhm --vbus 12V --lsb 0.000457763671875A");
+    assert(rc == 0 && s.find("WARN: --lsb below") == std::string::npos &&
+           s.find("calibration: PASS") != std::string::npos);
+  }
+  {
+    auto [rc, s] = run_chip("cal --imax 15A --rshunt 2mOhm --vbus 12V --lsb 458uA");
+    assert(rc == 0 && s.find("WARN: --lsb below") == std::string::npos &&
+           s.find("calibration: PASS") != std::string::npos);
+  }
+  {
+    // 32V exactly still selects BRNG=32V; one 4mV bus LSB above it selects none.
+    auto [rc, s] = run_chip("cal --imax 15A --rshunt 2mOhm --lsb 1mA --vbus 32V");
+    assert(rc == 1 && s.find("BRNG = 32V FAIL") != std::string::npos);
+    assert(s.find("absolute maximum") != std::string::npos && s.find("calibration: FAIL") != std::string::npos);
+  }
+  {
+    auto [rc, s] = run_chip("cal --imax 15A --rshunt 2mOhm --lsb 1mA --vbus 32.004V");
+    assert(rc == 1 && s.find("BRNG = none (over 32V range)") != std::string::npos);
+    assert(s.find("absolute maximum") != std::string::npos && s.find("calibration: FAIL") != std::string::npos);
   }
   {
     auto [rc, s] = run_chip("cal --imax 15A");
@@ -230,6 +256,18 @@ void test_cli_shunt_bus() {
     assert(rc == 1 && s.find("BRNG = none") != std::string::npos);
   }
   {
+    // 32V = shifted 8000: BRNG fits, but the 26V absolute-maximum check fails.
+    auto [rc, s] = run_chip("bus --vbus 32V");
+    assert(rc == 1 && s.find("BusShifted = 8000") != std::string::npos);
+    assert(s.find("BRNG = 32V OK") != std::string::npos && s.find("absolute maximum") != std::string::npos);
+  }
+  {
+    // One bus LSB (4mV) above 32V: shifted 8001, no BRNG range covers it.
+    auto [rc, s] = run_chip("bus --vbus 32.004V");
+    assert(rc == 1 && s.find("BusShifted = 8001") != std::string::npos);
+    assert(s.find("BRNG = none (over 32V range) FAIL") != std::string::npos);
+  }
+  {
     auto [rc, s] = run_chip("bus");
     assert(rc == 2);
   }
@@ -251,8 +289,44 @@ void test_cli_decode_correct() {
     assert(rc == 0 && s.find("VSHUNT = -40 mV") != std::string::npos);
   }
   {
+    // 0xFFFF shunt/bus: shunt -1 (-10uV), shifted bus 8191 (32.764V); Cal 0xFFFE is the max even word.
+    auto [hex_rc, hex_s] = run_chip("decode --shunt 0xFFFF --bus 0xFFFF --cal 0xFFFE --lsb 1mA");
+    auto [dec_rc, dec_s] = run_chip("decode --shunt 65535 --bus 65535 --cal 65534 --lsb 1mA");
+    auto [mix_rc, mix_s] = run_chip("decode --shunt 0xffff --bus 0XFFFF --cal 0Xfffe --lsb 1mA");
+    assert(hex_rc == 0 && dec_rc == 0 && mix_rc == 0 && hex_s == dec_s && hex_s == mix_s);
+    assert(hex_s.find("VSHUNT = -0.01 mV (ShuntReg = -1)") != std::string::npos);
+    assert(hex_s.find("VBUS = 32.764 V (BusRaw = 0xFFFF, shifted = 8191)") != std::string::npos);
+    assert(hex_s.find("CurrentReg = -15 (0xFFF1), I = -0.015 A") != std::string::npos);
+    assert(hex_s.find("PowerReg = -24 (0xFFE8), P = -0.48 W") != std::string::npos);
+  }
+  {
+    const std::array<std::string_view, 11> bad_codes{
+        "65536", "0x10000", "999999999999999999999", "0x", "0x12G", "0x07D0Z", "2000a", "FFFF", "-1", "+1", "20.5"};
+    for (const std::string_view code : bad_codes) {
+      std::string line = "decode --shunt ";
+      line += code;
+      line += " --bus 0x5D98 --cal 20480 --lsb 1mA";
+      auto [rc, s] = run_chip(line);
+      assert(rc == 2 && s.find("invalid register code") != std::string::npos);
+    }
+    auto [rc, s] = run_chip("decode --shunt= --bus 0x5D98 --cal 20480 --lsb 1mA");
+    assert(rc == 2 && s.find("invalid register code") != std::string::npos);
+  }
+  {
+    const std::array<std::string_view, 2> bad_decode_cal{"decode --shunt 0x07D0 --bus 0x5D98 --cal 65536 --lsb 1mA",
+                                                         "decode --shunt 0x07D0 --bus 0x5D98 --cal 0x10000 --lsb 1mA"};
+    for (const std::string_view line : bad_decode_cal) {
+      auto [rc, s] = run_chip(std::string{line});
+      assert(rc == 2 && s.find("invalid register code") != std::string::npos);
+    }
+  }
+  {
     auto [rc, s] = run_chip("decode --shunt 0x07D0 --bus 0x5D98 --cal 20481 --lsb 1mA");
     assert(rc == 2); // Cal FS0 is void (must be even)
+  }
+  {
+    auto [rc, s] = run_chip("decode --shunt 0x07D0 --bus 0x5D98 --cal 0xFFFF --lsb 1mA");
+    assert(rc == 2 && s.find("Cal FS0 is void") != std::string::npos);
   }
   {
     auto [rc, s] = run_chip("decode --shunt 0x07D0 --bus 0x5D98 --cal 20480");
@@ -265,6 +339,21 @@ void test_cli_decode_correct() {
   {
     auto [rc, s] = run_chip("correct --cal 20480 --imeas 10A");
     assert(rc == 2);
+  }
+  {
+    auto [hex_rc, hex_s] = run_chip("correct --cal 0xFFFE --imeas 10A --iina 10A");
+    auto [dec_rc, dec_s] = run_chip("correct --cal 65534 --imeas 10A --iina 10A");
+    assert(hex_rc == 0 && dec_rc == 0 && hex_s == dec_s);
+    assert(hex_s.find("Cal(corr) = 65534 (0xFFFE) OK") != std::string::npos);
+  }
+  {
+    const std::array<std::string_view, 3> bad_correct{"correct --cal 0x10000 --imeas 10A --iina 10A",
+                                                      "correct --cal 20480x --imeas 10A --iina 10A",
+                                                      "correct --cal= --imeas 10A --iina 10A"};
+    for (const std::string_view line : bad_correct) {
+      auto [rc, s] = run_chip(std::string{line});
+      assert(rc == 2 && s.find("invalid --cal value") != std::string::npos);
+    }
   }
 }
 
