@@ -21,7 +21,7 @@ exercises a real bridge at real baud rates.
 
 ## Firmware builds in CI
 
-- `zephyr:examples` builds `uart` for `hifive1` and `socket` for `qemu_x86`
+- `build:zephyr-examples` builds `uart` for `hifive1` and `socket` for `qemu_x86`
   under the standard build rules: merge requests, scheduled pipelines,
   default-branch pushes, and tags. The artifacts include both ELFs, build
   logs, and the toolchain version report.

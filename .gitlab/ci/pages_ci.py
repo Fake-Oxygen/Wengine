@@ -4,7 +4,11 @@ from urllib.parse import quote
 from xml.etree import ElementTree
 
 
-BENCH_BUILD_EVIDENCE = Path("out/ci/build-bench")
+BENCH_JOB = "benchmark:gcc:release"
+
+
+def ci_evidence_dir(name):
+    return Path("out/ci") / name.replace(":", "-")
 
 
 def link(label, url):
@@ -23,7 +27,7 @@ def artifact_link(label, job_url, path, *, download=False):
 def job_evidence(project, pipeline_id, name):
     try:
         pipeline, job_id, status = Path(f"out/pages-evidence/{name}.txt").read_text().split()
-        if int(pipeline) != int(pipeline_id):
+        if int(pipeline) != int(pipeline_id) or int(job_id) <= 0:
             return None, "Unavailable"
         result = {"success": "Passed", "failed": "Failed", "canceled": "Canceled", "skipped": "Skipped"}[status]
         return job_link(project, job_id), result
@@ -76,11 +80,13 @@ def build_summary(project, pipeline_id, source, docs_job, coverage_job, bench_jo
         "| Build or check (GitLab job) | Job result | CTest (JUnit) | Logs and artifacts |",
         "| --- | --- | --- | --- |",
     ]
-    for title, name, directory in (
-        ("GCC · `dev` (strict Debug)", "test:dev", "out/ci/test-dev"),
-        ("GCC · `test-opt` (Release)", "test:test-opt", "out/ci/test-test-opt"),
-        ("Clang · `dev` (strict Debug)", "build:clang", "out/ci/build-clang"),
+    gcc_dev = "test:gcc:dev"
+    for title, name in (
+        ("GCC · `dev` (strict Debug)", gcc_dev),
+        ("GCC · `test-opt` (Release)", "test:gcc:test-opt"),
+        ("Clang · `dev` (strict Debug)", "test:clang:dev"),
     ):
+        directory = ci_evidence_dir(name)
         url, status = job_evidence(project, pipeline_id, name)
         files = (
             ("Configure", f"{directory}/configure.log"),
@@ -94,52 +100,60 @@ def build_summary(project, pipeline_id, source, docs_job, coverage_job, bench_jo
         tests = (("Standard", f"{directory}/junit.xml"), ("Retry group", f"{directory}/retry-junit.xml"))
         rows.append(job_row(title, name, url, status, files, tests))
 
+    for title, name, extra_log, suite in (
+        ("ASan + UBSan · `dev`", "sanitize:asan-ubsan", ("Probes", "probes.log"), "Sanitizer suite"),
+        ("TSan · `dev`", "sanitize:tsan", ("Inventory", "inventory.log"), "Thread-sensitive subset"),
+    ):
+        directory = ci_evidence_dir(name)
+        files = (
+            ("Configure", directory / "configure.log"),
+            ("Build", directory / "build.log"),
+            (extra_log[0], directory / extra_log[1]),
+            ("CTest", directory / "ctest.log"),
+        )
+        tests = ((suite, directory / "junit.xml"),)
+        rows.append(job_row(title, name, *job_evidence(project, pipeline_id, name), files, tests))
+
     checks = [
-        ("ASan + UBSan · `dev`", "sanitize:asan+ubsan", (
-            ("Configure", "out/ci/sanitize-asan-ubsan/configure.log"), ("Build", "out/ci/sanitize-asan-ubsan/build.log"),
-            ("Probes", "out/ci/sanitize-asan-ubsan/probes.log"), ("CTest", "out/ci/sanitize-asan-ubsan/ctest.log"),
-        ), (("Sanitizer suite", "out/ci/sanitize-asan-ubsan/junit.xml"),)),
-        ("TSan · `dev`", "sanitize:tsan", (
-            ("Configure", "out/ci/sanitize-tsan/configure.log"), ("Build", "out/ci/sanitize-tsan/build.log"),
-            ("Inventory", "out/ci/sanitize-tsan/inventory.log"), ("CTest", "out/ci/sanitize-tsan/ctest.log"),
-        ), (("Thread-sensitive subset", "out/ci/sanitize-tsan/junit.xml"),)),
-        ("Clang-Tidy", "lint:tidy", (("Lint log", "ci-tidy.log"), ("Diagnostics", "ci-tidy-diagnostics.json")), ()),
+        ("Clang-Tidy", "lint:clang-tidy", (("Lint log", "ci-tidy.log"), ("Diagnostics", "ci-tidy-diagnostics.json")), ()),
         ("Cppcheck", "lint:cppcheck", (("HTML", "ci-cppcheck-report/index.html"), ("XML", "ci-cppcheck.xml")), ()),
     ]
     scheduled = source == "schedule"
     if scheduled:
-        checks.append(("Formatting (full tree)", "format:check:full", (("Format log", "ci-format-full.log"),), ()))
+        checks.append(("Formatting (full tree)", "lint:format:full", (("Format log", "ci-format-full.log"),), ()))
     else:
-        checks.append(("Formatting (changed files)", "format:check", (("Format log", "ci-format.log"),), ()))
+        checks.append(("Formatting (changed files)", "lint:format:changed", (("Format log", "ci-format.log"),), ()))
     for title, name, files, tests in checks:
         rows.append(job_row(title, name, *job_evidence(project, pipeline_id, name), files, tests))
 
-    valgrind_logs = [(path.stem, path) for path in sorted(Path("out/ci/test-dev/Testing/Valgrind").glob("*.log"))]
+    valgrind_dir = ci_evidence_dir(gcc_dev) / "Testing" / "Valgrind"
+    valgrind_logs = [(path.stem, path) for path in sorted(valgrind_dir.glob("*.log"))]
     if scheduled:
-        url, status = job_evidence(project, pipeline_id, "test:dev")
+        url, status = job_evidence(project, pipeline_id, gcc_dev)
         if status != "Passed" or not valgrind_logs:
             status = "Unavailable"
     else:
         url, status = None, "Skipped (schedule only)"
-    rows.append(job_row("Valgrind", "test:dev", url, status, valgrind_logs))
+    rows.append(job_row("Valgrind", gcc_dev, url, status, valgrind_logs))
 
-    bench_files = (("Configure", BENCH_BUILD_EVIDENCE / "configure.log"), ("Build", BENCH_BUILD_EVIDENCE / "build.log"))
-    rows.append(job_row("GCC · `bench` (Release smoke and performance)", "build:bench", bench_job, "Passed", bench_files))
+    bench_dir = ci_evidence_dir(BENCH_JOB)
+    bench_files = (("Configure", bench_dir / "configure.log"), ("Build", bench_dir / "build.log"))
+    rows.append(job_row("GCC · `bench` (Release smoke and performance)", BENCH_JOB, bench_job, "Passed", bench_files))
     rows.append(job_row("GCC coverage · `dev`", "coverage:gcc", coverage_job, "Passed", (
         ("Build", "out/ci-coverage/build.log"), ("CTest", "out/ci-coverage/ctest.log"),
         ("HTML", "out/ci-coverage/html/index.html"),
     ), (("Coverage suite", "out/ci-coverage/junit.xml"),)))
-    rows.append(job_row("Documentation", "docs:html", docs_job, "Passed", (("HTML", "build/docs/html/index.html"),)))
+    rows.append(job_row("Documentation", "render:docs-html", docs_job, "Passed", (("HTML", "build/docs/html/index.html"),)))
     return "\n".join(rows) + "\n"
 
 
-def build_downloads(project, pipeline_id, source):
-    if source == "schedule":
-        return "Skipped: scheduled pipelines do not publish release packages.\n"
-    url, status = job_evidence(project, pipeline_id, "package:release")
+def build_downloads(project, pipeline_id, snapshot_enabled):
+    if not snapshot_enabled:
+        return "Skipped: main snapshot publication was not enabled for this schedule.\n"
+    url, status = job_evidence(project, pipeline_id, "publish:package")
     if not url:
         return "Unavailable: no packaging job evidence for this pipeline.\n"
-    job = link("`package:release`", url)
+    job = link("`publish:package`", url)
     if status != "Passed":
         return f"{job}: {status}. No confirmed release download for this pipeline.\n"
 

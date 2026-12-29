@@ -26,7 +26,7 @@
     reports:
       junit: out/ci/$CI_JOB_NAME_SLUG/junit.xml
 
-sanitize:asan+ubsan:
+sanitize:asan-ubsan:
   extends: .sanitizers-template
   variables:
     CXX: g++
@@ -90,8 +90,8 @@ sanitize:tsan:
             2>&1 | tee "$EVIDENCE_DIR/ctest.log"
       '
 
-fuzz:smoke:
-  extends: .rules:standard
+smoke:parser-fuzz:
+  extends: .rules:full
   stage: analysis
   needs: []
   timeout: 20m

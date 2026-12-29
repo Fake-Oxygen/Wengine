@@ -19,7 +19,7 @@ the build. The pinned Python toolchain lives in `docs/requirements.txt`.
 ## Check the living spec
 
 Run `python3 docs/check_living_spec.py` with the submodules initialized.
-The blocking `docs:living-spec` job runs the same check in every pipeline:
+The blocking `check:living-spec` job runs the same check in every pipeline:
 
 - Checks the CLI registry and audits the test, benchmark, and example catalogs.
 - Configures the GCC presets in temporary directories to inspect compiler flags
@@ -37,17 +37,20 @@ It needs no network and does not check external URLs.
   uses namespace-in-path routing on `gitlab-pages.homelab.lan`. Leave the
   unique domain and primary-domain redirect disabled for the project URL
   linked in the README.
-- `docs:html` and `publish:pages` use `workshop-images/docs:stable`.
+- `render:docs-html` and `publish:pages` use `workshop-images/docs:stable`.
   Keep the Python pins in `docs/requirements.txt` aligned with that image.
-  `docs:html` runs the full catalog audit and `docs/build.sh`, then exports
+  `render:docs-html` runs the full catalog audit and `docs/build.sh`, then exports
   the complete HTML tree for the hub's `docs/` path. Repository-document
   links in that tree point to the GitLab commit used for the build.
-- `publish:pages` runs after all earlier stages pass on default-branch
-  pushes and schedules. It reads report trees, job status, and JUnit
+- `publish:pages` runs after all earlier stages pass on protected default-branch
+  schedules. It reads report trees, job status, and JUnit
   from explicit same-pipeline artifact dependencies and renders
   `docs/hub/` with Furo and Bootstrap utilities. Before uploading, it
   checks the producers' pipeline and commit, required files, and internal
   navigation. Producer artifact expiry does not affect the deployed site.
+- **CI and Builds** offers snapshot downloads when the schedule opted in
+  and has a successful `publish:package` record for the same pipeline
+  with both the archive and checksum.
 - The `wengine-pages` resource group serializes the publishing job. Under
   that lock it uses `CI_JOB_TOKEN` to read the `pages` environment's last
   successful deployment and refuses to publish an older pipeline. Keep
@@ -75,6 +78,19 @@ It needs no network and does not check external URLs.
   waiting for the resource group, blocked by an earlier job, or reporting
   `Pages publication refused`. That message identifies the newer
   deployment or the provenance, file, or link check that failed.
+
+## Gate versioned packages
+
+- In GitLab, restrict creation of protected `v*` tags to Maintainers.
+  The package jobs require a protected tag push and check the version against
+  the tested CMake install.
+- The gate uses the same project's `CI_JOB_TOKEN` to read the default
+  branch (`read_repositories`), pipelines (`read_pipelines`), and jobs
+  (`read_jobs`). A successful protected-default-branch schedule must have
+  completed before the tag pipeline was created, for the identical SHA.
+- The gate checks the required full-validation jobs, including Pages
+  (which runs only on protected default-branch schedules), before archiving
+  and again before upload. Missing or inaccessible evidence blocks release.
 
 ## Refresh catalogs when inventories change
 

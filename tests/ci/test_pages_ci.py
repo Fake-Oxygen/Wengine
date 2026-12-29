@@ -53,45 +53,66 @@ class PagesTest(unittest.TestCase):
         self.assertEqual(junit_counts("tests.xml"), "Unavailable")
 
     def test_push_summary_links_only_matching_evidence(self):
-        self.write("out/pages-evidence/test:dev.txt", "42 100 success\n")
-        self.write("out/pages-evidence/build:clang.txt", "41 999 success\n")
-        self.write("out/pages-evidence/lint:tidy.txt", "42 112 failed\n")
-        self.write("out/ci/test-dev/junit.xml", '<testsuite><testcase name="runner" status="run"/></testsuite>')
-        self.write("out/ci/test-dev/build.log", "Build output")
-        self.write("out/ci/test-dev/ctest.log", "CTest output")
-        self.write("out/ci/build-clang/junit.xml", '<testsuite><testcase name="runner" status="run"/></testsuite>')
+        self.write("out/pages-evidence/test:gcc:dev.txt", "42 100 success\n")
+        self.write("out/pages-evidence/test:clang:dev.txt", "41 999 success\n")
+        self.write("out/pages-evidence/lint:clang-tidy.txt", "42 112 failed\n")
+        self.write("out/ci/test-gcc-dev/junit.xml", '<testsuite><testcase name="runner" status="run"/></testsuite>')
+        self.write("out/ci/test-gcc-dev/build.log", "Build output")
+        self.write("out/ci/test-gcc-dev/ctest.log", "CTest output")
+        self.write("out/ci/test-clang-dev/junit.xml", '<testsuite><testcase name="runner" status="run"/></testsuite>')
         summary = self.summary("push")
-        self.assertIn(f"GCC · `dev` (strict Debug) ([`test:dev`]({PROJECT}/-/jobs/100)) | Passed |", summary)
-        self.assertNotIn("`build:gcc-strict`", summary)
-        artifacts = f"{PROJECT}/-/jobs/100/artifacts/file/out/ci/test-dev"
+        self.assertIn(f"GCC · `dev` (strict Debug) ([`test:gcc:dev`]({PROJECT}/-/jobs/100)) | Passed |", summary)
+        artifacts = f"{PROJECT}/-/jobs/100/artifacts/file/out/ci/test-gcc-dev"
         self.assertIn(f"{artifacts}/build.log", summary)
         self.assertIn(f"{artifacts}/ctest.log", summary)
         self.assertIn(f"{artifacts}/junit.xml): 1 passed, 0 failed, 0 skipped", summary)
         self.assertIn("Retry group: Unavailable", summary)
-        self.assertIn("`build:clang`) | Unavailable", summary)
+        self.assertIn("`test:clang:dev`) | Unavailable", summary)
         self.assertNotIn("/-/jobs/999", summary)
-        self.assertIn(f"`lint:tidy`]({PROJECT}/-/jobs/112)) | Failed", summary)
+        self.assertIn(f"`lint:clang-tidy`]({PROJECT}/-/jobs/112)) | Failed", summary)
         self.assertIn("Formatting (changed files)", summary)
         self.assertIn("Skipped (schedule only)", summary)
 
-    def test_schedule_and_build_downloads(self):
+    def test_schedule_snapshot_downloads_require_opt_in_and_matching_evidence(self):
         name = "PhysicsSimApp-1.0.0-main.7-linux-x86_64.tar.gz"
         self.write(f"out/release/{name}", "archive")
-        self.assertIn("Unavailable", build_downloads(PROJECT, "42", "push"))
-        self.write("out/pages-evidence/package:release.txt", "42 101 success\n")
-        self.assertIn("checksum evidence is unavailable", build_downloads(PROJECT, "42", "push"))
         self.write(f"out/release/{name}.sha256", "checksum")
-        downloads = build_downloads(PROJECT, "42", "push")
+        for evidence in ("41 101 success\n", "42 0 success\n"):
+            self.write("out/pages-evidence/publish:package.txt", evidence)
+            self.assertIn("Unavailable", build_downloads(PROJECT, "42", True))
+        self.write("out/pages-evidence/publish:package.txt", "42 101 failed\n")
+        self.assertIn("No confirmed release download", build_downloads(PROJECT, "42", True))
+        self.write("out/pages-evidence/publish:package.txt", "42 101 success\n")
+        self.assertTrue(build_downloads(PROJECT, "42", False).startswith("Skipped:"))
+        Path(f"out/release/{name}.sha256").unlink()
+        self.assertIn("checksum evidence is unavailable", build_downloads(PROJECT, "42", True))
+        self.write(f"out/release/{name}.sha256", "checksum")
+        downloads = build_downloads(PROJECT, "42", True)
         self.assertIn(f"{PROJECT}/-/jobs/101/artifacts/raw/out/release/{name}", downloads)
         self.assertIn(f"{name}.sha256", downloads)
-        self.assertTrue(build_downloads(PROJECT, "42", "schedule").startswith("Skipped:"))
 
-        self.write("out/pages-evidence/format:check:full.txt", "42 102 success\n")
-        self.write("out/pages-evidence/test:dev.txt", "42 100 success\n")
-        self.write("out/ci/test-dev/Testing/Valgrind/test_runner.log", "Valgrind log")
+    def test_schedule_summary_links_job_evidence(self):
+        self.write("out/pages-evidence/lint:format:full.txt", "42 102 success\n")
+        self.write("out/ci/test-gcc-dev/Testing/Valgrind/test_runner.log", "Valgrind log")
+        junit_jobs = (
+            ("test:gcc:dev", "test-gcc-dev", 100, ("junit.xml", "retry-junit.xml")),
+            ("test:gcc:test-opt", "test-gcc-test-opt", 103, ("junit.xml", "retry-junit.xml")),
+            ("test:clang:dev", "test-clang-dev", 104, ("junit.xml", "retry-junit.xml")),
+            ("sanitize:asan-ubsan", "sanitize-asan-ubsan", 105, ("junit.xml",)),
+            ("sanitize:tsan", "sanitize-tsan", 106, ("junit.xml",)),
+        )
+        for name, slug, job_id, reports in junit_jobs:
+            self.write(f"out/pages-evidence/{name}.txt", f"42 {job_id} success\n")
+            for report in reports:
+                self.write(f"out/ci/{slug}/{report}", '<testsuite><testcase name="runner" status="run"/></testsuite>')
         summary = self.summary("schedule")
-        self.assertIn(f"`format:check:full`]({PROJECT}/-/jobs/102)) | Passed", summary)
-        self.assertIn(f"`test:dev`]({PROJECT}/-/jobs/100)) | Passed | — | [test_runner]", summary)
+        self.assertIn(f"`lint:format:full`]({PROJECT}/-/jobs/102)) | Passed", summary)
+        self.assertIn(f"`test:gcc:dev`]({PROJECT}/-/jobs/100)) | Passed | — | [test_runner]", summary)
+        for name, slug, job_id, reports in junit_jobs:
+            self.assertIn(f"`{name}`]({PROJECT}/-/jobs/{job_id})) | Passed", summary)
+            for report in reports:
+                url = f"{PROJECT}/-/jobs/{job_id}/artifacts/file/out/ci/{slug}/{report}"
+                self.assertIn(f"{url}): 1 passed, 0 failed, 0 skipped", summary)
         self.assertNotIn("Skipped (schedule only)", summary)
 
     def test_producer_provenance(self):
@@ -169,8 +190,9 @@ class PagesTest(unittest.TestCase):
             "CI_PIPELINE_URL": f"{PROJECT}/-/pipelines/42",
             "CI_COMMIT_SHA": commit,
             "CI_COMMIT_REF_NAME": "main",
-            "CI_PIPELINE_SOURCE": "push",
+            "CI_PIPELINE_SOURCE": "schedule",
             "CI_ENVIRONMENT_URL": SITE_URL,
+            "WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "0",
             "WORKSHOP_DOCS_BOOTSTRAP_CSS": "bootstrap.css",
         }
         self.write("bootstrap.css", "body {}")
@@ -178,7 +200,8 @@ class PagesTest(unittest.TestCase):
             self.write(f"{directory}/provenance.txt", f"42 {commit} 100\n")
         for directory in ("build/docs", "out/ci-coverage"):
             self.write(f"{directory}/html/index.html", "<html><body>Report</body></html>")
-        self.write("out/ci/build-bench/compile_commands.json", json.dumps([
+        self.write("out/ci/benchmark-gcc-release/configure.log", "Configure output")
+        self.write("out/ci/benchmark-gcc-release/compile_commands.json", json.dumps([
             {"command": "g++ -O3 -DNDEBUG -o CMakeFiles/bench_ohm.dir/bench_ohm.cpp.o -c bench_ohm.cpp"}
         ]))
         smoke_csv = "value,unit,output\n1,ns/iter,fixture\n"
@@ -200,6 +223,10 @@ class PagesTest(unittest.TestCase):
         ):
             assemble_site(workspace)
         self.assertEqual(Path("public/benchmarks/bench_ohm.csv").read_text(), smoke_csv)
+        summary = (workspace / "source/ci-summary.inc").read_text()
+        self.assertIn(f"`benchmark:gcc:release`]({PROJECT}/-/jobs/100)) | Passed", summary)
+        self.assertIn(f"{PROJECT}/-/jobs/100/artifacts/file/out/ci/benchmark-gcc-release/configure.log", summary)
+        self.assertIn("Skipped: main snapshot publication", (workspace / "source/ci-downloads.inc").read_text())
         self.assertEqual(Path("public/benchmarks/current/bench_ohm.csv").read_text(), performance_csv)
         self.assertEqual(
             Path("public/benchmarks/baseline/bench_ohm.csv").read_bytes(), (baseline / "bench_ohm.csv").read_bytes()

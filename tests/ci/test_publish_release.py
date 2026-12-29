@@ -1,4 +1,5 @@
 import base64
+import json
 import os
 import platform
 import shutil
@@ -8,12 +9,22 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
+from urllib.parse import parse_qs, urlsplit
 
 
 TOKEN = "fixture-job-token"
 BASIC_AUTH = "Basic " + base64.b64encode(f"gitlab-ci-token:{TOKEN}".encode()).decode()
-REGISTRY = "/api/v4/projects/42/packages/generic/PhysicsSimApp"
+PROJECT = "/api/v4/projects/42"
+REGISTRY = f"{PROJECT}/packages/generic/PhysicsSimApp"
 CI_SCRIPTS = Path(__file__).resolve().parents[2] / ".gitlab" / "ci"
+SHA = "a" * 40
+EVIDENCE_JOBS = (
+    "benchmark:gcc:release", "build:zephyr-examples", "check:living-spec", "coverage:gcc", "lint:clang-tidy",
+    "lint:cppcheck", "lint:format:full", "publish:pages", "render:docs-html", "sanitize:asan-ubsan",
+    "sanitize:tsan", "secret_detection", "semgrep-sast", "smoke:cli-off", "smoke:gui-cli", "smoke:install-consumer",
+    "smoke:parser-fuzz", "smoke:tui-off", "test:clang:dev", "test:gcc:dev", "test:gcc:test-opt",
+    "test:no-gui-discovery", "test:release-publish-fixture",
+)
 
 
 class RegistryHandler(BaseHTTPRequestHandler):
@@ -29,6 +40,13 @@ class RegistryHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         registry = self.server
+        url = urlsplit(self.path)
+        if url.path.startswith((f"{PROJECT}/repository/", f"{PROJECT}/pipelines")):
+            query = parse_qs(url.query)
+            registry.evidence_requests.append((url.path, query))
+            if self.headers.get("JOB-TOKEN") != TOKEN or self.headers.get("Authorization"):
+                return self.reply(401)
+            return self.evidence(url.path, query)
         registry.requests.append(("GET", self.path))
         if self.path.startswith("/objects/"):
             if self.headers.get("Authorization") or self.headers.get("JOB-TOKEN"):
@@ -45,6 +63,17 @@ class RegistryHandler(BaseHTTPRequestHandler):
         if path not in registry.files:
             return self.reply(404)
         self.reply(200, registry.files[path])
+
+    def evidence(self, path, query):
+        response = self.server.evidence.get(path)
+        if isinstance(response, int):
+            return self.reply(response, TOKEN.encode(), location="/unexpected" if response == 302 else None)
+        if response is None:
+            return self.reply(404)
+        if isinstance(response, list):
+            start = (int(query["page"][0]) - 1) * int(query["per_page"][0])
+            response = response[start:start + int(query["per_page"][0])]
+        self.reply(200, json.dumps(response).encode())
 
     def do_PUT(self):
         registry = self.server
@@ -83,6 +112,18 @@ class PublishReleaseTest(unittest.TestCase):
         self.registry = HTTPServer(("127.0.0.1", 0), RegistryHandler)
         self.registry.requests = []
         self.registry.files = {}
+        self.registry.evidence_requests = []
+        self.registry.evidence = {
+            f"{PROJECT}/repository/branches": [{"name": "main", "default": True, "protected": True}],
+            f"{PROJECT}/pipelines": [{"id": 40}],
+            f"{PROJECT}/pipelines/40": {
+                "id": 40, "project_id": 42, "ref": "main", "sha": SHA, "source": "schedule",
+                "status": "success", "tag": False, "finished_at": "2026-12-29T04:00:00Z",
+            },
+            f"{PROJECT}/pipelines/40/jobs": [
+                {"name": name, "status": "success", "allow_failure": False} for name in EVIDENCE_JOBS
+            ],
+        }
         self.registry.read_errors = {}
         self.registry.redirects = set()
         self.registry.failed_put = None
@@ -115,14 +156,23 @@ class PublishReleaseTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, result.stderr)
         return result.stderr
 
-    def publish(self, *, succeeds=True):
+    def publish(self, *, succeeds=True, **variables):
         env = {
             **os.environ,
             "CI_API_V4_URL": f"http://127.0.0.1:{self.registry.server_port}/api/v4",
             "CI_PROJECT_ID": "42",
             "CI_JOB_TOKEN": TOKEN,
+            "CI_PIPELINE_SOURCE": "push",
+            "CI_PIPELINE_CREATED_AT": "2026-12-29T04:05:00Z",
+            "CI_DEFAULT_BRANCH": "main",
+            "CI_COMMIT_BRANCH": "",
+            "CI_COMMIT_REF_PROTECTED": "true",
+            "CI_COMMIT_SHA": SHA,
+            "CI_COMMIT_TAG": "v1.2.3",
+            "WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "0",
             "NO_PROXY": "127.0.0.1,localhost",
             "no_proxy": "127.0.0.1,localhost",
+            **variables,
         }
         result = subprocess.run(
             ["bash", "-x", CI_SCRIPTS / "publish_release.sh"],
@@ -159,15 +209,95 @@ class PublishReleaseTest(unittest.TestCase):
             ("GET", self.archive), ("GET", self.checksum),
         ])
         self.assert_valid_pair()
+        self.assertIn((f"{PROJECT}/pipelines", {
+            "page": ["1"], "per_page": ["100"], "source": ["schedule"], "ref": ["main"],
+            "status": ["success"], "sha": [SHA],
+        }), self.registry.evidence_requests)
+        self.assertIn((f"{PROJECT}/pipelines/40/jobs", {
+            "page": ["1"], "per_page": ["100"], "include_retried": ["false"],
+        }), self.registry.evidence_requests)
         self.registry.requests.clear()
         self.publish()
         self.assertEqual(self.registry.requests, [("GET", self.archive), ("GET", self.checksum)])
 
-    def test_default_branch_version(self):
+    def test_opted_in_default_schedule_version(self):
         self.archive, self.checksum = self.package_paths("1.2.3-main.7")
         self.create_archive(tag="")
+        schedule = {"CI_PIPELINE_SOURCE": "schedule", "CI_COMMIT_BRANCH": "main", "CI_COMMIT_TAG": ""}
+        self.publish(succeeds=False, **schedule)
+        self.assertEqual(self.registry.requests, [])
+        self.publish(**schedule, WENGINE_CI_PUBLISH_MAIN_SNAPSHOT="1")
+        self.assertEqual(self.registry.evidence_requests, [])
+        self.assert_valid_pair()
+
+    def test_denied_release_sources_and_refs(self):
+        for variables in (
+            {"CI_COMMIT_REF_PROTECTED": "false"},
+            {"CI_PIPELINE_SOURCE": "schedule", "WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "1"},
+            {"CI_PIPELINE_SOURCE": "merge_request_event"},
+            {"CI_PIPELINE_SOURCE": "web"},
+            {"CI_COMMIT_TAG": "", "CI_COMMIT_BRANCH": "main", "WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "1"},
+            {"CI_PIPELINE_SOURCE": "schedule", "CI_COMMIT_TAG": "", "CI_COMMIT_BRANCH": "feature",
+             "WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "1"},
+        ):
+            with self.subTest(variables=variables):
+                self.assertIn("Release refused", self.publish(succeeds=False, **variables))
+                self.assertEqual(self.registry.requests, [])
+                self.assertEqual(self.registry.evidence_requests, [])
+
+    def test_invalid_prior_pipeline_prevents_upload(self):
+        pipeline = self.registry.evidence[f"{PROJECT}/pipelines/40"]
+        for field, value in (
+            ("sha", "b" * 40), ("source", "push"), ("source", "merge_request_event"), ("ref", "feature"),
+            ("project_id", 43), ("tag", True), ("status", "failed"), ("finished_at", None),
+            ("finished_at", "2026-12-29T04:06:00Z"),
+        ):
+            with self.subTest(field=field, value=value):
+                self.registry.evidence[f"{PROJECT}/pipelines/40"] = {**pipeline, field: value}
+                self.assertIn("No prior successful full scheduled pipeline", self.publish(succeeds=False))
+                self.assertEqual(self.registry.requests, [])
+
+    def test_missing_failed_skipped_or_advisory_required_job_prevents_upload(self):
+        jobs = self.registry.evidence[f"{PROJECT}/pipelines/40/jobs"]
+        for replacement in (None, {"status": "failed"}, {"status": "skipped"}, {"allow_failure": True}):
+            with self.subTest(replacement=replacement):
+                self.registry.evidence[f"{PROJECT}/pipelines/40/jobs"] = jobs[:-1]
+                if replacement is not None:
+                    self.registry.evidence[f"{PROJECT}/pipelines/40/jobs"].append({**jobs[-1], **replacement})
+                self.assertIn("No prior successful full scheduled pipeline", self.publish(succeeds=False))
+                self.assertEqual(self.registry.requests, [])
+
+    def test_missing_unprotected_or_inaccessible_evidence_prevents_upload(self):
+        for path, response, error in (
+            ("repository/branches", [{"name": "main", "default": True, "protected": False}], "not protected"),
+            ("pipelines", [], "No prior successful full scheduled pipeline"),
+            ("pipelines", 302, "HTTP Error 302"),
+            ("pipelines", 403, "HTTP Error 403"),
+            ("pipelines/40/jobs", 500, "HTTP Error 500"),
+            ("pipelines/40/jobs", {"message": "Unauthorized"}, "Unexpected GitLab response"),
+        ):
+            with self.subTest(path=path, response=response):
+                endpoint = f"{PROJECT}/{path}"
+                original = self.registry.evidence[endpoint]
+                self.registry.evidence[endpoint] = response
+                self.assertIn(error, self.publish(succeeds=False))
+                self.assertEqual(self.registry.requests, [])
+                self.registry.evidence[endpoint] = original
+
+    def test_accepts_paginated_evidence_and_advisory_failures(self):
+        endpoint = f"{PROJECT}/pipelines/40/jobs"
+        self.registry.evidence[endpoint] = [
+            {"name": f"advisory:{index}", "status": "failed", "allow_failure": True} for index in range(100)
+        ] + self.registry.evidence[endpoint]
         self.publish()
         self.assert_valid_pair()
+
+    def test_rechecks_evidence_on_publish_retry(self):
+        self.publish()
+        self.registry.requests.clear()
+        self.registry.evidence[f"{PROJECT}/pipelines"] = []
+        self.publish(succeeds=False)
+        self.assertEqual(self.registry.requests, [])
 
     def test_retry_after_second_file_fails(self):
         self.registry.failed_put = self.checksum

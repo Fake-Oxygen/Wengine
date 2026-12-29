@@ -340,7 +340,7 @@ per-tick record is `SignalBlock`, not the RViz JointState view).
 ## CI coverage
 
 - Default builds: ROS2 explicitly off in CI baselines (WENGI-39).
-- Advisory `hil:ros2` builds Release with warnings as errors in `cpp-ros2`.
+- Advisory `test:ros2-hil` builds Release with warnings as errors in `cpp-ros2`.
   It runs the ROS-enabled `sim` and four `ros2_*` CTests before starting
   the bridge, then waits for a live `SignalBlock` and `sig_list` response.
   DDS discovery stays on loopback; CTest logs and JUnit are saved separately

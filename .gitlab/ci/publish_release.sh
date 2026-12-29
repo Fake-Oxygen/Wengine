@@ -2,18 +2,24 @@
 set +x
 set -euo pipefail
 
+evidence_check="$(dirname -- "${BASH_SOURCE[0]}")/check_release_evidence.py"
 version=$(cat out/release-version.txt)
-cd out/release
-archives=("PhysicsSimApp-$version-"*.tar.gz)
+archives=(out/release/"PhysicsSimApp-$version-"*.tar.gz)
 if [[ ${#archives[@]} != 1 || ! -f ${archives[0]} ]]; then
   echo "Expected exactly one release archive for $version" >&2
   exit 1
 fi
-archive=${archives[0]}
-if ! sha256sum -- "$archive" | cmp - "$archive.sha256"; then
+archive=${archives[0]##*/}
+if [[ -n ${CI_COMMIT_TAG:-} && $CI_COMMIT_TAG != "v$version" ]]; then
+  echo "Tag $CI_COMMIT_TAG does not match packaged version $version" >&2
+  exit 1
+fi
+if ! (cd out/release && sha256sum -- "$archive" | cmp - "$archive.sha256"); then
   echo "Release checksum verification failed: $archive" >&2
   exit 1
 fi
+python3 "$evidence_check"
+cd out/release
 registry="${CI_API_V4_URL:?}/projects/${CI_PROJECT_ID:?}/packages/generic/PhysicsSimApp/$version"
 remote_copy=$(mktemp)
 trap 'rm -f -- "$remote_copy"' EXIT

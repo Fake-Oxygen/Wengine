@@ -157,30 +157,35 @@ in the preset's build directory (`build-dev/` or `build-bench/`).
 GitLab CI ([`.gitlab-ci.yml`](.gitlab-ci.yml) holds the image tags, variables,
 workflow rules and default cache; jobs live in per-stage files under
 `.gitlab/ci/`): stages `lint → build → test → analysis → docs → package → publish`,
-workflow/job rules for merge requests, default-branch pushes, schedules
-and tags, recursive submodule fetch, and a ccache keyed by compiler and
-`CMakeLists.txt`. New MR commits cancel superseded jobs; default-branch
-and tag pipelines keep running.
+recursive submodule fetch for jobs that need dependencies, and a ccache keyed by
+compiler and `CMakeLists.txt`.
+
+- Branch pushes run strict GCC `test:gcc:dev`, changed-file formatting,
+  `check:living-spec`, `test:release-publish-fixture`, and both security scans.
+  Once a branch has an open merge request, the full MR pipeline replaces
+  the branch pipeline. New commits cancel superseded interruptible push
+  and MR jobs; scheduled and tag pipelines keep running.
 
 - [WEngine hub](https://gitlab-pages.homelab.lan/simulators/wengine/) (GitLab
   sign-in and project membership required): docs, coverage, benchmark results,
-  and build information from the latest published default-branch pipeline.
+  and build information from the latest published default-branch schedule.
   The hub displays the commit, branch, pipeline, and UTC publication time.
   Coverage includes source-line drill-down; benchmarks show local vs. CI results,
   machine details, per-case deltas, and CSV downloads. CI and Builds links to
   preset results, exact job evidence, and any release archive from that pipeline.
   See [Pages configuration](docs/dev/regeneration.md#publish-the-wengine-hub).
 - Preset tests: each job configures and builds its preset once with ccache,
-  then runs CTest and CLI smokes in the same job.
+  then runs CTest and CLI smokes in the same job. Branch-push dev tests default
+  to two CTest slots when the runner reports at least two CPUs.
 
   | Job | Preset | Compiler and build |
   |---|---|---|
-  | `test:dev` | `dev` | GCC, strict Debug |
-  | `test:test-opt` | `test-opt` | GCC, Release |
-  | `build:clang` | `dev` | Clang 19, strict Debug |
+  | `test:gcc:dev` | `dev` | GCC, strict Debug |
+  | `test:gcc:test-opt` | `test-opt` | GCC, Release |
+  | `test:clang:dev` | `dev` | Clang 19, strict Debug |
 
   - Each job uploads its evidence under `out/ci/<job-slug>/`, for example
-    `out/ci/test-dev/`. Available logs, `compile_commands.json`, `Testing/`
+    `out/ci/test-gcc-dev/`. Available logs, `compile_commands.json`, `Testing/`
     and JUnit reports are kept for one week, including on failure. GitLab
     reads `junit.xml` and `retry-junit.xml` from that directory.
   - After building the preset, run the same checks locally with
@@ -193,54 +198,56 @@ and tag pipelines keep running.
     and retain verbose output from each attempt. CI runs all other tests
     once, including `tcp_worker` after the WENGI-58 fix.
 - Logic GPU coverage: CPU test jobs verify `gpu_stub.cpp` in their compile
-  database. The optional `build:hip` schedule check compiles for `gfx1030`.
+  database. The optional `build:logic-hip` schedule check compiles for `gfx1030`.
   See [Logic GPU coverage](docs/dev/index.md#logic-gpu-coverage).
-- Benchmark smoke (WENGI-41): on default-branch pushes, tags and schedules,
-  `build:bench` builds `bench` once, verifies
+- Benchmark smoke (WENGI-41): on merge requests, tag pushes and schedules,
+  `benchmark:gcc:release` builds `bench` once, verifies
   `-O3` and `NDEBUG` in the compile commands, then runs all enabled benchmarks
   with short inputs and a 30-second timeout each. `bench_logic --smoke` runs
   scalar and batched cases. Timing CSVs and logs are in `out/ci-bench/`;
-  configure/build logs and the compile database are in `out/ci/build-bench/`.
+  configure/build logs and the compile database are in `out/ci/benchmark-gcc-release/`.
   Smoke checks have no speed thresholds and do not test for constant folding.
 - Benchmark comparison (WENGI-106): the same job runs the fixed performance
   workloads and retains CSVs, logs, and machine metadata in
   `out/ci-bench/performance/`. See [how to refresh the local baseline](docs/benchmarks/index.md#refresh-the-pages-baseline).
-- Install smoke (WENGI-63, WENGI-88): after its tests pass, `test:test-opt`
+- Install smoke (WENGI-63, WENGI-88): after its tests pass, `test:gcc:test-opt`
   installs the tested Release build and checks its CMake exports for checkout
-  paths. `test:install-smoke` relocates that prefix, builds `tests/consumer_smoke`
+  paths. `smoke:install-consumer` relocates that prefix, builds `tests/consumer_smoke`
   against it, and checks both CLI exports and `PhysicsSimApp ohm 12V 3A`.
   Consumer logs and JUnit are retained in `out/install-smoke/` even on failure;
   the verified prefix is passed to packaging as `out/install/`.
-- Releases (WENGI-42, WENGI-86): `package:archive` packages the verified
+- Releases (WENGI-42, WENGI-86): `package:cli-archive` packages the verified
   install tree as `PhysicsSimApp-<version>-<os>-<arch>.tar.gz` with a SHA256
-  sidecar. `package:runtime-smoke` checks the checksum, dynamic libraries,
+  sidecar. `smoke:release-runtime` checks the checksum, dynamic libraries,
   Ohm's law output and a ten-step simulation on Debian 13 without a checkout.
-  `package:release` uploads that same pair on default-branch and tag pushes.
-  Tags must be `v<CMake project version>`; branch builds append `-main.<pipeline IID>`.
+  `publish:package` uploads that same pair for eligible version tags and
+  opted-in default-branch schedules.
+  - Push a protected `v<CMake project version>` tag after full scheduled
+    validation passes for that SHA. See the [tag gate](docs/dev/regeneration.md#gate-versioned-packages).
   - The smoke job uses the prebuilt `workshop-images/cpp-runtime:stable`
     image, which supplies the documented runtime libraries.
   - Retries upload only missing files, reject conflicting content, and
-    verify both registry files before succeeding. `test:release-publish`
+    verify both registry files before succeeding. `test:release-publish-fixture`
     checks this against a local registry fixture.
 - Release evidence: the preset jobs retain `compile_commands.json`,
-  `coverage:gcc` retains the coverage HTML, and `build:bench` retains
+  `coverage:gcc` retains the coverage HTML, and `benchmark:gcc:release` retains
   the timing CSVs. GitLab job artifacts request a one-week expiry.
-- Nightly (WENGI-42): in **Build → Pipeline schedules**, create `WEngine
-  nightly` on the default branch with `0 2 * * *` in UTC. The schedule
-  runs the full matrix, including Memcheck on the runner, signal, and logic
-  tests. Valgrind logs are in the `out/ci/test-dev/Testing/Valgrind/` artifact.
-  Schedules do not publish packages.
-- Strict builds: `test:dev` and `build:clang` treat warnings as errors for
+- The `Full compilation` schedule runs on the protected default branch
+  on Wednesdays at 20:00 Europe/Warsaw. It runs the full matrix, including
+  Memcheck on the runner, signal, and logic tests. Valgrind logs are in
+  `out/ci/test-gcc-dev/Testing/Valgrind/`. Set `WENGINE_CI_PUBLISH_MAIN_SNAPSHOT=1`
+  on the trusted schedule to publish `-main.<pipeline IID>` packages.
+- Strict builds: `test:gcc:dev` and `test:clang:dev` treat warnings as errors for
   enabled first-party targets, including the CLI, link tools, tests, and
   benchmarks. To opt in locally, configure with `-DWENGINE_WARNINGS_AS_ERRORS=ON`.
-- [Sanitizers](docs/dev/index.md#sanitizers): `sanitize:asan+ubsan` runs
+- [Sanitizers](docs/dev/index.md#sanitizers): `sanitize:asan-ubsan` runs
   diagnostics probes and the full GCC `dev` suite. `sanitize:tsan` uses Clang
   only and runs the reduced `tsan` CTest subset.
-- Parser fuzzing (WENGI-64): `fuzz:smoke` runs the [Clang libFuzzer parser
+- Parser fuzzing (WENGI-64): `smoke:parser-fuzz` runs the [Clang libFuzzer parser
   smoke tests](docs/tests/index.md#parser-fuzz-smoke) and uploads failing inputs.
 - Security scans (WENGI-66): `semgrep-sast` and `secret_detection` use the
   built-in templates on GitLab CE 19.6.3 and the Linux amd64 Docker runner.
-  They run on merge requests, default-branch pushes, and branch schedules.
+  They run on merge requests, branch pushes, and branch schedules.
   Both skip submodule checkout and exclude `external/` from findings.
   Secret detection uses the template's commit-range scan; CI does not
   enable a full-history scan.
@@ -255,7 +262,7 @@ and tag pipelines keep running.
     and Git submodules aren't inventoried by the default lockfile scan.
     Revisit when Ultimate is available and CI can generate an SBOM covering
     those dependencies.
-- Coverage (WENGI-41, WENGI-98): on default-branch pushes, tags and schedules,
+- Coverage (WENGI-41, WENGI-98): on merge requests, tag pushes and schedules,
   `coverage:gcc` runs CTest in a separate GCC-instrumented `dev` tree. GitLab
   shows the job's project-source line coverage and its CTest results.
   - Browse `out/ci-coverage/html/index.html` or download `coverage.info` from
@@ -268,26 +275,26 @@ and tag pipelines keep running.
   a warmed cache. Record GitLab pipeline duration and queue time against
   the agreed MR budget, and use `out/ci/<job-slug>/ccache.txt` to
   confirm the observed hits and misses.
-- Format: `format:check` blocks merge requests and default-branch pushes
-  on formatting errors in C/C++ files changed against the MR diff base or
-  push before-SHA, excluding `external/`.
+- Format: `lint:format:changed` blocks branch pushes on formatting errors in C/C++
+  files changed against the push before-SHA, excluding `external/`.
   An unavailable base falls back to tracked files; Git enumeration errors fail
-  the job. `format:check:full` checks the tracked tree on schedules and tags.
+  the job. `lint:format:full` checks the tracked tree on merge requests,
+  schedules, and tag pushes.
 - Tidy/cppcheck: see [static analysis scope, reports, and review](docs/dev/index.md#static-analysis).
-- Options (WENGI-39): `build:gui` builds `WEngineGui`, headless `--help`
-  exits 0 (unknown args 2); `build:tui-off` runs with `BUILD_TUI=OFF`
+- Options (WENGI-39): `smoke:gui-cli` builds `WEngineGui` and checks exit codes
+  for headless `--help` (0) and unknown arguments (2); `smoke:tui-off` runs with `BUILD_TUI=OFF`
   (`--tui` exits 1, rebuild hint) while baselines set TUI on + ROS2 off
-  explicitly; `configure:cli-off` checks the library-only build and runs one engine test;
-  advisory [`hil:ros2`](docs/ros2.md#ci-coverage) runs ROS-enabled tests and live DDS checks.
-- CLI drawing (WENGI-93): GCC `test:dev` requires SDL2 in the CLI renderer
+  explicitly; `smoke:cli-off` checks the library-only build and runs one engine test;
+  advisory [`test:ros2-hil`](docs/ros2.md#ci-coverage) runs ROS-enabled tests and live DDS checks.
+- CLI drawing (WENGI-93): GCC `test:gcc:dev` requires SDL2 in the CLI renderer
   and runs the headless BMP tests. `test:no-gui-discovery` disables SDL2/Vulkan
   discovery and runs the CLI refusal tests as part of full CTest.
-- Docs (WENGI-40): `docs:living-spec` runs on every pipeline, including
+- Docs (WENGI-40): `check:living-spec` runs on every pipeline, including
   code-only changes. See [the local check](docs/dev/regeneration.md#check-the-living-spec).
 
 Reproduce the [lint jobs](.gitlab/ci/lint.yml) from the root of a clean
 checkout of the commit to check, with submodules initialized, in the CI
-`cpp:stable` image. Set `base` to the MR diff base or push before-SHA.
+`cpp:stable` image. Set `base` to the push before-SHA for changed-file formatting.
 
 ```sh
 python3 .gitlab/ci/lint.py format --base "$base"

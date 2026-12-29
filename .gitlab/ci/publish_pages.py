@@ -17,7 +17,7 @@ sys.path.insert(0, str(REPO_ROOT / "tests" / "ci"))
 
 from benchmark_smoke import enabled_benchmarks
 from pages_benchmarks import performance_report
-from pages_ci import BENCH_BUILD_EVIDENCE, build_downloads, build_summary, job_link, link
+from pages_ci import BENCH_JOB, build_downloads, build_summary, ci_evidence_dir, job_link, link
 from pages_validation import validate_site
 
 
@@ -140,7 +140,10 @@ def assemble_site(workspace):
     (source_dir / "project-links.inc").write_text(project_links + "\n", encoding="utf-8")
     summary = build_summary(project, pipeline_id, source, docs_job, coverage_job, bench_job)
     (source_dir / "ci-summary.inc").write_text(summary, encoding="utf-8")
-    (source_dir / "ci-downloads.inc").write_text(build_downloads(project, pipeline_id, source), encoding="utf-8")
+    snapshot_enabled = os.environ.get("WENGINE_CI_PUBLISH_MAIN_SNAPSHOT") == "1"
+    (source_dir / "ci-downloads.inc").write_text(
+        build_downloads(project, pipeline_id, snapshot_enabled), encoding="utf-8"
+    )
     release_links = [
         link("GitLab Releases", f"{project}/-/releases"),
         link("Package Registry", f"{project}/-/packages"),
@@ -153,7 +156,7 @@ def assemble_site(workspace):
         link("Original job artifacts", f"{bench_job}/artifacts/browse/out/ci-bench/"),
     ]
     (source_dir / "benchmark-job.inc").write_text(" · ".join(benchmark_links) + "\n", encoding="utf-8")
-    targets = set(enabled_benchmarks(BENCH_BUILD_EVIDENCE))
+    targets = set(enabled_benchmarks(ci_evidence_dir(BENCH_JOB)))
     comparison, downloads = performance_report(
         REPO_ROOT / "benchmarks" / "baseline", bench / "performance", benchmarks, targets
     )
