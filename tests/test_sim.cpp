@@ -1,21 +1,26 @@
 // test_sim: `sim run` CLI — projectile solver golden, detached-slot holes
-// and determinism, bad-dt/usage errors, CSV/SHM emission, solver selection,
+// and determinism, bad-dt/usage errors, CSV/SHM/UDP emission, solver selection,
 // signal runs, per-output sampling, and ros flags. Guards CLI-run regressions.
 #include "wengine/cli/args.hpp"
 #include "wengine/cli/commands.hpp"
 #include "wengine/core/runner.hpp"
+#include "wengine/link/compact_codec.hpp"
 #include "wengine/solvers/projectile.hpp"
 
 #include <array>
 #include <cassert>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <netinet/in.h>
+#include <poll.h>
 #include <span>
 #include <sstream>
 #include <string>
+#include <sys/socket.h>
 #include <unistd.h>
 
 using namespace wengine::solvers;
@@ -579,6 +584,96 @@ void test_cli_per_output_sampling() {
   }
 }
 
+int make_udp_receiver(std::uint16_t &port_out) {
+  const int fd = ::socket(AF_INET, SOCK_DGRAM, 0);
+  if (fd < 0) {
+    return -1;
+  }
+  sockaddr_in addr{};
+  addr.sin_family = AF_INET;
+  addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  addr.sin_port = 0;
+  if (::bind(fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) != 0) {
+    ::close(fd);
+    return -1;
+  }
+  socklen_t len = sizeof(addr);
+  if (::getsockname(fd, reinterpret_cast<sockaddr *>(&addr), &len) != 0) {
+    ::close(fd);
+    return -1;
+  }
+  port_out = ntohs(addr.sin_port);
+  timeval tv{};
+  tv.tv_sec = 5;
+  tv.tv_usec = 0;
+  ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+  return fd;
+}
+
+void test_cli_udp_on_wire() {
+  // On-wire proof for the sim UDP path: the CLI must wire the signal
+  // adapter, domain tag, and stride wrapper itself (publisher unit tests
+  // cannot catch a wrong adapter or a skipped wrapper here).
+  std::uint16_t port = 0;
+  const int receiver = make_udp_receiver(port);
+  assert(receiver >= 0);
+  const std::string endpoint = "127.0.0.1:" + std::to_string(port);
+  const auto [rc, s] =
+      run_sim("run --solver signal --steps 6 --dt 0.1s --emit-udp " + endpoint + " --emit-udp-stride 2");
+  assert(rc == 0);
+  assert(s.find("solver=signal") != std::string::npos);
+  assert(s.find("udp: " + endpoint + " (3 frames, 0 dropped, budget=1200, stride=2 matched=3 dropped=3)") !=
+         std::string::npos);
+
+  // Goldens: default 1 Hz sine (amp 1), sin(2*pi*t) at t = 0.2, 0.4, 0.6 s.
+  constexpr std::array<std::uint64_t, 3> kSteps{{2, 4, 6}};
+  constexpr std::array<double, 3> kTimes{{0.2, 0.4, 0.6}};
+  constexpr std::array<double, 3> kValues{{0.9510565162951535, 0.5877852522924732, -0.587785252292473}};
+  std::uint64_t run_id = 0;
+  std::array<unsigned char, wengine::link::compact::kMaxRecordBytes> buf{};
+  for (std::size_t k = 0; k < kSteps.size(); ++k) {
+    const ssize_t n = ::recvfrom(receiver, buf.data(), buf.size(), 0, nullptr, nullptr);
+    assert(n > 0);
+    wengine::link::Frame got;
+    std::uint64_t got_run = 0;
+    std::uint64_t seq = 0;
+    wengine::link::compact::RecordKind kind{};
+    assert(wengine::link::compact::decode_record(buf.data(), static_cast<std::size_t>(n), "signal", got, got_run, seq,
+                                                  kind)
+               .ok());
+    assert(kind == wengine::link::compact::RecordKind::kFrame);
+    assert(got.step == kSteps[k]);
+    assert(near(got.time, kTimes[k]));
+    assert(seq == static_cast<std::uint64_t>(k + 1));
+    if (k == 0) {
+      run_id = got_run;
+      assert(run_id != 0);
+      wengine::link::Frame foreign;
+      std::uint64_t foreign_run = 0;
+      std::uint64_t foreign_seq = 0;
+      wengine::link::compact::RecordKind foreign_kind{};
+      assert(!wengine::link::compact::decode_record(buf.data(), static_cast<std::size_t>(n), "projectile", foreign,
+                                                     foreign_run, foreign_seq, foreign_kind)
+                  .ok());
+    } else {
+      assert(got_run == run_id);
+    }
+    assert(got.items.empty());
+    assert(got.channels.size() == 2);
+    assert(got.channels[0].name == "sig.count" && got.channels[0].value == 1.0);
+    assert(got.channels[1].name == "sig.0.U");
+    assert(near(got.channels[1].value, kValues[k]));
+  }
+  pollfd queued{receiver, POLLIN, 0};
+  assert(::poll(&queued, 1, 0) == 0);
+  const auto [rc_bad, s_bad] = run_sim("run --solver signal --steps 2 --emit-udp " + endpoint + " --emit-udp-select 1");
+  assert(rc_bad == 2);
+  assert(s_bad.find("out of range") != std::string::npos);
+  pollfd after_bad{receiver, POLLIN, 0};
+  assert(::poll(&after_bad, 1, 0) == 0);
+  ::close(receiver);
+}
+
 void test_cli_ros() {
   // ROS2-3 batch flags: same validation discipline as every other emit
   // (usage errors exit 2, never silently ignored). Build-independent:
@@ -698,6 +793,7 @@ int main() {
   test_cli_errors();
   test_cli_signal();
   test_cli_per_output_sampling();
+  test_cli_udp_on_wire();
   test_cli_ros();
   std::cout << "test_sim: OK\n";
   return 0;
