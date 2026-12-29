@@ -1,0 +1,2 @@
+case,value,unit,output,samples
+solve,150.82,ns/iter,"bench_i2c: 1000000 iters, 150.82 ns/iter (sink=1.1038e+09)",151.225 150.476 150.82

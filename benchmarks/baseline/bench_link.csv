@@ -1,0 +1,2 @@
+case,value,unit,output,samples
+stalled,2915.12,ns/frame,bench_link stalled: payload=particle steps=65536 2915.12 ns/frame (343039 frames/s) cpu_s=0.190463 checksum=-2.72693e+08,3074.21 2915.12 2900.44

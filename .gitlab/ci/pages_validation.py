@@ -31,7 +31,7 @@ def require_files(site, paths):
             raise ValueError(f"Missing or empty Pages file: {path}")
 
 
-def validate_site(site, site_url, csv_paths, release_links):
+def validate_site(site, site_url, benchmark_downloads, release_links):
     root = Path("index.html")
     docs = Path("docs/index.html")
     coverage = Path("coverage/index.html")
@@ -41,11 +41,11 @@ def validate_site(site, site_url, csv_paths, release_links):
         root: {docs, coverage, benchmarks, ci},
         docs: {root},
         coverage: {root},
-        benchmarks: {root, *csv_paths},
+        benchmarks: {root, *benchmark_downloads},
         ci: {root, benchmarks},
     }
     require_files(site, {
-        *required_links, *csv_paths, Path("_static/hub.css"), Path("_static/bootstrap-utilities.min.css"),
+        *required_links, *benchmark_downloads, Path("_static/hub.css"), Path("_static/bootstrap-utilities.min.css"),
     })
     base = urlsplit(site_url.rstrip("/") + "/")
     pages = {file.relative_to(site): PageLinks(file) for file in site.rglob("*.html")}

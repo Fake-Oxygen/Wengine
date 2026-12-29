@@ -1,0 +1,2 @@
+case,value,unit,output,samples
+build,0.91003,us/tick,build_us=59639.7 (0.91003 us/tick) encode_us=2786.99 blocks=1024,0.860212 0.91003 0.925826

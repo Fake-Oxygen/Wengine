@@ -1,0 +1,3 @@
+case,value,unit,output,samples
+capture reuse,559.077,ns/capture,"bench_snapshot capture-reuse: 128 particles + 128 sources x 4096 captures, 559.077 ns/capture allocs=0 (checksum=4150.26)",559.077 563.673 532.729
+capture owning,640.873,ns/capture,"bench_snapshot capture-owning: 128 particles + 128 sources x 4096 captures, 640.873 ns/capture allocs=36864 (checksum=25167.9)",688.328 640.873 583.107

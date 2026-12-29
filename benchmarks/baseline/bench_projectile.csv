@@ -1,0 +1,2 @@
+case,value,unit,output,samples
+step,0.670146,ns/particle-step,"bench_projectile: 256 particles x 4096 steps, 0.670146 ns/particle-step (checksum=-2.21093e+06)",0.670146 0.664863 0.75932

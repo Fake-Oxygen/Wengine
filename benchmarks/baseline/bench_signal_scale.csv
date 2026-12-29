@@ -1,0 +1,5 @@
+case,value,unit,output,samples
+dense step,16305.0,ns/step,bench_signal_scale dense-vs-sparse/dense: live=1024 cap=1024 bytes=776207 (758/live) 16305 ns/step 1481.95 ns/capture (fnv=13796111538088017907 sum=148.107),16309.9 16061.2 16305.0
+sparse step,17570.0,ns/step,bench_signal_scale dense-vs-sparse/sparse: live=1024 cap=4093 bytes=3106299 (3033/live) 17570 ns/step 2157.84 ns/capture (fnv=13796111538088017907 sum=148.107),17570.0 17490.3 17709.4
+dense capture,1481.95,ns/capture,bench_signal_scale dense-vs-sparse/dense: live=1024 cap=1024 bytes=776207 (758/live) 16305 ns/step 1481.95 ns/capture (fnv=13796111538088017907 sum=148.107),1474.82 1731.6 1481.95
+sparse capture,2157.84,ns/capture,bench_signal_scale dense-vs-sparse/sparse: live=1024 cap=4093 bytes=3106299 (3033/live) 17570 ns/step 2157.84 ns/capture (fnv=13796111538088017907 sum=148.107),2157.84 2156.92 2330.65

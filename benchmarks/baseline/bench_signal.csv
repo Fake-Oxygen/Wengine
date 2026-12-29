@@ -1,0 +1,2 @@
+case,value,unit,output,samples
+step,16.3359,ns/source-step,"bench_signal: 128 sources x 8192 steps, 16.3359 ns/source-step (checksum=14.1608)",16.4863 16.3359 16.0542

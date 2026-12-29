@@ -1,0 +1,2 @@
+case,value,unit,output,samples
+UDP flood attempted,38067400.0,/s,bench_link_sockets udp flood: payload=particle frames=65536 items=32 attempted=3.80674e+07/s goodput=0/s published_local=0 dropped_send=0 dropped_over_bound=1 pending_blocked=0 disabled=65535 pending=0 received=0 missed=0 max_gap=0 tail=0 decoded=0 bad=0 value_mismatch=0 bytes=0 p50_age_us=0 p99_age_us=0 cpu_s=0.00172 cpu_pct=99.9085 checksum=0,38067400.0 39319800.0 34417600.0

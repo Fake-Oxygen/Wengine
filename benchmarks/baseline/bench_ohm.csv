@@ -1,0 +1,2 @@
+case,value,unit,output,samples
+solve,0.561883,ns/iter,"bench_ohm: 1000000 iters, 0.561883 ns/iter (sink=4.07901e+07)",0.561982 0.561883 0.553056

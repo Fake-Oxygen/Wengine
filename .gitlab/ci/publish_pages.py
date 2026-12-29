@@ -15,7 +15,8 @@ from urllib.request import Request, urlopen
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tests" / "ci"))
 
-from benchmark_smoke import BASELINE_ARGS, enabled_benchmarks
+from benchmark_smoke import enabled_benchmarks
+from pages_benchmarks import performance_report
 from pages_ci import BENCH_BUILD_EVIDENCE, build_downloads, build_summary, job_link, link
 from pages_validation import validate_site
 
@@ -89,7 +90,7 @@ def build_metadata(project, source):
 """
 
 
-def benchmark_table(source, destination, targets, url_prefix=""):
+def benchmark_table(source, destination, targets):
     reports = {report.stem: report for report in source.glob("*.csv")}
     missing = targets - reports.keys()
     if missing:
@@ -107,7 +108,7 @@ def benchmark_table(source, destination, targets, url_prefix=""):
         if not samples:
             raise ValueError(f"No measurements in {report}")
         shutil.copyfile(report, destination / report.name)
-        download = f'<a href="{escape(url_prefix + report.name)}" download>{escape(target)} CSV</a>'
+        download = f'<a href="{escape(report.name)}" download>{escape(target)} CSV</a>'
         rows.append("<tbody>")
         for index, sample in enumerate(samples):
             value, unit, output = (sample[column] for column in ("value", "unit", "output"))
@@ -158,19 +159,19 @@ def assemble_site(workspace):
     ]
     (source_dir / "benchmark-job.inc").write_text(" · ".join(benchmark_links) + "\n", encoding="utf-8")
     targets = set(enabled_benchmarks(BENCH_BUILD_EVIDENCE))
-    timing_tables = "## Smoke results\n\n" + benchmark_table(bench, benchmarks, targets)
+    comparison, downloads = performance_report(
+        REPO_ROOT / "benchmarks" / "baseline", bench / "performance", benchmarks, targets
+    )
+    timing_tables = "## Performance comparison\n\n" + comparison
+    timing_tables += "\n## Smoke results\n\n" + benchmark_table(bench, benchmarks, targets)
     csv_paths = {Path(f"benchmarks/{target}.csv") for target in targets}
-    if source == "schedule":
-        baseline = benchmark_table(bench / "baseline", benchmarks / "baseline", BASELINE_ARGS.keys(), "baseline/")
-        timing_tables += "\n## Nightly baseline\n\n" + baseline
-        csv_paths.update(Path(f"benchmarks/baseline/{target}.csv") for target in BASELINE_ARGS)
     (source_dir / "timings.inc").write_text(timing_tables, encoding="utf-8")
     subprocess.run(
         ["sphinx-build", "-W", "-b", "dirhtml", "-d", workspace / "doctrees", source_dir, site],
         check=True,
     )
     release_links = {f"{project}/-/commit/{os.environ['CI_COMMIT_SHA']}", os.environ["CI_PIPELINE_URL"]}
-    validate_site(site, os.environ["CI_ENVIRONMENT_URL"], csv_paths, release_links)
+    validate_site(site, os.environ["CI_ENVIRONMENT_URL"], csv_paths | downloads, release_links)
     site.rename("public")
 
 

@@ -124,7 +124,7 @@ def build_summary(project, pipeline_id, source, docs_job, coverage_job, bench_jo
     rows.append(job_row("Valgrind", "test:dev", url, status, valgrind_logs))
 
     bench_files = (("Configure", BENCH_BUILD_EVIDENCE / "configure.log"), ("Build", BENCH_BUILD_EVIDENCE / "build.log"))
-    rows.append(job_row("GCC · `bench` (Release smoke)", "build:bench", bench_job, "Passed", bench_files))
+    rows.append(job_row("GCC · `bench` (Release smoke and performance)", "build:bench", bench_job, "Passed", bench_files))
     rows.append(job_row("GCC coverage · `dev`", "coverage:gcc", coverage_job, "Passed", (
         ("Build", "out/ci-coverage/build.log"), ("CTest", "out/ci-coverage/ctest.log"),
         ("HTML", "out/ci-coverage/html/index.html"),

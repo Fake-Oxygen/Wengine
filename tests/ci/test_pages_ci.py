@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 PAGES_SCRIPTS = Path(__file__).resolve().parents[2] / ".gitlab" / "ci"
 sys.path.insert(0, str(PAGES_SCRIPTS))
 
+from pages_benchmarks import compare, read_measurements
 from pages_ci import build_downloads, build_summary, junit_counts
 from pages_validation import validate_site
 from publish_pages import assemble_site, check_deployment_order, producer_job
@@ -143,6 +144,17 @@ class PagesTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stderr.strip(), "Pages publication refused: 'CI_ENVIRONMENT_NAME'")
 
+    def test_benchmark_delta_directions_and_incompatible_measurements(self):
+        self.assertIn("▲ Better</strong> -25.0% (-25 ns/iter)", compare((100, "ns/iter"), (75, "ns/iter"), ""))
+        self.assertIn("▼ Worse</strong> +20.0% (+20 ns/iter)", compare((100, "ns/iter"), (120, "ns/iter"), ""))
+        self.assertIn("▲ Better</strong> +25.0% (+25 /s)", compare((100, "/s"), (125, "/s"), ""))
+        self.assertIn("▼ Worse</strong> -25.0% (-25 /s)", compare((100, "/s"), (75, "/s"), ""))
+        self.assertEqual(compare((100, "/s"), (100, "/s"), ""), "No change")
+        self.assertEqual(compare((100, "ns/iter"), (100, "s"), ""), "Units differ")
+        self.assertEqual(compare((100, "/s"), (125, "/s"), "Workload differs"), "Workload differs")
+        self.assertEqual(compare(None, (100, "/s"), ""), "No baseline measurement")
+        self.assertEqual(compare((100, "/s"), None, ""), "No CI measurement")
+
     def test_publisher_assembles_from_downloaded_benchmark_artifacts(self):
         commit = "a" * 40
         environment = {
@@ -163,18 +175,40 @@ class PagesTest(unittest.TestCase):
         self.write("out/ci/build-bench/compile_commands.json", json.dumps([
             {"command": "g++ -O3 -DNDEBUG -o CMakeFiles/bench_ohm.dir/bench_ohm.cpp.o -c bench_ohm.cpp"}
         ]))
-        csv = "value,unit,output\n1,ns/iter,fixture\n"
-        self.write("out/ci-bench/bench_ohm.csv", csv)
+        smoke_csv = "value,unit,output\n1,ns/iter,fixture\n"
+        self.write("out/ci-bench/bench_ohm.csv", smoke_csv)
+        baseline = PAGES_SCRIPTS.parents[1] / "benchmarks" / "baseline"
+        machine = json.loads((baseline / "machine.json").read_text())
+        machine.update(runner="GitLab CI", cpu="CI test CPU", runner_image="fixture:latest")
+        self.write("out/ci-bench/performance/machine.json", json.dumps(machine))
+        value, unit = read_measurements(baseline / "bench_ohm.csv")["solve"]
+        sample = value * 0.75
+        performance_csv = f"case,value,unit,output,samples\nsolve,{sample},{unit},fixture,{sample}\n"
+        self.write("out/ci-bench/performance/bench_ohm.csv", performance_csv)
         workspace = Path("workspace")
         workspace.mkdir()
         with (
             patch.dict(os.environ, environment),
             patch("publish_pages.subprocess.run"),
-            patch("publish_pages.validate_site"),
+            patch("publish_pages.validate_site") as validate,
         ):
             assemble_site(workspace)
-        self.assertEqual(Path("public/benchmarks/bench_ohm.csv").read_text(), csv)
-        self.assertIn('href="bench_ohm.csv"', (workspace / "source/timings.inc").read_text())
+        self.assertEqual(Path("public/benchmarks/bench_ohm.csv").read_text(), smoke_csv)
+        self.assertEqual(Path("public/benchmarks/current/bench_ohm.csv").read_text(), performance_csv)
+        self.assertEqual(
+            Path("public/benchmarks/baseline/bench_ohm.csv").read_bytes(), (baseline / "bench_ohm.csv").read_bytes()
+        )
+        report = (workspace / "source/timings.inc").read_text()
+        self.assertIn('href="bench_ohm.csv"', report)
+        self.assertIn("CI test CPU", report)
+        self.assertIn("Hardware or resource limits differ", report)
+        self.assertIn("Runner configuration differs:</strong> Runner architecture / image", report)
+        self.assertIn("▲ Better</strong> -25.0%", report)
+        self.assertIn("No CI measurement", report)
+        downloads = ["baseline/bench_ohm.csv", "current/bench_ohm.csv", "baseline/machine.json", "current/machine.json"]
+        for path in downloads:
+            self.assertIn(f'href="{path}"', report)
+            self.assertIn(Path("benchmarks") / path, validate.call_args.args[2])
 
     def test_rendered_site(self):
         commit_url = f"{PROJECT}/-/commit/abc"

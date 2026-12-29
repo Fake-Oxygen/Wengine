@@ -41,15 +41,10 @@ SMOKE_CASES = {
         rf"run=ok ref=ok state_equal=yes wall_s={SAMPLE} cpu_s=",
     ),
 }
-BASELINE_ARGS = {
-    "bench_link": "--particles 128 --steps 65536 --mode stalled",
-    "bench_logic_scale": "0 1024 16384 3 32 10 5",
-    "bench_signal_scale": "1024 4 4096 32 4 8 8",
-}
 
 
-def enabled_benchmarks(build):
-    targets = set()
+def benchmark_commands(build):
+    targets = {}
     commands = json.loads((build / "compile_commands.json").read_text())
     for entry in commands:
         command = shlex.split(entry["command"])
@@ -61,21 +56,27 @@ def enabled_benchmarks(build):
         ndebug = [flag for flag in command if re.fullmatch(r"-[DU]NDEBUG(?:=.*)?", flag)]
         if optimizations[-1:] != ["-O3"] or not ndebug or not ndebug[-1].startswith("-D"):
             raise ValueError(f"{target}: expected effective -O3 and -DNDEBUG: {entry['command']}")
-        targets.add(target)
+        targets[target] = command
 
     if not targets:
         raise ValueError("no enabled bench_* targets in compile_commands.json")
-    return sorted(targets)
+    return targets
+
+
+def enabled_benchmarks(build):
+    return sorted(benchmark_commands(build))
+
+
+def run_benchmark(build, log, target, args, timeout):
+    command = [str(build / target), *args.split()]
+    print(shlex.join(command), flush=True)
+    with log.open("w") as stream:
+        subprocess.run(command, cwd=build, stdout=stream, stderr=subprocess.STDOUT, timeout=timeout, check=True)
+    return log.read_text().splitlines()
 
 
 def run_case(build, artifacts, target, args, patterns, timeout):
-    command = [str(build / target), *args.split()]
-    print(shlex.join(command), flush=True)
-    log = artifacts / f"{target}.log"
-    with log.open("w") as stream:
-        subprocess.run(command, cwd=build, stdout=stream, stderr=subprocess.STDOUT, timeout=timeout, check=True)
-
-    output = log.read_text().splitlines()
+    output = run_benchmark(build, artifacts / f"{target}.log", target, args, timeout)
     rows = []
     for pattern in patterns:
         matches = [match for line in output if (match := re.match(pattern, line))]
@@ -92,14 +93,9 @@ def run_case(build, artifacts, target, args, patterns, timeout):
         writer.writerows(rows)
 
 
-def main(build, artifacts, baseline):
+def main(build, artifacts):
     targets = enabled_benchmarks(build)
     print(f"Verified -O3 and NDEBUG for {len(targets)} enabled benchmarks.", flush=True)
-    if baseline:
-        missing = BASELINE_ARGS.keys() - set(targets)
-        if missing:
-            raise ValueError(f"baseline benchmarks not enabled: {', '.join(sorted(missing))}")
-        targets = sorted(BASELINE_ARGS)
     artifacts.mkdir(parents=True, exist_ok=True)
     failed = False
     for target in targets:
@@ -107,9 +103,7 @@ def main(build, artifacts, baseline):
             if target not in SMOKE_CASES:
                 raise ValueError("no smoke arguments and expected measurement configured")
             args, *patterns = SMOKE_CASES[target]
-            if baseline:
-                args = BASELINE_ARGS[target]
-            run_case(build, artifacts, target, args, patterns, timeout=180 if baseline else 30)
+            run_case(build, artifacts, target, args, patterns, timeout=30)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             print(f"{target}: {error} (see {artifacts})", file=sys.stderr)
             failed = True
@@ -120,9 +114,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("build", type=Path)
     parser.add_argument("artifacts", type=Path)
-    parser.add_argument("--baseline", action="store_true")
     options = parser.parse_args()
     try:
-        sys.exit(main(options.build.resolve(), options.artifacts, options.baseline))
+        sys.exit(main(options.build.resolve(), options.artifacts))
     except (OSError, ValueError) as error:
         sys.exit(str(error))

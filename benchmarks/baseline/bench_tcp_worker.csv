@@ -1,0 +1,3 @@
+case,value,unit,output,samples
+ordered flood,0.00448295,s,wall_s=0.00448295 cpu_s=0.006177 bytes=1652584,0.00448295 0.00438179 0.00523099
+engine,0.00202493,s,run=ok ref=ok state_equal=yes wall_s=0.00202493 cpu_s=0.002247,0.00202383 0.00229029 0.00202493

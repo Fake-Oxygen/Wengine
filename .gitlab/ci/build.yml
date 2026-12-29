@@ -49,10 +49,7 @@ build:bench:
   script:
     - !reference [.build-template, script]
     - python3 tests/ci/benchmark_smoke.py build-bench out/ci-bench
-    - |
-      if [ "$CI_PIPELINE_SOURCE" = schedule ]; then
-        python3 tests/ci/benchmark_smoke.py build-bench out/ci-bench/baseline --baseline
-      fi
+    - python3 tests/ci/benchmark_performance.py build-bench out/ci-bench/performance
     - printf '%s %s %s\n' "$CI_PIPELINE_ID" "$CI_COMMIT_SHA" "$CI_JOB_ID" > out/ci-bench/provenance.txt
   artifacts:
     when: always

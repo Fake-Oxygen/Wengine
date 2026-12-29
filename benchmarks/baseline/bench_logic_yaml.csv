@@ -1,0 +1,5 @@
+case,value,unit,output,samples
+save · 10000 gates,0.00251829,s,"bench_logic_yaml save: 10000 gates, 1563405 B, 0.00251829 s (checksum=13743173717820841806)",0.00251829 0.00284856 0.0024909
+load · 10000 gates,0.285562,s,"bench_logic_yaml load: 10000 gates, 1563405 B, 0.285562 s, roundtrip=identical",0.2708 0.285562 0.286974
+save · 100000 gates,0.0210394,s,"bench_logic_yaml save: 100000 gates, 16135782 B, 0.0210394 s (checksum=1124475415194462445)",0.0210394 0.021165 0.0208446
+load · 100000 gates,2.82166,s,"bench_logic_yaml load: 100000 gates, 16135782 B, 2.82166 s, roundtrip=identical",2.82166 2.88048 2.81898

@@ -5,8 +5,8 @@ the measured path, why that path matters, how to run it, how to read its
 output, and the pitfalls that make numbers lie. Measured numbers are
 machine-dependent: use the interpretation fields to decide what to compare
 (ns/iter across commits and configs), never treat absolute times as targets.
-Committed numbers live only on the pinned-environment baseline page
-(logic-scale below), which states its own reproduction terms.
+The [Pages benchmark report](https://gitlab-pages.homelab.lan/simulators/wengine/benchmarks/)
+compares CI measurements against a checked-in reference from a local PC.
 
 Build and run via the reproducible `bench` preset:
 
@@ -42,6 +42,27 @@ Pages:
 - [Logic benchmarks](logic.md): `bench_logic`, `bench_logic_yaml`.
 - [Logic scale baseline](logic-scale.md): `bench_logic_scale` (committed
   pinned-environment numbers with their own reproduction terms).
+
+## Refresh the Pages baseline
+
+- Use the reference PC, a clean checkout of the revision to measure, and fresh
+  build and output directories. Keep other CPU- and I/O-intensive work idle. The
+  report identifies the source commit separately from the commit adding the CSVs.
+
+```sh
+cmake --preset bench -B out/bench-reference-build -DBUILD_ROS2=OFF \
+  -DBUILD_TUI=ON -DCMAKE_DISABLE_FIND_PACKAGE_hip=ON
+cmake --build out/bench-reference-build --parallel
+python3 tests/ci/benchmark_performance.py out/bench-reference-build out/bench-reference
+```
+
+- Check `out/bench-reference/machine.json` and one CSV per enabled benchmark.
+  The collector records the workload arguments, flags, and three sequential
+  observations per case. CSV `value` is the median; `samples` holds all three.
+- Replace the contents of `benchmarks/baseline/` with the new
+  `machine.json` and `bench_*.csv` files as one set. Keep the
+  per-run logs in the capture directory. Review and commit the data together;
+  document any intentional change to the reference PC or workload in that commit.
 
 ```{toctree}
 :maxdepth: 1

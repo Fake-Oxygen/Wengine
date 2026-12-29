@@ -1,0 +1,2 @@
+case,value,unit,output,samples
+solve,3.24337,ns/iter,"bench_s0: 1000000 iters, 3.24337 ns/iter (sink=5.68002e+12)",3.17618 3.44332 3.24337

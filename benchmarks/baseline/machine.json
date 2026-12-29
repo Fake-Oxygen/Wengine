@@ -1,0 +1,139 @@
+{
+  "commit": "c8d902c4c15a029f39c073dc4c1408617e7ca393",
+  "captured_at": "2026-12-29T15:12:36+00:00",
+  "runner": "Local PC",
+  "runner_arch": null,
+  "runner_image": null,
+  "cpu": "AMD Ryzen 9 7900X 12-Core Processor",
+  "architecture": "x86_64",
+  "cores_per_socket": "12",
+  "sockets": "1",
+  "threads_per_core": "2",
+  "logical_cpus": "24",
+  "available_cpus": 24,
+  "memory_kib": 97949052,
+  "limits": {
+    "cpu.max": "max 100000",
+    "memory.max": "max"
+  },
+  "os": "Arch Linux",
+  "kernel": "7.2.11-arch1-1",
+  "compiler": "c++ (GCC) 16.2.1 20260810",
+  "build_type": "Release",
+  "hip_disabled": true,
+  "repetitions": 3,
+  "workloads": {
+    "bench_i2c": {
+      "args": "1000000",
+      "flags": [
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++20"
+      ]
+    },
+    "bench_link": {
+      "args": "--particles 128 --steps 65536 --mode stalled",
+      "flags": [
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++20"
+      ]
+    },
+    "bench_link_sockets": {
+      "args": "udp 65536 32",
+      "flags": [
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++20"
+      ]
+    },
+    "bench_logic": {
+      "args": "16 16 20000",
+      "flags": [
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++20"
+      ]
+    },
+    "bench_logic_scale": {
+      "args": "0 1024 16384 3 32 10 5",
+      "flags": [
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++20"
+      ]
+    },
+    "bench_logic_yaml": {
+      "args": "10000 100000",
+      "flags": [
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++20"
+      ]
+    },
+    "bench_ohm": {
+      "args": "1000000",
+      "flags": [
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++20"
+      ]
+    },
+    "bench_projectile": {
+      "args": "256 4096",
+      "flags": [
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++20"
+      ]
+    },
+    "bench_s0": {
+      "args": "1000000",
+      "flags": [
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++20"
+      ]
+    },
+    "bench_sample_block": {
+      "args": "65536 32 64",
+      "flags": [
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++20"
+      ]
+    },
+    "bench_signal": {
+      "args": "128 8192",
+      "flags": [
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++20"
+      ]
+    },
+    "bench_signal_scale": {
+      "args": "1024 4 4096 32 4 8 8",
+      "flags": [
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++20"
+      ]
+    },
+    "bench_snapshot": {
+      "args": "128 128 4096",
+      "flags": [
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++20"
+      ]
+    },
+    "bench_tcp_worker": {
+      "args": "20000 8 ordered",
+      "flags": [
+        "-O3",
+        "-DNDEBUG",
+        "-std=c++20"
+      ]
+    }
+  }
+}

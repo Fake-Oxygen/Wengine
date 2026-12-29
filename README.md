@@ -166,9 +166,9 @@ and tag pipelines keep running.
   sign-in and project membership required): docs, coverage, benchmark results,
   and build information from the latest published default-branch pipeline.
   The hub displays the commit, branch, pipeline, and UTC publication time.
-  Coverage includes source-line drill-down; benchmark results include CSV
-  downloads. CI and Builds summarizes preset results and links to exact
-  job evidence and any release archive published by that pipeline.
+  Coverage includes source-line drill-down; benchmarks show local vs. CI results,
+  machine details, per-case deltas, and CSV downloads. CI and Builds links to
+  preset results, exact job evidence, and any release archive from that pipeline.
   See [Pages configuration](docs/dev/regeneration.md#publish-the-wengine-hub).
 - Preset tests: each job configures and builds its preset once with ccache,
   then runs CTest and CLI smokes in the same job.
@@ -202,6 +202,9 @@ and tag pipelines keep running.
   scalar and batched cases. Timing CSVs and logs are in `out/ci-bench/`;
   configure/build logs and the compile database are in `out/ci/build-bench/`.
   Smoke checks have no speed thresholds and do not test for constant folding.
+- Benchmark comparison (WENGI-106): the same job runs the fixed performance
+  workloads and retains CSVs, logs, and machine metadata in
+  `out/ci-bench/performance/`. See [how to refresh the local baseline](docs/benchmarks/index.md#refresh-the-pages-baseline).
 - Install smoke (WENGI-63, WENGI-88): after its tests pass, `test:test-opt`
   installs the tested Release build and checks its CMake exports for checkout
   paths. `test:install-smoke` relocates that prefix, builds `tests/consumer_smoke`
@@ -224,10 +227,9 @@ and tag pipelines keep running.
   the timing CSVs. GitLab job artifacts request a one-week expiry.
 - Nightly (WENGI-42): in **Build → Pipeline schedules**, create `WEngine
   nightly` on the default branch with `0 2 * * *` in UTC. The schedule
-  runs the full matrix, adds benchmark baseline CSVs under
-  `out/ci-bench/baseline/`, and runs Memcheck on the runner, signal, and
-  logic tests. Valgrind logs live in `out/ci/test-dev/Testing/Valgrind/`
-  artifact. Schedules do not publish packages.
+  runs the full matrix, including Memcheck on the runner, signal, and logic
+  tests. Valgrind logs are in the `out/ci/test-dev/Testing/Valgrind/` artifact.
+  Schedules do not publish packages.
 - Strict builds: `test:dev` and `build:clang` treat warnings as errors for
   enabled first-party targets, including the CLI, link tools, tests, and
   benchmarks. To opt in locally, configure with `-DWENGINE_WARNINGS_AS_ERRORS=ON`.

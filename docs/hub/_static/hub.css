@@ -18,3 +18,37 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.benchmark-machines td,
+.benchmark-comparison th[colspan] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.benchmark-comparison strong {
+  color: white;
+  background: var(--benchmark-direction);
+  border-radius: .25rem;
+  padding: .125rem .375rem;
+}
+
+.benchmark-better {
+  --benchmark-direction: #166534;
+}
+
+.benchmark-worse {
+  --benchmark-direction: #991b1b;
+}
+
+.benchmark-comparison meter {
+  display: block;
+  width: 7rem;
+}
+
+.benchmark-comparison meter::-webkit-meter-optimum-value {
+  background: var(--benchmark-direction);
+}
+
+.benchmark-comparison meter::-moz-meter-bar {
+  background: var(--benchmark-direction);
+}
