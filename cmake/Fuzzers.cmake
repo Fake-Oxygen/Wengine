@@ -42,6 +42,7 @@ wengine_add_fuzzer(yaml 16384
     src/logic/yaml_store.cpp
     src/logic/yaml_store_check.cpp
     src/logic/yaml_store_replay.cpp
+    src/logic/yaml_store_save.cpp
     ${WENGINE_YAML_SOURCES}
 )
 target_include_directories(fuzz_yaml SYSTEM PRIVATE external/yaml-cpp/include)

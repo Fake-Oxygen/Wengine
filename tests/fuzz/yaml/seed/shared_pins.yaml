@@ -1,0 +1,14 @@
+version: 1
+gates:
+  - {id: NOT1, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}
+  - {id: NOT2, kind: not, inputs: 1, ignore: [], ignore_output: false, delay_ps: 0}
+  - {id: OR1, kind: or, inputs: 2, ignore: [], ignore_output: false, delay_ps: 0}
+wires:
+  - {from: NOT1.Y, to: OR1.1}
+  - {from: NOT2.Y, to: OR1.1}
+shared:
+  - {net: OR1.1}
+ties:
+clocks:
+meta:
+  tool: wengine-logic

@@ -65,6 +65,9 @@ delivery).
   The signal-control seeds are `test_signal_control.cpp` lines (HELLO, SET,
   ADD, ADD sum) plus malformed, embedded-NUL, and overlong (`>kMaxLineBytes`)
   inputs for `parse_line`.
+- The YAML seeds for `fuzz_yaml` (`nand_pair` plus sequential-init, shared-pin, and
+  tied-pin canonical workspaces) drive the save/load/save byte-stability check for
+  accepted workspaces; rejected inputs must leave the bundle untouched.
 - The CSV seeds for `fuzz_csv` are valid legacy and v3 logs plus a
   `time,value` table, each with a late-failure variant (decreasing step,
   short row, non-increasing time) whose partial output must be discarded.
