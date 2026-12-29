@@ -361,8 +361,41 @@ ctest --test-dir build -R logic_layout
 
 **Prerequisites**: standard build only.
 
-**Boundaries**: SDL/ImGui rasterization is not covered; engine math only,
-verified headless.
+**Boundaries**: SDL/ImGui rasterization is covered separately by
+`test_logic_draw_imgui`; this suite pins the pure geometry headless.
+
+## test_logic_draw_imgui
+
+**What it checks**: `show_schematic` (`src/cli/logic_draw_imgui.cpp`) on
+the SDL dummy video driver: real window, software renderer, ImGui
+context, and embedded-font load over a small wired layout (AND/XOR/DFF/
+NOT through real `layout_schematic`). An `SDL_AddEventWatch` hook proves
+window creation; a bounded helper thread queues `SDL_QUIT` after frames
+have drawn. Runs twice on the wired netlist plus once on the empty
+schematic. No pixels asserted.
+
+**Purpose**: `src/cli/logic_draw_imgui.cpp` window setup, renderer/font
+initialization, frame execution, and teardown were manual-only; the
+smoke lifecycle now runs in CTest on every canvas build.
+
+**Guards against**: renderer/font initialization regressions, quit
+events landing before the first frame, and teardown state poisoning a
+second open.
+
+**How to run**:
+
+```sh
+ctest --test-dir build -R logic_draw_imgui
+./build/test_logic_draw_imgui
+```
+
+**Prerequisites**: CLI + SDL2 + imgui canvas build only (not registered
+without `wengine_imgui_sdl`); the dummy video driver is forced by the
+test and by CTest ENVIRONMENT, so no display is needed.
+
+**Boundaries**: does not cover pixel output, zoom/pan/key interaction,
+gate bodies beyond AND/XOR/DFF/NOT, or renderer/font failure injection;
+those stay manual/screenshot-verified.
 
 ## test_logic_verilog
 

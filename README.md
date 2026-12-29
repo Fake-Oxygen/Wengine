@@ -1004,6 +1004,10 @@ observable counters, lifecycle transition graph + sim-time sync; no rclcpp),
 bounded cold growth, retained-copy independence, subset-scratch reuse),
 `test_plot_sdl` (headless SDL plot-window lifecycle on the dummy video
 driver: open/render/push/`SDL_QUIT` latch/close/reopen; SDL2 builds only),
+`test_logic_draw_imgui` (headless `show_schematic` smoke on the dummy
+video driver: real window/renderer/ImGui frames over a wired layout,
+quit queued after window creation, repeatable open/close; canvas
+builds only),
 `test_link_protocol` (solver-agnostic items/channels wire frame, particle
 adapter, encode/decode exactness, seqlock states incl. threaded hammer,
 version gate, lag accounting), `test_link_shm` (segment create/publish/

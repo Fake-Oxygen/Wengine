@@ -1090,6 +1090,19 @@ if(BUILD_TESTS)
         string(APPEND required_ci_tests "plot_sdl\n")
     endif()
 
+    # Interactive schematic canvas smoke (WENGI-125): show_schematic on
+    # the dummy video driver, real ImGui frames over a wired layout.
+    # Registered only with the imgui canvas build; other builds owe no
+    # canvas test.
+    if(TARGET wengine::cli AND TARGET wengine_imgui_sdl)
+        add_executable(test_logic_draw_imgui tests/test_logic_draw_imgui.cpp)
+        target_link_libraries(test_logic_draw_imgui PRIVATE wengine::cli SDL2::SDL2 Threads::Threads)
+        add_test(NAME logic_draw_imgui COMMAND test_logic_draw_imgui)
+        set_tests_properties(logic_draw_imgui PROPERTIES TIMEOUT 30
+            ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+        string(APPEND required_ci_tests "logic_draw_imgui\n")
+    endif()
+
     add_executable(test_determinism tests/test_determinism.cpp)
     target_link_libraries(test_determinism PRIVATE wengine_core)
     add_test(NAME determinism COMMAND test_determinism)

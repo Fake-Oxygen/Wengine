@@ -88,7 +88,7 @@ for example `out/fuzz/fuzz_uart /path/to/crash-input`.
 | Emit and routing | [Emit and routing](emit-routing.md) | `test_emit`, `test_routing`, `test_output_health`, `test_output_queue`, `test_paced`, `test_plot_sdl` |
 | Signals and scripting | [Signals and scripting](signal-scripting.md) | `test_signal`, `test_signal_control`, `test_lua` |
 | Link transport | [Link transport](link-transport.md) | `test_link_shm`, `test_link_tools`, `test_link_protocol`, `test_link_compact`, `test_link_bridge`, `test_link_receiver`, `test_link_sample_block`, `test_link_sockets`, `test_tcp_worker`, `test_uart_codec`, `test_uart_pub` |
-| Logic | [Logic](logic.md) | logic solver, sequential extensions, workspace store, CLI verbs |
+| Logic | [Logic](logic.md) | logic solver, sequential extensions, workspace store, CLI verbs, `test_logic_draw_imgui` |
 | TUI | [TUI](tui.md) | TUI executor, forms, batches, async worker, views, `tui_pty_smoke.py` |
 | GUI models | [GUI models](gui-models.md) | stream sources, sim control, panels, viewport, frame source, canvas |
 | Integrations and fabric | [Integrations and fabric](integrations-fabric.md) | ROS 2 bridge, control server, `assert_fail_probe` + `assert_probe_check.sh`, CLI args, `repl_pty_smoke.py` |
