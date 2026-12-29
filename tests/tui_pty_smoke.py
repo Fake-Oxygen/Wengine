@@ -6,6 +6,9 @@ like a user, and asserts the no-drift contract end to end:
   - boot renders the TUI title on a cursor-addressable terminal
   - F9 opens theme settings; theme preview and selection work on the PTY
   - form, sim, and signal builders switch panes, filter args, submit CLI parity
+  - argument dependencies live: Ohm deselect/reselect with focus recovery
+    and stale-value omission; sim csv stride refused without its endpoint,
+    a cancelled solver choice, then a real stride=2 submission
   - typing `ohm 12V 3A` + Enter shows the CLI-identical `R = 4` text
   - Tab single-completes (`o` -> `ohm `) and multi-candidate popups stay loud
   - Up recalls history and re-runs byte-identical output
@@ -145,9 +148,9 @@ def main():
         read_available(fd, 1.0)
         print("F9 theme picker + apply ok")
 
-        # F3 opens forms; the first entry is Ohm. Its builder starts with U/I
-        # selected. Switch to the argument pane, deselect I, select R, then
-        # switch back and enter R. The resulting command must use U+R only.
+        # F3 opens forms; the first entry is Ohm (U/I preselected). Distinctive
+        # U + stale I values, deselected twice with a reselect between while I
+        # is focused, pin focus recovery and stale omission in the result below.
         os.write(fd, b"\x1bOR")  # F3 in xterm application-keypad mode
         forms = wait_for(fd, b"Forms --", timeout=6.0)
         assert b"Forms --" in forms, f"F3 did not open forms: {forms[-1200:]!r}"
@@ -157,19 +160,36 @@ def main():
         assert b"computed" in opened and b"derived" in opened, (
             f"invalid/derived arguments were not marked: {opened[-1600:]!r}"
         )
+        os.write(fd, b"\x1524.8V\x1bOB\x15999A")  # U=24.8V; Down to I; stale I=999A
         os.write(fd, b"\x02\x1bOC")  # Ctrl-B, Right pane
         focused = wait_for(fd, b"argument choices pane", timeout=4.0)
         assert b"argument choices pane" in focused, f"pane switch failed: {focused[-1200:]!r}"
-        os.write(fd, b"\x1bOB ")  # Down to I; deselect
-        time.sleep(0.3)
-        os.write(fd, b"\x1bOB ")  # Down to R; select
-        time.sleep(0.3)
-        os.write(fd, b"\x02\x1bOD4Ohm\r")  # Back to builder, enter R, run
+        os.write(fd, b"\x1bOB ")  # Down to Current (I); deselect
+        deselected = wait_for(fd, b"deselected", timeout=6.0)
+        assert b"deselected" in deselected, f"I did not deselect: {deselected[-1200:]!r}"
+        os.write(fd, b" ")  # reselect the same argument; its argv entry returns
+        reselected = wait_for(fd, b"--i 999A", timeout=6.0)
+        assert b"--i 999A" in reselected, f"I did not reselect: {reselected[-1200:]!r}"
+        os.write(fd, b" ")  # deselect it again; the focused field hides
+        deselected = wait_for(fd, b"deselected", timeout=6.0)
+        assert b"deselected" in deselected, f"I did not deselect again: {deselected[-1200:]!r}"
+        # Focus must recover to U: this retype only reaches the argv (and
+        # the 3.1 A result below) when it lands on the U field, not on I.
+        # (Typed chars emit one per frame, so sync on the pane status.)
+        os.write(fd, b"\x02\x1bOD\x1512.4V")  # builder pane; Ctrl-U; U=12.4V
+        builder_pane = wait_for(fd, b"command builder pane", timeout=6.0)
+        assert b"command builder pane" in builder_pane, (
+            f"builder pane did not activate: {builder_pane[-1200:]!r}"
+        )
+        os.write(fd, b"\x02\x1bOC\x1bOB ")  # Right pane; Down to Resistance (R); select
+        r_selected = wait_for(fd, b"R --r:", timeout=6.0)
+        assert b"R --r:" in r_selected, f"R did not select: {r_selected[-1200:]!r}"
+        os.write(fd, b"\x02\x1bOD4Ohm\r")  # Back to builder, enter R, run (U+R only)
         form_result = wait_for(fd, b"I = 3.1 A", timeout=8.0)
         assert b"I = 3.1 A" in form_result, (
-            f"builder did not submit the U+R pair: {form_result[-2000:]!r}"
+            f"builder did not submit the U+R pair (stale I leaked?): {form_result[-2000:]!r}"
         )
-        print("dynamic Ohm form + pane switching ok")
+        print("dynamic Ohm form + deselect/reselect + focus recovery + stale omission ok")
         os.write(fd, b"\x1b")  # back to forms list
         time.sleep(0.3)
         read_available(fd, 1.0)
@@ -204,6 +224,49 @@ def main():
         )
         assert b"gravity" in sim_open, "projectile should expose gravity"
         assert b"uart" not in sim_open, "projectile should hide signal-only uart"
+        # Stride without its endpoint: csv stride (10 Downs from steps in
+        # the projectile rows) is blocked until csv file is selected.
+        stride_path = os.path.join(tmp_xdg, "stride.csv")
+        os.write(fd, b"\x02\x1bOC" + b"\x1bOB" * 10 + b" ")  # right pane; stride; Space
+        blocked = wait_for(fd, b"needs csv file first", timeout=6.0)
+        assert b"needs csv file first" in blocked, (
+            f"blocked stride gave no feedback: {blocked[-1600:]!r}"
+        )
+        # Cancel a solver choice (move to signal, Esc): the real
+        # submission below must still run projectile.
+        os.write(fd, b"\x02\x1bOD ")  # builder pane; Space on the solver field
+        dialog = wait_for(fd, b"-- choose", timeout=6.0)
+        assert b"projectile" in dialog and b"signal" in dialog, (
+            f"solver choice dialog missing options: {dialog[-2000:]!r}"
+        )
+        os.write(fd, b"\x1bOB\x1b")  # Down to signal; Esc cancels
+        cancelled = wait_for(fd, b"cancelled", timeout=6.0)
+        assert b"cancelled" in cancelled, f"solver choice did not cancel: {cancelled[-1200:]!r}"
+        # Select the endpoint, then the stride, and submit for real.
+        os.write(fd, b"\x02\x1bOC\x1bOA ")  # right pane; Up to csv file; select
+        endpoint = wait_for(fd, b"csv file --emit-csv:", timeout=6.0)
+        assert b"csv file --emit-csv:" in endpoint, f"csv file did not select: {endpoint[-1200:]!r}"
+        os.write(fd, b"\x02\x1bOD" + stride_path.encode())  # builder pane; csv field is focused
+        os.write(fd, b"\x02\x1bOC\x1bOB ")  # right pane; Down to csv stride; select
+        stride_sel = wait_for(fd, b"csv stride --emit-csv-stride:", timeout=6.0)
+        assert b"csv stride --emit-csv-stride:" in stride_sel, (
+            f"csv stride did not select: {stride_sel[-1200:]!r}"
+        )
+        os.write(fd, b"\x02\x1bOD2\r")  # builder pane; stride value; run
+        sim_result = wait_for(fd, b"stride=2", timeout=10.0)
+        assert b"stride=2" in sim_result and b"solver=projectile" in sim_result, (
+            f"submitted command wrong (cancel leaked?): {sim_result[-2000:]!r}"
+        )
+        assert os.path.exists(stride_path), f"submitted sim run wrote no csv: {stride_path}"
+        print("sim stride-needs-endpoint + choice cancel + submit ok")
+        os.write(fd, b"\x1b")  # back to builders list
+        time.sleep(0.3)
+        read_available(fd, 1.0)
+        os.write(fd, b"\r")  # reopen sim run; the solver field is focused again
+        sim_reopen = wait_for(fd, b"Arguments: projectile", timeout=6.0)
+        assert b"Arguments: projectile" in sim_reopen, (
+            f"sim builder did not reopen: {sim_reopen[-1600:]!r}"
+        )
         os.write(fd, b"\x15signal")  # solver selector is the focused first field
         # NOTE: only the kind word is redrawn on a profile switch, so match
         # the redrawn fragment, not the full header line.
@@ -389,10 +452,10 @@ def main():
         )
         os.write(fd, b"\x1b")  # Esc closes the palette
         # The status redraw is incremental (`palette -- ...` -> `palette
-        # closed` shares a prefix), so match the emitted suffix plus the
-        # main-view redraw that follows the close, not the full phrase.
+        # closed` shares a prefix); match its suffix plus a scrollback
+        # line from the main-view redraw, not the full phrase.
         pal_closed = wait_for(fd, b"closed", timeout=6.0)
-        assert b"closed" in pal_closed and b"WEngine TUI -- same commands" in pal_closed, (
+        assert b"closed" in pal_closed and b"> ohm 12V 3A" in pal_closed, (
             f"Esc did not close the palette: {pal_closed[-1200:]!r}"
         )
         os.write(fd, b"\x1bOQ")  # F2 palette again
