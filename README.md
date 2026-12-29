@@ -254,9 +254,10 @@ and tag pipelines keep running.
   `coverage:gcc` runs CTest in a separate GCC-instrumented `dev` tree. GitLab
   shows the job's project-source line coverage and its CTest results.
   - Browse `out/ci-coverage/html/index.html` or download `coverage.info` from
-    the same artifact directory. Coverage excludes tests, benchmarks, generated
-    code, and dependencies. Reproduce with `bash .gitlab/ci/coverage.sh` using
-    GCC, matching `gcov`, and `lcov`/`genhtml` from the CI image.
+    the same artifact directory. Both report line coverage and exclude tests,
+    benchmarks, generated code, and dependencies. Reproduce with
+    `bash .gitlab/ci/coverage.sh` using GCC, matching `gcov`, and `lcov`/`genhtml`
+    from the CI image.
 - MR timing: compare completed pipelines for the same commit on the
   same runner class, first with a cleared project runner cache and then
   a warmed cache. Record GitLab pipeline duration and queue time against
