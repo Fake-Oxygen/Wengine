@@ -22,7 +22,7 @@ like a user, and asserts the no-drift contract end to end:
     scrollback (both searched results) to a private temp file
   - non-TTY `--tui` refuses loudly (exit 1); `--tui extra` is usage (exit 2)
 
-Headless/CI use: `python3 tests/tui_pty_smoke.py --bin ./build/PhysicsSimApp`.
+Headless/CI use: `python3 tests/tui/tui_pty_smoke.py --bin ./build/PhysicsSimApp`.
 Isolated history via a temp XDG_CACHE_HOME, so CI never touches the user file.
 """
 import argparse
@@ -37,6 +37,7 @@ import sys
 import tempfile
 import termios
 import time
+from pathlib import Path
 
 READ_CHUNK = 65536
 
@@ -109,7 +110,7 @@ def wait_eof(pid, fd, timeout=10.0):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--bin", default=os.path.join(os.path.dirname(__file__), "..", "build", "PhysicsSimApp"))
+    ap.add_argument("--bin", default=str(Path(__file__).resolve().parents[2] / "build" / "PhysicsSimApp"))
     args = ap.parse_args()
     binpath = os.path.abspath(args.bin)
     assert os.path.exists(binpath), f"TUI binary missing: {binpath}"

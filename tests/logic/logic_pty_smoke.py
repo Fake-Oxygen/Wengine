@@ -12,7 +12,7 @@ contract end to end:
   - `back` outside the session is a loud unknown command (rc 1 shape)
   - `exit` quits with exit 0
 
-Headless/CI use: `python3 tests/logic_pty_smoke.py --bin ./build/PhysicsSimApp`.
+Headless/CI use: `python3 tests/logic/logic_pty_smoke.py --bin ./build/PhysicsSimApp`.
 Isolated history via a temp XDG_CACHE_HOME, so CI never touches the user file.
 """
 

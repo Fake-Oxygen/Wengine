@@ -89,7 +89,7 @@ longer — the full 1M parity run is kill-list territory, not ctest).
 ## test_logic_adjacency
 
 **What it checks**: cached-adjacency and maintained-index parity vs
-the pre-change scan oracle (`tests/logic_scan_reference.hpp`):
+the pre-change scan oracle (`tests/logic/logic_scan_reference.hpp`):
 Kahn-drain push sequences, wire-probe verdicts, tie member/size/count
 readouts, shared-feeder predicates, slot-assignment replays, optimizer
 pipelines and per-sweep dedup state — each asserted old-vs-new
@@ -1169,7 +1169,7 @@ leaking top-level verbs, and history setup breaking PTY launch.
 
 ```sh
 ctest --test-dir build -R logic_pty_smoke
-python3 tests/logic_pty_smoke.py --bin ./build/PhysicsSimApp
+python3 tests/logic/logic_pty_smoke.py --bin ./build/PhysicsSimApp
 ```
 
 **Prerequisites**: the built `PhysicsSimApp` plus a real PTY via

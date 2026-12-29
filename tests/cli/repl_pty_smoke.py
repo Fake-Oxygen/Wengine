@@ -9,7 +9,7 @@ on a TTY, so pipes cannot prove this — and asserts executed results:
   - ambiguous `s`/`si` Tab lists candidates; disambiguated `sim` runs
   - `exit` quits 0 and the isolated history file keeps every line in order
 
-Headless/CI use: `python3 tests/repl_pty_smoke.py --bin ./build/PhysicsSimApp`.
+Headless/CI use: `python3 tests/cli/repl_pty_smoke.py --bin ./build/PhysicsSimApp`.
 Isolated history via a temp XDG_CACHE_HOME, so CI never touches the user file.
 """
 

@@ -21,7 +21,7 @@
  * D10 seam: `eval.hpp` gains zero code for this. The 2-state
  * `eval_gate` and these 4-state tables are never unified (the fast
  * path never branches on mode); their agreement on clean Low/High
- * nets is pinned by `tests/test_logic_four_state.cpp` instead — the
+ * nets is pinned by `tests/logic/evaluation/test_logic_four_state.cpp` instead — the
  * table-driven parity seam — not by shared code.
  *
  * Consumers: `timing.hpp` (wheel settle + drain) and the

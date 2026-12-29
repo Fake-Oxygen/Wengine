@@ -4,7 +4,7 @@
  * @file
  * Registry-driven command palette model for the F2 palette (no ncurses
  * here, so this stays unit-testable without a terminal — see
- * `tests/test_tui_exec.cpp`). Entries derive from `CliRegistry::all()`
+ * `tests/tui/test_tui_exec.cpp`). Entries derive from `CliRegistry::all()`
  * plus the REPL builtins, so new commands appear in the palette with no
  * TUI-side change. Help text itself never comes from this table: the
  * help pane runs `help <cmd>` through `TuiExecutor`, keeping it

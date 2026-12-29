@@ -234,9 +234,10 @@ test:ros2-hil:
           - 'include/wengine/{core,emit,link,physics,ros2,signal,solvers,units,world}/**/*'
           - 'src/{link,ros2,signal}/**/*'
           - 'src/cli/commands/{sig,sim}.cpp'
+          - tests/CTestSuite.cmake
           - tests/ci/check_required_tests.py
-          - tests/test_ros2_*.cpp
-          - tests/test_sim.cpp
+          - tests/ros2/test_ros2_*.cpp
+          - tests/core/test_sim.cpp
     - if: *existing_branch_push
       changes:
         paths: *ros2_paths

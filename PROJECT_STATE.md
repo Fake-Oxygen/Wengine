@@ -8,7 +8,7 @@ commit pointer whenever they move. Architectural rules belong in
 - Date: 2026-10-19
 - Tree: `d01c621` ("Add INA219 solver") + uncommitted TUI-4 run-builder work
   (`include/wengine/tui/batches.hpp`, F4 builders in `src/tui/panes_batches.cpp`,
-  `tests/test_tui_batches.cpp`)
+  `tests/tui/test_tui_batches.cpp`)
 - Tests: 46/46 pass, zero warnings (default build; strict flags everywhere)
 - GUI build (`-DBUILD_GUI=ON`): clean, windowed runs verified on this
   machine (SDL2 2.30, Vulkan 1.3.275, lavapipe software rendering;

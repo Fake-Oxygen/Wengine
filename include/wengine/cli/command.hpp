@@ -179,7 +179,7 @@ template <std::size_t N> [[nodiscard]] consteval bool validate_defs(const std::a
  * @brief Compile-time command table with validated lookup.
  * @note kCommands is validated by static_assert (empty names, whitespace,
  *       duplicates, and null handlers fail the build, never the run).
- *       The registry-size static_assert in tests/test_cli_args.cpp must
+ *       The registry-size static_assert in tests/cli/test_cli_args.cpp must
  *       stay in sync when commands are added.
  */
 template <CommandSpec... Specs> struct Registry {

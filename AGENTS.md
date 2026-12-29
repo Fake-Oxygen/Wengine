@@ -158,7 +158,7 @@ apps/gui/{backend,controllers,models,panels,views}/
                                  GUI layers (see GUI rules below)
 examples/link_{sample,bridge,fastread}.cpp
                                  link tools (built with CLI)
-tests/test_<domain>.cpp          domain tests
+tests/<domain>/test_*.cpp        domain tests
 docs/signals.md                  signal subsystem design + decision log
 docs/delivery.md                 delivery guarantees + clock separation
 ```
@@ -541,7 +541,7 @@ entry, and give `RunConfig` one nested section struct (never flat fields).
 7. Runtime/check failures return code `1`.
 8. Stray positional arguments are errors; never silently ignore them.
 9. `complete()` must cover modes, option names, and `--opt=` value forms.
-10. Update `tests/test_cli_args.cpp`.
+10. Update `tests/cli/test_cli_args.cpp`.
 11. Maintain the registry-size `static_assert`.
 12. Update README examples, module table, and test list.
 
@@ -584,9 +584,9 @@ commands:
    lives in `include/wengine/cli/ic_dispatch.hpp`
    (`ic::dispatch`/`ic::complete` over any chip registry — `IcSpec` is a
    thin call with `IcRegistry`); do not duplicate it per chip.
-5. Add `tests/test_<chip>.cpp` (solver goldens + CLI run/usage/stray +
-   completion) or extend `tests/test_ic.cpp`, with an
-   `add_executable`/`add_test` entry. Update `tests/test_cli_args.cpp`
+5. Add `tests/solvers/test_<chip>.cpp` (solver goldens + CLI run/usage/stray +
+   completion) or extend `tests/solvers/test_ic.cpp`, with an
+   `add_executable`/`add_test` entry. Update `tests/cli/test_cli_args.cpp`
    only if top-level completion changes.
 
 ### New unit
@@ -713,7 +713,7 @@ When adding or changing user-visible functionality:
 * update Run examples;
 * update the module table;
 * update the test list;
-* check the `tests/test_{...}.cpp` glob/documentation line.
+* check the `tests/<domain>/test_*.cpp` documentation line.
 
 Do not modify documentation merely to make unrelated wording changes while
 working on another task.

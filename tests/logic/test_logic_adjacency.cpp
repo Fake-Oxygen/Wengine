@@ -1,5 +1,5 @@
 // test_logic_adjacency: cached-adjacency parity corpus vs the pre-change
-// scan oracle (tests/logic_scan_reference.hpp). Links wengine_core alone
+// scan oracle (tests/logic/logic_scan_reference.hpp). Links wengine_core alone
 // to prove the engine-header seam.
 //
 // Layout: shared deterministic corpus builders first (used by every

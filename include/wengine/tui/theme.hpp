@@ -10,7 +10,7 @@
  * selected palette styles the full-screen background, title, status,
  * prompt, and semantic output highlights. Consumers: the draw layer in
  * `src/tui/`, the persistence file `wengine/tui/theme_config.hpp`, and
- * `tests/test_tui_views.cpp` (selection + color gates). ncurses-free
+ * `tests/tui/test_tui_views.cpp` (selection + color gates). ncurses-free
  * and unit-testable without a terminal.
  */
 

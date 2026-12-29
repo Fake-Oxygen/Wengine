@@ -39,11 +39,9 @@ itself is pinned by `test_assert_policy`, and the intentional-failure
 probe (`assert_fail_probe` + `assert_probe_check.sh`) proves asserts
 cannot be silently compiled out.
 
-The suite totals 92 registered CTest targets with SDL2 (91 without; the
-plot lifecycle test is SDL2-only) plus support artifacts;
-completeness against the live registration is audited by
-`docs/audit_catalogs.py` (zero missing entries, zero ghost anchors at
-delivery).
+Use `ctest --test-dir build -N` to list tests enabled in your build.
+Run `python3 docs/audit_catalogs.py` to check the catalog against the
+test registrations and support files.
 
 ## Parser fuzz smoke
 
@@ -96,23 +94,28 @@ for example `out/fuzz/fuzz_uart /path/to/crash-input`.
 
 ## Domain map
 
-| Domain | Page | Targets |
+| Test source | Catalog | Covers |
 | --- | --- | --- |
-| Core and world | [Core and world](core-world.md) | `test_runner`, `test_world`, `test_sim`, `test_run_config`, `test_determinism`, `test_snapshot_reuse`, `test_particle_identity`, `test_solver_registry` |
-| Solvers | [Solvers](solvers.md) | `test_math_units`, `test_ohm_law`, `test_s0`, `test_i2c`, `test_ic`, `test_ldo`, `test_led`, `test_ina219`, `test_ap63205`, `test_tmc22xx` |
-| Emit and routing | [Emit and routing](emit-routing.md) | `test_emit`, `test_routing`, `test_output_health`, `test_output_queue`, `test_paced`, `test_plot_sdl` |
-| Signals and scripting | [Signals and scripting](signal-scripting.md) | `test_signal`, `test_signal_control`, `test_lua` |
-| Link transport | [Link transport](link-transport.md) | `test_link_shm`, `test_link_tools`, `test_link_protocol`, `test_link_compact`, `test_link_bridge`, `test_link_receiver`, `test_link_sample_block`, `test_link_sockets`, `test_tcp_worker`, `test_uart_codec`, `test_uart_pub` |
-| Logic | [Logic](logic.md) | logic solver, sequential extensions, workspace store, CLI verbs, `test_logic_draw_imgui` |
-| TUI | [TUI](tui.md) | TUI executor, forms, batches, async worker, views, `tui_pty_smoke.py` |
-| GUI models | [GUI models](gui-models.md) | stream sources, sim control, panels, viewport, frame source, canvas |
-| Integrations and fabric | [Integrations and fabric](integrations-fabric.md) | ROS 2 bridge, control server, `assert_fail_probe` + `assert_probe_check.sh`, CLI args, `repl_pty_smoke.py` |
+| [`tests/core/`](../../tests/core/) | [Core and world](core-world.md) | Runner, world state, simulation, determinism, solver registry |
+| [`tests/solvers/`](../../tests/solvers/) | [Solvers](solvers.md) | Units, closed-form solvers, IC calculators |
+| [`tests/emit/`](../../tests/emit/) | [Emit and routing](emit-routing.md) | Sinks, routing, queues, pacing, SDL plots |
+| [`tests/signal/`](../../tests/signal/) | [Signals and scripting](signal-scripting.md), [control server](integrations-fabric.md#test_control_server) | Signal sources, Lua, command parsing, control server |
+| [`tests/link/`](../../tests/link/) | [Link transport](link-transport.md) | Frame codecs, SHM, sockets, UART, bridge and reader tools |
+| [`tests/logic/`](../../tests/logic/) | [Logic](logic.md) | Netlists, shared pins, CLI PTY smoke |
+| [`tests/logic/evaluation/`](../../tests/logic/evaluation/) | [Logic](logic.md) | Timing, four-state values, batch, parallel and GPU evaluation |
+| [`tests/logic/formats/`](../../tests/logic/formats/) | [Logic](logic.md) | YAML workspaces, Verilog, VHDL |
+| [`tests/logic/sequential/`](../../tests/logic/sequential/) | [Logic](logic.md) | Sequential state, stepping, and related CLI commands |
+| [`tests/cli/`](../../tests/cli/) | [Integrations and fabric](integrations-fabric.md) | Argument parsing and REPL PTY smoke |
+| [`tests/tui/`](../../tests/tui/) | [TUI](tui.md) | Executor, forms, batches, async worker, views, PTY smoke |
+| [`tests/gui/`](../../tests/gui/) | [GUI models](gui-models.md), [Logic](logic.md) | Controllers, panels, canvas, logic layout and drawing |
+| [`tests/ros2/`](../../tests/ros2/) | [Integrations and fabric](integrations-fabric.md) | ROS 2 bridge, publisher, control, and lifecycle |
+| [`tests/assertions/`](../../tests/assertions/) | [Integrations and fabric](integrations-fabric.md) | Assertion policy, failure probe, and checker |
 
-Support scripts and probes live on their domain pages: the PTY smokes
-(`logic_pty_smoke.py`, `repl_pty_smoke.py`, `tui_pty_smoke.py`, needing a
-real PTY via `python3 pty.fork` and the built `PhysicsSimApp`) on the
-logic, integrations, and TUI pages, and the assertion-policy probe
-(`assert_fail_probe`, `assert_probe_check.sh`) on the integrations page.
+CI checks are in [`tests/ci/`](../../tests/ci/), installed-package checks in
+[`tests/consumer_smoke/`](../../tests/consumer_smoke/), and fuzz harnesses
+and seeds in [`tests/fuzz/`](../../tests/fuzz/).
+
+Register new tests in [`tests/CTestSuite.cmake`](../../tests/CTestSuite.cmake).
 
 ```{toctree}
 :maxdepth: 1

@@ -9,7 +9,7 @@
  * state-mutating half only — transports (TCP, UART, CLI) move lines and
  * live outside; this header depends on core/signal/world, never CLI
  * types. Consumed by the CLI/REPL control commands, the paced-run
- * before-chunk drain, and tests/test_signal_control.cpp.
+ * before-chunk drain, and tests/signal/test_signal_control.cpp.
  */
 
 // SIG-10 generic control plane: state-mutating half (driver side).

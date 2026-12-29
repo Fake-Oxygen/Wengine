@@ -357,7 +357,7 @@ dimmed). Enum-valued fields show a `[choice]` marker: Space opens an
 option dialog (Up/Down moves, Enter picks, Esc cancels) instead of typing,
 with static options declared once per field and registry vocabularies
 (solvers, signal kinds, `ic` chips/ops) resolved centrally, so future
-enum arguments scale without pane changes. `tests/tui_pty_smoke.py` checks Ohm pair selection and S0 mode
+enum arguments scale without pane changes. `tests/tui/tui_pty_smoke.py` checks Ohm pair selection and S0 mode
 switching. F4 opens run builders; both builders use the same two-pane
 pattern with solver/kind-specific options and prerequisite states (`sim run`
 hides signal-only UART/selects under projectile and gravity under signal;
@@ -1088,10 +1088,10 @@ REPL `complete_line`, shared-history file proof, palette/help/popup),
 dialog model, future-field scaling),
 `test_tui_async` (worker parity, busy/cancel/progress/emit-csv),
 `test_tui_views` (highlight/search/save/reflow/scroll/no-color), plus the
-headless PTY smoke `tests/tui_pty_smoke.py` (`ctest -R tui_pty_smoke`:
+headless PTY smoke `tests/tui/tui_pty_smoke.py` (`ctest -R tui_pty_smoke`:
 launch/run/complete/recall/quit, history sharing, choice-dialog open/cancel,
 palette filter/insertion + pinned-help flow, scrollback search n/N + F5
-save/cancel, non-TTY + extra-args shapes), plus `tests/repl_pty_smoke.py` (`ctest -R repl_pty_smoke`:
+save/cancel, non-TTY + extra-args shapes), plus `tests/cli/repl_pty_smoke.py` (`ctest -R repl_pty_smoke`:
 arrow/Delete editing, queued typeahead, history draft restore, ambiguous completion).
 All PTY smokes require Python and `PhysicsSimApp`;
 `logic_pty_smoke` and `repl_pty_smoke` also run without ncurses, while `tui_pty_smoke` requires TUI support.
@@ -1222,7 +1222,8 @@ and UI refresh rate (waveform frequency is none of those).
    implement `run` in `src/cli/commands/<name>.cpp`, append the spec to
    `CliRegistry`, add the `.cpp` to `wengine_cli` sources in
    `CMakeLists.txt`.
-3. Add `tests/test_<name>.cpp` + `add_executable`/`add_test` entry.
+3. Add `test_<name>.cpp` in the matching `tests/` domain and register it in
+   [`tests/CTestSuite.cmake`](tests/CTestSuite.cmake).
 
 ## Layout
 
@@ -1262,7 +1263,7 @@ examples/cli_smoke.cpp + link_sample.cpp (SHM sample reader, built with CLI)
   link_receiver_accounting.py the shared reorder/session accounting)
 include/wengine/{cli,core,emit,link,physics,signal,solvers,units,world}/  (no math dir: glm used directly)
 src/{cli,link,solvers,...}/  (cli + link filled; others reserved for .cpp as needed)
-tests/test_*.cpp and test harnesses
+tests/<domain>/test_*.cpp and test harnesses
 tests/fuzz/  (parser fuzzers and seed corpora)
 docs/ (user and developer guides, API reference, and catalogs)
 external/ (git submodules; see dependency policy above)

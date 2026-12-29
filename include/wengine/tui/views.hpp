@@ -12,7 +12,7 @@
  * pane renders `cli::Shell::execute` output verbatim). The ncurses layer
  * in `src/tui/` owns only attribute application plus key handling; this
  * header owns classification, search, wrapping, scroll math, and saving
- * so everything stays unit-testable (see `tests/test_tui_views.cpp`).
+ * so everything stays unit-testable (see `tests/tui/test_tui_views.cpp`).
  * Theme settings (TUI-8) persist through `wengine/tui/theme_config.hpp`;
  * TUI chrome strings stay ASCII-only (plain ncurses renders non-ASCII
  * bytes as control notations and miscounts their width), so wrapping math

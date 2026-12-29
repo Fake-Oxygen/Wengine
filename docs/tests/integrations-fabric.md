@@ -192,7 +192,7 @@ flushing between successive reads.
 
 ```sh
 ctest --test-dir build -R repl_pty_smoke
-python3 tests/repl_pty_smoke.py --bin ./build/PhysicsSimApp
+python3 tests/cli/repl_pty_smoke.py --bin ./build/PhysicsSimApp
 ```
 
 **Prerequisites**: the built `PhysicsSimApp` plus a real PTY via
@@ -274,7 +274,7 @@ of `WILL_FAIL`-on-crash as a substitute for this harness.
 
 ```sh
 ctest --test-dir build -R assert_probe
-sh tests/assert_probe_check.sh ./build/assert_fail_probe
+sh tests/assertions/assert_probe_check.sh ./build/assert_fail_probe
 ```
 
 **Prerequisites**: standard build only; takes the probe binary path as

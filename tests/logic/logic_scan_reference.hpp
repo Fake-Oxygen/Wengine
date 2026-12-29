@@ -26,7 +26,7 @@
  * - `ref_add_gate` is a standalone copy for the slot-assignment
  *   replay check (FR-017).
  *
- * Test-only: included by `tests/test_logic_adjacency.cpp` alone, never
+ * Test-only: included by `tests/logic/test_logic_adjacency.cpp` alone, never
  * by shipped headers.
  */
 

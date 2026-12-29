@@ -72,7 +72,7 @@ void test_ohm() {
 
 void test_s0() {
   using wengine::gui::S0Model;
-  // Trusted CLI behaviors (see tests/test_s0.cpp).
+  // Trusted CLI behaviors (see tests/solvers/test_s0.cpp).
   {
     S0Model m;
     m.mode = S0Model::Rate;
@@ -152,7 +152,7 @@ void test_s0() {
 
 void test_i2c() {
   using wengine::gui::I2cModel;
-  // Trusted CLI behaviors (see tests/test_i2c.cpp).
+  // Trusted CLI behaviors (see tests/solvers/test_i2c.cpp).
   {
     I2cModel m;
     m.mode = I2cModel::Pullup;

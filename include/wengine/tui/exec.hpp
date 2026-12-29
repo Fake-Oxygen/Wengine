@@ -11,7 +11,7 @@
  * sanctioned exception to the apps-never-cli shape). Completion delegates
  * to `cli::complete_line` over the same `CliRegistry`, so new commands
  * work in the TUI with no TUI-side change. Consumers: `src/tui/` TUs
- * (input line, palette, forms, batches), `tests/test_tui_exec.cpp`
+ * (input line, palette, forms, batches), `tests/tui/test_tui_exec.cpp`
  * (pins executor-vs-`Shell` parity over the full registry).
  *
  * No ncurses here: this header needs `wengine_cli` only and stays

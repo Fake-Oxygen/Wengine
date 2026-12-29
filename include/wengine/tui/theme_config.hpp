@@ -8,7 +8,7 @@
  * (`wengine/tui/theme.hpp`) so persistence can be tested without starting
  * curses. The file lives at `$XDG_CONFIG_HOME/wengine/tui-theme`
  * (fallback `~/.config/wengine/tui-theme`). Consumers: the F9 apply path
- * and startup in `src/tui/`, `tests/test_tui_views.cpp`.
+ * and startup in `src/tui/`, `tests/tui/test_tui_views.cpp`.
  */
 
 #include "wengine/tui/theme.hpp"

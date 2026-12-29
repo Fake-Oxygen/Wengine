@@ -16,7 +16,7 @@
  * dialog, the dialog owns Up/Down/Enter/Esc, and confirm writes the
  * picked string back into the field value. New commands/arguments get
  * the dialog for free by declaring `choices` — no pane logic changes
- * (pinned by `tests/test_tui_choice.cpp`, including a synthetic future
+ * (pinned by `tests/tui/test_tui_choice.cpp`, including a synthetic future
  * enum field).
  */
 

@@ -7,7 +7,7 @@
  * order stable. The TUI is a front end: builders compose one argv line
  * each for the shared CLI path (`sim run` / `sig run`), never parsing or
  * validating anything themselves. Consumers: the F4 builder browser in
- * `src/tui/panes_batches.cpp`, `tests/test_tui_batches.cpp`.
+ * `src/tui/panes_batches.cpp`, `tests/tui/test_tui_batches.cpp`.
  */
 
 #include "wengine/tui/batches/types.hpp"

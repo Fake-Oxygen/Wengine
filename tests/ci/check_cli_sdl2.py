@@ -18,7 +18,7 @@ def main() -> int:
     commands = json.loads(database.read_text(encoding="utf-8"))
     required = (
         ("wengine_cli", "src/cli/logic_draw_sdl.cpp", "WENGINE_HAVE_SDL2"),
-        ("test_cli_args", "tests/test_cli_args.cpp", "WENGINE_TEST_HAVE_SDL2"),
+        ("test_cli_args", "tests/cli/test_cli_args.cpp", "WENGINE_TEST_HAVE_SDL2"),
     )
     missing = []
     for target, source, define in required:

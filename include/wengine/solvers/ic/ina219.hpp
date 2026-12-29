@@ -13,7 +13,7 @@
  * December 2015), sections 8.5/8.6 plus the 9.2.2 worked example —
  * equations and worked goldens preserved in the banner below. Consumed
  * by the `ic ina219` CLI glue (src/cli/commands/ic/ina219.cpp) and
- * tests/test_ina219.cpp.
+ * tests/solvers/test_ina219.cpp.
  */
 
 // INA219 zero-drift bidirectional current/power monitor design solver.

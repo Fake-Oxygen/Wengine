@@ -11,7 +11,7 @@
  * tables as the REPL and every error surfaces as CLI usage text verbatim
  * (docs/tui.md TUI-3). Consumers: `wengine/tui/forms.hpp` (the registry),
  * the per-command definitions in `forms/`, the form pane in
- * `src/tui/panes_forms.cpp`, and `tests/test_tui_forms.cpp`
+ * `src/tui/panes_forms.cpp`, and `tests/tui/test_tui_forms.cpp`
  * (composition + executor-vs-`Shell` parity matrix). ncurses-free and
  * unit-testable without a terminal.
  */

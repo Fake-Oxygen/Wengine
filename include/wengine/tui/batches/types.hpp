@@ -13,7 +13,7 @@
  * `choices` once; registry-derived vocabularies (solver names, signal
  * kinds) resolve through `batch_field_choices`, so new solvers/kinds need
  * no builder-side change. Consumers: the batch pane in
- * `src/tui/panes_batches.cpp` and `tests/test_tui_batches.cpp`
+ * `src/tui/panes_batches.cpp` and `tests/tui/test_tui_batches.cpp`
  * (composition + executor-vs-`Shell` parity matrix). ncurses-free and
  * unit-testable without a terminal.
  */

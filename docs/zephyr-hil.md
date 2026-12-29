@@ -16,7 +16,7 @@ share GND. Mind logic levels: most Zephyr boards are 3V3-tolerant only;
 a 5V bridge needs a level shifter, never a direct tie.
 
 Without hardware: the host test drives `--emit-uart` through a pty pair
-(see `tests/test_uart_pub.cpp`), and a TX-RX-shorted loopback plug
+(see `tests/link/test_uart_pub.cpp`), and a TX-RX-shorted loopback plug
 exercises a real bridge at real baud rates.
 
 ## Firmware builds in CI
@@ -80,8 +80,8 @@ yields 100 lines/s — the soak test runs 200 k steps exactly so).
 A noise burst ends at the next delimiter in both modes (`\n` / `0x00`);
 the offending unit counts malformed (host `UartControl::malformed`,
 device `malformed` counter, both printed) and parsing resumes —
-proven by injecting garbage mid-stream in `tests/test_uart_pub.cpp`
-and around COBS frames in `tests/test_uart_codec.cpp`. If malformed
+proven by injecting garbage mid-stream in `tests/link/test_uart_pub.cpp`
+and around COBS frames in `tests/link/test_uart_codec.cpp`. If malformed
 counts climb steadily (not in bursts), the two sides disagree on
 ascii/cobs or on baud — recheck `--emit-uart-mode` against
 `CONFIG_WUART_COBS` first.

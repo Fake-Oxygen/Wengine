@@ -27,7 +27,7 @@
  * strings, no I/O, no syscalls, `[[nodiscard]]` `core::Status`
  * returns; never includes CLI types (logic -> core/status only).
  * Consumers: the `solve`/`step`/`truth` CLI adapters and
- * `tests/test_logic_timing.cpp`.
+ * `tests/logic/evaluation/test_logic_timing.cpp`.
  */
 
 #include "wengine/core/status.hpp"

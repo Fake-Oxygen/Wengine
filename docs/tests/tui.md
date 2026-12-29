@@ -208,7 +208,7 @@ refusals going silent.
 
 ```sh
 ctest --test-dir build -R tui_pty_smoke
-python3 tests/tui_pty_smoke.py --bin ./build/PhysicsSimApp
+python3 tests/tui/tui_pty_smoke.py --bin ./build/PhysicsSimApp
 ```
 
 **Prerequisites**: the built `PhysicsSimApp` with TUI support plus a

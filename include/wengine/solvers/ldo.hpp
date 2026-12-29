@@ -8,7 +8,7 @@
  * identities only (no part-specific numbers) — depends on units (and
  * math), never CLI types; input validation (VIN > 0, VOUT > 0,
  * currents >= 0, ...) is the CLI layer's job. Consumed by the `ldo`
- * CLI command and tests/test_ldo.cpp.
+ * CLI command and tests/solvers/test_ldo.cpp.
  */
 
 // Generic LDO (low-dropout linear regulator) operating-point solver.
