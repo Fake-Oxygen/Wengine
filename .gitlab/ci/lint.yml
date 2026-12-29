@@ -4,6 +4,7 @@
   timeout: 30m
   variables:
     GIT_DEPTH: "0"
+    GIT_SUBMODULE_STRATEGY: none
     FORCE_FULL_TREE: "0"
   script:
     - bash -euo pipefail -c 'python3 .gitlab/ci/lint.py format 2>&1 | tee "$FORMAT_LOG"'

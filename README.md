@@ -157,7 +157,8 @@ in the preset's build directory (`build-dev/` or `build-bench/`).
 GitLab CI ([`.gitlab-ci.yml`](.gitlab-ci.yml) holds the image tags, variables,
 workflow rules and default cache; jobs live in per-stage files under
 `.gitlab/ci/`): stages `lint → build → test → analysis → docs → package → publish`,
-recursive submodule fetch, and a ccache keyed by compiler and `CMakeLists.txt`.
+recursive submodule fetch for jobs that need dependencies, and a ccache keyed by
+compiler and `CMakeLists.txt`.
 
 - Branch pushes run strict GCC `test:dev`, changed-file formatting,
   `docs:living-spec`, `test:release-publish`, and both security scans.
@@ -174,7 +175,8 @@ recursive submodule fetch, and a ccache keyed by compiler and `CMakeLists.txt`.
   preset results, exact job evidence, and any release archive from that pipeline.
   See [Pages configuration](docs/dev/regeneration.md#publish-the-wengine-hub).
 - Preset tests: each job configures and builds its preset once with ccache,
-  then runs CTest and CLI smokes in the same job.
+  then runs CTest and CLI smokes in the same job. Branch-push dev tests default
+  to two CTest slots when the runner reports at least two CPUs.
 
   | Job | Preset | Compiler and build |
   |---|---|---|

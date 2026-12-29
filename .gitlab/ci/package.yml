@@ -47,6 +47,8 @@ test:release-publish:
   stage: test
   needs: []
   cache: []
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
   script:
     - python3 tests/ci/test_publish_release.py
 

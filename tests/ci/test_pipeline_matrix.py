@@ -158,6 +158,12 @@ def check_merged(merged, full_rules):
     assert evidence == (FULL | SCANS | PAGES) - {"hil:ros2"}
     assert merged["format:check"]["variables"]["FORCE_FULL_TREE"] == "0"
     assert merged["format:check:full"]["variables"]["FORCE_FULL_TREE"] == "1"
+    for name in {"format:check", "format:check:full", "test:release-publish"}:
+        assert merged[name]["variables"]["GIT_SUBMODULE_STRATEGY"] == "none", name
+        assert merged[name]["cache"] == [], name
+    assert merged["variables"]["GIT_SUBMODULE_STRATEGY"] == "recursive"
+    for name in {"test:dev", "docs:living-spec"}:
+        assert merged[name].get("variables", {}).get("GIT_SUBMODULE_STRATEGY", "recursive") == "recursive", name
     assert merged["test:dev"]["image"]["name"].endswith("/cpp:stable")
     assert merged["hil:ros2"]["image"]["name"].endswith("/cpp-ros2:stable")
     assert merged["build:hip"]["image"]["name"].endswith("/cpp-rocm:stable")

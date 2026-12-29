@@ -36,6 +36,10 @@ test:dev:
   script:
     - !reference [.build-template, script]
     - python3 tests/ci/check_cli_sdl2.py "$BUILD_DIR/compile_commands.json"
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = push ] && [ -n "${CI_COMMIT_BRANCH:-}" ] && [ "$(nproc)" -ge 2 ]; then
+        export CTEST_PARALLEL_LEVEL="${CTEST_PARALLEL_LEVEL:-2}"
+      fi
     - *run_preset_tests
     - |
       if [ "$CI_PIPELINE_SOURCE" = schedule ]; then
