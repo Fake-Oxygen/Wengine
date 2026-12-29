@@ -140,7 +140,7 @@ def assemble_site(workspace):
     (source_dir / "project-links.inc").write_text(project_links + "\n", encoding="utf-8")
     summary = build_summary(project, pipeline_id, source, docs_job, coverage_job, bench_job)
     (source_dir / "ci-summary.inc").write_text(summary, encoding="utf-8")
-    snapshot_enabled = os.environ.get("WENGINE_CI_PUBLISH_MAIN_SNAPSHOT") == "1"
+    snapshot_enabled = source == "push" or os.environ.get("WENGINE_CI_PUBLISH_MAIN_SNAPSHOT") == "1"
     (source_dir / "ci-downloads.inc").write_text(
         build_downloads(project, pipeline_id, snapshot_enabled), encoding="utf-8"
     )

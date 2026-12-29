@@ -44,10 +44,11 @@ ZEPHYR = {"build:zephyr-examples"}
 ROS2 = {"test:ros2-hil"}
 FIRST_PUSH = {"CI_COMMIT_BEFORE_SHA": "0" * 40}
 CASES = (
-    ("default push", "push", "main", "", FAST, HIP | SNAPSHOT),
+    ("default push", "push", "main", "", FULL | SCANS | PAGES | PACKAGE, HIP),
+    ("unprotected default push", "push", "main", "", FAST, UNPROTECTED | SNAPSHOT),
     ("feature push", "push", "feature", "", FAST, UNPROTECTED),
     ("feature push with open MR", "push", "feature", "", set(), OPEN_MR),
-    ("default push with open MR", "push", "main", "", set(), OPEN_MR),
+    ("default push with open MR", "push", "main", "", FULL | SCANS | PAGES | PACKAGE, OPEN_MR),
     ("merge request", "merge_request_event", "", "", FULL | SCANS, OPEN_MR | UNPROTECTED),
     ("merge request with HIP opt-in", "merge_request_event", "", "", FULL | SCANS, HIP | SNAPSHOT),
     ("release tag push", "push", "", "v1.0.0", FULL | PACKAGE),
@@ -216,6 +217,9 @@ def check_matrix(workspace, before_sha):
     assert workflow["auto_cancel"] == {"on_new_commit": "none"}
     schedule_rule = next(rule for rule in workflow["rules"] if rule["if"] == '$CI_PIPELINE_SOURCE == "schedule"')
     assert schedule_rule["variables"] == {"AST_ENABLE_MR_PIPELINES": "false"}
+    default_push_rule = config[".rules:default-push"]["rules"][0]["if"]
+    default_push_workflow = next(rule for rule in workflow["rules"] if rule["if"] == default_push_rule)
+    assert default_push_workflow["variables"] == {"AST_ENABLE_MR_PIPELINES": "false"}
 
     # gitlab-ci-local evaluates job rules only. Probe admission and encode auto-cancel as allow_failure.
     probe_file = workspace / "matrix.yml"
@@ -247,6 +251,8 @@ def check_matrix(workspace, before_sha):
         }
         if source == "schedule":
             variables.update(schedule_rule["variables"])
+        if source == "push" and branch == "main" and overrides.get("CI_COMMIT_REF_PROTECTED", "true") == "true":
+            variables.update(default_push_workflow["variables"])
         variables.update(overrides)
         ref_args = []
         variables.update({"CI_COMMIT_BRANCH": branch, "CI_COMMIT_TAG": tag})

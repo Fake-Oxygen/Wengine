@@ -160,15 +160,18 @@ workflow rules and default cache; jobs live in per-stage files under
 recursive submodule fetch for jobs that need dependencies, and a ccache keyed by
 compiler and `CMakeLists.txt`.
 
-- Branch pushes run strict GCC `test:gcc:dev`, changed-file formatting,
+- Feature-branch pushes run strict GCC `test:gcc:dev`, changed-file formatting,
   `check:living-spec`, `test:release-publish-fixture`, and both security scans.
   Once a branch has an open merge request, the full MR pipeline replaces
   the branch pipeline. New commits cancel superseded interruptible push
   and MR jobs; scheduled and tag pipelines keep running.
+- Pushes to the protected default branch, including merged MRs, run the full
+  CI matrix. After the blocking checks pass, CI publishes a CLI snapshot and
+  updates the WEngine hub.
 
 - [WEngine hub](https://gitlab-pages.homelab.lan/simulators/wengine/) (GitLab
   sign-in and project membership required): docs, coverage, benchmark results,
-  and build information from the latest published default-branch schedule.
+  and build information from the latest published default-branch pipeline.
   The hub displays the commit, branch, pipeline, and UTC publication time.
   Coverage includes source-line drill-down; benchmarks show local vs. CI results,
   machine details, per-case deltas, and CSV downloads. CI and Builds links to
@@ -200,7 +203,7 @@ compiler and `CMakeLists.txt`.
 - Logic GPU coverage: CPU test jobs verify `gpu_stub.cpp` in their compile
   database. The optional `build:logic-hip` schedule check compiles for `gfx1030`.
   See [Logic GPU coverage](docs/dev/index.md#logic-gpu-coverage).
-- Benchmark smoke (WENGI-41): on merge requests, tag pushes and schedules,
+- Benchmark smoke (WENGI-41): in full CI pipelines,
   `benchmark:gcc:release` builds `bench` once, verifies
   `-O3` and `NDEBUG` in the compile commands, then runs all enabled benchmarks
   with short inputs and a 30-second timeout each. `bench_logic --smoke` runs
@@ -220,8 +223,8 @@ compiler and `CMakeLists.txt`.
   install tree as `PhysicsSimApp-<version>-<os>-<arch>.tar.gz` with a SHA256
   sidecar. `smoke:release-runtime` checks the checksum, dynamic libraries,
   Ohm's law output and a ten-step simulation on Debian 13 without a checkout.
-  `publish:package` uploads that same pair for eligible version tags and
-  opted-in default-branch schedules.
+  `publish:package` uploads that pair for eligible version tags, protected
+  default-branch pushes, and opted-in default-branch schedules.
   - Push a protected `v<CMake project version>` tag after full scheduled
     validation passes for that SHA. See the [tag gate](docs/dev/regeneration.md#gate-versioned-packages).
   - The smoke job uses the prebuilt `workshop-images/cpp-runtime:stable`
@@ -262,7 +265,7 @@ compiler and `CMakeLists.txt`.
     and Git submodules aren't inventoried by the default lockfile scan.
     Revisit when Ultimate is available and CI can generate an SBOM covering
     those dependencies.
-- Coverage (WENGI-41, WENGI-98): on merge requests, tag pushes and schedules,
+- Coverage (WENGI-41, WENGI-98): in full CI pipelines,
   `coverage:gcc` runs CTest in a separate GCC-instrumented `dev` tree. GitLab
   shows the job's project-source line coverage and its CTest results.
   - Browse `out/ci-coverage/html/index.html` or download `coverage.info` from
@@ -278,8 +281,7 @@ compiler and `CMakeLists.txt`.
 - Format: `lint:format:changed` blocks branch pushes on formatting errors in C/C++
   files changed against the push before-SHA, excluding `external/`.
   An unavailable base falls back to tracked files; Git enumeration errors fail
-  the job. `lint:format:full` checks the tracked tree on merge requests,
-  schedules, and tag pushes.
+  the job. `lint:format:full` checks the tracked tree in full CI pipelines.
 - Tidy/cppcheck: see [static analysis scope, reports, and review](docs/dev/index.md#static-analysis).
 - Options (WENGI-39): `smoke:gui-cli` builds `WEngineGui` and checks exit codes
   for headless `--help` (0) and unknown arguments (2); `smoke:tui-off` runs with `BUILD_TUI=OFF`

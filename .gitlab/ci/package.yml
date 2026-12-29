@@ -54,6 +54,7 @@ test:release-publish-fixture:
 
 .rules:release:
   rules:
+    - !reference [.rules:default-push, rules]
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/
     - if: >-
         $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

@@ -56,6 +56,7 @@ class PagesTest(unittest.TestCase):
         self.write("out/pages-evidence/test:gcc:dev.txt", "42 100 success\n")
         self.write("out/pages-evidence/test:clang:dev.txt", "41 999 success\n")
         self.write("out/pages-evidence/lint:clang-tidy.txt", "42 112 failed\n")
+        self.write("out/pages-evidence/lint:format:full.txt", "42 113 success\n")
         self.write("out/ci/test-gcc-dev/junit.xml", '<testsuite><testcase name="runner" status="run"/></testsuite>')
         self.write("out/ci/test-gcc-dev/build.log", "Build output")
         self.write("out/ci/test-gcc-dev/ctest.log", "CTest output")
@@ -70,7 +71,7 @@ class PagesTest(unittest.TestCase):
         self.assertIn("`test:clang:dev`) | Unavailable", summary)
         self.assertNotIn("/-/jobs/999", summary)
         self.assertIn(f"`lint:clang-tidy`]({PROJECT}/-/jobs/112)) | Failed", summary)
-        self.assertIn("Formatting (changed files)", summary)
+        self.assertIn(f"Formatting (full tree) ([`lint:format:full`]({PROJECT}/-/jobs/113)) | Passed |", summary)
         self.assertIn("Skipped (schedule only)", summary)
 
     def test_schedule_snapshot_downloads_require_opt_in_and_matching_evidence(self):
@@ -190,7 +191,7 @@ class PagesTest(unittest.TestCase):
             "CI_PIPELINE_URL": f"{PROJECT}/-/pipelines/42",
             "CI_COMMIT_SHA": commit,
             "CI_COMMIT_REF_NAME": "main",
-            "CI_PIPELINE_SOURCE": "schedule",
+            "CI_PIPELINE_SOURCE": "push",
             "CI_ENVIRONMENT_URL": SITE_URL,
             "WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "0",
             "WORKSHOP_DOCS_BOOTSTRAP_CSS": "bootstrap.css",
@@ -200,6 +201,10 @@ class PagesTest(unittest.TestCase):
             self.write(f"{directory}/provenance.txt", f"42 {commit} 100\n")
         for directory in ("build/docs", "out/ci-coverage"):
             self.write(f"{directory}/html/index.html", "<html><body>Report</body></html>")
+        archive = "PhysicsSimApp-1.0.0-main.7-linux-x86_64.tar.gz"
+        self.write(f"out/release/{archive}", "archive")
+        self.write(f"out/release/{archive}.sha256", "checksum")
+        self.write("out/pages-evidence/publish:package.txt", "42 101 success\n")
         self.write("out/ci/benchmark-gcc-release/configure.log", "Configure output")
         self.write("out/ci/benchmark-gcc-release/compile_commands.json", json.dumps([
             {"command": "g++ -O3 -DNDEBUG -o CMakeFiles/bench_ohm.dir/bench_ohm.cpp.o -c bench_ohm.cpp"}
@@ -226,7 +231,9 @@ class PagesTest(unittest.TestCase):
         summary = (workspace / "source/ci-summary.inc").read_text()
         self.assertIn(f"`benchmark:gcc:release`]({PROJECT}/-/jobs/100)) | Passed", summary)
         self.assertIn(f"{PROJECT}/-/jobs/100/artifacts/file/out/ci/benchmark-gcc-release/configure.log", summary)
-        self.assertIn("Skipped: main snapshot publication", (workspace / "source/ci-downloads.inc").read_text())
+        downloads_markup = (workspace / "source/ci-downloads.inc").read_text()
+        self.assertIn(f"{PROJECT}/-/jobs/101/artifacts/raw/out/release/{archive}", downloads_markup)
+        self.assertIn(f"{archive}.sha256", downloads_markup)
         self.assertEqual(Path("public/benchmarks/current/bench_ohm.csv").read_text(), performance_csv)
         self.assertEqual(
             Path("public/benchmarks/baseline/bench_ohm.csv").read_bytes(), (baseline / "bench_ohm.csv").read_bytes()

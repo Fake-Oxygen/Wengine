@@ -17,6 +17,13 @@ workflow:
         # The security templates otherwise suppress scans on scheduled branches with open MRs.
         AST_ENABLE_MR_PIPELINES: "false"
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_TAG
+    - if: &protected_default_push >-
+        $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+        && $CI_COMMIT_REF_PROTECTED == "true"
+      auto_cancel:
+        on_new_commit: interruptible
+      variables:
+        AST_ENABLE_MR_PIPELINES: "false"
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
       when: never
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH
@@ -37,10 +44,17 @@ default:
 
 .rules:fast:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH
+    - if: >-
+        $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH
+        && ($CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH || $CI_COMMIT_REF_PROTECTED != "true")
+
+.rules:default-push:
+  rules:
+    - if: *protected_default_push
 
 .rules:full:
   rules:
+    - if: *protected_default_push
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_TAG
@@ -52,6 +66,7 @@ default:
 
 .rules:pages:
   rules:
+    - if: *protected_default_push
     - if: $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
 
 include:

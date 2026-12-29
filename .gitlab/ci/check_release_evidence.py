@@ -124,11 +124,11 @@ def check_release_evidence():
     tag = os.environ.get("CI_COMMIT_TAG", "")
     if source == "push" and re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
         check_tag_evidence(branch)
-    elif not (
-        source == "schedule" and not tag and os.environ.get("CI_COMMIT_BRANCH") == branch
-        and os.environ.get("WENGINE_CI_PUBLISH_MAIN_SNAPSHOT") == "1"
-    ):
-        raise ValueError("Expected a pushed version tag or an opted-in default-branch schedule")
+        return
+    if not tag and os.environ.get("CI_COMMIT_BRANCH") == branch:
+        if source == "push" or (source == "schedule" and os.environ.get("WENGINE_CI_PUBLISH_MAIN_SNAPSHOT") == "1"):
+            return
+    raise ValueError("Expected a pushed version tag, default-branch push, or opted-in default-branch schedule")
 
 
 if __name__ == "__main__":

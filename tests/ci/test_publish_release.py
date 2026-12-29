@@ -230,13 +230,21 @@ class PublishReleaseTest(unittest.TestCase):
         self.assertEqual(self.registry.evidence_requests, [])
         self.assert_valid_pair()
 
+    def test_default_branch_push_publishes_snapshot_without_opt_in(self):
+        self.archive, self.checksum = self.package_paths("1.2.3-main.7")
+        self.create_archive(tag="")
+        self.publish(CI_COMMIT_TAG="", CI_COMMIT_BRANCH="main")
+        self.assertEqual(self.registry.evidence_requests, [])
+        self.assert_valid_pair()
+
     def test_denied_release_sources_and_refs(self):
         for variables in (
             {"CI_COMMIT_REF_PROTECTED": "false"},
             {"CI_PIPELINE_SOURCE": "schedule", "WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "1"},
             {"CI_PIPELINE_SOURCE": "merge_request_event"},
             {"CI_PIPELINE_SOURCE": "web"},
-            {"CI_COMMIT_TAG": "", "CI_COMMIT_BRANCH": "main", "WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "1"},
+            {"CI_COMMIT_TAG": "", "CI_COMMIT_BRANCH": "main", "CI_COMMIT_REF_PROTECTED": "false"},
+            {"CI_COMMIT_TAG": "", "CI_COMMIT_BRANCH": "feature", "WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "1"},
             {"CI_PIPELINE_SOURCE": "schedule", "CI_COMMIT_TAG": "", "CI_COMMIT_BRANCH": "feature",
              "WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "1"},
         ):

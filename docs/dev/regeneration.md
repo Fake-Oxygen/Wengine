@@ -43,14 +43,14 @@ It needs no network and does not check external URLs.
   the complete HTML tree for the hub's `docs/` path. Repository-document
   links in that tree point to the GitLab commit used for the build.
 - `publish:pages` runs after all earlier stages pass on protected default-branch
-  schedules. It reads report trees, job status, and JUnit
+  pushes and schedules. It reads report trees, job status, and JUnit
   from explicit same-pipeline artifact dependencies and renders
   `docs/hub/` with Furo and Bootstrap utilities. Before uploading, it
   checks the producers' pipeline and commit, required files, and internal
   navigation. Producer artifact expiry does not affect the deployed site.
-- **CI and Builds** offers snapshot downloads when the schedule opted in
-  and has a successful `publish:package` record for the same pipeline
-  with both the archive and checksum.
+- **CI and Builds** offers snapshot downloads for pushes and opted-in schedules
+  with successful same-pipeline `publish:package` evidence and both the archive
+  and checksum.
 - The `wengine-pages` resource group serializes the publishing job. Under
   that lock it uses `CI_JOB_TOKEN` to read the `pages` environment's last
   successful deployment and refuses to publish an older pipeline. Keep
@@ -88,9 +88,9 @@ It needs no network and does not check external URLs.
   branch (`read_repositories`), pipelines (`read_pipelines`), and jobs
   (`read_jobs`). A successful protected-default-branch schedule must have
   completed before the tag pipeline was created, for the identical SHA.
-- The gate checks the required full-validation jobs, including Pages
-  (which runs only on protected default-branch schedules), before archiving
-  and again before upload. Missing or inaccessible evidence blocks release.
+- The gate checks the required jobs in that schedule, including Pages,
+  before archiving and again before upload. Missing or inaccessible evidence
+  blocks release.
 
 ## Refresh catalogs when inventories change
 

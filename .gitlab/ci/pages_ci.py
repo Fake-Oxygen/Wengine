@@ -117,18 +117,14 @@ def build_summary(project, pipeline_id, source, docs_job, coverage_job, bench_jo
     checks = [
         ("Clang-Tidy", "lint:clang-tidy", (("Lint log", "ci-tidy.log"), ("Diagnostics", "ci-tidy-diagnostics.json")), ()),
         ("Cppcheck", "lint:cppcheck", (("HTML", "ci-cppcheck-report/index.html"), ("XML", "ci-cppcheck.xml")), ()),
+        ("Formatting (full tree)", "lint:format:full", (("Format log", "ci-format-full.log"),), ()),
     ]
-    scheduled = source == "schedule"
-    if scheduled:
-        checks.append(("Formatting (full tree)", "lint:format:full", (("Format log", "ci-format-full.log"),), ()))
-    else:
-        checks.append(("Formatting (changed files)", "lint:format:changed", (("Format log", "ci-format.log"),), ()))
     for title, name, files, tests in checks:
         rows.append(job_row(title, name, *job_evidence(project, pipeline_id, name), files, tests))
 
     valgrind_dir = ci_evidence_dir(gcc_dev) / "Testing" / "Valgrind"
     valgrind_logs = [(path.stem, path) for path in sorted(valgrind_dir.glob("*.log"))]
-    if scheduled:
+    if source == "schedule":
         url, status = job_evidence(project, pipeline_id, gcc_dev)
         if status != "Passed" or not valgrind_logs:
             status = "Unavailable"
