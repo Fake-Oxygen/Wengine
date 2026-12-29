@@ -127,6 +127,7 @@ class LintSelectionTest(unittest.TestCase):
         self.assert_selection(self.lint("format", "--base", "missing-ref"), full)
         self.assert_selection(self.lint("format", "--base", "HEAD^{tree}"), full)
         self.assert_selection(self.lint("format", CI_PIPELINE_SOURCE="push", CI_COMMIT_BEFORE_SHA="0" * 40), full)
+        self.assert_selection(self.lint("format", CI_PIPELINE_SOURCE="push", CI_COMMIT_SHA=head), full)
         self.assert_selection(
             self.lint("format", CI_PIPELINE_SOURCE="merge_request_event", CI_COMMIT_BEFORE_SHA=before), full
         )

@@ -1,5 +1,5 @@
 coverage:gcc:
-  extends: .rules:main-tag-schedule
+  extends: .rules:full
   stage: analysis
   needs: []
   cache: []

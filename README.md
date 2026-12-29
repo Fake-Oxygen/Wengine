@@ -157,10 +157,13 @@ in the preset's build directory (`build-dev/` or `build-bench/`).
 GitLab CI ([`.gitlab-ci.yml`](.gitlab-ci.yml) holds the image tags, variables,
 workflow rules and default cache; jobs live in per-stage files under
 `.gitlab/ci/`): stages `lint → build → test → analysis → docs → package → publish`,
-workflow/job rules for merge requests, default-branch pushes, schedules
-and tags, recursive submodule fetch, and a ccache keyed by compiler and
-`CMakeLists.txt`. New MR commits cancel superseded jobs; default-branch
-and tag pipelines keep running.
+recursive submodule fetch, and a ccache keyed by compiler and `CMakeLists.txt`.
+
+- Branch pushes run strict GCC `test:dev`, changed-file formatting,
+  `docs:living-spec`, `test:release-publish`, and both security scans.
+  Once a branch has an open merge request, the full MR pipeline replaces
+  the branch pipeline. New commits cancel superseded interruptible push
+  and MR jobs; scheduled and tag pipelines keep running.
 
 - [WEngine hub](https://gitlab-pages.homelab.lan/simulators/wengine/) (GitLab
   sign-in and project membership required): docs, coverage, benchmark results,
@@ -195,7 +198,7 @@ and tag pipelines keep running.
 - Logic GPU coverage: CPU test jobs verify `gpu_stub.cpp` in their compile
   database. The optional `build:hip` schedule check compiles for `gfx1030`.
   See [Logic GPU coverage](docs/dev/index.md#logic-gpu-coverage).
-- Benchmark smoke (WENGI-41): on default-branch pushes, tags and schedules,
+- Benchmark smoke (WENGI-41): on merge requests, tag pushes and schedules,
   `build:bench` builds `bench` once, verifies
   `-O3` and `NDEBUG` in the compile commands, then runs all enabled benchmarks
   with short inputs and a 30-second timeout each. `bench_logic --smoke` runs
@@ -242,7 +245,7 @@ and tag pipelines keep running.
   smoke tests](docs/tests/index.md#parser-fuzz-smoke) and uploads failing inputs.
 - Security scans (WENGI-66): `semgrep-sast` and `secret_detection` use the
   built-in templates on GitLab CE 19.6.3 and the Linux amd64 Docker runner.
-  They run on merge requests, default-branch pushes, and branch schedules.
+  They run on merge requests, branch pushes, and branch schedules.
   Both skip submodule checkout and exclude `external/` from findings.
   Secret detection uses the template's commit-range scan; CI does not
   enable a full-history scan.
@@ -257,7 +260,7 @@ and tag pipelines keep running.
     and Git submodules aren't inventoried by the default lockfile scan.
     Revisit when Ultimate is available and CI can generate an SBOM covering
     those dependencies.
-- Coverage (WENGI-41, WENGI-98): on default-branch pushes, tags and schedules,
+- Coverage (WENGI-41, WENGI-98): on merge requests, tag pushes and schedules,
   `coverage:gcc` runs CTest in a separate GCC-instrumented `dev` tree. GitLab
   shows the job's project-source line coverage and its CTest results.
   - Browse `out/ci-coverage/html/index.html` or download `coverage.info` from
@@ -270,11 +273,11 @@ and tag pipelines keep running.
   a warmed cache. Record GitLab pipeline duration and queue time against
   the agreed MR budget, and use `out/ci/<job-slug>/ccache.txt` to
   confirm the observed hits and misses.
-- Format: `format:check` blocks merge requests and default-branch pushes
-  on formatting errors in C/C++ files changed against the MR diff base or
-  push before-SHA, excluding `external/`.
+- Format: `format:check` blocks branch pushes on formatting errors in C/C++
+  files changed against the push before-SHA, excluding `external/`.
   An unavailable base falls back to tracked files; Git enumeration errors fail
-  the job. `format:check:full` checks the tracked tree on schedules and tags.
+  the job. `format:check:full` checks the tracked tree on merge requests,
+  schedules, and tag pushes.
 - Tidy/cppcheck: see [static analysis scope, reports, and review](docs/dev/index.md#static-analysis).
 - Options (WENGI-39): `build:gui` builds `WEngineGui`, headless `--help`
   exits 0 (unknown args 2); `build:tui-off` runs with `BUILD_TUI=OFF`
@@ -289,7 +292,7 @@ and tag pipelines keep running.
 
 Reproduce the [lint jobs](.gitlab/ci/lint.yml) from the root of a clean
 checkout of the commit to check, with submodules initialized, in the CI
-`cpp:stable` image. Set `base` to the MR diff base or push before-SHA.
+`cpp:stable` image. Set `base` to the push before-SHA for changed-file formatting.
 
 ```sh
 python3 .gitlab/ci/lint.py format --base "$base"

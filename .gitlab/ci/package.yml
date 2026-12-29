@@ -1,5 +1,5 @@
 test:install-smoke:
-  extends: .rules:standard
+  extends: .rules:full
   stage: test
   needs: [test:test-opt]
   cache: []
@@ -43,7 +43,7 @@ test:install-smoke:
       junit: out/install-smoke/junit.xml
 
 test:release-publish:
-  extends: .rules:standard
+  extends: .rules:fast-and-full
   stage: test
   needs: []
   cache: []

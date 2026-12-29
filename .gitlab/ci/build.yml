@@ -1,5 +1,5 @@
 .build-template:
-  extends: .rules:standard
+  extends: .rules:full
   stage: build
   needs: []
   timeout: 30m
@@ -42,7 +42,6 @@
 
 build:bench:
   extends: .build-template
-  rules: !reference [.rules:main-tag-schedule, rules]
   variables:
     PRESET: bench
     BUILD_DIR: build-bench

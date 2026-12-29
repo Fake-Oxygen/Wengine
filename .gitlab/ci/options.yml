@@ -4,7 +4,7 @@
 # GUI build (WENGI-39): WEngineGui compiles against SDL2+Vulkan from the
 # cpp image; --help must exit 0 headlessly (it returns before SDL_Init).
 build:gui:
-  extends: .rules:standard
+  extends: .rules:full
   stage: build
   needs: []
   timeout: 30m
@@ -56,7 +56,7 @@ build:gui:
 # TUI-off build (WENGI-39): CLI builds and runs without ncurses TUI;
 # --tui fails loudly with the rebuild hint (exit 1), never silently.
 build:tui-off:
-  extends: .rules:standard
+  extends: .rules:full
   stage: build
   needs: []
   timeout: 30m
@@ -119,7 +119,7 @@ build:tui-off:
 # GUI independence (WENGI-39): default tests build and pass with SDL2 and
 # Vulkan package discovery disabled (BUILD_GUI=OFF, TUI retained).
 test:no-gui-discovery:
-  extends: .rules:standard
+  extends: .rules:full
   stage: test
   timeout: 60m
   needs: []
@@ -179,7 +179,7 @@ test:no-gui-discovery:
       junit: [ci-nogui-junit.xml]
 
 configure:cli-off:
-  extends: .rules:standard
+  extends: .rules:full
   stage: build
   needs: []
   cache: []
@@ -196,7 +196,7 @@ configure:cli-off:
 
 # Keep the full ROS2 build: targeted builds can skip runtime-loaded typesupport.
 hil:ros2:
-  extends: .rules:standard
+  extends: .rules:full
   image: 192.168.10.154:5050/resources/workshop-images/cpp-ros2:stable
   stage: test
   needs: []

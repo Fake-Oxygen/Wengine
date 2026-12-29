@@ -91,7 +91,7 @@ sanitize:tsan:
       '
 
 fuzz:smoke:
-  extends: .rules:standard
+  extends: .rules:full
   stage: analysis
   needs: []
   timeout: 20m

@@ -1,5 +1,5 @@
 zephyr:examples:
-  extends: .rules:standard
+  extends: .rules:full
   stage: build
   image: 192.168.10.154:5050/resources/workshop-images/zephyr-full:full-stable
   needs: []

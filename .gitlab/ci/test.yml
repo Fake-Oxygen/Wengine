@@ -27,7 +27,7 @@
         - out/ci/$CI_JOB_NAME_SLUG/retry-junit.xml
 
 test:dev:
-  extends: .test-template
+  extends: [.test-template, .rules:fast-and-full]
   variables:
     CCACHE_POLICY: pull-push
     PRESET: dev

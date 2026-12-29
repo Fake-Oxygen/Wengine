@@ -1,5 +1,5 @@
 docs:living-spec:
-  extends: .rules:standard
+  extends: .rules:fast-and-full
   stage: docs
   needs: []
   cache: []

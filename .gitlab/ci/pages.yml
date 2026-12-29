@@ -23,7 +23,6 @@ publish:pages:
     - build:clang
     - test:dev
     - test:test-opt
-    - format:check
     - format:check:full
     - lint:tidy
     - lint:cppcheck
