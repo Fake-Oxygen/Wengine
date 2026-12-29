@@ -33,7 +33,7 @@
 namespace wengine::link {
 
 #ifdef WENGINE_TEST_TCP_WORKER_DEQUEUE
-static void test_after_tcp_worker_dequeue();
+extern void test_after_tcp_worker_dequeue();
 #endif
 
 namespace {
