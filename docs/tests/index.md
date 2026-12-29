@@ -50,10 +50,11 @@ delivery).
   runtimes. It adds `fuzz_link_frame`, `fuzz_uart`, `fuzz_compact`,
   `fuzz_verilog`, `fuzz_vhdl`, and `fuzz_yaml` and instruments their parser
   code. The ordinary build and tests do not require those runtimes.
-- Seed corpora live in `tests/fuzz/<family>/seed`. The link, UART, and compact
+- Seed corpora live in `tests/fuzz/<family>/seed`. The link, UART, and frame compact
   seeds come from `test_link_protocol.cpp`, `test_uart_codec.cpp`, and
-  `test_link_compact.cpp`; the HDL and workspace seeds come from
-  `examples/logic/`.
+  `test_link_compact.cpp`; the compact sample-block seed is generated with
+  `sample::encode_block` (3 channels) and exercises `decode_block` in `fuzz_compact`.
+  The HDL and workspace seeds come from `examples/logic/`.
 - The `smoke:parser-fuzz` job allows up to 60 seconds per harness and 10 seconds per
   input. It saves crash and timeout inputs under `out/fuzz/fuzz/<family>/artifacts/`
   and CTest logs under `out/fuzz/Testing/Temporary/`.
