@@ -1017,7 +1017,8 @@ version gate, lag accounting), `test_link_shm` (segment create/publish/
    gate, length-prefixed loopback exactness, UDP compact codec/datagrams,
    UDP payload budget (exact fit/one-over, endpoint forms, representative
    sizes),
-    transient backpressure, partial-TCP-frame preservation, sub-Hz/100-kHz soaks
+    transient backpressure, partial-TCP-frame preservation, publisher moves
+    over live connections, sub-Hz/100-kHz soaks
      and lag accounting),     `test_link_sample_block` (batched consecutive ticks
     without decimation: golden wire bytes, schema-change seals, empty
     selections, partial blocks, flatten(batch(stream)) equality, >63

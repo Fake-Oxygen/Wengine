@@ -21,10 +21,12 @@
 #include <cstring>
 #include <iostream>
 #include <netinet/in.h>
+#include <optional>
 #include <string>
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 using namespace wengine;
@@ -163,6 +165,69 @@ bool flood_until_pending(link::TcpPublisher &pub, int peer, world::Snapshot &sna
     }
   }
   return pub.has_pending_frame();
+}
+
+world::Snapshot make_one_particle_snap(std::uint64_t step) {
+  world::Snapshot snap;
+  snap.step_index = step;
+  snap.sim_time = 0.01 * static_cast<double>(step);
+  snap.pos_x = {static_cast<double>(step)};
+  snap.pos_y = {2.0};
+  snap.vel_x = {3.0};
+  snap.vel_y = {4.0};
+  return snap;
+}
+
+struct ReceivedRecord {
+  link::Frame frame;
+  std::uint64_t run_id = 0;
+  std::uint64_t seq = 0;
+};
+
+bool recv_tcp_record(int peer, const char *domain, ReceivedRecord &out) {
+  unsigned char prefix[4]{};
+  if (!recv_all(peer, prefix, sizeof(prefix))) {
+    return false;
+  }
+  const std::uint32_t rec_len = link::socket_detail::get_u32_le(prefix);
+  if (rec_len < link::compact::kHeaderSize || rec_len > link::compact::kMaxRecordBytes) {
+    return false;
+  }
+  std::vector<unsigned char> rec_bytes(rec_len);
+  if (!recv_all(peer, rec_bytes.data(), rec_len)) {
+    return false;
+  }
+  link::compact::RecordKind kind{};
+  return link::compact::decode_record(rec_bytes.data(), rec_len, domain, out.frame, out.run_id, out.seq, kind).ok() &&
+         kind == link::compact::RecordKind::kFrame;
+}
+
+bool recv_udp_record(int fd, const char *domain, ReceivedRecord &out) {
+  std::array<unsigned char, link::kMaxUdpPayload> buf{};
+  const ssize_t n = ::recvfrom(fd, buf.data(), buf.size(), 0, nullptr, nullptr);
+  if (n <= 0) {
+    return false;
+  }
+  link::compact::RecordKind kind{};
+  const std::size_t len = static_cast<std::size_t>(n);
+  return link::compact::decode_record(buf.data(), len, domain, out.frame, out.run_id, out.seq, kind).ok() &&
+         kind == link::compact::RecordKind::kFrame;
+}
+
+void assert_stats_equal(const link::PublisherStats &a, const link::PublisherStats &b) {
+  assert(a.attempted == b.attempted);
+  assert(a.published == b.published);
+  assert(a.dropped_over_bound == b.dropped_over_bound);
+  assert(a.dropped_send == b.dropped_send);
+  assert(a.dropped_pending_blocked == b.dropped_pending_blocked);
+  assert(a.dropped_queue_full == b.dropped_queue_full);
+  assert(a.disabled_after_error == b.disabled_after_error);
+  assert(a.bytes_accepted == b.bytes_accepted);
+}
+
+void assert_stats_zero(const link::PublisherStats &stats) {
+  const link::PublisherStats zero{};
+  assert_stats_equal(stats, zero);
 }
 
 void test_parse_endpoint() {
@@ -840,7 +905,309 @@ void test_finish_disconnect_reports_failure() {
   ::close(listen_fd);
 }
 
+void test_tcp_move_construct_preserves_live_connection() {
+  // Transfer after one published frame: the destination must continue the
+  // same run (run_id/stats/frame_seq) and the moved-from source must be
+  // inert, so destroying it cannot double-close the live descriptor.
+  std::uint16_t port = 0;
+  const int listen_fd = make_listener(port);
+  assert(listen_fd >= 0);
+  int peer = -1;
+  std::optional<link::TcpPublisher> dest;
+  std::uint64_t run_id = 0;
+  link::PublisherStats stats_before{};
+  const world::Snapshot snap1 = make_one_particle_snap(1);
+  const world::Snapshot snap2 = make_one_particle_snap(2);
+  {
+    link::TcpPublisher src(endpoint_for(port), "projectile");
+    assert(src.ok());
+    peer = ::accept(listen_fd, nullptr, nullptr);
+    assert(peer >= 0);
+    set_recv_timeout(peer);
+    src.on_snapshot(snap1);
+    assert(src.ok() && src.stats().published == 1 && src.stats().attempted == 1);
+    run_id = src.run_id();
+    stats_before = src.stats();
+    assert(run_id != 0);
+    dest.emplace(std::move(src));
+    assert(!src.ok() && src.status().code == core::StatusCode::kInternal);
+    assert(src.run_id() == 0);
+    assert_stats_zero(src.stats());
+    assert(!src.has_pending_frame() && src.pending_bytes() == 0);
+    assert(dest->ok() && dest->run_id() == run_id && dest->endpoint() == endpoint_for(port));
+    assert_stats_equal(dest->stats(), stats_before);
+    src.on_snapshot(snap2); // inert: must not reach the peer or disturb dest
+    assert(dest->stats().attempted == stats_before.attempted);
+  } // destroying the moved-from source must not close the transferred fd
+  assert(dest->ok());
+  dest->on_snapshot(snap2);
+  assert(dest->ok() && dest->stats().published == 2 && dest->stats().attempted == 2);
+  assert(dest->stats().bytes_accepted > stats_before.bytes_accepted);
+
+  link::TcpHello hello{};
+  assert(recv_all(peer, reinterpret_cast<unsigned char *>(&hello), sizeof(hello)));
+  assert(link::check_tcp_hello(hello, "projectile").ok());
+  ReceivedRecord rec1;
+  assert(recv_tcp_record(peer, "projectile", rec1));
+  assert(rec1.seq == 1 && rec1.run_id == run_id && rec1.frame == link::frame_from_snapshot(snap1));
+  ReceivedRecord rec2;
+  assert(recv_tcp_record(peer, "projectile", rec2));
+  assert(rec2.seq == 2 && rec2.run_id == run_id && rec2.frame == link::frame_from_snapshot(snap2));
+  ::close(peer);
+  ::close(listen_fd);
+}
+
+void test_tcp_move_assign_over_open_destination() {
+  // Assignment over a live destination: the old destination socket closes
+  // (its peer reads EOF after the buffered records) while the destination
+  // inherits the source connection, run_id, counters, and next sequence.
+  std::uint16_t port_a = 0;
+  std::uint16_t port_b = 0;
+  const int listen_a = make_listener(port_a);
+  const int listen_b = make_listener(port_b);
+  assert(listen_a >= 0 && listen_b >= 0);
+  const world::Snapshot snap_a1 = make_one_particle_snap(1);
+  const world::Snapshot snap_a2 = make_one_particle_snap(2);
+  const world::Snapshot snap_a3 = make_one_particle_snap(3);
+  const world::Snapshot snap_b1 = make_one_particle_snap(11);
+  const world::Snapshot snap_b2 = make_one_particle_snap(12);
+
+  link::TcpPublisher dest(endpoint_for(port_b), "projectile");
+  assert(dest.ok());
+  const int peer_b = ::accept(listen_b, nullptr, nullptr);
+  assert(peer_b >= 0);
+  set_recv_timeout(peer_b);
+  dest.on_snapshot(snap_b1);
+  dest.on_snapshot(snap_b2);
+  assert(dest.ok() && dest.stats().published == 2);
+  const std::uint64_t run_b = dest.run_id();
+
+  std::uint64_t run_a = 0;
+  link::PublisherStats stats_a{};
+  int peer_a = -1;
+  {
+    link::TcpPublisher src(endpoint_for(port_a), "projectile");
+    assert(src.ok());
+    peer_a = ::accept(listen_a, nullptr, nullptr);
+    assert(peer_a >= 0);
+    set_recv_timeout(peer_a);
+    src.on_snapshot(snap_a1);
+    assert(src.ok() && src.stats().published == 1);
+    run_a = src.run_id();
+    stats_a = src.stats();
+    dest = std::move(src);
+    assert(!src.ok() && src.status().code == core::StatusCode::kInternal);
+    assert(src.run_id() == 0);
+    assert_stats_zero(src.stats());
+  } // moved-from source destruction must leave the transferred fd open
+  assert(dest.ok() && dest.run_id() == run_a && run_a != run_b);
+  assert(dest.endpoint() == endpoint_for(port_a));
+  assert_stats_equal(dest.stats(), stats_a);
+
+  // Old endpoint cleanup is observable: peer_b drains hello + both buffered
+  // records and then sees EOF, never a timeout.
+  link::TcpHello hello_b{};
+  assert(recv_all(peer_b, reinterpret_cast<unsigned char *>(&hello_b), sizeof(hello_b)));
+  assert(link::check_tcp_hello(hello_b, "projectile").ok());
+  ReceivedRecord rec_b1;
+  assert(recv_tcp_record(peer_b, "projectile", rec_b1));
+  assert(rec_b1.seq == 1 && rec_b1.run_id == run_b && rec_b1.frame == link::frame_from_snapshot(snap_b1));
+  ReceivedRecord rec_b2;
+  assert(recv_tcp_record(peer_b, "projectile", rec_b2));
+  assert(rec_b2.seq == 2 && rec_b2.frame == link::frame_from_snapshot(snap_b2));
+  unsigned char tail = 0;
+  assert(::recv(peer_b, &tail, 1, 0) == 0);
+
+  dest.on_snapshot(snap_a2);
+  assert(dest.ok() && dest.stats().published == 2 && dest.stats().attempted == 2);
+
+  const link::PublisherStats stats_before_self = dest.stats();
+  link::TcpPublisher &alias = dest;
+  dest = std::move(alias); // self-move-assignment is a no-op
+  assert(dest.ok() && dest.run_id() == run_a);
+  assert_stats_equal(dest.stats(), stats_before_self);
+  dest.on_snapshot(snap_a3);
+  assert(dest.ok() && dest.stats().published == 3);
+
+  link::TcpHello hello_a{};
+  assert(recv_all(peer_a, reinterpret_cast<unsigned char *>(&hello_a), sizeof(hello_a)));
+  assert(link::check_tcp_hello(hello_a, "projectile").ok());
+  ReceivedRecord rec_a1;
+  assert(recv_tcp_record(peer_a, "projectile", rec_a1));
+  assert(rec_a1.seq == 1 && rec_a1.run_id == run_a && rec_a1.frame == link::frame_from_snapshot(snap_a1));
+  ReceivedRecord rec_a2;
+  assert(recv_tcp_record(peer_a, "projectile", rec_a2));
+  assert(rec_a2.seq == 2 && rec_a2.run_id == run_a && rec_a2.frame == link::frame_from_snapshot(snap_a2));
+  ReceivedRecord rec_a3;
+  assert(recv_tcp_record(peer_a, "projectile", rec_a3));
+  assert(rec_a3.seq == 3 && rec_a3.run_id == run_a && rec_a3.frame == link::frame_from_snapshot(snap_a3));
+  ::close(peer_a);
+  ::close(peer_b);
+  ::close(listen_a);
+  ::close(listen_b);
+}
+
+void test_tcp_move_pending_state_preserved() {
+  // A partially accepted frame's pending state (bytes left, counters) is
+  // live move state too and transfers with the destination; completing
+  // the tail itself is already covered unmoved by the finish tests.
+  std::uint16_t port = 0;
+  const int listen_fd = make_listener(port);
+  assert(listen_fd >= 0);
+  int peer = -1;
+  std::uint64_t run_id = 0;
+  std::size_t pending_before = 0;
+  {
+    std::optional<link::TcpPublisher> dest;
+    {
+      link::TcpPublisher src(endpoint_for(port), "projectile");
+      assert(src.ok());
+      peer = ::accept(listen_fd, nullptr, nullptr);
+      assert(peer >= 0); // held open, never read: backpressure is forced
+
+      world::Snapshot snap;
+      make_backpressure_snapshot(snap);
+      assert(flood_until_pending(src, peer, snap, 2000));
+      assert(src.ok() && src.has_pending_frame() && src.pending_bytes() > 0);
+      run_id = src.run_id();
+      pending_before = src.pending_bytes();
+      const link::PublisherStats stats_before = src.stats();
+      dest.emplace(std::move(src));
+      assert(!src.ok() && !src.has_pending_frame() && src.pending_bytes() == 0);
+      assert(src.run_id() == 0);
+      assert_stats_zero(src.stats());
+      assert(dest->ok() && dest->run_id() == run_id);
+      assert(dest->has_pending_frame() && dest->pending_bytes() == pending_before);
+      assert_stats_equal(dest->stats(), stats_before);
+    } // moved-from source destruction must not close the pending tail's fd
+    assert(dest->ok() && dest->has_pending_frame() && dest->pending_bytes() == pending_before);
+  } // destination destruction abandons the tail without waiting, by design
+  ::close(peer);
+  ::close(listen_fd);
+}
+
+void test_udp_move_construct_preserves_live_connection() {
+  // Same transfer contract on datagrams: connected socket, run_id,
+  // payload budget, and counters survive; the source is inert afterwards.
+  std::uint16_t port = 0;
+  const int receiver = make_udp_receiver(port);
+  assert(receiver >= 0);
+  const world::Snapshot snap1 = make_one_particle_snap(1);
+  const world::Snapshot snap2 = make_one_particle_snap(2);
+  constexpr std::size_t kBudget = 4096;
+  static_assert(kBudget != link::kDefaultUdpPayloadBudget && kBudget <= link::kMaxUdpPayload);
+  std::optional<link::UdpPublisher> dest;
+  std::uint64_t run_id = 0;
+  link::PublisherStats stats_before{};
+  {
+    link::UdpPublisher src(endpoint_for(port), "projectile", &link::frame_from_snapshot, kBudget);
+    assert(src.ok() && src.payload_budget() == kBudget);
+    src.on_snapshot(snap1);
+    assert(src.ok() && src.stats().published == 1 && src.stats().attempted == 1);
+    run_id = src.run_id();
+    stats_before = src.stats();
+    assert(run_id != 0);
+    dest.emplace(std::move(src));
+    assert(!src.ok() && src.status().code == core::StatusCode::kInternal);
+    assert(src.run_id() == 0);
+    assert(src.payload_budget() == link::kDefaultUdpPayloadBudget);
+    assert(src.last_over_bound_bytes() == 0);
+    assert_stats_zero(src.stats());
+    assert(dest->ok() && dest->run_id() == run_id && dest->endpoint() == endpoint_for(port));
+    assert(dest->payload_budget() == kBudget);
+    assert_stats_equal(dest->stats(), stats_before);
+    src.on_snapshot(snap2); // inert: sends nothing, leaves dest untouched
+    assert(dest->stats().attempted == stats_before.attempted);
+  } // destroying the moved-from source must not close the transferred fd
+  dest->on_snapshot(snap2);
+  assert(dest->ok() && dest->stats().published == 2 && dest->stats().attempted == 2);
+  assert(dest->stats().bytes_accepted > stats_before.bytes_accepted);
+
+  ReceivedRecord rec1;
+  assert(recv_udp_record(receiver, "projectile", rec1));
+  assert(rec1.seq == 1 && rec1.run_id == run_id && rec1.frame == link::frame_from_snapshot(snap1));
+  ReceivedRecord rec2;
+  assert(recv_udp_record(receiver, "projectile", rec2));
+  assert(rec2.seq == 2 && rec2.run_id == run_id && rec2.frame == link::frame_from_snapshot(snap2));
+  ::close(receiver);
+}
+
+void test_udp_move_assign_over_open_destination() {
+  // Assignment over a live destination: the destination inherits the
+  // source socket/run/budget/counters (old run and sequence discarded),
+  // and the source is left inert with the default budget.
+  std::uint16_t port_a = 0;
+  std::uint16_t port_b = 0;
+  const int receiver_a = make_udp_receiver(port_a);
+  const int receiver_b = make_udp_receiver(port_b);
+  assert(receiver_a >= 0 && receiver_b >= 0);
+  const world::Snapshot snap_a1 = make_one_particle_snap(1);
+  const world::Snapshot snap_a2 = make_one_particle_snap(2);
+  const world::Snapshot snap_a3 = make_one_particle_snap(3);
+  const world::Snapshot snap_b1 = make_one_particle_snap(11);
+  const world::Snapshot snap_b2 = make_one_particle_snap(12);
+  constexpr std::size_t kBudgetA = 2048;
+
+  link::UdpPublisher dest(endpoint_for(port_b), "projectile");
+  assert(dest.ok() && dest.payload_budget() == link::kDefaultUdpPayloadBudget);
+  dest.on_snapshot(snap_b1);
+  dest.on_snapshot(snap_b2);
+  assert(dest.ok() && dest.stats().published == 2);
+  const std::uint64_t run_b = dest.run_id();
+
+  std::uint64_t run_a = 0;
+  link::PublisherStats stats_a{};
+  {
+    link::UdpPublisher src(endpoint_for(port_a), "projectile", &link::frame_from_snapshot, kBudgetA);
+    assert(src.ok() && src.payload_budget() == kBudgetA);
+    src.on_snapshot(snap_a1);
+    assert(src.ok() && src.stats().published == 1);
+    run_a = src.run_id();
+    stats_a = src.stats();
+    dest = std::move(src);
+    assert(!src.ok() && src.status().code == core::StatusCode::kInternal);
+    assert(src.run_id() == 0);
+    assert(src.payload_budget() == link::kDefaultUdpPayloadBudget);
+    assert_stats_zero(src.stats());
+  } // moved-from source destruction must leave the transferred fd open
+  assert(dest.ok() && dest.run_id() == run_a && run_a != run_b);
+  assert(dest.endpoint() == endpoint_for(port_a));
+  assert(dest.payload_budget() == kBudgetA);
+  assert_stats_equal(dest.stats(), stats_a);
+
+  dest.on_snapshot(snap_a2);
+  assert(dest.ok() && dest.stats().published == 2 && dest.stats().attempted == 2);
+
+  const link::PublisherStats stats_before_self = dest.stats();
+  link::UdpPublisher &alias = dest;
+  dest = std::move(alias); // self-move-assignment is a no-op
+  assert(dest.ok() && dest.run_id() == run_a && dest.payload_budget() == kBudgetA);
+  assert_stats_equal(dest.stats(), stats_before_self);
+  dest.on_snapshot(snap_a3);
+  assert(dest.ok() && dest.stats().published == 3);
+
+  ReceivedRecord rec_b1;
+  assert(recv_udp_record(receiver_b, "projectile", rec_b1));
+  assert(rec_b1.seq == 1 && rec_b1.run_id == run_b && rec_b1.frame == link::frame_from_snapshot(snap_b1));
+  ReceivedRecord rec_b2;
+  assert(recv_udp_record(receiver_b, "projectile", rec_b2));
+  assert(rec_b2.seq == 2 && rec_b2.frame == link::frame_from_snapshot(snap_b2));
+  ReceivedRecord rec_a1;
+  assert(recv_udp_record(receiver_a, "projectile", rec_a1));
+  assert(rec_a1.seq == 1 && rec_a1.run_id == run_a && rec_a1.frame == link::frame_from_snapshot(snap_a1));
+  ReceivedRecord rec_a2;
+  assert(recv_udp_record(receiver_a, "projectile", rec_a2));
+  assert(rec_a2.seq == 2 && rec_a2.run_id == run_a && rec_a2.frame == link::frame_from_snapshot(snap_a2));
+  ReceivedRecord rec_a3;
+  assert(recv_udp_record(receiver_a, "projectile", rec_a3));
+  assert(rec_a3.seq == 3 && rec_a3.run_id == run_a && rec_a3.frame == link::frame_from_snapshot(snap_a3));
+  ::close(receiver_a);
+  ::close(receiver_b);
+}
+
 } // namespace
+
+namespace {
 
 link::Frame empty_frame_adapter(const world::Snapshot &) { return link::Frame{}; }
 
@@ -931,7 +1298,6 @@ void test_tcp_empty_and_max_records() {
     ::close(listen_fd);
   }
 }
-
 void test_tcp_stall_pending_finish() {
   // Stalled reader + variable-length records: exactly one partial record
   // held, accounting identity intact, finish() completes it framed once the
@@ -1148,6 +1514,8 @@ void test_udp_budget_representative_sizes() {
   }
 }
 
+} // namespace
+
 int main() {
   test_parse_endpoint();
   test_hello_gate();
@@ -1166,6 +1534,11 @@ int main() {
   test_tcp_stall_pending_finish();
   test_udp_payload_budget();
   test_udp_budget_representative_sizes();
+  test_tcp_move_construct_preserves_live_connection();
+  test_tcp_move_assign_over_open_destination();
+  test_tcp_move_pending_state_preserved();
+  test_udp_move_construct_preserves_live_connection();
+  test_udp_move_assign_over_open_destination();
   std::cout << "test_link_sockets: OK\n";
   return 0;
 }

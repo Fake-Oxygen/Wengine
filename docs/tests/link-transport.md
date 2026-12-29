@@ -243,14 +243,16 @@ poisoning, UDP round-trips, sub-Hz TCP pacing, 100 kHz TCP and UDP soaks,
 service-pending idle behavior (no dummy snapshots), finish
 completion/timeout/disconnect accounting, empty and max records, stall/
 pending/finish interplay, and the UDP payload budget (representative
-sizes, `need=` diagnostics on indivisible records).
+sizes, `need=` diagnostics on indivisible records), publisher move construction/assignment
+over live connections.
 
 **Purpose**: sockets are the ordered bounded sample-streaming path —
 transient backpressure counts in `dropped_send`, never stalls the sim,
 with loopback peers standing in for Zephyr-side readers.
 
 **Guards against**: stalls under backpressure, silent over-bound sends,
-hello/version bypass, finish-accounting leaks, and budget overruns.
+hello/version bypass, finish-accounting leaks, budget overruns, and
+double-close on publisher moves.
 
 **How to run**:
 
