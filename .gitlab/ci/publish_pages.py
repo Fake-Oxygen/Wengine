@@ -90,17 +90,13 @@ def build_metadata(project, source):
 """
 
 
-def benchmark_table(source, destination, targets):
+def benchmark_smoke_results(source, destination, targets):
     reports = {report.stem: report for report in source.glob("*.csv")}
     missing = targets - reports.keys()
     if missing:
         raise ValueError(f"Missing benchmark CSVs in {source}: {', '.join(sorted(missing))}")
     destination.mkdir(parents=True, exist_ok=True)
-    rows = [
-        "```{raw} html",
-        '<div class="table-wrapper"><table class="docutils benchmark-results">',
-        "<thead><tr><th>Benchmark</th><th>Value</th><th>Unit</th><th>Original output</th></tr></thead>",
-    ]
+    rows = ["```{raw} html", '<div class="benchmark-smokes">']
     for target in sorted(targets):
         report = reports[target]
         with report.open(encoding="utf-8", newline="") as stream:
@@ -108,16 +104,15 @@ def benchmark_table(source, destination, targets):
         if not samples:
             raise ValueError(f"No measurements in {report}")
         shutil.copyfile(report, destination / report.name)
-        download = f'<a href="{escape(report.name)}" download>{escape(target)} CSV</a>'
-        rows.append("<tbody>")
-        for index, sample in enumerate(samples):
-            value, unit, output = (sample[column] for column in ("value", "unit", "output"))
-            if not all((value, unit, output)):
+        download = f'<a href="{escape(report.name)}" download>Download {escape(target)} smoke CSV</a>'
+        rows.append(f'<details class="benchmark-panel"><summary><code>{escape(target)}</code></summary>')
+        rows.append(f'<p class="benchmark-links">{download}</p>')
+        for sample in samples:
+            if not all(sample[column] for column in ("value", "unit", "output")):
                 raise ValueError(f"Incomplete measurement in {report}")
-            benchmark = f'<th scope="rowgroup" rowspan="{len(samples)}">{download}</th>' if index == 0 else ""
-            rows.append(f"<tr>{benchmark}<td>{escape(value)}</td><td>{escape(unit)}</td><td>{escape(output)}</td></tr>")
-        rows.append("</tbody>")
-    rows.extend(["</table></div>", "```"])
+            rows.append(f'<pre class="benchmark-output">{escape(sample["output"])}</pre>')
+        rows.append("</details>")
+    rows.extend(["</div>", "```"])
     return "\n".join(rows) + "\n"
 
 
@@ -162,10 +157,11 @@ def assemble_site(workspace):
     comparison, downloads = performance_report(
         REPO_ROOT / "benchmarks" / "baseline", bench / "performance", benchmarks, targets
     )
-    timing_tables = "## Performance comparison\n\n" + comparison
-    timing_tables += "\n## Smoke results\n\n" + benchmark_table(bench, benchmarks, targets)
+    timings = "## Performance comparison\n\n" + comparison
+    timings += "\n## Smoke results\n\nExpand a benchmark to see its original smoke output and CSV.\n\n"
+    timings += benchmark_smoke_results(bench, benchmarks, targets)
     csv_paths = {Path(f"benchmarks/{target}.csv") for target in targets}
-    (source_dir / "timings.inc").write_text(timing_tables, encoding="utf-8")
+    (source_dir / "timings.inc").write_text(timings, encoding="utf-8")
     subprocess.run(
         ["sphinx-build", "-W", "-b", "dirhtml", "-d", workspace / "doctrees", source_dir, site],
         check=True,

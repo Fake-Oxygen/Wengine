@@ -1,23 +1,23 @@
 # Benchmark results
 
-{doc}`Back to WEngine hub <index>`
+{doc}`Back to WEngine hub <index>` ·
+[How to refresh the baseline](../docs/benchmarks/index.html#refresh-the-pages-baseline)
 
-```{include} release.inc
+Each value is the median of three runs. **▲ Better** means less time or higher
+throughput; **▼ Worse** means the reverse.
+
+```{include} timings.inc
 ```
 
-The performance comparison uses median results from three runs of each fixed
-workload. Changes are **(CI − local) ÷ local**: lower times and higher rates are
-better. Bars show absolute percentage change, capped at 100%; the signed
-percentage and absolute change are shown alongside each bar.
+## Reading the comparison
 
-The local PC and CI may differ in hardware, build flags, and runtime conditions.
-These deltas describe the two runs; they cannot isolate a code regression.
-Smoke checks run separately and have no speed thresholds.
+- The percentage is **(CI − local) ÷ local**. The bar stops at 100%; the number shows the full change.
+- Different hardware and build settings can affect the results. Smoke checks have no speed thresholds.
 
-[How to refresh the baseline](../docs/benchmarks/index.html#refresh-the-pages-baseline)
+## Run provenance
 
 ```{include} benchmark-job.inc
 ```
 
-```{include} timings.inc
+```{include} release.inc
 ```

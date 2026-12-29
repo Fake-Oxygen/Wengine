@@ -145,10 +145,16 @@ class PagesTest(unittest.TestCase):
         self.assertEqual(result.stderr.strip(), "Pages publication refused: 'CI_ENVIRONMENT_NAME'")
 
     def test_benchmark_delta_directions_and_incompatible_measurements(self):
-        self.assertIn("▲ Better</strong> -25.0% (-25 ns/iter)", compare((100, "ns/iter"), (75, "ns/iter"), ""))
-        self.assertIn("▼ Worse</strong> +20.0% (+20 ns/iter)", compare((100, "ns/iter"), (120, "ns/iter"), ""))
-        self.assertIn("▲ Better</strong> +25.0% (+25 /s)", compare((100, "/s"), (125, "/s"), ""))
-        self.assertIn("▼ Worse</strong> -25.0% (-25 /s)", compare((100, "/s"), (75, "/s"), ""))
+        for unit, current, direction, percent, delta in (
+            ("ns/iter", 75, "▲ Better", "-25.0%", "-25 ns/iter"),
+            ("ns/iter", 120, "▼ Worse", "+20.0%", "+20 ns/iter"),
+            ("/s", 125, "▲ Better", "+25.0%", "+25 /s"),
+            ("/s", 75, "▼ Worse", "-25.0%", "-25 /s"),
+        ):
+            markup = compare((100, unit), (current, unit), "")
+            self.assertIn(f">{direction}<", markup)
+            self.assertIn(f">{percent}<", markup)
+            self.assertIn(f">{delta}<", markup)
         self.assertEqual(compare((100, "/s"), (100, "/s"), ""), "No change")
         self.assertEqual(compare((100, "ns/iter"), (100, "s"), ""), "Units differ")
         self.assertEqual(compare((100, "/s"), (125, "/s"), "Workload differs"), "Workload differs")
@@ -203,7 +209,12 @@ class PagesTest(unittest.TestCase):
         self.assertIn("CI test CPU", report)
         self.assertIn("Hardware or resource limits differ", report)
         self.assertIn("Runner configuration differs:</strong> Runner architecture / image", report)
-        self.assertIn("▲ Better</strong> -25.0%", report)
+        self.assertIn("▲ Better</span>", report)
+        self.assertIn("<strong>-25.0%</strong>", report)
+        self.assertIn('href="#bench_ohm"', report)
+        self.assertIn('class="benchmark-panel benchmark-group" id="bench_ohm" open>', report)
+        self.assertIn('class="benchmark-panel benchmark-group" id="bench_logic_scale">', report)
+        self.assertIn('<pre class="benchmark-output">fixture</pre>', report)
         self.assertIn("No CI measurement", report)
         downloads = ["baseline/bench_ohm.csv", "current/bench_ohm.csv", "baseline/machine.json", "current/machine.json"]
         for path in downloads:

@@ -1,14 +1,10 @@
 # Benchmarks
 
-The benchmark catalog: one entry per binary in `benchmarks/`, each naming
-the measured path, why that path matters, how to run it, how to read its
-output, and the pitfalls that make numbers lie. Measured numbers are
-machine-dependent: use the interpretation fields to decide what to compare
-(ns/iter across commits and configs), never treat absolute times as targets.
 The [Pages benchmark report](https://gitlab-pages.homelab.lan/simulators/wengine/benchmarks/)
-compares CI measurements against a checked-in reference from a local PC.
+shows CI results against the local PC baseline. This catalog explains what each
+benchmark measures and how to reproduce it.
 
-Build and run via the reproducible `bench` preset:
+## Run locally
 
 ```sh
 cmake --preset bench
@@ -16,23 +12,10 @@ cmake --build build-bench -j$(nproc)
 ./build-bench/bench_ohm 1000000
 ```
 
-Every benchmark takes an optional count argument (iterations, steps, or
-frames depending on the binary); the per-page entries document a
-representative invocation each, all verified against the current tree.
+The catalog entries show which arguments change the workload and which units
+to compare. Absolute timings depend on the machine and build.
 
-Two rules hold for the whole suite. First, the constant-folding discipline:
-a `constexpr` solver called only with literal arguments can be optimized
-away before running and therefore measures nothing. Every benchmark defeats
-this with opaque inputs — runtime-seeded xorshift vectors, `argc`-derived
-seeds, or `volatile` guards — plus a checksum/`sink` accumulation behind an
-`asm volatile` barrier so the timed loop cannot be discarded. When adding a
-benchmark, copy that machinery; the per-page Pitfalls fields name the exact
-mechanism each binary relies on. Second, the assertion policy: benchmarks
-never link `wengine_test_assert`. Their `-O3 -DNDEBUG` behavior (GCC Release
-defaults from the `bench` preset) is their own, so timing reflects shipped
-optimization, not test instrumentation.
-
-Pages:
+## Benchmark catalog
 
 - [Solver benchmarks](solvers.md): `bench_ohm`, `bench_s0`, `bench_i2c`,
   `bench_projectile`.
@@ -42,6 +25,14 @@ Pages:
 - [Logic benchmarks](logic.md): `bench_logic`, `bench_logic_yaml`.
 - [Logic scale baseline](logic-scale.md): `bench_logic_scale` (committed
   pinned-environment numbers with their own reproduction terms).
+
+## Measurement conventions
+
+- Every benchmark uses opaque inputs and keeps its result observable so the
+  compiler cannot discard the timed work. Follow the **Pitfalls** guidance in
+  the catalog when adding a benchmark.
+- Benchmarks do not link `wengine_test_assert`. The `bench` preset uses the GCC
+  Release defaults, `-O3 -DNDEBUG`, so test assertions do not affect timing.
 
 ## Refresh the Pages baseline
 

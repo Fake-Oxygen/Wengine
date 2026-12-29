@@ -13,23 +13,187 @@
   overflow-wrap: anywhere;
 }
 
-.benchmark-results td:last-child {
-  min-width: 14rem;
-  white-space: normal;
+.benchmark-jump ul,
+.benchmark-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.benchmark-jump ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.5rem;
+}
+
+.benchmark-jump a,
+.benchmark-links a {
+  display: inline-block;
+  border: 1px solid var(--color-background-border);
+  border-radius: .4rem;
+  padding: .3rem .6rem;
+}
+
+.benchmark-panel {
+  background: var(--color-background-secondary);
+  border: 1px solid var(--color-background-border);
+  border-radius: .75rem;
+  padding: 1rem 1.25rem;
   overflow-wrap: anywhere;
 }
 
-.benchmark-machines td,
-.benchmark-comparison th[colspan] {
-  white-space: normal;
-  overflow-wrap: anywhere;
+.benchmark-panel summary {
+  cursor: pointer;
+  font-weight: 600;
 }
 
-.benchmark-comparison strong {
+.benchmark-group {
+  container-type: inline-size;
+  margin: 0 0 1rem;
+  scroll-margin-top: 4rem;
+}
+
+.benchmark-group > summary span {
+  float: right;
+  margin-left: .5rem;
+  color: var(--color-foreground-muted);
+  font-size: .85rem;
+}
+
+.benchmark-group > summary code {
+  font-size: 1.05rem;
+}
+
+.benchmark-workload {
+  margin: .75rem 0;
+}
+
+.benchmark-case {
+  display: grid;
+  gap: .75rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--color-background-border);
+}
+
+.benchmark-case:last-child {
+  padding-bottom: 0;
+}
+
+.benchmark-case p,
+.benchmark-stats,
+.benchmark-stats dd {
+  margin: 0;
+}
+
+.benchmark-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.benchmark-stats dt {
+  color: var(--color-foreground-muted);
+  font-size: .8rem;
+  font-weight: 500;
+}
+
+.benchmark-change {
+  grid-column: 1 / -1;
+}
+
+@container (min-width: 38rem) {
+  .benchmark-case {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3.2fr);
+  }
+
+  .benchmark-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.4fr);
+  }
+
+  .benchmark-change {
+    grid-column: auto;
+  }
+}
+
+.benchmark-delta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .25rem .55rem;
+}
+
+.benchmark-delta strong {
+  font-size: 1.15rem;
+}
+
+.benchmark-detail {
+  color: var(--color-foreground-muted);
+  font-size: .875rem;
+}
+
+.benchmark-badge {
   color: white;
   background: var(--benchmark-direction);
-  border-radius: .25rem;
-  padding: .125rem .375rem;
+  border-radius: .35rem;
+  padding: .1rem .4rem;
+  font-size: .8rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.benchmark-machines,
+.benchmark-smokes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: .75rem;
+}
+
+.benchmark-machine {
+  align-self: start;
+}
+
+.benchmark-machine h3 {
+  margin: 0 0 .75rem;
+}
+
+.benchmark-machine p {
+  margin: .35rem 0;
+}
+
+.benchmark-machine .benchmark-cpu {
+  font-weight: 650;
+}
+
+.benchmark-machine details {
+  margin-top: .75rem;
+}
+
+.benchmark-machine dl {
+  margin: .75rem 0;
+}
+
+.benchmark-machine dt {
+  margin-top: .75rem;
+  color: var(--color-foreground-muted);
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+.benchmark-machine dd {
+  margin-left: 0;
+}
+
+.benchmark-output {
+  background: var(--color-background-primary);
+  border-radius: .4rem;
+  padding: .6rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.benchmark-smokes > details[open] {
+  grid-column: 1 / -1;
 }
 
 .benchmark-better {
@@ -40,15 +204,16 @@
   --benchmark-direction: #991b1b;
 }
 
-.benchmark-comparison meter {
+.benchmark-change meter {
   display: block;
-  width: 7rem;
+  margin-top: .2rem;
+  width: min(100%, 10rem);
 }
 
-.benchmark-comparison meter::-webkit-meter-optimum-value {
+.benchmark-change meter::-webkit-meter-optimum-value {
   background: var(--benchmark-direction);
 }
 
-.benchmark-comparison meter::-moz-meter-bar {
+.benchmark-change meter::-moz-meter-bar {
   background: var(--benchmark-direction);
 }
