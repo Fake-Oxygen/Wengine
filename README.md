@@ -1006,7 +1006,9 @@ bounded cold growth, retained-copy independence, subset-scratch reuse),
 adapter, encode/decode exactness, seqlock states incl. threaded hammer,
 version gate, lag accounting), `test_link_shm` (segment create/publish/
  read-back, headless fan-out exactness, drop-oldest, failure paths, reader
- attach/poll), `test_link_bridge` (CSV parse fidelity + rejection, inverse
+ attach/poll), `test_link_tools` (built `link_sample`/`link_fastread`
+ binaries against a live publisher: known-frame output, receipt summary,
+ exit 0/2/1), `test_link_bridge` (CSV parse fidelity + rejection, inverse
     adapter, CSV->bus->CSV byte-identity),
     `test_link_receiver` (reorder window + duplicates, session resets,
     pre-attach/skipped/confirmed separation, trailing-loss gating),

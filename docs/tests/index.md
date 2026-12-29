@@ -86,7 +86,7 @@ for example `out/fuzz/fuzz_uart /path/to/crash-input`.
 | Solvers | [Solvers](solvers.md) | `test_math_units`, `test_ohm_law`, `test_s0`, `test_i2c`, `test_ic`, `test_ldo`, `test_led`, `test_ina219`, `test_ap63205`, `test_tmc22xx` |
 | Emit and routing | [Emit and routing](emit-routing.md) | `test_emit`, `test_routing`, `test_output_health`, `test_output_queue`, `test_paced` |
 | Signals and scripting | [Signals and scripting](signal-scripting.md) | `test_signal`, `test_signal_control`, `test_lua` |
-| Link transport | [Link transport](link-transport.md) | `test_link_shm`, `test_link_protocol`, `test_link_compact`, `test_link_bridge`, `test_link_receiver`, `test_link_sample_block`, `test_link_sockets`, `test_tcp_worker`, `test_uart_codec`, `test_uart_pub` |
+| Link transport | [Link transport](link-transport.md) | `test_link_shm`, `test_link_tools`, `test_link_protocol`, `test_link_compact`, `test_link_bridge`, `test_link_receiver`, `test_link_sample_block`, `test_link_sockets`, `test_tcp_worker`, `test_uart_codec`, `test_uart_pub` |
 | Logic | [Logic](logic.md) | logic solver, sequential extensions, workspace store, CLI verbs |
 | TUI | [TUI](tui.md) | TUI executor, forms, batches, async worker, views, `tui_pty_smoke.py` |
 | GUI models | [GUI models](gui-models.md) | stream sources, sim control, panels, viewport, frame source, canvas |

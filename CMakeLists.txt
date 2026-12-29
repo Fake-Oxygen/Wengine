@@ -1040,6 +1040,16 @@ if(BUILD_TESTS)
     target_link_libraries(test_link_bridge PRIVATE wengine_core wengine_link_shm)
     add_test(NAME link_bridge COMMAND test_link_bridge)
 
+    # Built subscriber tools against a live publisher: needs the CLI targets.
+    if(TARGET link_sample AND TARGET link_fastread AND UNIX)
+        add_executable(test_link_tools tests/test_link_tools.cpp)
+        target_link_libraries(test_link_tools PRIVATE wengine_core wengine_link_shm)
+        add_dependencies(test_link_tools link_sample link_fastread)
+        add_test(NAME link_tools COMMAND test_link_tools
+            $<TARGET_FILE:link_sample> $<TARGET_FILE:link_fastread>)
+        set_tests_properties(link_tools PROPERTIES TIMEOUT 60)
+    endif()
+
     # GUI external sources: engine-only controller header, no SDL/Vulkan needed.
     add_executable(test_gui_stream_source tests/test_gui_stream_source.cpp)
     target_link_libraries(test_gui_stream_source PRIVATE wengine_core wengine_link_shm)

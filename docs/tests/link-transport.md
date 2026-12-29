@@ -44,6 +44,37 @@ Linux/macOS only. Segments are PID-tagged and unlinked by the test.
 `test_link_protocol`), socket transports (see `test_link_sockets`), or
 the replay bridge (see `test_link_bridge`).
 
+## test_link_tools
+
+**What it checks**: the built `link_sample` and `link_fastread` binaries
+against a live in-process `ShmPublisher` holding one known frame
+(step 7, `t=0.07`, one particle at `(1.5, 2.5)`, velocity `(3, 4)`):
+`--frames 1` exits 0 with the known frame in the sample output and the
+`done received=1 ... last_seq=1` receipt summary in fastread; an unknown
+flag exits 2 with usage; a missing segment exits 1 by bounded
+`--timeout-ms` expiry.
+
+**Purpose**: argument handling, stopping rules, and tool output are only
+visible across the process boundary — endpoint tests cannot cover them.
+
+**Guards against**: silent tool regressions in flag parsing, frame
+printing, and exit-code contract.
+
+**How to run**:
+
+```sh
+ctest --test-dir build -R link_tools
+./build/test_link_tools
+```
+
+**Prerequisites**: `BUILD_CLI` (registers only when the `link_sample` and
+`link_fastread` targets exist) and POSIX SHM. Children run under a hard
+kill deadline; no fixed sleeps or throughput values are asserted.
+
+**Boundaries**: does not cover end-of-run stall scenarios (see
+`examples/link_fastread_stall_repro.py`) or endpoint semantics (see
+`test_link_shm`).
+
 ## test_link_protocol
 
 **What it checks**: header init/check (version, capacities, domain size,
