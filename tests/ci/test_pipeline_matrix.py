@@ -33,10 +33,15 @@ DIFF_FORMAT = {"format:check"}
 FULL_FORMAT = {"format:check:full"}
 CASES = (
     ("merge request", "merge_request_event", "", "", STANDARD | SCANS | DIFF_FORMAT),
+    ("merge request with HIP opt-in", "merge_request_event", "", "", STANDARD | SCANS | DIFF_FORMAT, "1"),
     ("default push", "push", "main", "", STANDARD | SCANS | DIFF_FORMAT | MEASURE | PACKAGE | PAGES),
     ("tag push", "push", "", "v1.0.0", STANDARD | FULL_FORMAT | MEASURE | PACKAGE),
     ("default schedule", "schedule", "main", "", STANDARD | SCANS | FULL_FORMAT | MEASURE | PAGES),
-    ("scheduled tag", "schedule", "", "v1.0.0", STANDARD | FULL_FORMAT | MEASURE),
+    (
+        "default schedule with HIP opt-in", "schedule", "main", "",
+        STANDARD | SCANS | FULL_FORMAT | MEASURE | PAGES | {"build:hip"}, "1",
+    ),
+    ("scheduled tag", "schedule", "", "v1.0.0", STANDARD | FULL_FORMAT | MEASURE, "1"),
     ("feature push", "push", "feature", "", set()),
     ("web on main", "web", "main", "", set()),
 )
@@ -68,6 +73,7 @@ def check_merged(merged):
     assert merged["format:check:full"]["variables"]["FORCE_FULL_TREE"] == "1"
     assert merged["test:dev"]["image"]["name"].endswith("/cpp:stable")
     assert merged["hil:ros2"]["image"]["name"].endswith("/cpp-ros2:stable")
+    assert merged["build:hip"]["image"]["name"].endswith("/cpp-rocm:stable")
 
 
 def check_matrix(workspace):
@@ -92,7 +98,7 @@ def check_matrix(workspace):
         PROBE: {"stage": ".pre", "rules": probe_rules, "script": ["true"]},
     }
     probe_file.write_text(yaml.safe_dump(probe_config))
-    for event, source, branch, tag, expected in CASES:
+    for event, source, branch, tag, expected, *hip_opt_in in CASES:
         ref_args = []
         for variable, value in (("CI_COMMIT_BRANCH", branch), ("CI_COMMIT_TAG", tag)):
             ref_args.extend(("--variable", f"{variable}={value}") if value else ("--unset-variable", variable))
@@ -107,6 +113,8 @@ def check_matrix(workspace):
             f"CI_PIPELINE_SOURCE={source}",
             "--variable",
             "CI_DEFAULT_BRANCH=main",
+            "--variable",
+            f"WENGINE_CI_HIP_COMPILE={hip_opt_in[0] if hip_opt_in else '0'}",
             *ref_args,
         )
         jobs = json.loads(output)

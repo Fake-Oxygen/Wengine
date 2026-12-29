@@ -144,6 +144,7 @@ test:no-gui-discovery:
         cmake -S . -B build-nogui -DCMAKE_BUILD_TYPE=Debug \
           -DBUILD_GUI=OFF -DBUILD_TUI=ON -DBUILD_ROS2=OFF \
           -DBUILD_TESTS=ON -DBUILD_BENCHMARKS=OFF \
+          -DCMAKE_DISABLE_FIND_PACKAGE_hip=ON \
           -DCMAKE_DISABLE_FIND_PACKAGE_SDL2=ON \
           -DCMAKE_DISABLE_FIND_PACKAGE_Vulkan=ON \
           -DCMAKE_C_COMPILER_LAUNCHER=ccache \
@@ -153,6 +154,8 @@ test:no-gui-discovery:
         grep -q "^BUILD_GUI:BOOL=OFF" build-nogui/CMakeCache.txt
         grep -qE "^CMAKE_DISABLE_FIND_PACKAGE_SDL2(:[^=]+)?=ON" build-nogui/CMakeCache.txt
         grep -qE "^CMAKE_DISABLE_FIND_PACKAGE_Vulkan(:[^=]+)?=ON" build-nogui/CMakeCache.txt
+        python3 tests/ci/check_logic_gpu_backend.py build-nogui/compile_commands.json stub \
+          2>&1 | tee ci-nogui-logic-gpu-backend.log
         cmake --build build-nogui --parallel "$(nproc)" \
           2>&1 | tee "$BUILD_LOG"
         JUNIT_FILE="$CI_PROJECT_DIR/$JUNIT_FILE"
@@ -168,6 +171,7 @@ test:no-gui-discovery:
     paths:
       - build-nogui/Testing/
       - ci-nogui-configure.log
+      - ci-nogui-logic-gpu-backend.log
       - ci-nogui-build.log
       - ci-nogui-ctest.log
       - ci-nogui-junit.xml

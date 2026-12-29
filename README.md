@@ -187,11 +187,14 @@ and tag pipelines keep running.
     `tests/ci/run_preset_tests.sh dev build-dev out/ci/local-dev`.
   - Smokes: `PhysicsSimApp sim run --steps 100 --particles 1` (asserts
     `steps: 100`) and REPL `printf 'ohm 12V 3A\nexit\n'` (asserts `R = 4`).
-  - The full preset jobs check for Python's `pty` module and verify both
-    PTY smokes and `assert_probe_rejections` against CTest's JSON inventory.
+  - The full preset jobs check for Python's `pty` module and verify the
+    PTY smokes, `assert_probe_rejections`, and `logic_gpu` in CTest's JSON inventory.
   - Tests labeled `ci-retry` in CMake run with `--repeat until-pass:2`
     and retain verbose output from each attempt. CI runs all other tests
     once, including `tcp_worker` after the WENGI-58 fix.
+- Logic GPU coverage: CPU test jobs verify `gpu_stub.cpp` in their compile
+  database. The optional `build:hip` schedule check compiles for `gfx1030`.
+  See [Logic GPU coverage](docs/dev/index.md#logic-gpu-coverage).
 - Benchmark smoke (WENGI-41): on default-branch pushes, tags and schedules,
   `build:bench` builds `bench` once, verifies
   `-O3` and `NDEBUG` in the compile commands, then runs all enabled benchmarks

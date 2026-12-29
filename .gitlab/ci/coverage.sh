@@ -20,6 +20,7 @@ fi
 
 cmake --preset dev -B "$build" \
   -DBUILD_BENCHMARKS=OFF -DBUILD_ROS2=OFF -DBUILD_TUI=ON \
+  -DCMAKE_DISABLE_FIND_PACKAGE_hip=ON \
   -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
   -DCMAKE_C_FLAGS=--coverage -DCMAKE_CXX_FLAGS=--coverage \
   -DCMAKE_PROJECT_WEngine_INCLUDE="$PWD/.gitlab/ci/coverage.cmake" \
@@ -28,6 +29,8 @@ cmake --preset dev -B "$build" \
   2>&1 | tee "$artifacts/configure.log"
 
 cp "$build/compile_commands.json" "$artifacts/"
+python3 tests/ci/check_logic_gpu_backend.py "$build/compile_commands.json" stub \
+  2>&1 | tee "$artifacts/logic-gpu-backend.log"
 for target in PhysicsSimApp test_runner; do
   grep -E '^CXX_FLAGS = .*--coverage([[:space:]]|$)' "$build/CMakeFiles/$target.dir/flags.make" |
     grep -E -- '[[:space:]]-fprofile-update=atomic([[:space:]]|$)'

@@ -57,6 +57,22 @@ interruptible MR jobs. Standard jobs run on every admitted pipeline.
 - Keep generated manifests, logs, reports, and the compile database out of Git.
   The lint jobs in {repo}`.gitlab/ci/lint.yml` list the artifact paths.
 
+## Logic GPU coverage
+
+- The preset jobs, `test:no-gui-discovery`, `sanitize:asan+ubsan` and
+  `coverage:gcc` record the selected backend in their `*logic-gpu-backend.log`
+  artifacts. They require `src/logic/gpu_stub.cpp`; `logic_gpu` in these
+  jobs exercises CPU fallback.
+- `build:hip` uses the workshop `cpp-rocm:stable` image on default-branch
+  schedules with `WENGINE_CI_HIP_COMPILE=1`. The image must be published
+  before enabling the variable. The job saves the compile database and
+  verbose build log; it checks for `src/logic/gpu_hip.cpp` in HIP mode with
+  `--offload-arch=gfx1030` before building `wengine_logic_gpu`.
+- To run the same check in the image or on a ROCm host with the toolchain
+  discoverable by CMake, run `bash tests/ci/build_logic_hip.sh out/ci-hip`.
+  It requires no GPU or driver and provides compile coverage only. See
+  [test_logic_gpu](../tests/logic.md#test_logic_gpu) for device testing.
+
 ## Sanitizers
 
 - `sanitize:asan+ubsan` uses AddressSanitizer with leak detection and GCC's

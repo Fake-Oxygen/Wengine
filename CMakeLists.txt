@@ -768,6 +768,7 @@ if(BUILD_TESTS)
     add_executable(test_logic_gpu tests/test_logic_gpu.cpp)
     target_link_libraries(test_logic_gpu PRIVATE wengine_core wengine_logic_gpu)
     add_test(NAME logic_gpu COMMAND test_logic_gpu)
+    string(APPEND required_ci_tests "logic_gpu\n")
 
     # LOGIC-V2-SEQ1 sequential kind vocabulary (DFF/DLATCH): parsing +
     # fan-in + names only, links wengine_core alone like test_logic.
