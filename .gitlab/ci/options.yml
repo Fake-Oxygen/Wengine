@@ -4,7 +4,27 @@
 # GUI build (WENGI-39): WEngineGui compiles against SDL2+Vulkan from the
 # cpp image; --help must exit 0 headlessly (it returns before SDL_Init).
 build:gui:
-  extends: .rules:full
+  rules:
+    - !reference [.rules:full, rules]
+    - if: &first_branch_push '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_COMMIT_BEFORE_SHA == "0000000000000000000000000000000000000000"'
+      changes:
+        compare_to: &default_branch_ref 'refs/heads/$CI_DEFAULT_BRANCH'
+        paths: &gui_paths
+          - .gitlab-ci.yml
+          - .gitlab/ci/options.yml
+          - .gitmodules
+          - CMakeLists.txt
+          - CMakePresets.json
+          - cmake/**/*
+          - apps/gui/**/*
+          - 'external/{glm,imgui,lua}'
+          - include/wengine/cli/args.hpp
+          - 'include/wengine/{core,emit,link,physics,signal,solvers,units,world}/**/*'
+          - src/link/shm_*.cpp
+          - src/signal/**/*
+    - if: &existing_branch_push '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_COMMIT_BEFORE_SHA != "0000000000000000000000000000000000000000"'
+      changes:
+        paths: *gui_paths
   stage: build
   needs: []
   timeout: 30m
@@ -196,7 +216,30 @@ configure:cli-off:
 
 # Keep the full ROS2 build: targeted builds can skip runtime-loaded typesupport.
 hil:ros2:
-  extends: .rules:full
+  rules:
+    - !reference [.rules:full, rules]
+    - if: *first_branch_push
+      changes:
+        compare_to: *default_branch_ref
+        paths: &ros2_paths
+          - .gitlab-ci.yml
+          - .gitlab/ci/options.yml
+          - .gitmodules
+          - CMakeLists.txt
+          - CMakePresets.json
+          - cmake/**/*
+          - examples/ros2_bridge.cpp
+          - 'external/{glm,imgui,lua,yaml-cpp}'
+          - include/wengine/cli/args.hpp
+          - 'include/wengine/{core,emit,link,physics,ros2,signal,solvers,units,world}/**/*'
+          - 'src/{link,ros2,signal}/**/*'
+          - 'src/cli/commands/{sig,sim}.cpp'
+          - tests/ci/check_required_tests.py
+          - tests/test_ros2_*.cpp
+          - tests/test_sim.cpp
+    - if: *existing_branch_push
+      changes:
+        paths: *ros2_paths
   image: 192.168.10.154:5050/resources/workshop-images/cpp-ros2:stable
   stage: test
   needs: []

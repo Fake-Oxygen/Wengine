@@ -2,6 +2,7 @@ import json
 import subprocess
 from pathlib import Path
 from runpy import run_path
+from shutil import copy2, copytree, ignore_patterns
 from tempfile import TemporaryDirectory
 
 import yaml
@@ -37,6 +38,10 @@ HIP = {"WENGINE_CI_HIP_COMPILE": "1"}
 SNAPSHOT = {"WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "1"}
 UNPROTECTED = {"CI_COMMIT_REF_PROTECTED": "false"}
 OPEN_MR = {"CI_OPEN_MERGE_REQUESTS": "simulators/wengine!12"}
+GUI = {"build:gui"}
+ZEPHYR = {"zephyr:examples"}
+ROS2 = {"hil:ros2"}
+FIRST_PUSH = {"CI_COMMIT_BEFORE_SHA": "0" * 40}
 CASES = (
     ("default push", "push", "main", "", FAST, HIP | SNAPSHOT),
     ("feature push", "push", "feature", "", FAST, UNPROTECTED),
@@ -71,6 +76,23 @@ CASES = (
     ("trigger on tag", "trigger", "", "v1.0.0", set()),
     ("parent pipeline on feature", "parent_pipeline", "feature", "", set()),
 )
+PUSH_CHANGES = (
+    ("unrelated CLI", ("src/cli/commands/ohm.cpp",), set(), {}),
+    ("GUI", ("apps/gui/backend/vk_context.cpp",), GUI, {}),
+    ("Zephyr", ("examples/zephyr/common/wuart.c",), ZEPHYR, {}),
+    ("ROS2", ("src/ros2/msgs/msg/SignalBlock.msg",), ROS2, {}),
+    ("ROS2 CLI integration", ("src/cli/commands/sig.cpp",), ROS2, {}),
+    ("mixed edits", ("apps/gui/main.cpp", "examples/zephyr/socket/prj.conf"), GUI | ZEPHYR, {}),
+    ("removed ROS2 service", ("-src/ros2/msgs/srv/SigCommand.srv",), ROS2, {}),
+    ("first push with no component changes", ("src/cli/commands/ohm.cpp",), set(), FIRST_PUSH),
+    ("first push with GUI changes", ("apps/gui/main.cpp",), GUI, FIRST_PUSH),
+    ("shared CMake", ("CMakeLists.txt",), GUI | ROS2, {}),
+    ("shared engine header", ("include/wengine/signal/types.hpp",), GUI | ROS2, {}),
+    ("GUI submodule", ("external/imgui",), GUI | ROS2, {}),
+    ("shared pipeline definition", (".gitlab-ci.yml",), GUI | ROS2 | ZEPHYR, {}),
+    ("optional job definitions", (".gitlab/ci/options.yml",), GUI | ROS2, {}),
+    ("Zephyr job definition", (".gitlab/ci/zephyr.yml",), ZEPHYR, {}),
+)
 PROBE = "workflow-admission-probe"
 NEEDS = {
     "test:install-smoke": "test:test-opt",
@@ -91,15 +113,37 @@ class GitLabLoader(yaml.SafeLoader):
 GitLabLoader.add_constructor("!reference", GitLabLoader.construct_sequence)
 
 
-def ci_local(state, *args):
+def ci_local(workspace, *args):
     return subprocess.check_output(
-        ["gitlab-ci-local", "--state-dir", str(state), "--no-color", *args],
-        cwd=ROOT,
+        ["gitlab-ci-local", "--state-dir", "state", "--no-color", *args],
+        cwd=workspace,
         text=True,
     )
 
 
-def check_merged(merged):
+def fixture_repo(workspace):
+    copy2(ROOT / ".gitlab-ci.yml", workspace)
+    copytree(ROOT / ".gitlab/ci", workspace / ".gitlab/ci", ignore=ignore_patterns("__pycache__"))
+    for _, paths, _, _ in PUSH_CHANGES:
+        for path in paths:
+            file = workspace / path.removeprefix("-")
+            if not file.exists():
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text("fixture\n")
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=workspace, text=True).strip()
+
+    git("init", "--initial-branch=main", "--quiet")
+    git("add", "--all", "--force")
+    git("-c", "user.name=CI Fixture", "-c", "user.email=ci@example.test", "commit", "--quiet", "-m", "Baseline")
+    git("remote", "add", "origin", "https://gitlab.example.com/simulators/wengine.git")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    return git("rev-parse", "HEAD")
+
+
+def check_merged(merged, full_rules):
     assert merged["stages"].index("test") < merged["stages"].index("package") < merged["stages"].index("publish")
     archive = merged["package:archive"]
     assert all(merged[name]["stage"] == "package" for name in PACKAGE)
@@ -117,12 +161,21 @@ def check_merged(merged):
     assert merged["test:dev"]["image"]["name"].endswith("/cpp:stable")
     assert merged["hil:ros2"]["image"]["name"].endswith("/cpp-ros2:stable")
     assert merged["build:hip"]["image"]["name"].endswith("/cpp-rocm:stable")
+    for name in GUI | ROS2 | ZEPHYR:
+        *full, first_push, existing_push = merged[name]["rules"]
+        assert full == full_rules, name
+        branch_push = '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH'
+        zero_sha = FIRST_PUSH["CI_COMMIT_BEFORE_SHA"]
+        assert first_push["if"] == f'{branch_push} && $CI_COMMIT_BEFORE_SHA == "{zero_sha}"', name
+        assert existing_push["if"] == f'{branch_push} && $CI_COMMIT_BEFORE_SHA != "{zero_sha}"', name
+        first_changes = first_push["changes"]
+        assert first_changes["compare_to"] == "refs/heads/$CI_DEFAULT_BRANCH", name
+        assert existing_push["changes"] == {"paths": first_changes["paths"]}, name
 
 
-def check_matrix(workspace):
-    state = workspace / "state"
-    check_merged(yaml.safe_load(ci_local(state, "--preview")))
+def check_matrix(workspace, before_sha):
     config = yaml.load((ROOT / ".gitlab-ci.yml").read_text(), Loader=GitLabLoader)
+    check_merged(yaml.safe_load(ci_local(workspace, "--preview")), config[".rules:full"]["rules"])
     assert config["default"]["interruptible"] is True
     workflow = config["workflow"]
     assert workflow["auto_cancel"] == {"on_new_commit": "none"}
@@ -143,33 +196,52 @@ def check_matrix(workspace):
         PROBE: {"stage": ".pre", "rules": probe_rules, "script": ["true"]},
     }
     probe_file.write_text(yaml.safe_dump(probe_config))
-    for event, source, branch, tag, expected, *overrides in CASES:
+    event_cases = [(case[:5], case[5] if len(case) > 5 else {}, ()) for case in CASES]
+    push_cases = [
+        ((event, "push", "feature", "", FAST | optional), UNPROTECTED | overrides, paths)
+        for event, paths, optional, overrides in PUSH_CHANGES
+    ]
+    for (event, source, branch, tag, expected), overrides, paths in event_cases + push_cases:
         variables = {
             "CI_PIPELINE_SOURCE": source,
             "CI_DEFAULT_BRANCH": "main",
+            "CI_COMMIT_BEFORE_SHA": before_sha,
             "CI_COMMIT_REF_PROTECTED": "true",
             "WENGINE_CI_HIP_COMPILE": "0",
             "WENGINE_CI_PUBLISH_MAIN_SNAPSHOT": "0",
         }
         if source == "schedule":
             variables.update(schedule_rule["variables"])
-        if overrides:
-            variables.update(overrides[0])
+        variables.update(overrides)
         ref_args = []
         variables.update({"CI_COMMIT_BRANCH": branch, "CI_COMMIT_TAG": tag})
         variables.setdefault("CI_OPEN_MERGE_REQUESTS", "")
         for variable, value in variables.items():
             ref_args.extend(("--variable", f"{variable}={value}") if value else ("--unset-variable", variable))
-        output = ci_local(
-            state,
-            "--file",
-            str(probe_file),
-            "--list-json",
-            "--ignore-predefined-vars",
-            "CI_PIPELINE_SOURCE,CI_DEFAULT_BRANCH,CI_COMMIT_BRANCH,CI_COMMIT_TAG,"
-            "CI_COMMIT_REF_PROTECTED,CI_OPEN_MERGE_REQUESTS",
-            *ref_args,
-        )
+        # The simulator always diffs against origin/main. The fixture supplies the
+        # baseline for either push type; check_merged checks the actual GitLab refs.
+        original = {}
+        try:
+            for path in paths:
+                file = workspace / path.removeprefix("-")
+                original[file] = file.read_bytes()
+                if path.startswith("-"):
+                    file.unlink()
+                else:
+                    file.write_bytes(original[file] + b"\n")
+            output = ci_local(
+                workspace,
+                "--file",
+                probe_file.name,
+                "--list-json",
+                "--ignore-predefined-vars",
+                "CI_PIPELINE_SOURCE,CI_DEFAULT_BRANCH,CI_COMMIT_BRANCH,CI_COMMIT_TAG,"
+                "CI_COMMIT_BEFORE_SHA,CI_COMMIT_REF_PROTECTED,CI_OPEN_MERGE_REQUESTS",
+                *ref_args,
+            )
+        finally:
+            for file, contents in original.items():
+                file.write_bytes(contents)
         jobs = json.loads(output)
         active = {job["name"]: job for job in jobs if job["when"] != "never"}
         probe = active.pop(PROBE, None)
@@ -194,5 +266,6 @@ def check_matrix(workspace):
 
 
 if __name__ == "__main__":
-    with TemporaryDirectory(prefix=".pipeline-matrix-", dir=ROOT) as directory:
-        check_matrix(Path(directory).relative_to(ROOT))
+    with TemporaryDirectory(prefix="wengine-pipeline-matrix-") as directory:
+        workspace = Path(directory)
+        check_matrix(workspace, fixture_repo(workspace))

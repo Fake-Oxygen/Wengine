@@ -1,5 +1,16 @@
 zephyr:examples:
-  extends: .rules:full
+  rules:
+    - !reference [.rules:full, rules]
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_COMMIT_BEFORE_SHA == "0000000000000000000000000000000000000000"'
+      changes:
+        compare_to: 'refs/heads/$CI_DEFAULT_BRANCH'
+        paths: &zephyr_paths
+          - .gitlab-ci.yml
+          - .gitlab/ci/zephyr.yml
+          - examples/zephyr/**/*
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_COMMIT_BEFORE_SHA != "0000000000000000000000000000000000000000"'
+      changes:
+        paths: *zephyr_paths
   stage: build
   image: 192.168.10.154:5050/resources/workshop-images/zephyr-full:full-stable
   needs: []
