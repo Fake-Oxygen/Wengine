@@ -17,6 +17,7 @@
 #include "wengine/logic/topo.hpp"
 #include "wengine/logic/types.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -73,27 +74,65 @@ void fill_gate_slots(const Collected &in, Netlist &tmp) {
     err = at_line(sec, "too many gates (max " + std::to_string(kMaxGates) + ")");
     return false;
   }
-  // Duplicate gate ids: dense per-kind counter scan, O(N). Counters are
-  // per-kind monotonic and dense in bulk loads, so a vector indexed by
-  // counter replaces the old (ordinal, counter) hash set — same refusal,
-  // no hashing. Sparse file counters still work (gaps stay unseen).
+  // Duplicate gate ids refused in file order: dense kinds scan counter vectors; sparse kinds
+  // precompute their earliest repeat (sorted keys), so the scan reports the same row either way.
   std::array<std::uint32_t, 21> max_seen{};
+  std::array<std::size_t, 21> row_count{};
   for (const GateRow &g : gate_rows) {
     const std::size_t o = static_cast<std::size_t>(kind_ordinal(g.kind));
-    if (o < max_seen.size() && max_seen[o] < g.counter) {
-      max_seen[o] = g.counter;
+    if (o < max_seen.size()) {
+      ++row_count[o];
+      if (max_seen[o] < g.counter) {
+        max_seen[o] = g.counter;
+      }
+    }
+  }
+  std::array<bool, 21> sparse{};
+  for (std::size_t o = 0; o < sparse.size(); ++o) {
+    sparse[o] = row_count[o] > 0 && !logic::detail::counter_is_dense(max_seen[o], row_count[o]);
+  }
+  struct SparseRow {
+    std::uint64_t key = 0;
+    std::size_t index = 0;
+  };
+  std::vector<SparseRow> sparse_rows;
+  for (std::size_t i = 0; i < gate_rows.size(); ++i) {
+    const GateRow &g = gate_rows[i];
+    const std::size_t o = static_cast<std::size_t>(kind_ordinal(g.kind));
+    if (o < sparse.size() && sparse[o]) {
+      sparse_rows.push_back(SparseRow{(static_cast<std::uint64_t>(o) << 32) | g.counter, i});
+    }
+  }
+  std::sort(sparse_rows.begin(), sparse_rows.end(), [](const SparseRow &a, const SparseRow &b) noexcept {
+    return a.key != b.key ? a.key < b.key : a.index < b.index;
+  });
+  std::size_t sparse_dup = gate_rows.size();
+  for (std::size_t i = 1; i < sparse_rows.size(); ++i) {
+    if (sparse_rows[i].key == sparse_rows[i - 1].key && sparse_rows[i].index < sparse_dup) {
+      sparse_dup = sparse_rows[i].index;
     }
   }
   std::array<std::vector<char>, 21> seen;
   for (std::size_t o = 0; o < seen.size(); ++o) {
-    if (max_seen[o] != 0) {
+    if (!sparse[o] && max_seen[o] != 0) {
       seen[o].assign(static_cast<std::size_t>(max_seen[o]) + 1u, 0);
     }
   }
   for (std::size_t i = 0; i < gate_rows.size(); ++i) {
     const GateRow &g = gate_rows[i];
+    if (i == sparse_dup) {
+      err = "line " + std::to_string(line_of(sec[i])) + ": duplicate gate id '" + g.id + "'";
+      return false;
+    }
     const std::size_t o = static_cast<std::size_t>(kind_ordinal(g.kind));
-    if (o >= seen.size() || static_cast<std::size_t>(g.counter) >= seen[o].size()) {
+    if (o >= seen.size()) {
+      err = "line " + std::to_string(line_of(sec[i])) + ": duplicate gate id '" + g.id + "'";
+      return false;
+    }
+    if (sparse[o]) {
+      continue;
+    }
+    if (static_cast<std::size_t>(g.counter) >= seen[o].size()) {
       err = "line " + std::to_string(line_of(sec[i])) + ": duplicate gate id '" + g.id + "'";
       return false;
     }

@@ -777,6 +777,106 @@ void test_malformed_gate_definitions() {
   }
 }
 
+// Sparse counters (500M with 2 live gates) must not expand by counter:
+// load/save stay byte-identical, gaps read unknown, duplicates report the
+// earliest second occurrence in file order.
+void test_sparse_counters() {
+  const auto gate_line = [](const char *id, const char *kind, int inputs) {
+    return "  - {id: " + std::string(id) + ", kind: " + kind + ", inputs: " + std::to_string(inputs) +
+           ", ignore: [], ignore_output: false, delay_ps: 0}\n";
+  };
+  const std::string and_sparse = gate_line("AND500000000", "and", 2);
+  const std::string not1 = gate_line("NOT1", "not", 1);
+  const std::string hand = "version: 1\ngates:\n" + and_sparse + not1 +
+                           "wires:\n"
+                           "  - {from: AND500000000.Y, to: NOT1.1}\n"
+                           "ties:\n"
+                           "clocks:\n"
+                           "meta:\n"
+                           "  tool: wengine-logic\n";
+  {
+    logic::yaml::Workspace ws;
+    std::string err;
+    assert(logic::yaml::load_text(hand, ws, err));
+    assert(ws.netlist.live_count == 2);
+    assert(ws.netlist.slots[0].counter == 500000000u);
+    assert(ws.netlist.slots[1].counter == 1u);
+    assert(ws.netlist.next_counter[logic::kind_ordinal(logic::GateKind::kAnd)] == 500000001u);
+    assert(ws.netlist.next_counter[logic::kind_ordinal(logic::GateKind::kNot)] == 2u);
+    std::string text;
+    logic::yaml::save_text(ws.netlist, ws.init, text);
+    assert(text == hand);
+    logic::yaml::Workspace back;
+    assert(logic::yaml::load_text(text, back, err));
+    std::string again;
+    logic::yaml::save_text(back.netlist, back.init, again);
+    assert(again == hand);
+  }
+  {
+    // Gap counter in wire source position: unknown gate, atomic.
+    const std::string gap = "version: 1\ngates:\n" + and_sparse + not1 +
+                            "wires:\n"
+                            "  - {from: AND499999999.Y, to: NOT1.1}\n"
+                            "ties:\n"
+                            "clocks:\n"
+                            "meta:\n"
+                            "  tool: wengine-logic\n";
+    logic::yaml::Workspace ws;
+    std::string err;
+    assert(!logic::yaml::load_text(gap, ws, err));
+    assert(contains(err, "line 6:"));
+    assert(contains(err, "unknown gate in wire source 'AND499999999.Y'"));
+    assert(ws.netlist.live_count == 0);
+  }
+  {
+    // Direct resolver pin: sparse and dense tables share one vocabulary.
+    logic::Netlist nl;
+    assert(logic::ensure_slots(nl, 2));
+    nl.slots[0].live = true;
+    nl.slots[0].kind = logic::GateKind::kAnd;
+    nl.slots[0].counter = 500000000u;
+    nl.slots[0].input_count = 2;
+    nl.slots[1].live = true;
+    nl.slots[1].kind = logic::GateKind::kNot;
+    nl.slots[1].counter = 1;
+    nl.slots[1].input_count = 1;
+    logic::IndexedBulkResolver idx;
+    idx.build(nl);
+    assert(idx.resolve("AND500000000").ok());
+    assert(idx.resolve("AND500000000").value == 0);
+    assert(idx.resolve("and500000000").ok());
+    assert(idx.resolve("NOT1").value == 1);
+    assert(!idx.resolve("AND1").ok());
+    assert(idx.resolve("AND1").error == std::string_view("unknown gate"));
+    assert(idx.resolve("AND500000001").error == std::string_view("unknown gate"));
+    assert(idx.resolve("").error == std::string_view("bad gate name: empty"));
+    assert(idx.resolve("FOO1").error == std::string_view("bad gate name"));
+    assert(idx.resolve("AND0").error == std::string_view("bad gate name"));
+    // Rebuild over a dense netlist drops the sparse tables.
+    const logic::Netlist dense = make_pair();
+    idx.build(dense);
+    assert(idx.resolve("AND1").value == 0);
+    assert(idx.resolve("NOT1").value == 1);
+    assert(idx.resolve("AND500000000").error == std::string_view("unknown gate"));
+  }
+  const auto refuses_duplicate = [](const std::string &rows, const char *line, const char *id) {
+    const std::string text = "version: 1\ngates:\n" + rows + "wires:\nties:\nclocks:\nmeta:\n  tool: wengine-logic\n";
+    logic::yaml::Workspace ws;
+    std::string err;
+    assert(!logic::yaml::load_text(text, ws, err));
+    assert(contains(err, line));
+    assert(contains(err, id));
+    assert(ws.netlist.live_count == 0);
+  };
+  const std::string and_sparse2 = gate_line("AND500000002", "and", 2);
+  // Sparse repeat (line 5) beats the later dense repeat (line 6).
+  refuses_duplicate(and_sparse + not1 + and_sparse + not1, "line 5:", "duplicate gate id 'AND500000000'");
+  // Dense repeat (line 5) beats the later sparse repeat (line 6).
+  refuses_duplicate(and_sparse + not1 + not1 + and_sparse, "line 5:", "duplicate gate id 'NOT1'");
+  // Out-of-order sparse counters: the repeat is the third row (line 5).
+  refuses_duplicate(and_sparse2 + and_sparse + and_sparse2, "line 5:", "duplicate gate id 'AND500000002'");
+}
+
 void test_examples() {
   // Shipped examples stay loadable and keep their documented goldens.
   // Same fixture-directory recipe as test_lua (absolute source dir at
@@ -1379,6 +1479,7 @@ int main() {
   test_sequential_feedback_round_trip();
   test_malformed_line_numbers();
   test_malformed_gate_definitions();
+  test_sparse_counters();
   test_shared_round_trip();
   test_shared_inverted_extra_round_trip();
   test_shared_schema_refusals();

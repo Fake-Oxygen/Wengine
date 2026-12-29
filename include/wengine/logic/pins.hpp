@@ -22,6 +22,7 @@
 #include "wengine/core/status.hpp"
 #include "wengine/logic/types.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -113,6 +114,17 @@ struct ParsedGateId {
   /** @brief 1-based per-kind counter (>= 1). */
   std::uint32_t counter = 0;
 };
+
+/**
+ * @brief Whether a counter-indexed vector is dense enough to beat a sparse lookup.
+ * @param[in] max_counter Largest observed counter for the kind.
+ * @param[in] live_count Live gates of the kind.
+ * @return True when max+1 slots stay within 4 per live gate plus 1024 slack.
+ */
+[[nodiscard]] constexpr bool counter_is_dense(std::uint32_t max_counter, std::size_t live_count) noexcept {
+  return static_cast<std::uint64_t>(max_counter) + 1u <=
+         4u * static_cast<std::uint64_t>(live_count) + 1024u;
+}
 } // namespace detail
 
 /**
@@ -433,15 +445,9 @@ namespace detail {
   return core::Result<Slot>::failure("unknown gate");
 }
 
-// --- PinResolution module (bulk-load split) ---------------------------------
-//
-// Two adapters over the one parse_gate_id accept set: LinearScan for
-// single-pin interactive verbs (O(N) scan, trivial cost) and IndexedBulk
-// for bulk replay (O(1) per pin after one O(N) build). Both expose
-// `resolve(name)` + `operator()` with the exact resolve_gate error
-// vocabulary, so parse_pin_with below takes either without duplication.
-// resolve() stays allocation-free/noexcept on both; only IndexedBulk::build
-// (cold bulk path) allocates.
+// Two adapters over the one parse_gate_id accept set (LinearScan interactive, IndexedBulk bulk),
+// sharing the resolve_gate error vocabulary so parse_pin_with takes either.
+// resolve() stays allocation-free/noexcept on both; only IndexedBulk::build allocates.
 
 /**
  * @brief Single-pin gate lookup over the live slot scan.
@@ -482,17 +488,25 @@ struct LinearScanResolver {
 };
 
 /**
- * @brief Bulk gate lookup over dense per-kind counter->slot vectors.
+ * @brief Bulk gate lookup: dense counter vectors, sparse sorted entries when counters outrun live count.
  *
- * Counters are per-kind monotonic and dense in bulk loads (never reused,
- * file order == slot order), so a vector indexed by counter replaces the
- * old (ordinal, counter) hash: O(1) lookup, one O(N) build, no hashing.
- * Gaps (sparse counters) read kNoDriver -> "unknown gate", never a
- * mis-resolve.
+ * Dense kinds resolve O(1); sparse kinds binary-search O(log n). Gaps read "unknown gate".
  */
 struct IndexedBulkResolver {
-  /** @brief Per-ordinal counter->slot; index == counter, [0] unused (kNoDriver). */
+  /** @brief One sparse per-kind counter->slot entry, sorted by counter. */
+  struct SparseEntry {
+    /** @brief Per-kind counter. */
+    std::uint32_t counter = 0;
+    /** @brief Owning slot. */
+    Slot slot = kNoDriver;
+  };
+
+  /** @brief Dense per-ordinal counter->slot; index == counter, [0] unused (kNoDriver). */
   std::array<std::vector<Slot>, 21> slot_by_counter{};
+  /** @brief Sparse per-ordinal entries sorted by counter; used only where sparse[o] holds. */
+  std::array<std::vector<SparseEntry>, 21> sparse_by_counter{};
+  /** @brief Per-ordinal sparse/dense choice from the build pass. */
+  std::array<bool, 21> sparse{};
 
   /**
    * @brief Drop every table entry (fresh state).
@@ -501,23 +515,45 @@ struct IndexedBulkResolver {
     for (auto &t : slot_by_counter) {
       t.clear();
     }
+    for (auto &t : sparse_by_counter) {
+      t.clear();
+    }
+    sparse.fill(false);
   }
 
   /**
    * @brief Build the index over one netlist (cold bulk path; allocates).
    *
-   * Sizes each table to next_counter[ord] (max observed counter + 1),
-   * fills kNoDriver, then records every live slot. Duplicate
-   * (ordinal, counter) pairs must be refused before building (the
-   * loader's duplicate gate-id check); last write would win otherwise.
+   * Dense kinds size to max live counter + 1; sparse kinds hold one entry per live gate. Duplicate
+   * (ordinal, counter) pairs must be refused before building (the loader's duplicate gate-id check).
    *
    * @param[in] nl Netlist whose live slots index.
    */
   void build(const Netlist &nl) {
     clear();
+    std::array<std::uint32_t, 21> max_counter{};
+    std::array<std::size_t, 21> live_count{};
+    for (Slot s = 0; s < slot_count(nl); ++s) {
+      const Gate &g = nl.slots[s];
+      if (!g.live) {
+        continue;
+      }
+      const std::size_t o = static_cast<std::size_t>(kind_ordinal(g.kind));
+      if (o >= slot_by_counter.size()) {
+        continue; // defensive: unknown ordinal never indexes
+      }
+      ++live_count[o];
+      if (g.counter > max_counter[o]) {
+        max_counter[o] = g.counter;
+      }
+    }
     for (std::size_t o = 0; o < slot_by_counter.size(); ++o) {
-      const std::uint32_t need = (o < nl.next_counter.size()) ? nl.next_counter[o] : 1u;
-      slot_by_counter[o].assign(static_cast<std::size_t>(need), kNoDriver);
+      sparse[o] = live_count[o] > 0 && !detail::counter_is_dense(max_counter[o], live_count[o]);
+      if (sparse[o]) {
+        sparse_by_counter[o].reserve(live_count[o]);
+      } else {
+        slot_by_counter[o].assign(static_cast<std::size_t>(max_counter[o]) + 1u, kNoDriver);
+      }
     }
     for (Slot s = 0; s < slot_count(nl); ++s) {
       const Gate &g = nl.slots[s];
@@ -528,10 +564,15 @@ struct IndexedBulkResolver {
       if (o >= slot_by_counter.size()) {
         continue; // defensive: unknown ordinal never indexes
       }
-      if (static_cast<std::size_t>(g.counter) >= slot_by_counter[o].size()) {
-        slot_by_counter[o].resize(static_cast<std::size_t>(g.counter) + 1u, kNoDriver);
+      if (sparse[o]) {
+        sparse_by_counter[o].push_back(SparseEntry{g.counter, s});
+      } else {
+        slot_by_counter[o][g.counter] = s;
       }
-      slot_by_counter[o][g.counter] = s;
+    }
+    for (auto &entries : sparse_by_counter) {
+      std::sort(entries.begin(), entries.end(),
+                [](const SparseEntry &a, const SparseEntry &b) noexcept { return a.counter < b.counter; });
     }
   }
 
@@ -552,7 +593,17 @@ struct IndexedBulkResolver {
     if (static_cast<std::size_t>(id.ordinal) >= slot_by_counter.size()) {
       return core::Result<Slot>::failure("unknown gate");
     }
-    const std::vector<Slot> &t = slot_by_counter[static_cast<std::size_t>(id.ordinal)];
+    const std::size_t o = static_cast<std::size_t>(id.ordinal);
+    if (sparse[o]) {
+      const std::vector<SparseEntry> &entries = sparse_by_counter[o];
+      const auto it = std::lower_bound(entries.begin(), entries.end(), id.counter,
+                                       [](const SparseEntry &e, std::uint32_t c) noexcept { return e.counter < c; });
+      if (it == entries.end() || it->counter != id.counter || it->slot == kNoDriver) {
+        return core::Result<Slot>::failure("unknown gate");
+      }
+      return core::Result<Slot>::success(it->slot);
+    }
+    const std::vector<Slot> &t = slot_by_counter[o];
     if (static_cast<std::size_t>(id.counter) >= t.size()) {
       return core::Result<Slot>::failure("unknown gate");
     }
