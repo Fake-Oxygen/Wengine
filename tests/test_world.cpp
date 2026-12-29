@@ -263,6 +263,13 @@ void test_corrupt_input() {
     assert(s == world::State{});
   }
   {
+    std::string bad = blob; // pre-v1 checkpoints are refused, never migrated
+    bad[4] = static_cast<char>(7);
+    const auto [st, s] = load_of(bad);
+    assert(!st.ok());
+    assert(s == world::State{});
+  }
+  {
     const auto [st, s] = load_of(blob.substr(0, blob.size() - 10)); // truncated
     assert(!st.ok());
     assert(s == world::State{});

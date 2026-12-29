@@ -439,11 +439,9 @@ Signal state (`world::Signals` pool, entity-attached like `Particles`):
   channels (`sig.<serial>.U`), and control-plane addressing use serials;
 * `Snapshot` carries dense serial/value/quantity arrays in slot order;
   `select_signals` filters by serial at the edge (never in `Runner`);
-* serialization versions bump with fallback loaders (`v6` current:
-  sequential pool + expr/table/Lua columns and stores; `v5`–`v1` load
-  with an empty sequential pool, `v4` with empty script ranges, `v3`
-  with zeroed custom columns, `v2` synthesizes serials as slot indices,
-  `v1` loads with empty signals); kind bytes are append-only;
+* serialization is single-version (`v1` current: sequential pool +
+  expr/table/Lua columns and stores; older checkpoints are refused —
+  no fallback loaders); kind bytes are append-only;
 * N:M routing lives in edge-side wrappers (`emit/routing.hpp`):
   `SignalSubsetSink` (serial allowlists, mid-run reconfig, every tick
   forwarded even when empty so reader lag accounting stays exact) and
@@ -525,8 +523,8 @@ Registration should remain a single obvious entry.
 
 If the solver carries state, pool it in `world::State` (SoA, entity-
 attached, `despawn_entity` detaches), extend `Snapshot` + `take_snapshot`
-in slot order, bump the serialization version with a fallback loader for
-prior versions, add one `link::Frame` adapter + one frame-source registry
+in slot order, bump the serialization version (prior checkpoints refused,
+no fallback loaders), add one `link::Frame` adapter + one frame-source registry
 entry, and give `RunConfig` one nested section struct (never flat fields).
 
 ### New CLI command

@@ -284,7 +284,7 @@ void test_sink_failure_isolation() {
   assert(good.snaps[4].sig_value[0] == 1.0);
 }
 
-void test_serialize_v3_and_v2() {
+void test_serialize_sum() {
   core::Runner runner{{.dt = 0.01}};
   solvers::SignalSolver solver;
   runner.add_solver(solver);
@@ -309,61 +309,6 @@ void test_serialize_v3_and_v2() {
   assert(dst == runner.state());
   assert(world::take_snapshot(dst) == world::take_snapshot(runner.state()));
   assert(dst.signals.serial[1] == 1);
-
-  // Hand-crafted v2 blob (no serials/operands): loads with serials
-  // synthesized as slot indices and empty operand lists.
-  std::string v2;
-  v2 += 'W';
-  v2 += 'E';
-  v2 += 'N';
-  v2 += 'G';
-  auto put_u32 = [&](std::uint32_t v) {
-    for (int k = 0; k < 4; ++k) {
-      v2 += static_cast<char>(v & 0xFFu);
-      v >>= 8;
-    }
-  };
-  auto put_u64 = [&](std::uint64_t v) {
-    for (int k = 0; k < 8; ++k) {
-      v2 += static_cast<char>(v & 0xFFu);
-      v >>= 8;
-    }
-  };
-  auto put_f64 = [&](double v) { put_u64(std::bit_cast<std::uint64_t>(v)); };
-  put_u32(2);                 // version
-  put_f64(0.5);               // sim_time
-  put_u64(5);                 // step_index
-  put_u32(1);                 // one entity...
-  put_u32(0);                 // ...generation 0...
-  put_u32(0);                 // ...nothing freed
-  put_u32(0);                 // particles
-  put_u32(1);                 // one signal slot
-  v2 += static_cast<char>(1); // present
-  v2 += static_cast<char>(4); // kind = dc
-  v2 += static_cast<char>(0); // quantity = U
-  v2 += static_cast<char>(1); // running
-  put_f64(0.0);               // freq
-  put_f64(0.0);               // amp
-  put_f64(2.5);               // offset
-  put_f64(0.0);               // phase
-  put_f64(0.5);               // duty
-  put_f64(0.0);               // t0
-  put_f64(2.5);               // value
-  put_u64(7);                 // seed
-  put_u64(7);                 // rng
-  world::State old;
-  std::istringstream vin(v2);
-  assert(world::load_state(old, vin).ok());
-  assert(old.signals.live_count == 1);
-  assert(old.signals.serial[0] == 0); // synthesized
-  assert(old.signals.value[0] == 2.5);
-  assert(old.signals.op_count[0] == 0);
-  assert(old.sim_time == 0.5 && old.step_index == 5);
-  // Serial counter continues past synthesized ids (no aliasing).
-  world::Entity fresh = old.spawn_entity();
-  signal::SignalParams p;
-  assert(world::configure_source(fresh, old.signals, p, 0.0).ok());
-  assert(old.signals.serial[fresh.index] == 1);
 }
 
 void test_sum_quantity_validation() {
@@ -559,7 +504,7 @@ int main() {
   test_sum_rejections();
   test_dangling_operand_fails_loudly();
   test_sink_failure_isolation();
-  test_serialize_v3_and_v2();
+  test_serialize_sum();
   test_sum_quantity_validation();
   std::cout << "test_routing: OK\n";
   return 0;

@@ -52,8 +52,7 @@ muting, the `kSum` golden (`sine + dc` closed form, spawn-time sample,
 slot-order independence), sum rejections (unknown/empty operands, sum of
 sums, batch-path sums), dangling-operand mid-run failure freezing
 time/index with no emission, sink-failure isolation (a poisoned
-`SignalsCsvSink` beside a healthy `Capture`), v3 serialization with the
-v2 fallback loader (serials synthesized as slot indices), and sum quantity
+`SignalsCsvSink` beside a healthy `Capture`), checkpoint serialization round-trips, and sum quantity
 validation.
 
 **Purpose**: N:M edge-side routing must be exact and loud — subscriptions

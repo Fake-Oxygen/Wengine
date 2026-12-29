@@ -425,27 +425,6 @@ void test_serialize_signals() {
   assert(world::load_state(dst, in).ok());
   assert(dst == runner.state());
   assert(world::take_snapshot(dst) == world::take_snapshot(runner.state()));
-
-  // v1 blob (no signal section) still loads: signals come back empty.
-  std::string v1;
-  v1 += 'W';
-  v1 += 'E';
-  v1 += 'N';
-  v1 += 'G';
-  const std::uint32_t ver = 1;
-  for (int k = 0; k < 4; ++k) {
-    v1 += static_cast<char>((ver >> (8 * k)) & 0xFFu);
-  }
-  v1.append(8, '\0'); // sim_time
-  v1.append(8, '\0'); // step_index
-  v1.append(4, '\0'); // entities
-  v1.append(4, '\0'); // freelist
-  v1.append(4, '\0'); // particles
-  world::State old;
-  std::istringstream vin(v1);
-  assert(world::load_state(old, vin).ok());
-  assert(old == world::State{});
-  assert(world::take_snapshot(old).signal_count() == 0);
 }
 
 void test_registry() {
@@ -801,7 +780,7 @@ void test_run_headless_custom() {
   assert(!solvers::run_headless(bad, std::span<emit::ISink *>{}, sink_state).ok());
 }
 
-void test_serialize_v4_custom() {
+void test_serialize_custom() {
   core::Runner runner{{.dt = 0.1}};
   solvers::SignalSolver solver;
   runner.add_solver(solver);
@@ -826,50 +805,6 @@ void test_serialize_v4_custom() {
   const std::string cut = bytes.str().substr(0, bytes.str().size() / 2);
   std::istringstream cut_in(cut);
   assert(!world::load_state(cut_state, cut_in).ok());
-
-  // v3 blob fallback: one sine slot, no custom columns — loads with empty
-  // programs, empty ranges, synthesized nothing (serials stored since v3).
-  std::ostringstream v3;
-  v3.put('W');
-  v3.put('E');
-  v3.put('N');
-  v3.put('G');
-  world::detail::put_u32_le(v3, 3);
-  world::detail::put_f64_le(v3, 0.5);
-  world::detail::put_u64_le(v3, 7);
-  world::detail::put_u32_le(v3, 0);    // entities
-  world::detail::put_u32_le(v3, 0);    // freelist
-  world::detail::put_u32_le(v3, 0);    // particles
-  world::detail::put_u32_le(v3, 1);    // one signal slot
-  world::detail::put_u8(v3, 1);        // present
-  world::detail::put_u8(v3, 0);        // kind sine
-  world::detail::put_u8(v3, 0);        // quantity U
-  world::detail::put_u8(v3, 1);        // running
-  world::detail::put_u8(v3, 0);        // op_count
-  world::detail::put_f64_le(v3, 1.0);  // freq
-  world::detail::put_f64_le(v3, 2.0);  // amp
-  world::detail::put_f64_le(v3, 0.0);  // offset
-  world::detail::put_f64_le(v3, 0.0);  // phase
-  world::detail::put_f64_le(v3, 0.5);  // duty
-  world::detail::put_f64_le(v3, 0.0);  // t0
-  world::detail::put_f64_le(v3, 0.25); // value
-  world::detail::put_u64_le(v3, 1);    // seed
-  world::detail::put_u64_le(v3, 9);    // rng
-  world::detail::put_u64_le(v3, 5);    // serial
-  for (int k = 0; k < 8; ++k) {
-    world::detail::put_u64_le(v3, 0); // ops
-  }
-  world::State legacy;
-  std::istringstream vin(v3.str());
-  assert(world::load_state(legacy, vin).ok());
-  assert(legacy.signals.live_count == 1);
-  assert(legacy.signals.kind[0] == static_cast<std::uint8_t>(signal::SignalKind::kSine));
-  assert(legacy.signals.serial[0] == 5);
-  assert(legacy.signals.value[0] == 0.25);
-  assert(legacy.signals.next_serial == 6);
-  assert(legacy.signals.expr_len[0] == 0);
-  assert(legacy.signals.table_len[0] == 0);
-  assert(legacy.signals.table_times.empty());
 }
 
 void test_serialize_dead_custom_round_trip() {
@@ -1128,7 +1063,7 @@ int main() {
   test_table_csv_and_interp();
   test_table_solver_and_replay();
   test_run_headless_custom();
-  test_serialize_v4_custom();
+  test_serialize_custom();
   test_serialize_dead_custom_round_trip();
   std::cout << "test_signal: OK\n";
   return 0;

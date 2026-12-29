@@ -602,8 +602,8 @@ below).
   stamps, a nested `logic::SequentialRunConfig` section (topology +
   stimulus + multi-clock member list, honored only for solver `logic`)
   aggregated into `core::RunConfig`, extended `Snapshot` rows
-  (`seq_serial`/`seq_value`/`seq_output` in slot order), format-v6
-  checkpoints with v1–v5 fallbacks, one `link::Frame` adapter
+  (`seq_serial`/`seq_value`/`seq_output` in slot order), format-v1
+  checkpoints (older refused), one `link::Frame` adapter
   (`seq.count` + `seq.<serial>.Q`) plus frame-source registry entry, one
   tidy `LogicCsvSink`, and `sim run --solver logic` with
   `--seq-file/--seq-clocks/--seq-from` options.
@@ -732,5 +732,5 @@ below).
   first- and second-generation files are refused loudly with no fallback
   loader — the only legacy behavior is the version-naming refusal. The
   same loud-refusal convention as `world` serialization applies to
-  forward versions; unlike `world` (`v6` + fallbacks), the workspace
+  forward versions; like `world` checkpoints (v1 only), the workspace
   keeps no backward-compatibility loaders by explicit decision.

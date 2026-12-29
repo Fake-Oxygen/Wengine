@@ -35,7 +35,7 @@ defined once in `docs/delivery.md` and reused verbatim here.
 
 Conflating them caused the old promise. They evolve independently:
 
-- Checkpoint versions bump with fallback loaders; wire versions
+- Checkpoint is single-version (v1); older checkpoints refused. Wire versions
   exact-match at attach and refuse loudly.
 - Output blocks are bounded, owned, numeric; names live elsewhere.
 - Views select a projection and may drop/coalesce; that never affects
@@ -146,9 +146,9 @@ projection choice (sec. 5), never the block layout.
 ## 5. Checkpoints, views, transports
 
 - **Checkpoints preserve authoritative restart state.** Versioned binary
-  `save_state`/`load_state` with fallback loaders (v6 current: sequential
-  pool, serials, operands, expression/table/Lua columns and stores; v5
-  and earlier load with an empty sequential pool). Dead slots retain
+  `save_state`/`load_state` (v1 only: sequential pool, serials,
+  operands, expression/table/Lua columns and stores; older
+  checkpoints refused). Dead slots retain
   columns; load re-checks sizes/ranges and live-source invariants (sums
   resolve to live non-sums of matching quantity, table ranges hold finite
   strictly-increasing points, Lua ranges land in the blob). CSV is output
@@ -220,8 +220,8 @@ code entry reviewed in the domain change:
    rejects it when `set` otherwise. Never flat fields
    (`--gravity` is grandfathered).
 5. **Checkpoint columns.** `world/serialize.hpp`: version bump + per-slot
-   columns + store/blob tails + fallback loader for every prior version +
-   invariant rechecks on load (bounds, ranges, cross-refs).
+   columns + store/blob tails + invariant rechecks on load (bounds,
+   ranges, cross-refs); a version bump refuses older checkpoints.
 6. **Typed block + codec.** New `link/*block*.hpp` (or extension of the
    sample-block pattern): kind value, schema version, `k*Max` bounds,
    `encode` (`noexcept`, allocation-free, validate-before-touch) +

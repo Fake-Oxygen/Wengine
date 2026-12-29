@@ -44,8 +44,8 @@ Sequence:
    maintain the registry-size `static_assert`.
 5. If the solver carries state: pool it in `world::State` in SoA shape
    with `despawn_entity` detaching it, extend `Snapshot` and
-   `take_snapshot` in slot order, bump the serialization version with
-   a fallback loader for prior versions, add one `link::Frame` adapter
+   `take_snapshot` in slot order, bump the serialization version
+   (prior checkpoints refused — no fallback loaders), add one `link::Frame` adapter
    plus one frame-source registry entry, and give `RunConfig` one
    nested section struct (never flat fields; `--gravity` is
    grandfathered).

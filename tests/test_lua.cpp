@@ -353,7 +353,7 @@ void test_examples() {
   }
 }
 
-void test_serialize_v5() {
+void test_serialize_lua() {
   LuaRun r(0.1);
   spawn_lua(r.runner, "return 2*t+1", signal::QuantityId::kCurrent);
   assert(r.runner.run(3).ok());
@@ -366,58 +366,6 @@ void test_serialize_v5() {
   assert(world::take_snapshot(dst) == world::take_snapshot(r.runner.state()));
   assert(dst.signals.lua_len[0] == dst.signals.lua_text.size());
   assert(dst.signals.lua_text == "return 2*t+1");
-
-  // v4 blob fallback: one sine slot with expr/table columns but no Lua
-  // columns or blob — loads with zeroed script ranges and empty text.
-  std::ostringstream v4;
-  v4.put('W');
-  v4.put('E');
-  v4.put('N');
-  v4.put('G');
-  world::detail::put_u32_le(v4, 4);
-  world::detail::put_f64_le(v4, 0.5);
-  world::detail::put_u64_le(v4, 7);
-  world::detail::put_u32_le(v4, 0);    // entities
-  world::detail::put_u32_le(v4, 0);    // freelist
-  world::detail::put_u32_le(v4, 0);    // particles
-  world::detail::put_u32_le(v4, 1);    // one signal slot
-  world::detail::put_u8(v4, 1);        // present
-  world::detail::put_u8(v4, 0);        // kind sine
-  world::detail::put_u8(v4, 0);        // quantity U
-  world::detail::put_u8(v4, 1);        // running
-  world::detail::put_u8(v4, 0);        // op_count
-  world::detail::put_f64_le(v4, 1.0);  // freq
-  world::detail::put_f64_le(v4, 2.0);  // amp
-  world::detail::put_f64_le(v4, 0.0);  // offset
-  world::detail::put_f64_le(v4, 0.0);  // phase
-  world::detail::put_f64_le(v4, 0.5);  // duty
-  world::detail::put_f64_le(v4, 0.0);  // t0
-  world::detail::put_f64_le(v4, 0.25); // value
-  world::detail::put_u64_le(v4, 1);    // seed
-  world::detail::put_u64_le(v4, 9);    // rng
-  world::detail::put_u64_le(v4, 5);    // serial
-  for (int k = 0; k < 8; ++k) {
-    world::detail::put_u64_le(v4, 0); // ops
-  }
-  world::detail::put_u8(v4, 0); // expr_len
-  for (int k = 0; k < 64; ++k) {
-    world::detail::put_u8(v4, 0); // expr_op
-  }
-  for (int k = 0; k < 64; ++k) {
-    world::detail::put_f64_le(v4, 0.0); // expr_arg
-  }
-  world::detail::put_u64_le(v4, 0); // table_off
-  world::detail::put_u64_le(v4, 0); // table_len
-  world::detail::put_u32_le(v4, 0); // empty table store
-  world::State legacy;
-  std::istringstream vin(v4.str());
-  assert(world::load_state(legacy, vin).ok());
-  assert(legacy.signals.live_count == 1);
-  assert(legacy.signals.serial[0] == 5);
-  assert(legacy.signals.value[0] == 0.25);
-  assert(legacy.signals.next_serial == 6);
-  assert(legacy.signals.lua_len[0] == 0);
-  assert(legacy.signals.lua_text.empty());
 }
 
 void test_save_load_dead_lua() {
@@ -610,7 +558,7 @@ int main() {
   test_sum_over_lua();
   test_configure_rejections();
   test_examples();
-  test_serialize_v5();
+  test_serialize_lua();
   test_save_load_dead_lua();
   test_pairs_deterministic_across_states();
   test_iteration_key_order();
