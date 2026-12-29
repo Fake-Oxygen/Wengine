@@ -39,7 +39,8 @@ itself is pinned by `test_assert_policy`, and the intentional-failure
 probe (`assert_fail_probe` + `assert_probe_check.sh`) proves asserts
 cannot be silently compiled out.
 
-The suite totals 74 registered CTest targets plus support artifacts;
+The suite totals 92 registered CTest targets with SDL2 (91 without; the
+plot lifecycle test is SDL2-only) plus support artifacts;
 completeness against the live registration is audited by
 `docs/audit_catalogs.py` (zero missing entries, zero ghost anchors at
 delivery).
@@ -84,7 +85,7 @@ for example `out/fuzz/fuzz_uart /path/to/crash-input`.
 | --- | --- | --- |
 | Core and world | [Core and world](core-world.md) | `test_runner`, `test_world`, `test_sim`, `test_run_config`, `test_determinism`, `test_snapshot_reuse`, `test_particle_identity`, `test_solver_registry` |
 | Solvers | [Solvers](solvers.md) | `test_math_units`, `test_ohm_law`, `test_s0`, `test_i2c`, `test_ic`, `test_ldo`, `test_led`, `test_ina219`, `test_ap63205`, `test_tmc22xx` |
-| Emit and routing | [Emit and routing](emit-routing.md) | `test_emit`, `test_routing`, `test_output_health`, `test_output_queue`, `test_paced` |
+| Emit and routing | [Emit and routing](emit-routing.md) | `test_emit`, `test_routing`, `test_output_health`, `test_output_queue`, `test_paced`, `test_plot_sdl` |
 | Signals and scripting | [Signals and scripting](signal-scripting.md) | `test_signal`, `test_signal_control`, `test_lua` |
 | Link transport | [Link transport](link-transport.md) | `test_link_shm`, `test_link_tools`, `test_link_protocol`, `test_link_compact`, `test_link_bridge`, `test_link_receiver`, `test_link_sample_block`, `test_link_sockets`, `test_tcp_worker`, `test_uart_codec`, `test_uart_pub` |
 | Logic | [Logic](logic.md) | logic solver, sequential extensions, workspace store, CLI verbs |

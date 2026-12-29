@@ -1078,6 +1078,18 @@ if(BUILD_TESTS)
         add_test(NAME paced COMMAND test_paced)
     endif()
 
+    # SDL plot lifecycle on the dummy video driver (WENGI-124): real
+    # window/renderer/event queue, no display. Registered only with
+    # SDL2; no-SDL builds owe no plot test.
+    if(TARGET wengine::cli AND TARGET SDL2::SDL2)
+        add_executable(test_plot_sdl tests/test_plot_sdl.cpp)
+        target_link_libraries(test_plot_sdl PRIVATE wengine::cli SDL2::SDL2 Threads::Threads)
+        add_test(NAME plot_sdl COMMAND test_plot_sdl)
+        set_tests_properties(plot_sdl PROPERTIES TIMEOUT 30
+            ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+        string(APPEND required_ci_tests "plot_sdl\n")
+    endif()
+
     add_executable(test_determinism tests/test_determinism.cpp)
     target_link_libraries(test_determinism PRIVATE wengine_core)
     add_test(NAME determinism COMMAND test_determinism)

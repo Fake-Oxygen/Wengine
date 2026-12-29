@@ -4,8 +4,8 @@ The output slice of the suite: sinks that observe snapshots
 (`ConsoleSink`, `CsvSink`, `SignalsCsvSink`), the edge-side routing
 wrappers (`SignalSubsetSink`, `StrideSink`, `kSum` combinators), the
 per-cause health accounting shared by every transport, the bounded SPSC
-output queue, and wall-clock-paced runs. Drops are always loud and
-counted here — never silent.
+output queue, wall-clock-paced runs, and the live SDL plot window.
+Drops are always loud and counted here — never silent.
 
 ## test_emit
 
@@ -181,3 +181,41 @@ deterministic, while the CLI smoke uses real wall-clock rates (fast:
 
 **Boundaries**: does not cover chunked engine semantics without pacing
 (see `test_run_config`) or GUI refresh decoupling.
+
+## test_plot_sdl
+
+**What it checks**: the `PlotWindow` lifecycle on the SDL dummy video
+driver — `supported()`/open (including double-open keeps state and the
+empty-title default), inert calls on a closed window, `samples()`
+counting across empty/constant/changing multi-serial pushes, history
+trim past `kHistory`, the `kMaxSeries` storage bound with rows still
+counted, renders of the empty, constant, multi-serial (legend), and
+full-house (legend overflow) frames, an enqueued `SDL_QUIT` latching
+`poll()` false with `should_close()`, idempotent close clearing the
+latch, and a second open/push/render/quit lifecycle after `SDL_Quit`.
+No pixel values are asserted.
+
+**Purpose**: `src/cli/plot_sdl.cpp` window setup, series updates, event
+handling, and teardown were manual-only; the headless lifecycle now runs
+in CTest on every SDL2 build.
+
+**Guards against**: SDL init/teardown regressions, quit events being
+missed or latched wrong, sample-counter drift, and unbounded series or
+history growth in the plot feed.
+
+**How to run**:
+
+```sh
+ctest --test-dir build -R plot_sdl
+./build/test_plot_sdl
+```
+
+**Prerequisites**: CLI + SDL2 build only (not registered without SDL2);
+the dummy video driver is forced by the test and by CTest ENVIRONMENT,
+so no display is needed.
+
+**Boundaries**: does not cover pixel output (rendering correctness stays
+manual/screenshot-verified) or a synthetic `SDL_WINDOWEVENT_CLOSE`
+(SDL filters it without a real window id, unreachable via the public
+API); windowed `sig run --plot` interaction and SDL failure injection
+stay manual.
